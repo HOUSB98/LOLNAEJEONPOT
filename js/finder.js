@@ -60,12 +60,7 @@ document.addEventListener('keydown', (e) => {
   const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(document.activeElement);
   if (ck || slash) { e.preventDefault(); openFinder(); }
 });
-// 여는 버튼: PC는 왼쪽 메뉴의 '내전 시작' 옆 작은 아이콘(메뉴 높이를 늘리지 않게 같은 줄에), 휴대폰은 '더보기' 창 아래쪽
+// 여는 버튼: 사이트 오른쪽 위(PC는 본문 칸 오른쪽 위, 휴대폰은 위쪽 줄 오른쪽 끝). 휴대폰은 '더보기' 창 아래쪽에도
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-const cta = document.querySelector('#side>a.btn.gold');
-if (cta) {
-  const row = document.createElement('div'); row.className = 'side-cta';
-  cta.before(row); row.append(cta);
-  row.insertAdjacentHTML('beforeend', `<button type="button" class="fd-btn" data-a="fdOpen" title="빠른 이동 (${MAC ? '⌘' : 'Ctrl'}+K 또는 /)" aria-label="빠른 이동">${ic('search')}</button>`);
-}
+document.getElementById('main')?.insertAdjacentHTML('beforebegin', `<button type="button" class="fd-top" data-a="fdOpen" title="빠른 이동 (${MAC ? '⌘' : 'Ctrl'}+K 또는 /)" aria-label="빠른 이동">${ic('search')}<span>검색</span><kbd>${MAC ? '⌘' : 'Ctrl'} K</kbd></button>`);
 moreHooks.push(() => `<button class="btn" data-a="fdOpen">${ic('search')}빠른 이동</button>`);

@@ -229,6 +229,18 @@ function buildChat() {
 }
 // 새로 도착한 메시지만 떠오르는 효과를 준다(다시 그릴 때마다 전체가 다시 떠오르며 깜빡이지 않게)
 let renderedAt = 0;
+// 맨 아래 고정: 맨 아래를 보고 있으면, 그린 뒤에 높이가 늘어나도(글꼴·그림이 늦게 받아짐, 채팅창 머리·탭이 나중에 그려짐) 계속 맨 아래에 둔다.
+// 위로 올려 읽는 중이면 건드리지 않는다. 메시지 칸 크기를 지켜보다가(ResizeObserver) 바뀔 때만 움직이므로 평소에는 일이 없다.
+let pinned = true, pinRO = null;
+function pinWatch(log) {
+  if (!pinRO) {
+    const stick = () => { if (pinned && log.isConnected) log.scrollTop = log.scrollHeight; };
+    log.addEventListener('scroll', () => { pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80; }, { passive: true });
+    log.addEventListener('load', stick, true); document.fonts?.ready?.then(stick);
+    pinRO = typeof ResizeObserver === 'function' ? new ResizeObserver(stick) : { observe() {}, disconnect() {} };
+  }
+  pinRO.disconnect(); pinRO.observe(log); for (const c of log.children) pinRO.observe(c, { box: 'border-box' });
+}
 const setBadge = () => { const b = document.getElementById('chatbadge'); if (b) { b.hidden = !unread; b.textContent = unread > 99 ? '99+' : unread; } };
 export function renderChat(force) {
   const log = document.getElementById('chatlog'); if (!log) return;
@@ -236,7 +248,7 @@ export function renderChat(force) {
   if (CT !== 'lobby' && isOpen()) return gcRender(log); // 문파 탭: 로비 대신 문파 채팅(로비 안 읽은 수는 탭을 바꿀 때 다시 셈)
   // 채팅창이 닫혀 있으면(휴대폰 기본) 목록은 그리지 않고 안 읽은 숫자만 센다. 열 때 chatToggle 이 renderChat(true)로 그린다(첫 화면이 멈칫하지 않게)
   if (!isOpen()) { for (const m of msgs()) if (m.at > UN.at && m.cid !== cid) UN.ids.add(m.id); unread = UN.base + UN.ids.size; return setBadge(); }
-  const list = msgs(), atBottom = force || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  const list = msgs(), atBottom = force || pinned || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
   const since = force ? Infinity : renderedAt, fresh = (m) => renderedAt && m.at > since;
   let prevDay = '', prevWho = '', html = '';
   for (const m of list) {
@@ -250,7 +262,8 @@ export function renderChat(force) {
     html += `<div class="cm ${me ? 'me' : ''} ${head ? 'head' : ''} ${fresh(m) ? 'new' : ''}">${head && !me ? (() => { const pid = playerOf(m.nick)?.id; return gOf(pid) ? `<b class="cn gtint">${gname(pid, m.nick)}</b>` : `<b class="cn" style="--h:${hue(m.nick)}">${esc(m.nick)}</b>`; })() : ''}<div class="cl">${body}<small>${tm}</small>${me ? `<button class="cdel" data-a="chatDel" data-id="${m.id}" title="내 메시지 지우기" aria-label="메시지 지우기">${ic('x')}</button>` : ''}</div></div>`;
   }
   log.innerHTML = html || `<div class="cempty">${ic('chat')}<p>첫 메시지를 남겨 보세요.<br>스티커와 주사위도 있어요.</p></div>`;
-  if (atBottom) log.scrollTop = log.scrollHeight;
+  if (atBottom) { log.scrollTop = log.scrollHeight; pinned = true; }
+  pinWatch(log);
   const last = list[list.length - 1]?.at || 0;
   renderedAt = Math.max(renderedAt, last, 1);
   lastSeenAt = Math.max(lastSeenAt, last); localStorage.setItem('naejeon:chatseen', lastSeenAt); unread = 0; unreadReset(Math.max(lastSeenAt, S.store.serverNow?.() ?? Date.now()));
@@ -422,7 +435,8 @@ function gcRender(log) {
   log.innerHTML = GC ? GC.html(g) : '<div class="cempty"><p>불러오는 중…</p></div>';
   log.dataset.ct = g;
   document.getElementById('chat').classList.toggle('glock', !GC || GC.locked(g));
-  if (atBottom) log.scrollTop = log.scrollHeight;
+  if (atBottom) { log.scrollTop = log.scrollHeight; pinned = true; }
+  pinWatch(log);
   if (GC && GC.locked(g)) document.getElementById('gchf-p')?.focus({ preventScroll: true });
   chTabs(); // 잠금이 풀렸으면 탭의 자물쇠를 뗀다
 }
