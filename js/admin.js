@@ -36,6 +36,19 @@ const rotHTML = () => `<div class="panel rot"><div class="ph"><b>${ic('lock')}�
   <p class="sm">모든 기록(선수·경기·설정·채팅·게시판·경매·가챠)을 새 초대 코드로 옮기고, 지금 링크로 들어오는 사람에게는 "이 초대 링크는 더 이상 쓰지 않아요" 안내만 보여 줘요. 옛 기록은 지우지 않아요.</p>
   <p class="hint">내전·경매가 진행 중이지 않을 때 해 주세요(옮기는 동안 저장된 내용은 빠질 수 있어요). 기록이 많을수록 한 번에 읽기·쓰기가 문서 수만큼 들어요.</p>
   <div class="row wrapr"><button class="btn ghost" data-a="keyRotate">${ic('lock')}새 초대 링크 만들기</button></div></div>`;
+// ---------- 강퇴 목록: 지금 막혀 있는 기기(10분·영구)와 해제 버튼. 해제는 해제 시각을 0으로 적는다(문서·칸은 지우지 않음) ----------
+const PERM = 4102444800000;
+function banHTML() {
+  const k = S.store.data.meta?.kicks || {}, now = Date.now();
+  const rows = Object.entries(k).filter(([id, t]) => id !== 'id' && !id.startsWith('n_') && +t > now).sort((a, b) => b[1] - a[1]);
+  return `<div class="panel ban"><div class="ph"><b>${ic('kick')}강퇴 목록</b><small class="mut">접속자 목록에서 우클릭으로 강퇴</small></div>
+  ${rows.length ? rows.map(([id, t]) => `<div class="kv"><span>${esc(k['n_' + id] || '이름 모름')} <small class="mut">${+t >= PERM ? '영구' : `약 ${Math.ceil((t - now) / 60e3)}분 남음`}</small></span><button class="btn ghost sm" data-a="unkick" data-id="${esc(id)}" data-nick="${esc(k['n_' + id] || '')}">풀기</button></div>`).join('') : '<p class="mut sm">강퇴된 사람이 없어요.</p>'}
+  <p class="hint">기기 표시 기준이라 브라우저 저장소를 지우면 다시 들어올 수 있어요. 확실히 막으려면 아래 '초대 링크 새로 만들기'를 함께 써 주세요.</p></div>`;
+}
+act('unkick', (d) => needAdmin(async () => {
+  if (!confirm(`${d.nick || '이 기기'} 강퇴를 풀까요?`)) return;
+  try { await S.store.patch('meta', 'kicks', { [d.id]: 0 }); toast('강퇴를 풀었어요'); refresh(); } catch (e) { toast('해제 실패: ' + (e.code || e.message)); }
+}));
 act('keyRotate', () => needAdmin(async () => {
   if (S.store.mode !== 'firebase' && S.store.mode !== 'local') return;
   if (!confirm('초대 링크를 새로 만들까요?\n\n· 모든 기록을 새 링크로 옮겨요\n· 지금 링크는 닫혀서 "새 링크를 받아 주세요" 안내만 보여요\n· 끝나면 새 링크를 단톡방에 다시 공유해야 해요')) return;
@@ -145,7 +158,7 @@ page('admin', {
         <label class="fld"><span>&nbsp;</span><button class="btn pri">설정 저장</button></label>
       </form>
       <p class="hint">예상승률 = 1 / (1 + 10^(−점수차/스케일)). 현재 10점 차 = ${Math.round(100 / (1 + Math.pow(10, -10 / cfg.scale)))}%. MMR은 솔랭 티어를 시작값으로 경기마다 Elo 방식으로 변합니다.</p>
-      <div class="row wrapr"><button class="btn ghost" data-a="pinChange">${ic('lock')}관리자 PIN 변경</button><span class="mut sm">리그 코드: ${esc(S.key)}</span></div></div>${calHTML(st, cfg)}${rotHTML()}</div><div class="adm-col"><div class="panel"><div class="ph"><b>${ic('save')}내보내기 · 백업</b></div>
+      <div class="row wrapr"><button class="btn ghost" data-a="pinChange">${ic('lock')}관리자 PIN 변경</button><span class="mut sm">리그 코드: ${esc(S.key)}</span></div></div>${calHTML(st, cfg)}${banHTML()}${rotHTML()}</div><div class="adm-col"><div class="panel"><div class="ph"><b>${ic('save')}내보내기 · 백업</b></div>
       <div class="row wrapr"><button class="btn" data-a="exportCsv">⬇ 경기 기록 CSV</button><button class="btn" data-a="exportPlayers">⬇ 선수 CSV</button><button class="btn" data-a="backup">⬇ 전체 백업 (JSON)</button><button class="btn ghost" data-a="restore">⬆ 백업 복원</button></div>
       <div class="row wrapr"><span class="mut sm">로고 내려받기</span><a class="btn xs" href="brand/naejeonpot-logo-1024.png" download>⬇ PNG 1024</a><a class="btn xs" href="brand/naejeonpot-logo-512.png" download>⬇ PNG 512</a><a class="btn xs" href="brand/naejeonpot-icon-512.png" download title="아래 MAISON 글씨 없는 아이콘">⬇ 아이콘 PNG</a><a class="btn xs ghost" href="brand/naejeonpot-logo.svg" download title="확대해도 깨지지 않는 벡터 파일">⬇ SVG</a></div>
       <p class="hint">${S.store.mode === 'local' ? `${ic('alert')}` + ' 지금은 체험 모드라 데이터가 이 브라우저에만 저장됩니다. Firebase를 연결하면 친구들과 실시간으로 공유됩니다(README 참고).' : '데이터는 Firebase에 저장됩니다. Firestore 무료 요금제는 오래 안 써도 일시정지되지 않지만, 가끔 전체 백업을 내려받아 두세요.'}</p></div>

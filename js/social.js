@@ -32,6 +32,8 @@ const face = (nick) => { const l = playerOf(nick)?.mainLane, c = LANE_COLOR[l]; 
 // ---------- 접속자 ----------
 // 강퇴: meta/kicks 문서에 { 접속기기id: 해제시각 } 으로 적는다. 가벼운 잠금이라 브라우저 저장소를 지우면 다시 들어올 수 있다.
 const KICK_MS = 10 * 60e3;
+// 영구 강퇴: 해제 시각을 2100년으로 적는다(숫자라 옛 화면도 그대로 막힘). 이름은 'n_기기id' 칸에 함께 적어 관리 화면 강퇴 목록에서 풀 수 있다.
+export const KICK_PERM = 4102444800000;
 const kickedUntil = (id = cid) => +(S.store.data.meta?.kicks?.[id] || 0);
 const isKicked = (id = cid) => kickedUntil(id) > Date.now();
 // 신호를 보낼 때마다 모든 접속자가 그 문서를 다시 읽는다. 롤과 창을 오갈 때(화면이 다시 보일 때)는 5분에 한 번까지만 보낸다.
@@ -377,13 +379,14 @@ function closeCtx() { document.getElementById('ctx')?.remove(); }
 function openCtx(x, y, id, name) {
   closeCtx();
   const m = document.createElement('div');
-  m.id = 'ctx'; m.innerHTML = `<small>${esc(name)}</small><button data-a="kick" data-id="${esc(id)}" data-nick="${esc(name)}">${ic('kick')}강퇴 (10분)</button>`;
+  m.id = 'ctx'; m.innerHTML = `<small>${esc(name)}</small><button data-a="kick" data-id="${esc(id)}" data-nick="${esc(name)}">${ic('kick')}강퇴 (10분)</button><button data-a="kick" data-perm="1" data-id="${esc(id)}" data-nick="${esc(name)}">${ic('kick')}영구 강퇴</button>`;
   document.body.appendChild(m);
   m.style.left = Math.min(x, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = Math.min(y, innerHeight - m.offsetHeight - 8) + 'px';
 }
 act('kick', (d) => { closeCtx(); needAdmin(async () => {
-  if (!confirm(`${d.nick} 님을 강퇴할까요? 10분 동안 접속할 수 없습니다.`)) return;
-  try { await S.store.patch('meta', 'kicks', { [d.id]: Date.now() + KICK_MS }); sysChat(`${d.nick} 님이 강퇴되었습니다`); toast('강퇴했습니다'); } catch (e) { toast('강퇴 실패: ' + (e.code || e.message)); }
+  const perm = !!d.perm;
+  if (!confirm(perm ? `${d.nick} 님을 영구 강퇴할까요? 관리 → 강퇴 목록에서 풀어 줄 때까지 접속할 수 없습니다.` : `${d.nick} 님을 강퇴할까요? 10분 동안 접속할 수 없습니다.`)) return;
+  try { await S.store.patch('meta', 'kicks', { [d.id]: perm ? KICK_PERM : Date.now() + KICK_MS, ['n_' + d.id]: String(d.nick || '').slice(0, 20) }); sysChat(`${d.nick} 님이 ${perm ? '영구 ' : ''}강퇴되었습니다`); toast(perm ? '영구 강퇴했습니다' : '강퇴했습니다'); } catch (e) { toast('강퇴 실패: ' + (e.code || e.message)); }
 }); });
 // 설정·강퇴 목록(meta)이 바뀔 때마다 호출된다
 let kickTimer = 0;
@@ -397,7 +400,7 @@ export function onMeta() {
     k.id = 'kicked'; k.innerHTML = `<div>${ic('kick')}<b>강퇴되었습니다</b><p>관리자가 접속을 제한했습니다.<br><span></span></p></div>`;
     document.body.appendChild(k); beat(true);
   }
-  document.querySelector('#kicked span').textContent = `약 ${Math.ceil(left / 60e3)}분 뒤에 다시 들어올 수 있습니다.`;
+  document.querySelector('#kicked span').textContent = kickedUntil() >= KICK_PERM ? '관리자가 풀어 줄 때까지 접속할 수 없습니다.' : `약 ${Math.ceil(left / 60e3)}분 뒤에 다시 들어올 수 있습니다.`;
   kickTimer = setTimeout(onMeta, Math.min(left + 500, 30e3));
 }
 
