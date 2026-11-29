@@ -46,7 +46,7 @@
 </script>
 <script>
 (function () {
-  var V = '20261129a'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
+  var V = '20261129b'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
   var JS = ['app', 'core', 'stats', 'store', 'config', 'social', 'season', 'today', 'board', 'dice', 'talk', 'players', 'hook', 'gacha', 'finder', 'kakao', 'recruit', 'me', 'admin', 'auction', 'replay', 'maker', 'scores', 'xmas', 'newyear', 'recap', 'guild', 'guildart', 'gchat', 'guildx'];
   var ok = !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'));
   var q = ok ? '?v=' + V : '', map = {};
@@ -83,8 +83,8 @@
 } catch (x) {} })();
 </script>
 <aside id="side">
-  <div class="brandrow"><a class="brand" href="#/home"><span id="brandlogo"></span><span class="bt"><b>NAEJEON<i>POT</i></b><small id="league">친구 내전 리그</small></span></a><button class="btn ghost xs invite" data-a="copyLink" title="초대 링크 복사">초대<br>링크</button></div>
-  <a class="btn gold block" href="#/today">내전 시작</a>
+  <div class="brandrow"><a class="brand" href="#/home"><img class="brand-img" src="img/logo.webp" alt="NAEJEONPOT" width="960" height="339" decoding="async"><span class="bt"><small id="league">친구 내전 리그</small></span></a><button class="btn ghost xs invite" data-a="copyLink" title="초대 링크 복사">초대<br>링크</button></div>
+  <div class="side-cta"><a class="btn gold block" href="#/today">내전 시작</a></div>
   <nav id="nav"></nav>
   <div id="presence"></div>
   <div class="sidefoot"><span id="mode"></span></div>

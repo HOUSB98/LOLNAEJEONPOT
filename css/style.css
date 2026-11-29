@@ -2672,35 +2672,24 @@ body.lite .gwind{animation:none}
 /* 케미 화면: 화면 밖(아래쪽) 큰 칸은 보일 때만 그린다(content-visibility). 한 번 그린 크기는 기억해서(auto) 스크롤이 튀지 않음 */
 #main .psel,#main .insg,#main .grid2>.cbox{content-visibility:auto;contain-intrinsic-size:auto 700px}
 
-/* ---------- 메뉴 개편(2026-11-27): PC 아이콘 레일 + 펼침 패널, 합친 화면 위쪽 탭, 휴대폰 '기록' 판 ---------- */
-@media (min-width:861px){
-  :root{--sw:76px}
-  #side:has(#rail){padding:0;overflow:visible}#side:has(#rail)>*:not(#rail){display:none!important}
-  body.xmas #side:has(#rail)::before{display:none}
+/* ---------- 메뉴(2026-11-29): PC는 예전 왼쪽 글자 메뉴(스크롤 없이 한 화면), 문파·랭킹·경기 기록은 위쪽 탭. 로고 그림, 검색은 오른쪽 위 ---------- */
+.brand-img{display:block;width:100%;max-width:178px;height:auto;filter:drop-shadow(0 4px 14px rgba(120,70,200,.35))}
+.brandrow .brand{flex-direction:column;align-items:flex-start;gap:0}.brandrow .bt small{margin:0 0 0 6px;font-size:11px}
+.hero-logo .hero-lg{display:block;width:min(340px,70%);height:auto;filter:drop-shadow(0 8px 26px rgba(110,60,200,.45))}
+.hero-logo{flex-direction:column;align-items:flex-start;gap:2px}.hero-logo p{margin:0 0 0 8px}
+.fd-top{position:absolute;top:14px;right:28px;z-index:5;display:flex;align-items:center;gap:7px;height:34px;padding:0 10px 0 11px;border:1px solid var(--line2);border-radius:10px;background:rgba(11,17,28,.85);color:#8592a8;font:600 13px var(--sans);cursor:pointer;transition:border-color .18s,color .18s}
+.fd-top .ic{width:16px;height:16px}.fd-top kbd{font:600 10.5px var(--mono);padding:2px 5px;border:1px solid var(--line2);border-radius:5px;color:#6a7891}
+.fd-top:hover{border-color:rgba(217,164,65,.45);color:var(--gold2)}
+@media (min-width:861px){#main{padding-top:58px}.fd-top{z-index:9}}body.bare .fd-top{display:none}
+@media (min-width:861px) and (max-width:1280px){body:not(.chat-closed) .fd-top{z-index:6}} /* 채팅창이 본문 위로 열리면 그 아래로 */
+@media (min-width:861px) and (max-height:820px){.brand-img{max-width:132px}#side #presence .prf{display:none}}
+@media (min-width:861px) and (max-height:740px){.brand-img{max-width:110px}#side{gap:4px}} /* 낮은 화면: 메뉴가 스크롤 없이 한 화면에 */
+@media (min-width:1281px){body:not(.chat-closed) .fd-top{right:calc(var(--cw) + 28px)}}
+@media (max-width:860px){
+  .fd-top{position:fixed;top:calc(max(6px, env(safe-area-inset-top)) + 3px);right:54px;z-index:10;height:38px;width:38px;padding:0;justify-content:center;border-radius:12px}.fd-top span,.fd-top kbd{display:none} /* 채팅 버튼(오른쪽 끝) 바로 왼쪽 */
+  #side #presence{margin-right:88px}.brand-img{max-width:96px}
+  .hero-logo .hero-lg{width:min(250px,78%)}
 }
-#rail{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 10px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}#rail::-webkit-scrollbar{display:none}
-#rail .rl-logo{display:block;width:44px;height:44px;margin-bottom:8px;flex:none}#rail .rl-logo svg{width:44px;height:44px;display:block}
-#rail .rl-q{display:flex;flex-direction:column;align-items:center;gap:2px;width:56px;padding:7px 0 5px;border-radius:12px;font:800 10.5px var(--sans);text-decoration:none;flex:none}
-#rail .rl-q .ic{width:19px;height:19px}
-#rail .rl-q.go{background:linear-gradient(180deg,#e9bb5c,#c08a2b);color:#1a1204}#rail .rl-q.kk{background:#fee500;color:#191600;margin-top:4px}
-#rail .rl-q:hover{filter:brightness(1.08)}
-#rail .rl-sep{width:36px;height:1px;background:var(--line2);margin:8px 0 4px;flex:none}
-#rail .rl-c{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;padding:9px 0 7px;border:0;border-radius:14px;background:transparent;color:var(--mut);font:700 11px var(--sans);cursor:pointer;flex:none}
-#rail .rl-c .ic{width:22px;height:22px}#rail .rl-c:hover{background:rgba(255,255,255,.05);color:#fff}
-#rail .rl-c.on{background:linear-gradient(180deg,rgba(217,164,65,.22),rgba(217,164,65,.08));color:var(--gold2)}
-#rail .rl-c.on::before{content:"";position:absolute;left:-6px;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--gold)}
-#rail .rl-sp{flex:1;min-height:8px}
-#rail .rl-b{display:grid;place-items:center;width:46px;min-height:42px;margin-top:6px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--mut);cursor:pointer;flex:none;padding:4px 0}#rail .rl-b .ic{width:18px;height:18px}#rail .rl-b:hover{color:#fff;border-color:var(--gold)}
-#rail .rl-on b{font-size:16px;color:#e8ecf4;line-height:1}#rail .rl-on small{font:700 8.5px var(--mono);color:#7fe0a8;letter-spacing:.06em}
-#fly{position:fixed;left:76px;top:0;bottom:0;width:286px;z-index:19;padding:16px 14px;overflow-y:auto;background:linear-gradient(180deg,#0b1120,#070b14);border-right:1px solid var(--line2);box-shadow:24px 0 60px -20px rgba(0,0,0,.8);opacity:0;transform:translateX(-8px);pointer-events:none;transition:opacity .16s ease,transform .16s ease}
-#fly.on{opacity:1;transform:none;pointer-events:auto}
-#fly.low{top:auto;max-height:calc(100vh - 16px);border:1px solid var(--line2);border-radius:14px;left:84px}
-#fly h3{margin:2px 6px 12px;font:800 12px var(--mono);letter-spacing:.2em;color:var(--gold)}
-#fly>a{display:grid;grid-template-columns:38px 1fr;align-items:center;gap:1px 12px;padding:9px 10px;border-radius:12px;color:var(--text);text-decoration:none}
-#fly>a i.fi{grid-row:span 2;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line2);color:var(--gold2)}#fly>a i.fi .ic,#fly>a i.fi .gem{width:18px;height:18px;margin:0}
-#fly>a b{font-size:14.5px}#fly>a small{font-size:11.5px}#fly>a:hover,#fly>a.on{background:rgba(217,164,65,.1)}#fly>a.on b{color:var(--gold2)}
-#fly #presence{max-height:none;padding:0;border:0;background:none}#fly #presence .prpop{position:static;max-height:min(52vh,420px);margin:0 0 8px;box-shadow:none;animation:none}#fly #presence .prpop-l{max-height:min(44vh,360px)}#fly[data-k=on] h3,#fly #presence .prpop-h,#fly #presence .prf{display:none} /* 접속자 창: '접속 중' 제목이 세 번 겹치지 않게 숫자 줄만 */#fly .side-mini{display:flex;gap:6px;margin:0 0 10px}#fly .sidefoot{display:flex;flex-direction:column;align-items:stretch;gap:6px}
-@media (max-width:860px){#rail,#fly{display:none!important}}
 /* 합친 화면 위쪽 탭(문파·랭킹·경기 기록) */
 .subnav{display:flex;gap:4px;margin:0 0 14px;padding:3px;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none;border:1px solid var(--line2);border-radius:11px;background:var(--panel)}.subnav::-webkit-scrollbar{display:none}
 .subnav a{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;border-radius:8px;color:var(--mut);font:700 13px var(--sans);text-decoration:none;white-space:nowrap}

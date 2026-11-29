@@ -9,7 +9,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const bid = await B.evaluate(() => localStorage.getItem('naejeon:cid'));
   const A = await client(b, be, 'WORK', 'A'); A.on('dialog', (d) => d.accept()); await A.setViewportSize({ width: 1440, height: 900 });
   await open(A, 'home', 1000); await A.evaluate(async () => { const { S } = await import('/js/core.js'); S.admin = true; });
-  await A.hover('#rail [data-fly=on]'); await A.waitForTimeout(300);
+  await A.click('#presence .prf'); await A.waitForTimeout(300);
   if (!(await A.$(`#presence [data-cid="${bid}"]`))) { await A.click('#presence [data-a=presList]'); await A.waitForTimeout(300); }
   await A.click(`#presence [data-cid="${bid}"]`, { button: 'right' }); await A.waitForTimeout(200);
   ok(await A.evaluate(() => [...document.querySelectorAll('#ctx button')].map((e) => e.innerText.trim()).join() === '강퇴 (10분),영구 강퇴'), '우클릭 메뉴: 강퇴(10분) · 영구 강퇴');

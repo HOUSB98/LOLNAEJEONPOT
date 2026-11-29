@@ -232,7 +232,7 @@ export function render() {
   if (S.dirty) { S.st = compute(col('players'), col('matches'), settings()); S.dirty = false; }
   const main = document.getElementById('main');
   const f = document.activeElement, fid = f && main.contains(f) ? f.id : '', sel = fid && f.selectionStart;
-  document.querySelectorAll('#nav a, #side .side-mini a, #rail [data-p]').forEach((a) => a.classList.toggle('on', navOn(a.dataset.p) || (a.dataset.cat && RAIL_CAT[S.page] === a.dataset.cat)));
+  document.querySelectorAll('#nav a, #side .side-mini a').forEach((a) => a.classList.toggle('on', navOn(a.dataset.p)));
   document.querySelectorAll('#tabbar [data-p]').forEach((a) => a.classList.toggle('on', a.dataset.cat ? MCAT() === a.dataset.cat : a.dataset.p === S.page || (a.dataset.p === 'more' && !TAB_ON.includes(MCAT() || S.page))));
   document.getElementById('league').textContent = settings().leagueName || '친구 내전 리그';
   const route = S.page + '/' + S.arg.join('/'), entering = route !== lastRoute;
@@ -418,62 +418,18 @@ const diagBtn = () => `<button class="btn ghost xs diag-btn" data-a="diagCopy" t
 act('liteToggle', () => { const on = !document.body.classList.contains('lite'); setLite(on); toast(on ? '가벼운 모드: 장식 효과를 줄였어요' : '가벼운 모드를 껐어요'); });
 const liteBtn = () => `<button class="btn ghost xs lite-btn ${document.body.classList.contains('lite') ? 'on' : ''}" data-a="liteToggle" title="장식 효과를 줄여 PC방·저사양 PC·게임과 함께 켜 둘 때 가볍게">${ic('bolt')}가벼운 모드 <u>${document.body.classList.contains('lite') ? 'ON' : 'OFF'}</u></button>`;
 // 접은 묶음(이 브라우저에 기억). 한 번도 접거나 편 적이 없으면 '즐길 거리'만 접힌 채로 시작(지금 보는 메뉴는 접혀도 보임)
-const navFold = () => { try { const v = localStorage.getItem('naejeon:navfold'); return v === null ? ['즐길 거리'] : JSON.parse(v) || []; } catch { return []; } };
+const navFold = () => { try { const v = localStorage.getItem('naejeon:navfold'); return v === null ? [] : JSON.parse(v) || []; } catch { return []; } };
 act('navGrp', (d) => {
   const f = navFold(), on = !f.includes(d.g), next = on ? [...f, d.g] : f.filter((x) => x !== d.g);
   try { localStorage.setItem('naejeon:navfold', JSON.stringify(next)); } catch {}
   document.querySelectorAll(`#nav [data-g="${d.g}"]`).forEach((el) => el.classList.toggle('fold', on));
   document.querySelector(`#nav .nav-h[data-g="${d.g}"]`)?.setAttribute('aria-expanded', String(!on));
 });
-// ---------- PC 왼쪽: 아이콘 레일(큰 분류 5개) + 마우스를 올리면 펼쳐지는 패널 ----------
-// 휴대폰(860px 이하)에서는 쓰지 않는다(아래 탭바). 패널 안 메뉴는 NAV 묶음과 같고 한 줄 설명을 붙인다
+// ---------- 큰 분류(휴대폰 아래 탭 '기록'·'문파' 불 켜기에 씀). PC는 왼쪽 글자 메뉴(2026-11-29 되돌림) ----------
 const RAIL = [{ id: 'home', t: '홈', ic: 'home' }, { id: 'play', t: '내전', ic: 'today' }, { id: 'stat', t: '기록', ic: 'rank' }, { id: 'guild', t: '문파', ic: 'guilds' }, { id: 'fun', t: '즐길 거리', ic: 'gacha' }];
-const DESC = { home: '오늘의 소식 · 시즌 띠 · 최근 경기', me: '내 기록 · 내 문파 · 내 카드', today: '라인 지원 · AI 팀 배정 · 정마대전', matches: '지난 경기 · 리플레이 분석', auction: '실시간 · 익명 · 일괄 입찰', rank: '시즌 순위 · 통산 · 점수 변동', players: '홀로 카드 · 시즌 기록', champs: '많이 쓴 챔피언 · 승률', chem: '베스트 듀오 · 상극', guilds: '천하정세 · 정파 · 마교 · 상점', gacha: '챔피언 · 스킨 뽑기', talk: '하고 싶은 말 남기기' };
 const RAIL_CAT = {};
 (() => { const g = navGroups(); RAIL.forEach((c, i) => { c.items = g[i]?.items || []; c.items.forEach(([p]) => (RAIL_CAT[p] = c.id)); }); Object.entries(PARENT).forEach(([p, r]) => (RAIL_CAT[p] = RAIL_CAT[r])); RAIL_CAT.recap = 'stat'; RAIL_CAT.recruit = 'play'; })();
-function buildRail() {
-  const side = document.getElementById('side'); if (!side || document.getElementById('rail')) return;
-  const rail = document.createElement('div'); rail.id = 'rail';
-  rail.innerHTML = `<a class="rl-logo" href="#/home" title="홈">${logo(false, 40).replace(/id="([^"]+)"/g, 'id="$1_r"').replace(/url\(#([^)]+)\)/g, 'url(#$1_r)').replace(/href="#(?!\/)([^"]+)"/g, 'href="#$1_r"')}</a>
-    <a class="rl-q go" href="#/today" data-p="today" title="내전 시작(팀 구성하기)">${ic('today')}<span>시작</span></a><a class="rl-q kk" href="#/recruit" data-p="recruit" title="내전 모집(카톡)">${ic('users')}<span>모집</span></a><i class="rl-sep"></i>
-    ${RAIL.map((c) => `<button type="button" class="rl-c" data-cat="${c.id}" data-p="${c.id}" aria-label="${c.t}">${ic(c.ic)}<span>${c.t}</span></button>`).join('')}
-    <span class="rl-sp"></span><button type="button" class="rl-b" data-a="fdOpen" title="빠른 이동 (Ctrl+K)">${ic('search')}</button>
-    <button type="button" class="rl-b rl-on" data-fly="on" title="접속 중"><b class="mono" id="rl-n">0</b><small>ONLINE</small></button>
-    <button type="button" class="rl-b" data-fly="set" title="설정·관리">${ic('admin')}</button>`;
-  side.appendChild(rail);
-  const fly = document.createElement('div'); fly.id = 'fly'; fly.setAttribute('role', 'menu'); document.body.appendChild(fly);
-  // 접속자 목록·설정 버튼은 원래 칸을 패널로 옮겨 그대로 쓴다(버튼 동작 그대로)
-  const park = document.createElement('div'); park.id = 'fly-park'; park.hidden = true; document.body.appendChild(park);
-  let t = 0, cur = '';
-  const open = (k, btn) => {
-    clearTimeout(t); if (k === 'on') { const t2 = fly.querySelector('#presence .prf') || park.querySelector('#presence .prf'); if (t2 && t2.getAttribute('aria-expanded') !== 'true') queueMicrotask(() => t2.click()); } // 접속자 창: 얼굴 줄은 숨기고 목록을 늘 펼쳐 둔다
-    if (cur === k && fly.classList.contains('on')) return; cur = k;
-    [...fly.querySelectorAll('#presence, .sidefoot, .side-mini')].forEach((el) => park.appendChild(el));
-    const c = RAIL.find((x) => x.id === k);
-    if (c) fly.innerHTML = `<h3>${c.t}</h3>${c.items.map(([p, n]) => `<a href="#/${p}" data-p="${p}" class="${navOn(p) ? 'on' : ''}" role="menuitem"><i class="fi">${navIc(p)}</i><b>${n}</b><small>${DESC[p] || ''}</small></a>`).join('')}`;
-    else { fly.innerHTML = `<h3>${k === 'on' ? '접속 중' : '설정 · 관리'}</h3>`; (k === 'on' ? ['#presence'] : ['.side-mini', '.sidefoot']).forEach((q) => { const el = park.querySelector(q) || document.querySelector('#side ' + q); if (el) fly.appendChild(el); }); }
-    // 접속자·설정 창: 누른 버튼 바로 오른쪽, 아래 끝을 버튼 아래 끝에 맞춘다(위로 자라고, 넘치면 창 안에서 스크롤)
-    fly.dataset.k = k; fly.classList.toggle('low', !c); fly.style.top = c ? '' : 'auto'; fly.style.bottom = c ? '' : Math.max(8, innerHeight - btn.getBoundingClientRect().bottom) + 'px';
-    fly.classList.add('on');
-  };
-  const close = () => { t = setTimeout(() => { fly.classList.remove('on'); cur = ''; }, 180); };
-  // 마우스가 레일을 스치기만 할 때는 열지 않는다(0.12초 머물면 열림). 패널 밖을 누르면 바로 닫힘
-  let hv = 0;
-  rail.addEventListener('mouseover', (e) => { const b = e.target.closest('[data-cat],[data-fly]'); clearTimeout(hv); if (b) hv = setTimeout(() => open(b.dataset.cat || b.dataset.fly, b), fly.classList.contains('on') ? 0 : 120); });
-  rail.addEventListener('mouseout', (e) => { if (!e.relatedTarget?.closest?.('[data-cat],[data-fly]')) clearTimeout(hv); });
-  document.addEventListener('pointerdown', (e) => { if (fly.classList.contains('on') && !e.target.closest('#fly,#rail')) { fly.classList.remove('on'); cur = ''; } }, true);
-  rail.addEventListener('click', (e) => { const b = e.target.closest('[data-cat],[data-fly]'); if (b) { if (cur === (b.dataset.cat || b.dataset.fly) && fly.classList.contains('on')) { fly.classList.remove('on'); cur = ''; } else open(b.dataset.cat || b.dataset.fly, b); } });
-  rail.addEventListener('mouseleave', () => { clearTimeout(hv); close(); }); fly.addEventListener('mouseenter', () => clearTimeout(t)); fly.addEventListener('mouseleave', close);
-  fly.addEventListener('click', (e) => { if (e.target.closest('a[href]')) { fly.classList.remove('on'); cur = ''; } });
-  addEventListener('hashchange', () => { fly.classList.remove('on'); cur = ''; });
-  // 처음에는 접속자 목록·설정 칸을 보관함으로(원래 자리는 레일이 덮음). 접속자 수는 목록 숫자를 따라간다
-  ['#presence', '.side-mini', '.sidefoot'].forEach((q) => { const el = document.querySelector('#side ' + q); if (el) park.appendChild(el); });
-  const sync = () => { const n = document.querySelector('#presence .pcount b')?.textContent; if (n != null) document.getElementById('rl-n').textContent = n;
-    if (cur === 'on' && fly.classList.contains('on') && fly.querySelector('#presence') && !fly.querySelector('.prpop')) { fly.classList.remove('on'); cur = ''; } }; // 접속자 목록이 닫히면(Esc 등) 빈 창이 남지 않게 창도 닫음
-  const pr = document.getElementById('presence'); if (pr) new MutationObserver(sync).observe(pr, { childList: true, subtree: true, characterData: true }); sync();
-}
 export function initShell() {
-  document.getElementById('brandlogo').innerHTML = logo(false, 40);
   initPerf(); initVer();
   document.querySelector('.sidefoot')?.insertAdjacentHTML('beforeend', liteBtn() + diagBtn());
   tabbar();
@@ -484,7 +440,6 @@ export function initShell() {
     ? `<button type="button" class="nav-h ${fold.includes(t) ? 'fold' : ''}" data-a="navGrp" data-g="${t}" aria-expanded="${!fold.includes(t)}"><h6>${t}</h6><i class="nav-chev"></i></button><div class="nav-g ${fold.includes(t) ? 'fold' : ''}" data-g="${t}">${items.map(link).join('')}</div>`
     : `<div class="nav-g nav-top">${items.map(link).join('')}</div>`)).join('');
   document.getElementById('nav').insertAdjacentHTML('afterend', `<div class="side-mini">${NAV_MINI.map(([p, t]) => `<a href="#/${p}" data-p="${p}" title="${t}">${navIc(p)}<span>${t}</span></a>`).join('')}</div>`);
-  if (matchMedia('(min-width:861px)').matches) buildRail();
   document.getElementById('mode').innerHTML = S.store.mode === 'local' ? '<span class="tag warn" title="이 브라우저에만 저장됩니다">체험 모드</span>' : ''; // 실제 리그에서는 표시하지 않는다(사이드바 공간 절약)
   // 누르는 사이에 화면이 다시 그려지면(다른 사람이 입찰·지원) 누른 버튼이 새 버튼으로 바뀌어 클릭이 사라진다(PC 마우스).
   // 누를 때의 버튼(이름·data 값)을 기억해 두고, 뗀 자리에 똑같은 버튼이 있으면 그 버튼을 누른 것으로 처리한다(이때 브라우저는 클릭을 아예 보내지 않음).
