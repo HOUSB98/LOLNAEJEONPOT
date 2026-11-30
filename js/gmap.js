@@ -7,17 +7,19 @@
 // 지역 모양: 정해진 점(성 자리)들로 나눈 보로노이 칸을 해안선 안쪽만 보이게 그린다(지도는 언제나 같은 모양)
 import { GK, guildMeta } from './core.js';
 
-export const MW = 1000, MH = 640;
-// [id, 이름, 한자, x, y, 처음 주인('j'|'m'|'')]. 본산 = r0(소림)·r3(천마신교)
+export const MW = 1536, MH = 1024; // 지도 그림(img/gmap.webp)과 같은 크기 좌표
+// [id, 이름, 한자, x, y, 처음 주인('j'|'m'|'')]. 본산 = r0(소림·서쪽 벚꽃 사원)·r3(천마신교·동쪽 보라 성). 자리는 그림 속 성·사원·지형에 맞춤
 export const REGIONS = [
-  ['r0', '소림', '少林', 150, 330, 'j'], ['r1', '무당', '武當', 235, 205, 'j'], ['r2', '화산', '華山', 225, 465, 'j'],
-  ['r3', '천마신교', '天魔', 852, 322, 'm'], ['r4', '혈교', '血敎', 772, 200, 'm'], ['r5', '마령곡', '魔靈', 782, 468, 'm'],
-  ['r6', '개방', '丐幇', 335, 115, ''], ['r7', '곤륜', '崑崙', 92, 160, ''], ['r8', '점창', '點蒼', 100, 515, ''], ['r9', '아미', '峨嵋', 335, 565, ''],
-  ['r10', '남궁세가', '南宮', 345, 330, ''], ['r11', '낙양', '洛陽', 455, 215, ''], ['r12', '개봉', '開封', 505, 345, ''], ['r13', '장강', '長江', 455, 470, ''],
-  ['r14', '팽가', '彭家', 575, 110, ''], ['r15', '당가', '唐家', 585, 565, ''], ['r16', '제갈세가', '諸葛', 625, 245, ''], ['r17', '무한', '武漢', 655, 405, ''],
-  ['r18', '북해빙궁', '北海', 735, 85, ''], ['r19', '남만', '南蠻', 715, 585, ''], ['r20', '태산', '泰山', 905, 150, ''], ['r21', '해남', '海南', 905, 520, ''],
-  ['r22', '모용세가', '慕容', 440, 70, ''], ['r23', '형산', '衡山', 560, 470, ''],
+  ['r0', '소림', '少林', 280, 250, 'j'], ['r1', '무당', '武當', 130, 390, 'j'], ['r2', '화산', '華山', 240, 560, 'j'],
+  ['r3', '천마신교', '天魔', 1210, 300, 'm'], ['r4', '혈교', '血敎', 1370, 220, 'm'], ['r5', '마령곡', '魔靈', 1300, 470, 'm'],
+  ['r6', '개방', '丐幇', 470, 170, ''], ['r7', '곤륜', '崑崙', 110, 170, ''], ['r8', '점창', '點蒼', 110, 660, ''], ['r9', '아미', '峨嵋', 420, 680, ''],
+  ['r10', '남궁세가', '南宮', 400, 520, ''], ['r11', '낙양', '洛陽', 745, 365, ''], ['r12', '개봉', '開封', 1116, 525, ''], ['r13', '장강', '長江', 640, 640, ''],
+  ['r14', '팽가', '彭家', 940, 175, ''], ['r15', '당가', '唐家', 560, 840, ''], ['r16', '제갈세가', '諸葛', 1030, 370, ''], ['r17', '무한', '武漢', 880, 560, ''],
+  ['r18', '북해빙궁', '北海', 1110, 130, ''], ['r19', '남만', '南蠻', 1190, 720, ''], ['r20', '태산', '泰山', 1440, 380, ''], ['r21', '해남', '海南', 1390, 640, ''],
+  ['r22', '모용세가', '慕容', 650, 180, ''], ['r23', '형산', '衡山', 990, 740, ''],
 ];
+// 땅(구름·하늘 빼고)의 대략 테두리: 영역 색은 이 안에만 칠한다
+const LAND = [[30, 300], [60, 200], [130, 130], [260, 90], [420, 110], [560, 120], [700, 110], [860, 110], [1000, 60], [1130, 40], [1260, 90], [1380, 140], [1470, 200], [1500, 320], [1480, 420], [1500, 520], [1480, 640], [1440, 720], [1380, 800], [1300, 860], [1200, 880], [1100, 930], [980, 960], [880, 980], [760, 960], [640, 930], [520, 900], [400, 860], [300, 820], [200, 800], [100, 760], [30, 700], [10, 600], [30, 480], [20, 380]];
 export const CAPS = { j: 'r0', m: 'r3' };
 const RI = Object.fromEntries(REGIONS.map((r, i) => [r[0], i]));
 
@@ -42,13 +44,7 @@ export function geo() {
     const sh = cells[i].filter((p) => cells[j].some((q) => near(p, q)));
     if (sh.length >= 2) { adj[i].add(j); adj[j].add(i); edges.push([i, j, sh[0], sh[sh.length - 1]]); }
   }
-  // 해안선: 가운데를 감싸는 둥근 사각형 + 정해진 굴곡(바다·섬 느낌)
-  const coast = []; const N = 120;
-  for (let k = 0; k < N; k++) {
-    const t = (k / N) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), e = 0.42; // 초타원(e 작을수록 네모)
-    const w = 1 + 0.035 * Math.sin(t * 5 + 1.3) + 0.025 * Math.sin(t * 11 + 0.4) + 0.015 * Math.sin(t * 23);
-    coast.push([500 + 478 * w * Math.sign(c) * Math.abs(c) ** e, 322 + 306 * w * Math.sign(s) * Math.abs(s) ** e]);
-  }
+  const coast = LAND;
   return (GEO = { cells, adj, edges, coast });
 }
 const dist = (i, j) => Math.hypot(REGIONS[i][3] - REGIONS[j][3], REGIONS[i][4] - REGIONS[j][4]);
@@ -76,35 +72,28 @@ export function simulate(wars) {
   return { owner, ev, count: { j: owner.filter((o) => o === 'j').length, m: owner.filter((o) => o === 'm').length, n: owner.filter((o) => !o).length } };
 }
 
-// ---------- 그리기(SVG) ----------
+// ---------- 그리기(SVG): 지도 그림 위에 영역 색(반투명·번진 붓 느낌)·문파 경계·깃발·이름 ----------
 const pts = (poly) => poly.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-const castle = (x, y, cls, big) => { const s = big ? 1.5 : 1; return `<g class="gm-castle ${cls}" transform="translate(${x} ${y}) scale(${s})"><path d="M-11 6v-11h4v3h3v-3h8v3h3v-3h4v11z"/><path class="gm-gate" d="M-2.5 6v-5a2.5 2.5 0 0 1 5 0v5z"/>${big ? '<path class="gm-flag" d="M0-5v-12l9 3-9 3"/>' : ''}</g>`; };
-// 산(먹선 봉우리)·강: 정해진 자리
-const MOUNTS = [[120, 245], [180, 400], [290, 170], [395, 410], [520, 160], [610, 330], [690, 160], [820, 400], [880, 245], [380, 500], [640, 520], [260, 560], [760, 545], [470, 120]];
-const RIVERS = ['M60 300 C160 260 260 250 360 270 S560 300 640 280 S820 240 950 250', 'M80 450 C200 420 300 430 400 430 S560 440 650 470 S820 520 940 470'];
-export function mapSVG(sim, { fortsBy = {}, last = -1 } = {}) {
+// 성: 정파·마교 땅은 문파 성 그림(img/castle-j·m.webp, 본산은 크게), 중립 땅은 작은 깃발
+const flag = (x, y, cls, big) => `<g class="gm-flag ${cls}" transform="translate(${x} ${y})${big ? ' scale(1.45)' : ''}"><path class="gm-pole" d="M0 0v-34"/><path class="gm-cloth" d="M0-34h20l-6 7 6 7H0z"/><circle class="gm-base" r="4"/></g>`;
+export function mapSVG(sim, { fortsBy = {}, last = -1, small = false } = {}) {
   const G = geo(), own = sim.owner;
   const cls = (i) => (own[i] === 'j' ? 'o-j' : own[i] === 'm' ? 'o-m' : 'o-n');
-  const border = G.edges.filter(([i, j]) => own[i] !== own[j]).map(([i, j, p, q]) => `<line class="gm-bd ${own[i] && own[j] ? 'front' : ''}" x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`).join('');
+  const caps = Object.values(CAPS);
+  const front = G.edges.filter(([i, j]) => own[i] && own[j] && own[i] !== own[j]).map(([, , p, q]) => `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('');
+  const rim = G.edges.filter(([i, j]) => own[i] !== own[j] && (!own[i] || !own[j])).map(([, , p, q]) => `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('');
+  const inner = G.edges.filter(([i, j]) => own[i] === own[j]).map(([, , p, q]) => `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('');
   const fortSet = new Set(GK.flatMap((g) => (fortsBy[g] || []).filter((r) => own[RI[r]] === g).map((r) => RI[r])));
   return `<svg class="gm-map" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="무림 영역 지도: 정파 ${sim.count.j}곳, 마교 ${sim.count.m}곳, 중립 ${sim.count.n}곳">
-    <defs><clipPath id="gm-land"><polygon points="${pts(G.coast)}"/></clipPath>
-      <pattern id="gm-wave" width="44" height="20" patternUnits="userSpaceOnUse"><path d="M0 14q11-9 22 0t22 0" class="gm-wv"/></pattern>
-      <linearGradient id="gm-wash" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6dc" stop-opacity=".22"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#2a1a08" stop-opacity=".35"/></linearGradient>
-      <radialGradient id="gm-vig" cx="50%" cy="50%" r="70%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>
-    <rect class="gm-sea" width="${MW}" height="${MH}"/><rect width="${MW}" height="${MH}" fill="url(#gm-wave)" opacity=".5"/>
-    <polygon class="gm-coast-sh" points="${pts(G.coast)}" transform="translate(5 7)"/>
-    <g clip-path="url(#gm-land)">
-      ${G.cells.map((c, i) => `<polygon class="gm-r ${cls(i)}${i === last ? ' last' : ''}" points="${pts(c)}"><title>${REGIONS[i][1]}(${REGIONS[i][2]}) · ${own[i] === 'j' ? '정파' : own[i] === 'm' ? '마교' : '중립'}${fortSet.has(i) ? ' · 요새' : ''}${Object.values(CAPS).includes(REGIONS[i][0]) ? ' · 본산' : ''}</title></polygon>`).join('')}
-      ${RIVERS.map((d) => `<path class="gm-river" d="${d}"/>`).join('')}
-      ${MOUNTS.map(([x, y]) => `<path class="gm-mt" d="M${x - 14} ${y + 6}l9-13 5 6 6-10 9 17"/>`).join('')}
-      ${border}
-      <rect width="${MW}" height="${MH}" fill="url(#gm-wash)" pointer-events="none"/>
-    </g>
-    <polygon class="gm-coast" points="${pts(G.coast)}"/>
-    ${REGIONS.map((r, i) => { const cap = Object.values(CAPS).includes(r[0]); return `<g class="gm-site ${cls(i)}${i === last ? ' last' : ''}">${castle(r[3], r[4] - 4, cls(i), cap)}${fortSet.has(i) ? `<path class="gm-wall" transform="translate(${r[3]} ${r[4] + 8})" d="M-16 0h32M-16 0v-5h4v3h4v-3h4v3h4v-3h4v3h4v-3h4v5"/>` : ''}<text class="gm-nm" x="${r[3]}" y="${r[4] + 22}">${r[1]}</text>${cap ? `<text class="gm-hj" x="${r[3]}" y="${r[4] - 30}">${r[2]}</text>` : ''}</g>`; }).join('')}
+    <defs><clipPath id="gm-land"><polygon points="${pts(G.coast)}"/></clipPath><filter id="gm-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter>
+      <radialGradient id="gm-vig" cx="50%" cy="50%" r="72%"><stop offset="62%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".5"/></radialGradient></defs>
+    <image href="img/${small ? 'gmap-m' : 'gmap'}.webp" width="${MW}" height="${MH}" preserveAspectRatio="xMidYMid slice"/>
+    <g clip-path="url(#gm-land)"><g class="gm-tint" filter="url(#gm-soft)">${G.cells.map((c, i) => (own[i] ? `<polygon class="gm-r ${cls(i)}" points="${pts(c)}"/>` : '')).join('')}</g>
+      <path class="gm-in" d="${inner}"/><path class="gm-rim" d="${rim}"/><path class="gm-front" d="${front}"/><path class="gm-front2" d="${front}"/>
+      ${last >= 0 ? `<polygon class="gm-last" points="${pts(G.cells[last])}"/>` : ''}
+      ${G.cells.map((c, i) => `<polygon class="gm-hit" points="${pts(c)}"><title>${REGIONS[i][1]}(${REGIONS[i][2]}) · ${own[i] === 'j' ? '정파' : own[i] === 'm' ? '마교' : '중립'}${fortSet.has(i) ? ' · 요새' : ''}${caps.includes(REGIONS[i][0]) ? ' · 본산' : ''}</title></polygon>`).join('')}</g>
     <rect width="${MW}" height="${MH}" fill="url(#gm-vig)" pointer-events="none"/>
-    <g class="gm-rose" transform="translate(${MW - 58} ${MH - 58})"><circle r="22"/><path d="M0-20l4 16-4 4-4-4zM0 20l4-16-4-4-4 4z"/><text y="-26">北</text></g>
+    ${REGIONS.map((r, i) => { const cap = caps.includes(r[0]), x = r[3], y = r[4]; return `<g class="gm-site ${cls(i)}${i === last ? ' last' : ''}${cap ? ' cap' : ''}" pointer-events="none">${own[i] ? (() => { const w = cap ? 150 : 84; return `<image class="gm-cs" href="img/castle-${own[i]}.webp" x="${x - w / 2}" y="${y - w * 0.86}" width="${w}" height="${w}"/>`; })() : flag(x, y, cls(i), false)}${fortSet.has(i) ? `<path class="gm-wall" transform="translate(${x} ${y + 10})" d="M-20 0h40M-20 0v-7h5v4h5v-4h5v4h5v-4h5v4h5v-4h5v7"/>` : ''}<g class="gm-lb" transform="translate(${x} ${y + (fortSet.has(i) ? 34 : 24)})"><rect x="${-(r[1].length * 9 + 12)}" y="-13" width="${r[1].length * 18 + 24}" height="26" rx="13"/><text y="6">${r[1]}</text></g>${cap ? `<text class="gm-hj" x="${x}" y="${y - 58}">${r[2]}</text>` : ''}</g>`; }).join('')}
   </svg>`;
 }
 export const regionName = (i) => (i >= 0 ? REGIONS[i][1] : '');

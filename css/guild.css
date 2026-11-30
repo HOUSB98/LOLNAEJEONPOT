@@ -340,31 +340,28 @@ body.lite .gd-hero.dojo3::after{animation:none}
 .lt-res.r1 .lt-tk,.lt-res.r2 .lt-tk,.lt-res.r3 .lt-tk{box-shadow:0 0 30px -4px var(--gold)}.lt-res.r0 .lt-tk b{color:#9aa3b5}
 .lt-res p{margin:0}.lt-res p b{font-size:20px;color:var(--gold2)}
 @media (max-width:700px){.lt-in{grid-template-columns:1fr}}
-/* ---------- 영역전 무림 지도(gmap.js): 바다·해안·지역(주인 색)·문파 경계·강·산·성 ---------- */
-.tr-box{padding:10px}.gm-wrap{border-radius:12px;overflow:hidden;border:1px solid #3a2f1c;background:#0a1018}
-.gm-map{display:block;width:100%;height:auto;font-family:var(--song,serif)}
-.gm-sea{fill:#0c1a26}.gm-wv{fill:none;stroke:#2c4a5e;stroke-width:1.2}
-.gm-coast-sh{fill:rgba(0,0,0,.45)}.gm-coast{fill:none;stroke:#8a7448;stroke-width:3;stroke-linejoin:round}
-.gm-r{stroke:#4a3d27;stroke-width:1;stroke-linejoin:round;transition:fill .6s}
-.gm-r.o-n{fill:#c2ad80}.gm-r.o-j{fill:#d48aab}.gm-r.o-m{fill:#8a62c2}
-.gm-r.last{animation:gmlast 1.8s ease-in-out infinite alternate}@keyframes gmlast{from{filter:brightness(1)}to{filter:brightness(1.25) saturate(1.2)}}
-.gm-river{fill:none;stroke:#4f8fb3;stroke-width:4;stroke-linecap:round;opacity:.75}
-.gm-mt{fill:none;stroke:#5a4a30;stroke-width:2;stroke-linejoin:round;opacity:.55}
-.gm-bd{stroke:#2a2014;stroke-width:2.5;stroke-linecap:round}.gm-bd.front{stroke:#1a0d0d;stroke-width:4;stroke-dasharray:1 0}
-.gm-castle path{stroke:#2a1e10;stroke-width:1.2;stroke-linejoin:round}.gm-castle.o-n path{fill:#e7dcc2}.gm-castle.o-j path{fill:#ffd6e8}.gm-castle.o-m path{fill:#e2cdfb}
-.gm-castle .gm-gate{fill:#3a2a16!important}.gm-castle .gm-flag{fill:var(--gold)!important;stroke:#5a3e10}
-.gm-wall{fill:none;stroke:var(--gold);stroke-width:2.2;stroke-linejoin:round;filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
-.gm-nm{font-size:15px;font-weight:700;text-anchor:middle;fill:#1e160c;paint-order:stroke;stroke:rgba(255,245,225,.55);stroke-width:3px;pointer-events:none}
-.gm-site.o-j .gm-nm{fill:#3a0f22}.gm-site.o-m .gm-nm{fill:#1f0c38;stroke:rgba(240,228,255,.6)}
-.gm-hj{font-size:22px;font-weight:700;text-anchor:middle;fill:var(--gold2);paint-order:stroke;stroke:#2a1a08;stroke-width:4px;pointer-events:none}
-.gm-site.last .gm-castle{animation:gmpop 1.8s ease-in-out infinite alternate}@keyframes gmpop{to{filter:drop-shadow(0 0 6px #fff)}}
-.gm-rose circle{fill:rgba(10,16,24,.6);stroke:#8a7448}.gm-rose path{fill:#c9b07a}.gm-rose text{fill:#c9b07a;font-size:13px;text-anchor:middle}
-body.lite .gm-r.last,body.lite .gm-site.last .gm-castle{animation:none}
+/* ---------- 영역전 무림 지도(gmap.js): 지도 그림(img/gmap.webp) 위에 영역 색·경계·성(img/castle-j·m.webp)·이름 ---------- */
+.tr-box{padding:10px}.gm-wrap{border-radius:12px;overflow:hidden;border:1px solid #3a2f1c;background:#1a1626;aspect-ratio:3/2}
+.gm-map{display:block;width:100%;height:auto;font-family:var(--sans)}
+.gm-tint{opacity:.58}.gm-r.o-j{fill:#ffb3d4}.gm-r.o-m{fill:#bfa6ff} /* 아주 연한 파스텔(2026-11-30 요청) */
+.gm-in{fill:none;stroke:rgba(255,248,230,.18);stroke-width:1.5;stroke-dasharray:6 7}
+.gm-rim{fill:none;stroke:rgba(255,240,210,.55);stroke-width:2.5;stroke-dasharray:10 6}
+.gm-front{fill:none;stroke:rgba(20,8,8,.75);stroke-width:9;stroke-linecap:round}.gm-front2{fill:none;stroke:#ffd98a;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(255,200,90,.9))}
+.gm-last{fill:rgba(255,255,255,.12);stroke:#fff;stroke-width:3;animation:gmlast 1.8s ease-in-out infinite alternate}@keyframes gmlast{from{opacity:.35}to{opacity:1}}
+.gm-hit{fill:transparent}
+.gm-cs{filter:drop-shadow(0 6px 8px rgba(0,0,0,.6))}.gm-site.last .gm-cs{animation:gmpop 1.6s ease-in-out infinite alternate}@keyframes gmpop{to{filter:drop-shadow(0 0 14px #fff)}}
+.gm-flag .gm-pole{stroke:#3a2a16;stroke-width:2.5}.gm-flag .gm-cloth{fill:#e9dcc0;stroke:#5a4628;stroke-width:1.5}.gm-flag .gm-base{fill:#3a2a16}
+.gm-lb rect{fill:rgba(14,10,20,.72);stroke:rgba(255,230,180,.35);stroke-width:1.2}.gm-lb text{font-size:18px;font-weight:700;text-anchor:middle;fill:#f3ead6}
+.gm-site.o-j .gm-lb rect{stroke:#ff8ec4;fill:rgba(60,14,36,.78)}.gm-site.o-m .gm-lb rect{stroke:#b98bff;fill:rgba(32,14,60,.8)}
+.gm-site.cap .gm-lb text{font-size:20px}
+.gm-hj{font:700 34px var(--song,serif);text-anchor:middle;fill:var(--gold2);paint-order:stroke;stroke:#2a1a08;stroke-width:6px}
+.gm-wall{fill:none;stroke:var(--gold);stroke-width:3;stroke-linejoin:round;filter:drop-shadow(0 0 3px rgba(0,0,0,.9))}
+body.lite .gm-last,body.lite .gm-site.last .gm-cs{animation:none}
 .gm-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 2px 0;font-size:12px}.gm-legend span{display:inline-flex;align-items:center;gap:5px}
-.gm-legend span::before{content:"";width:12px;height:12px;border-radius:3px;border:1px solid #4a3d27}.gm-legend .o-j::before{background:#d98bb0}.gm-legend .o-m::before{background:#8f63c9}.gm-legend .o-n::before{background:#b9a57c}.gm-legend .gm-lg-f::before{border:2px solid var(--gold);background:transparent}
+.gm-legend span::before{content:"";width:12px;height:12px;border-radius:3px;border:1px solid #4a3d27}.gm-legend .o-j::before{background:#ffb3d4}.gm-legend .o-m::before{background:#bfa6ff}.gm-legend .o-n::before{background:#e9dcc0}.gm-legend .gm-lg-f::before{border:2px solid var(--gold);background:transparent}
 .gm-legend small{width:100%;color:var(--mut);font-size:11.5px}
 .gm-legend .gm-swipe{display:none}.gm-legend .gm-swipe::before{display:none}
-@media (max-width:700px){.gm-wrap{overflow-x:auto;scrollbar-width:thin}.gm-map{min-width:600px}.gm-legend .gm-swipe{display:inline-flex;color:var(--gold2)}} /* 휴대폰: 지도는 상자 안에서 옆으로 밀어 봄(글자가 읽히게) */
+@media (max-width:700px){.gm-wrap{overflow-x:auto;scrollbar-width:thin}.gm-map{min-width:740px}.gm-wrap{aspect-ratio:auto}.gm-legend .gm-swipe{display:inline-flex;color:var(--gold2)}} /* 휴대폰: 지도는 상자 안에서 옆으로 밀어 봄(글자가 읽히게) */
 .tr-log li.seize b{color:#ff9aad}.tr-log li.hold{opacity:.7}
 .tr-log{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
 .tr-log li{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.025);border:1px solid var(--line);font-size:12.5px}.tr-log li .gem{width:16px;height:16px}.tr-log li small{margin-left:auto;color:var(--mut);font-size:11px}

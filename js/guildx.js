@@ -261,7 +261,7 @@ page('gterr', {
     return `<div class="wl tr">
       <div class="h2row" data-k="h"><h1>${ic('gterr')}영역전</h1><span class="tag">무림 지도</span><span class="grow"></span><small class="mut">정마대전에서 이긴 문파가 땅을 하나씩 넓혀요 · 중립 ${T.count.n}곳</small></div>
       <section class="wl-row" data-k="sum">${side('j')}<div class="wl-mid"><i class="wl-hj">域</i><b>천하 판도</b>${bar(T.count.j, T.count.m, (v) => v + '곳')}</div>${side('m')}</section>
-      <section class="gp tr-box" data-k="map"><div class="gm-wrap">${mapSVG(T, { fortsBy, last: lastEv ? lastEv.r : -1 })}</div>
+      <section class="gp tr-box" data-k="map"><div class="gm-wrap">${mapSVG(T, { fortsBy, last: lastEv ? lastEv.r : -1, small: innerWidth <= 860 })}</div>
         <p class="gm-legend"><span class="o-j">정파</span><span class="o-m">마교</span><span class="o-n">중립</span><span class="gm-lg-f">요새(빼앗기지 않음)</span><span class="gm-swipe">↔ 지도를 옆으로 밀어 보세요</span><small>처음엔 정파 서쪽 3곳·마교 동쪽 3곳. 이기면 맞닿은 중립 땅 하나 → 중립이 없으면 상대의 맞닿은 땅 하나를 빼앗아요. 본산과 요새는 빼앗기지 않아요.</small></p></section>
       <section class="gp" data-k="log"><div class="gp-h"><i class="gp-hj" aria-hidden="true">史</i><b>전황 기록</b><small class="gp-s">정마대전 ${T.ev.length}회 · 최근 순 · 요새는 상점에서</small></div>${T.ev.length ? `<ul class="tr-log">${[...T.ev].reverse().slice(0, 24).map((e) => `<li class="${e.kind}">${gem(e.g)}<b>#${e.n}</b><span>${N(e.g)} ${kindTxt(e)}</span><small>${fmtDay(dayKey(e.at)).slice(5)}</small></li>`).join('')}</ul>` : '<p class="gp-none"><span>아직 정마대전이 없어요. 정마대전(블루·레드가 각각 한 문파로만 구성된 경기)이 열릴 때마다 이긴 문파의 영역이 넓어져요.</span></p>'}</section>
     </div>`;
