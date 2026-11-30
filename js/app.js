@@ -190,7 +190,15 @@ function laneChamps(st = S.st) {
 // 한 라인의 챔피언 목록에 티어와 표시(OP·꿀벌)를 붙인다.
 //   OP  : 3픽 이상 + 1티어(보정 승률+선택 빈도 64점 이상) 중 점수 상위, 라인별 최대 3개
 //   꿀벌: OP가 아닌 챔피언 중 2픽 이상 + 승률 50% 이상 + 3티어 이내, 점수 상위, 라인별 최대 5개 (무난하게 쓰기 좋은 픽)
+// 같은 통계(st)·라인이면 한 번만 계산해 기억한다(챔피언 화면 '전체' 탭은 다섯 라인을 모두 훑어서, 열 때마다 경기 기록을 다섯 번 돌았다).
+// 통계가 다시 계산되면 st가 새 객체라 저절로 새로 계산. 받은 목록은 읽기만 한다
+const LTL = new WeakMap();
 function laneTierList(lane, st = S.st) {
+  let m = LTL.get(st); if (!m) LTL.set(st, (m = new Map()));
+  if (!m.has(lane)) m.set(lane, laneTierList0(lane, st));
+  return m.get(lane);
+}
+function laneTierList0(lane, st) {
   const list = Object.values(laneChamps(st)[lane]).sort((a, b) => b.g - a.g || b.w - a.w), maxG = Math.max(1, ...list.map((c) => c.g));
   list.forEach((c) => { c.tier = tierOf(c, maxG); c.v = tierVal(c, maxG); });
   const byV = [...list].sort((a, b) => b.v - a.v || b.g - a.g);
@@ -873,7 +881,9 @@ function offPause() {
   const io = new IntersectionObserver((es) => es.forEach((e) => set(e.target, !e.isIntersecting)), { rootMargin: '120px 0px' });
   let q = 0;
   const scan = () => { q = 0; for (const el of main.children) { if (!seen.has(el)) { seen.add(el); io.observe(el); } else if (off.has(el)) set(el, true); } };
-  new MutationObserver(() => { if (!q) q = requestAnimationFrame(scan); }).observe(main, { childList: true, subtree: true });
+  // 글자만 바뀐 변화(숫자 올라가는 효과 등은 매 프레임 글자를 바꾼다)는 새 애니메이션이 생길 리 없어 건너뛴다 — 예전에는 그때마다 화면 밖 구역의 애니메이션을 다시 훑어 랭킹을 열 때 0.1초 넘게 걸렸다
+  const grew = (ms) => ms.some((m) => { for (const n of m.addedNodes) if (n.nodeType === 1) return true; return false; });
+  new MutationObserver((ms) => { if (!q && grew(ms)) q = requestAnimationFrame(scan); }).observe(main, { childList: true, subtree: true });
   scan();
 }
 // 사이트 배경 그림: 첫 화면·DB 연결이 끝나 한가할 때 받는다(첫 화면에 쓰는 파일과 경쟁하지 않게). 다 받은 뒤 CSS 층(#sitebg)에 붙여 서서히 나타나게.

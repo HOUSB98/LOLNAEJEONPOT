@@ -46,6 +46,7 @@ function snowCanvas(cv, opts = {}) {
   const loop = (t) => {
     raf = 0; last = t;
     if (!opts.always && (document.body.classList.contains('lite') || document.body.classList.contains('idle') || document.body.classList.contains('bd-open') || document.hidden)) { g.clearRect(0, 0, W, H); return next(500); }
+    if (!opts.always && document.body.classList.contains('rest')) return next(500); // 손을 안 대는 동안: 눈을 지우지 않고 그 자리에 얼려 둔다(core.js initRest)
     next(opts.step || 33);
     g.clearRect(0, 0, W, H);
     for (const f of flakes) {
@@ -130,7 +131,12 @@ function deco(on) {
   decorate();
   if (decoObs) return;
   const main = document.getElementById('main'); if (!main) return;
-  decoObs = new MutationObserver(() => { if (!decoRaf) decoRaf = requestAnimationFrame(decorate); });
+  // 화면이 그려진 다음(배치 계산이 끝난 뒤)에 붙인다: 그리기 전에 붙이면 크기 확인(offsetWidth)이 배치 계산을 앞당기고, 붙인 뒤 한 번 더 계산해서
+  // 챔피언처럼 큰 화면은 열 때 0.15초가 더 걸렸다. 글자만 바뀐 변화(숫자 올라가는 효과)는 새 패널이 생길 리 없어 건너뛴다
+  decoObs = new MutationObserver((ms) => {
+    if (decoRaf || !ms.some((m) => { for (const n of m.addedNodes) if (n.nodeType === 1) return true; return false; })) return;
+    decoRaf = requestAnimationFrame(() => setTimeout(decorate, 0));
+  });
   decoObs.observe(main, { childList: true, subtree: true });
 }
 
@@ -209,16 +215,20 @@ export function splashScene(splash) {
 }
 
 // ---------- 가끔 화면 위쪽을 지나가는 산타 썰매(금빛 가루와 함께) ----------
-function flyBy() {
+export function flyBy() { // export: 시험(perf_rest.js)에서 바로 부르려고
   const b = document.body.classList;
-  if (!xmasOn() || b.contains('lite') || b.contains('idle') || document.hidden || document.getElementById('xflyby') || document.querySelector('#modal.on')) return;
+  if (!xmasOn() || b.contains('lite') || b.contains('idle') || b.contains('rest') || document.hidden || document.getElementById('xflyby') || document.querySelector('#modal.on')) return;
   const el = document.createElement('div'); el.id = 'xflyby';
   el.innerHTML = `<div class="xf-fly">${sleighSVG()}</div><canvas></canvas>`;
   document.body.appendChild(el);
-  const cv = el.querySelector('canvas'), g = cv.getContext('2d'), fly = el.querySelector('.xs-sleigh'); cv.width = innerWidth; cv.height = 220;
+  const cv = el.querySelector('canvas'), g = cv.getContext('2d'), wrap = el.querySelector('.xf-fly'); cv.width = innerWidth; cv.height = 220;
   let ps = [], raf; const t0 = performance.now();
+  // 썰매 위치: 매 프레임 getBoundingClientRect로 재면 그때마다 화면 배치를 다시 계산해서 무거웠다 →
+  // CSS 비행(@keyframes xfly, 9초 일정한 속도)의 진행 시간으로 바로 계산한다(season.css의 xfly 값과 같게 유지)
+  const vw = innerWidth, fw = Math.min(vw * 0.3, 280), fh = (fw * 110) / 420, an = wrap.getAnimations?.()[0];
+  const pos = (t) => { const k = Math.min(1, Math.max(0, (an && an.currentTime != null ? an.currentTime : t - t0) / 9000)); return { left: -0.4 * vw + 1.5 * vw * k, top: 150 - 130 * k, width: fw, height: fh, right: -0.4 * vw + 1.5 * vw * k + fw }; };
   const loop = (t) => {
-    const r = fly.getBoundingClientRect();
+    const r = pos(t);
     if (r.right > 0 && r.left < innerWidth) for (let k = 0; k < 3; k++) ps.push({ x: r.left + r.width * (0.05 + Math.random() * 0.2), y: r.top + r.height * (0.55 + Math.random() * 0.3), vx: -0.5 - Math.random(), vy: 0.2 + Math.random() * 0.6, l: 1, s: 0.7 + Math.random() * 1.8 });
     g.clearRect(0, 0, cv.width, cv.height); g.globalCompositeOperation = 'lighter';
     ps = ps.filter((p) => (p.l -= 0.014) > 0);

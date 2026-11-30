@@ -1176,6 +1176,9 @@ body.chat-closed #chatfab{display:grid;animation:fabin .55s .15s cubic-bezier(.2
 .ks.ovr{animation:rise .6s cubic-bezier(.2,.8,.2,1) both;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 24px -8px rgba(217,164,65,.7),0 20px 34px -26px var(--c)}
 .tiers,.chtop{contain:layout style}
 #main>.tw{content-visibility:auto;contain-intrinsic-size:auto 900px}
+/* 챔피언 티어표: 휴대폰에선 화면 아래쪽이라, 가까워질 때 그린다(열 때 배치 계산 약 1/3 줄어듦). 한 번 그린 크기는 기억(auto) */
+#main>.tiers{content-visibility:auto;contain-intrinsic-size:auto 900px}
+#main.cv-off *{content-visibility:visible!important} /* 뒤로 가기로 돌아온 화면: 보던 위치를 정확히 되찾도록 잠깐 전부 그린다(core.js) */
 .mk.op::after,.trk-r s,.dprog i{will-change:transform}
 /* 랭킹: 등장할 때 행을 움직이지 않고 서서히 나타나게만 한다(행이 움직이는 동안 오른쪽 챔피언 그림 기준점이 바뀌어 밀려 보였다) */
 #main.enter .tbl.lb tbody tr{animation-name:fadein}

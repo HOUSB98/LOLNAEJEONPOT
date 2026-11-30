@@ -3,12 +3,14 @@
 //   put / patch / tx : 쓰기. 삭제는 없다(문서에 deleted:true 를 표시하는 방식).
 import { FIREBASE_CONFIG } from './config.js';
 
-// 읽기 줄이기: 경기 기록·선수는 바뀐 것만(upd), 접속 표시는 최근 15분, 채팅은 채팅창을 열었을 때만 20개(닫혀 있으면 최신 1개로 새 메시지만 감지), 게시판 5개만 실시간, 라인 지원·주사위는 meta 구독 하나로.
+// 읽기 줄이기: 경기 기록·선수는 바뀐 것만(upd), 접속 표시는 최근 20분, 채팅은 채팅창을 열었을 때만 20개(닫혀 있으면 최신 1개로 새 메시지만 감지), 게시판 5개만 실시간, 라인 지원·주사위는 meta 구독 하나로.
 // reveals(승률 공개 이벤트)는 계속 쌓이는 기록이라 전체를 구독하지 않고 watchCollection으로 최근 것만 따로 듣는다.
 // 경매(auctions)는 경매 화면을 연 사람만 need()로 구독한다(입찰마다 모든 접속자가 다시 읽지 않게).
 const WATCHED = ['players', 'matches', 'meta', 'presence', 'chat', 'posts'];
-const PRESENCE_MS = 15 * 60e3; // 접속 표시는 12분 안에 신호가 있는 사람만 보이므로, 처음 읽을 때 15분 안의 기록만 받는다
+const PRESENCE_MS = 20 * 60e3; // 접속 표시는 17분 안에 신호가 있는 사람만 보이므로(social.js ONLINE_MS), 처음 읽을 때 20분 안의 기록만 받는다
 const CHAT_LIMIT = 20; // 채팅은 문서가 계속 쌓이므로 최근 20개만 구독한다(기록 자체는 DB에 남는다). 채팅창이 닫혀 있으면 1개(chatFull)
+// meta 중 예전 기능이 남긴 문서(지금 사이트는 읽지 않음): 밴픽 대기(live)·옛 서버 시각(serverClock, 지금은 clock 컬렉션)·옛 승률 공개(reveal, 지금은 reveals 컬렉션). 지우지 않고 구독에서만 뺀다(최대 10개)
+const META_SKIP = ['live', 'serverClock', 'reveal'];
 const INC = ['matches', 'players']; // 마지막 수정 시각(upd) 이후 바뀐 문서만 받는 컬렉션(7일에 1번은 전체, 하루 1번 문서 수 확인)
 const POST_LIMIT = 5; // 익명 게시판도 최근 5개만 실시간으로 받고(나머지는 접어 두고 읽지 않음), 이전 글은 '더 보기'를 누를 때 10개씩 한 번만 읽는다
 const FUSE_MSG = '저장이 너무 잦아 이 화면의 저장을 잠시 멈췄어요. 새로고침해 주세요';
@@ -191,6 +193,7 @@ async function firebaseStore(key, onChange, opt = {}) {
     const lim = col === 'chat' ? (chatOn ? CHAT_LIMIT : 1) : col === 'posts' ? POST_LIMIT : 0;
     let q = lim ? fs.query(src, fs.orderBy('at', 'desc'), fs.limit(lim)) : src, base = null, inc = false;
     if (col === 'presence') q = fs.query(src, fs.where('at', '>', Date.now() - PRESENCE_MS)); // 그 뒤에 들어오는 신호는 at 이 더 크므로 계속 받는다
+    if (col === 'meta') q = fs.query(src, fs.where(fs.documentId(), 'not-in', META_SKIP)); // 지금은 쓰지 않는 옛 문서는 받지 않는다(접속마다 읽기 3번↓)
     if (INC.includes(col)) { ({ q, base, inc } = await incQuery(col, src, force)); if (inc) { data[col] = { ...base }; cached[col] = true; } }
     if (isPaused && col !== 'meta') return; // 준비 중에 쉬기가 시작됐으면 구독하지 않는다
     let fullPending = INC.includes(col) && !inc;

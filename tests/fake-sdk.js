@@ -9,7 +9,7 @@ export const initializeApp = () => ({}); export const persistentLocalCache = () 
 export const initializeFirestore = () => ({}); export const getFirestore = () => ({});
 export const collection = (db, ...p) => ({ kind: 'col', col: p[p.length - 1], cs: [] });
 export const doc = (db, ...p) => ({ kind: 'doc', col: p[p.length - 2], id: p[p.length - 1], lg: p[p.length - 3] });
-export const where = (f, op, v) => ({ t: 'where', f, op, v: enc(v) });
+export const where = (f, op, v) => ({ t: 'where', f: f && f.__docId ? '__id' : f, op, v: enc(v) });
 export const orderBy = (f, d) => ({ t: 'order', f: f && f.__docId ? '__id' : f, d });
 export const limit = (n) => ({ t: 'limit', n });
 export const startAfter = (v) => ({ t: 'after', v: enc(v) });

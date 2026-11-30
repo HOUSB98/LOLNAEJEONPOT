@@ -9,7 +9,7 @@ import { nySeason, nyOn } from './season.js';
 export { nySeason, nyOn };
 
 const KEY = 'naejeon:newyear';
-const quiet = () => { const b = document.body.classList; return b.contains('lite') || b.contains('idle') || document.hidden; };
+const quiet = () => { const b = document.body.classList; return b.contains('lite') || b.contains('idle') || b.contains('rest') || document.hidden; };
 
 // ---------- 불꽃놀이(캔버스) ----------
 const PAL = [['255,214,120', '255,246,210'], ['255,120,150', '255,210,225'], ['140,200,255', '225,240,255'], ['190,140,255', '235,220,255'], ['120,240,190', '220,255,240'], ['255,170,90', '255,230,190']];

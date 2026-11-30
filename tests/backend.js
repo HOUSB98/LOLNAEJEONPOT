@@ -13,7 +13,7 @@ class Backend {
     let docs = Object.entries(this.db[ref.col] || {});
     let order = null;
     for (const c of ref.cs || []) {
-      if (c.t === 'where') docs = docs.filter(([, d]) => { const a = this.val(d[c.f]), b = this.val(c.v); if (a === undefined) return false; return c.op === '==' ? a === b : c.op === '>' ? a > b : c.op === '>=' ? a >= b : c.op === '<' ? a < b : false; });
+      if (c.t === 'where') docs = docs.filter(([id, d]) => { const a = c.f === '__id' ? id : this.val(d[c.f]), b = this.val(c.v); if (a === undefined) return false; return c.op === '==' ? a === b : c.op === '>' ? a > b : c.op === '>=' ? a >= b : c.op === '<' ? a < b : c.op === 'not-in' ? !b.includes(a) : c.op === 'in' ? b.includes(a) : false; });
       if (c.t === 'order') order = c;
     }
     if (order) docs.sort((x, y) => { const a = order.f === '__id' ? x[0] : this.val(x[1][order.f]), b = order.f === '__id' ? y[0] : this.val(y[1][order.f]); return (a < b ? -1 : a > b ? 1 : 0) * (order.d === 'desc' ? -1 : 1); });
