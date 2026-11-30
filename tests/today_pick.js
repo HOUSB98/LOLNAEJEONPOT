@@ -43,6 +43,15 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.click('[data-a=tChamp][data-s=red][data-i="0"]'); await A.waitForTimeout(300);
   const c3 = await pickFirst(); await A.waitForTimeout(1200); d = await draft();
   ok(d.champs?.red?.[0] === c3, '혼자 고를 때도 입력: ' + d.champs?.red?.[0]);
+  // 진영 교체·비우기(2026-11-30): '…' 메뉴 없이 라인 주사위 바로 오른쪽 작은 버튼 두 개 · 진영 교체 동작 · 비우기는 확인 후
+  await A.evaluate(() => (location.hash = '#/today')); await A.waitForTimeout(500);
+  const hb = await A.evaluate(() => { const k = [...document.querySelectorAll('.td-acts > *')], dice = document.querySelector('.td-acts [data-a=tDice]'), sub = document.querySelector('.td-acts .td-sub'); const r = (e) => e.getBoundingClientRect();
+    return { dd: !!document.querySelector('.td-acts .dd'), order: sub && k.indexOf(sub) === k.indexOf(dice) + 1, btns: [...(sub?.querySelectorAll('button') || [])].map((e) => e.dataset.a), h: sub && Math.round(r(sub.querySelector('button')).height), dh: Math.round(r(dice).height), same: sub && Math.abs(r(sub).top + r(sub).height / 2 - (r(dice).top + r(dice).height / 2)) < 3 }; });
+  ok(!hb.dd && hb.order && hb.btns.join() === 'tSwap,tClear' && hb.h < hb.dh && hb.same, `라인 주사위 오른쪽에 진영 교체·비우기(금색 버튼보다 작게, 같은 줄): ${JSON.stringify(hb)}`);
+  const sw0 = await draft(); await A.click('.td-acts [data-a=tSwap]'); await A.waitForTimeout(900); const sw1 = await draft();
+  ok(JSON.stringify(sw1.blue) === JSON.stringify(sw0.red) && JSON.stringify(sw1.red) === JSON.stringify(sw0.blue), '진영 교체: 블루·레드가 서로 바뀜');
+  A.once('dialog', (dg) => dg.dismiss()); await A.click('.td-acts [data-a=tClear]'); await A.waitForTimeout(600);
+  ok(JSON.stringify((await draft()).blue) === JSON.stringify(sw1.blue), '비우기: 확인 창에서 취소하면 그대로');
   console.log('오류:', [...A.errs, ...B.errs].join(' | ') || '없음'); ok(!A.errs.length && !B.errs.length, '페이지 오류 없음');
   await b.close();
 })();

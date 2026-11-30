@@ -2015,13 +2015,15 @@ body.lite #chtb tr.ch-hit td{animation:none;background:rgba(217,164,65,.14)}
 .rc-uts button:hover{border-color:rgba(254,229,0,.5)}.rc-uts button.on{background:linear-gradient(180deg,#ffe94d,#f2cf1c);border-color:#fee500;color:#1a1400}.rc-uts button.un.on{background:rgba(255,255,255,.08);border-color:var(--line2);color:var(--text)}
 .rc-tl{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:rgba(0,0,0,.18)}
 .rc-tl-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.rc-tl-h b{display:flex;align-items:center;gap:6px;font-size:13px}.rc-tl-h b .ic{width:15px;height:15px;color:#fee500}.rc-tl-h small{font-size:11px;color:var(--mut)}
-.rc-tl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:6px;margin:10px 0 6px}
-.rc-tl-c{display:flex;flex-direction:column;align-items:center;gap:4px}.rc-tl-c>b{font-size:13px;color:#fee500}.rc-tl-c.low>b{color:#ff9aad}
-.rc-tl-c>i{position:relative;display:flex;flex-direction:column-reverse;width:100%;max-width:34px;height:56px;border-radius:7px;background:#141c29;overflow:hidden}
-.rc-tl-c>i s{display:block;background:linear-gradient(0deg,#f2cf1c,#fee500)}.rc-tl-c>i u{display:block;background:rgba(254,229,0,.28)}
-.rc-tl-c.low>i{box-shadow:inset 0 0 0 1px rgba(255,120,140,.45)}.rc-tl-c>small{font:700 10.5px var(--mono);color:var(--mut)}
+.rc-tl-h small i{display:inline-block;width:10px;height:10px;margin:0 3px 0 8px;border-radius:3px;vertical-align:-1px}.rc-tl-h small i:first-child{margin-left:0}
+.rc-tl-h small i.ok,.rc-hb-c.ok{background:linear-gradient(180deg,#ffe94d,#f2cf1c)}.rc-tl-h small i.near,.rc-hb-c.near{background:linear-gradient(180deg,#ffb347,#e88a1a)}.rc-tl-h small i.low,.rc-hb-c.low{background:linear-gradient(180deg,#ff7d96,#d94a66)}
+.rc-hb{display:flex;height:40px;margin:10px 0 4px;border-radius:10px;overflow:hidden;gap:2px;background:#0b111c}
+.rc-hb-c{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;color:#1a1400}.rc-hb-c.low{color:#2a0610}.rc-hb-c.near{color:#2a1500}
+.rc-hb-c b{font-size:14px;line-height:1}.rc-hb-c b small{font-size:10px;margin-left:1px;font-weight:700;color:inherit;opacity:.7}.rc-hb-c em{font-style:normal;font-size:11px;font-weight:800;padding:1px 5px;border-radius:99px;background:rgba(0,0,0,.18)}
+.rc-hb-t{position:relative;display:flex;margin-bottom:2px}.rc-hb-t span{flex:1;min-width:0;font:700 10.5px var(--mono);color:var(--mut);transform:translateX(-2px)}.rc-hb-t span.end{position:absolute;right:0;top:0;flex:none;transform:none}
+.rc-tl-unk{margin:2px 0 0;font-size:11px;color:var(--mut)}
 .rc-tl-low,.rc-tl-ok,.rc-tl-tip{margin:4px 0 0;font-size:12px}.rc-tl-low{color:#ffb3c0}.rc-tl-low b{color:#ff9aad}.rc-tl-ok{color:#9fe0b0}.rc-tl-tip{margin-top:10px;color:var(--mut)}.rc-tl-tip b{color:var(--text)}
-@media (max-width:860px){.rc-uts button{min-height:38px;padding:0 13px}.rc-tl-c>i{height:48px}}
+@media (max-width:860px){.rc-uts button{min-height:38px;padding:0 13px}.rc-hb{height:44px}.rc-hb-c{flex-direction:column;gap:2px}.rc-hb-c b{font-size:13px}.rc-hb-c em{font-size:10px;padding:0 4px}}
 .rc-full{margin:-4px 0 2px}
 /* 왼쪽 메뉴 정리(2026-11-25): 맨 위 홈·내 페이지(묶음 제목 없음) · 맨 아래 관리·제작자 작은 버튼 줄 · 휴대폰 메뉴 창 '설정·정보' */
 #nav .nav-top{margin-bottom:4px}
@@ -2185,6 +2187,13 @@ b.cn.gtint{display:block}
 .ga-seg button.g-x.on{background:#2a3446;color:#e8ecf4}
 /* 팀 구성하기: 버튼 묶음(휴대폰에서 줄이 바뀌면 오른쪽 끝에 붙음) + 정마대전 버튼(늘 보임, 양 팀이 각각 한 문파로만 구성되면 빛남) */
 .td-acts{display:flex;align-items:center;gap:inherit;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+/* 팀 구성하기: 진영 교체·비우기('…' 메뉴에서 꺼냄) — 라인 주사위 오른쪽, 금색 버튼보다 한 단계 작고 차분하게 */
+.td-sub{display:inline-flex;align-items:center;gap:6px}
+.btn.td-mini{min-height:34px;padding:0 11px;gap:5px;font-size:12.5px;font-weight:600;border-radius:10px;background:rgba(255,255,255,.03);border-color:var(--line2);color:#c9d2e0}
+.btn.td-mini .ic{width:15px;height:15px}.btn.td-mini:hover{border-color:color-mix(in srgb,var(--gold) 55%,var(--line2));color:var(--text)}
+.btn.td-mini.td-clr:hover{border-color:rgba(240,80,110,.6);color:#ff9aad}
+@media (max-width:860px){.btn.td-mini{min-height:38px;padding:0 10px}.btn.td-mini .td-mt{display:none}} /* 휴대폰: 아이콘만(누르는 크기는 옆 버튼과 같게) */
+@media (max-width:374px){.td-sub{gap:3px}.btn.td-mini{padding:0 8px}}
 .td-h{flex-wrap:wrap}.gwind{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;font:800 13px var(--sans);color:var(--mut);background:rgba(255,255,255,.04);border:1px solid var(--line);cursor:pointer;transition:background .3s,border-color .3s,color .3s}
 .gwind .gem{opacity:.55;filter:grayscale(.6);transition:opacity .3s,filter .3s}.gwind:hover{border-color:rgba(255,230,170,.35)}
 .gwind.on{color:#fff;background:linear-gradient(90deg,rgba(245,154,194,.32),rgba(160,101,228,.3));border-color:rgba(255,230,170,.55);animation:gwglow 1.8s ease-in-out infinite}.gwind.on .gem{opacity:1;filter:none}
