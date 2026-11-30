@@ -304,3 +304,53 @@ body.lite .gd-drift,body.bd-open .gd-drift{display:none}
   .gs-v{align-items:flex-start}.gd-m .gs-dl dd{text-align:left}
 }
 @media (max-width:600px){.gs-dl{font-size:11px;gap:3px 0}.gs-dl div{flex-wrap:nowrap;gap:6px}.gs-dl dt{white-space:nowrap}.wl-ch span{flex-wrap:wrap;gap:2px 6px}.wl-ch small{width:100%;padding-left:30px}}
+/* ---------- 문파 퀘스트(게시판 맨 위 고정, guildq.js) ---------- */
+.gq{display:flex;flex-direction:column;gap:8px;padding:12px 12px 10px;border-radius:12px;border:1px solid color-mix(in srgb,var(--ac) 35%,var(--line2));background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 9%,transparent),rgba(255,255,255,.015))}
+.gq-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gq-h b{font:400 16px var(--song);color:var(--ac2)}.gq-n{font-weight:800;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ac) 18%,transparent);color:var(--ac2);font-size:12px}.gq-h small{margin-left:auto;color:var(--mut);font-size:11.5px}
+.gq-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.gq-l li{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.025);border:1px solid var(--line)}
+.gq-l li.done{border-color:color-mix(in srgb,var(--ac) 55%,transparent);background:color-mix(in srgb,var(--ac) 10%,transparent)}
+.gq-e{font-size:19px;text-align:center}.gq-t{display:grid;grid-template-columns:1fr auto;gap:2px 8px;min-width:0}.gq-t b{font-size:13.5px}.gq-t small{grid-column:1;color:var(--mut);font-size:11px}
+.gq-bar{grid-column:1/3;height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:3px}.gq-bar u{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--ac),var(--ac2));text-decoration:none}
+.gq-v{grid-column:2;grid-row:1/3;align-self:center;font-size:11.5px;color:#c7cfdc;text-align:right}
+.gq-r{font-style:normal;font-weight:800;font-size:12.5px;color:var(--gold2);white-space:nowrap}.gq-l li.done .gq-r{color:#7fe0a8}
+.gq-f{margin:0;font-size:11.5px;color:var(--mut)}.gq-f b{color:var(--gold2)}
+@media (max-width:600px){.gq-l li{grid-template-columns:22px 1fr;gap:8px}.gq-r{grid-column:2;justify-self:end}.gq-t{grid-template-columns:1fr}.gq-v{grid-column:1;grid-row:auto;text-align:left}.gq-h small{margin-left:0;width:100%}}
+/* ---------- 수련장 확장(상점, 영구 1~3단계): 현판이 점점 화려해짐 ---------- */
+.gd-hero.dojo1{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ac) 45%,transparent),0 0 24px -8px var(--ac)}
+.gd-hero.dojo2{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ac) 60%,transparent),0 0 36px -6px var(--ac);border-color:color-mix(in srgb,var(--ac) 70%,transparent)}
+.gd-hero.dojo3{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--gold) 70%,transparent),0 0 48px -4px var(--ac),0 0 0 1px var(--gold);border-color:var(--gold)}
+.gd-hero.dojo3::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(115deg,transparent 35%,rgba(255,230,160,.10) 50%,transparent 65%);background-size:250% 100%;animation:dojoshine 6s linear infinite}
+@keyframes dojoshine{from{background-position:120% 0}to{background-position:-120% 0}}
+body.lite .gd-hero.dojo3::after{animation:none}
+/* ---------- 천운 복권 ---------- */
+.lt-in{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:16px;align-items:start}
+.lt-odds{width:100%;border-collapse:collapse;font-size:13px}.lt-odds th{font-size:11px;color:var(--mut);font-weight:700;text-align:left;padding:4px 8px;border-bottom:1px solid var(--line2)}.lt-odds td{padding:6px 8px;border-bottom:1px solid var(--line)}.lt-odds td:not(:first-child),.lt-odds th:not(:first-child){text-align:right}
+.lt-odds .r1 b{color:#ffd76a}.lt-odds .r2 b{color:#e6e9f2}.lt-odds .r3 b{color:#e7a76b}.lt-odds .r0 b{color:var(--mut)}
+.lt-side{display:flex;flex-direction:column;gap:8px;min-width:0}.lt-btns{gap:8px;flex-wrap:wrap}.lt-b small{margin-left:4px;opacity:.75}
+.lt-log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:220px;overflow-y:auto}
+.lt-log li{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.025);font-size:12.5px}.lt-log li .gem{width:16px;height:16px}.lt-log li small{margin-left:auto;color:var(--mut);font-size:11px}
+.lt-log li.r1,.lt-log li.r2,.lt-log li.r3{background:rgba(217,164,65,.12)}.lt-log li.r0 b{color:var(--mut)}
+#modal .sheet.lt-sheet{width:min(320px,100%);text-align:center}
+.lt-res{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 4px}.lt-res small{color:var(--mut)}
+.lt-tk{position:relative;width:200px;height:96px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,#2a1d08,#4a3510);border:1px solid #8a6a2a;overflow:hidden}
+.lt-tk b{font:400 30px var(--song,serif);color:var(--gold2);opacity:0;animation:ltshow .5s .9s forwards}
+.lt-tk i{position:absolute;inset:0;background:repeating-linear-gradient(45deg,#9aa3b5,#9aa3b5 6px,#7d8698 6px,#7d8698 12px);animation:ltscratch .9s ease-in forwards}
+@keyframes ltscratch{to{clip-path:inset(0 0 0 100%)}}@keyframes ltshow{to{opacity:1}}
+.lt-res.r1 .lt-tk,.lt-res.r2 .lt-tk,.lt-res.r3 .lt-tk{box-shadow:0 0 30px -4px var(--gold)}.lt-res.r0 .lt-tk b{color:#9aa3b5}
+.lt-res p{margin:0}.lt-res p b{font-size:20px;color:var(--gold2)}
+@media (max-width:700px){.lt-in{grid-template-columns:1fr}}
+/* ---------- 영역전 지도 ---------- */
+.tr-box{padding:10px}.tr-map{display:block;width:100%;max-height:min(70vh,620px)}
+.tr-e{fill:rgba(255,255,255,.025);stroke:rgba(255,255,255,.06);stroke-width:1}
+.tr-c polygon{stroke:rgba(0,0,0,.45);stroke-width:1.2}.tr-c.t-j polygon{fill:color-mix(in srgb,var(--gj) 70%,#1a0d14)}.tr-c.t-m polygon{fill:color-mix(in srgb,var(--gm) 70%,#120a1c)}
+.tr-c.fort polygon{stroke:var(--gold);stroke-width:2.2}
+.tr-c.new polygon{animation:trnew 1.6s ease-in-out infinite alternate}@keyframes trnew{from{filter:brightness(1)}to{filter:brightness(1.45) drop-shadow(0 0 6px rgba(255,255,255,.5))}}
+body.lite .tr-c.new polygon{animation:none}
+.tr-n{fill:#fff;font:700 11px var(--mono);text-anchor:middle;pointer-events:none;opacity:.9}.tr-f{font-size:15px;text-anchor:middle;pointer-events:none}
+.tr-cap polygon{stroke:var(--gold);stroke-width:2.5}.tr-cap.t-j polygon{fill:#5a1d39}.tr-cap.t-m polygon{fill:#3a1d5a}.tr-cap text{fill:var(--gold2);font:700 17px var(--song,serif);text-anchor:middle;pointer-events:none}
+.tr-empty{display:flex;flex-direction:column;align-items:center;gap:6px}.tr-empty .tr-map{max-width:320px;opacity:.85}.tr-empty p{margin:0;text-align:center;color:var(--mut);font-size:13px}
+.tr-log{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.tr-log li{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.025);border:1px solid var(--line);font-size:12.5px}.tr-log li .gem{width:16px;height:16px}.tr-log li small{margin-left:auto;color:var(--mut);font-size:11px}
+.gs .lt,.tr .gp{--ac:#d9a441;--ac2:#f6e3a8}
+.tr-map{margin:0 auto}

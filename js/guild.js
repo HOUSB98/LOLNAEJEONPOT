@@ -6,12 +6,13 @@
 // · 길드원 통산 = 지금 길드원의 전체 경기(창설 전 포함). 공식 기록이 아니라 '전력' 참고용
 // · 길드 채팅은 채팅창의 정파·마교 탭(js/gchat.js, 길드 비밀번호·암호화). 길드 게시판은 이 화면(공개, gboard_j·gboard_m)
 // DB 읽기: 길드 화면을 보는 동안 게시판 최신 30개 실시간, 채팅창 길드 탭을 보는 동안 채팅 최신 60개. 그 밖에는 0
-import { S, page, act, esc, ic, refresh, col, toast, modal, closeModal, mh, sha, needAdmin, isAdmin, champIcon, artUrl, cardChamp, fmtDay, dots, go, uid, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, GUILDS, GK, guildMeta, guildOn, gOf, gAt, gem, gname, GPAGE, ghref, pureWar, gActiveFrom } from './core.js';
+import { S, page, act, esc, ic, refresh, col, toast, modal, closeModal, mh, sha, needAdmin, isAdmin, champIcon, artUrl, cardChamp, fmtDay, dots, go, uid, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, GUILDS, GK, guildMeta, guildOn, gOf, gAt, gem, gname, GPAGE, ghref, pureWar, gActiveFrom, gTitle } from './core.js';
 import { dayKey } from './stats.js';
 import { seal, ensureArt, drift, entryFx } from './guildart.js';
 import { hasKey, unlock } from './gchat.js';
 import { nick, sysChat } from './social.js';
 import { notify } from './hook.js';
+import { wkKey, questIncome, questPanel } from './guildq.js';
 
 // ---------- 화면 전용 스타일·글꼴(이 화면을 처음 열 때만 받음) ----------
 const HANJA = '正派魔敎天下爭霸武林盟主教一二三四季';
@@ -42,7 +43,6 @@ export const smaller = () => { const c = counts(); return c.j === c.m ? '' : c.j
 const other = (g) => (g === 'j' ? 'm' : 'j');
 const qKey = (t) => { const d = dayKey(t); return `${d.slice(0, 4)}Q${Math.ceil(+d.slice(5, 7) / 3)}`; };
 const qName = (q) => `${q.slice(0, 4)}년 ${q.slice(5)}분기`;
-const wkKey = (t) => { const d = new Date(dayKey(t) + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d.getTime() + 6 * 3600e3); };
 const nameOf = (id) => S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?';
 const K = 10, bWr = (v) => (v.w + K / 2) / (v.g + K); // 판수가 적으면 50%에 가깝게(연말 결산과 같은 보정 승률)
 const wrs = (v) => (v.g ? `${pct(v.w, v.g)}%` : '—');
@@ -117,6 +117,7 @@ export function gData(mode) {
 // 창설 뒤 일반 내전: 문도·교도가 이기면 한 판에 +win냥, 지면 -lose냥(사람마다). 정마대전(오늘의 내전 '정마대전'으로 짠 대항전): 이긴 문파 +gwWin냥, 진 문파 -gwLose냥
 export const CUR = '냥';
 export const ECON_DEF = { win: 10, lose: 5, gwWin: 100, gwLose: 50 };
+export const BOUNTY_WIN = 1000; // 현상금 걸린 사람을 이기면 건 문파에 한 번
 export const econ = () => ({ ...ECON_DEF, ...(guildMeta()?.econ || {}) });
 export const money = (n) => `${Math.round(n).toLocaleString()}${CUR}`;
 // 금고 장부는 분기별로 나눠 계산하고(분기 수입 − 분기 지출 sq[분기] + 분기 조정 aq[분기]), 금고 잔액은 모든 분기를 더한다(초기화 없음)
@@ -125,11 +126,14 @@ export const curQ = () => qKey(Date.now());
 let LMEMO = { st: null, gm: null, v: null };
 export function ledger() {
   const gm = guildMeta();
-  if (LMEMO.st === S.st && LMEMO.gm === gm && LMEMO.pv === S.pv && LMEMO.v) return LMEMO.v;
+  if (LMEMO.st === S.st && LMEMO.gm === gm && LMEMO.pv === S.pv && LMEMO.wk === wkKey(Date.now()) && LMEMO.v) return LMEMO.v; // 주가 바뀌면 이번 주 몫·퀘스트도 새로
   const e = econ(), t0 = +gm?.at || 0, wk = wkKey(Date.now()), L = {};
-  const blank = (q) => ({ q, war: { j: 0, m: 0 }, gw: { j: 0, m: 0 }, ...Object.fromEntries(GK.map((g) => [g, { win: 0, lose: 0, gwWin: 0, gwLose: 0, earn: 0, week: 0, spent: +gm?.sq?.[q]?.[g] || 0, adj: +gm?.aq?.[q]?.[g] || 0, bal: 0, g: 0, w: 0 }])) });
+  const QI = questIncome(); // 문파 퀘스트 보상(guildq.js, 경기 기록에서 계산)
+  const blank = (q) => ({ q, war: { j: 0, m: 0 }, gw: { j: 0, m: 0 }, ...Object.fromEntries(GK.map((g) => [g, { win: 0, lose: 0, gwWin: 0, gwLose: 0, quest: +QI.q[q]?.[g] || 0, lotto: +gm?.lw?.[q]?.[g] || 0, bounty: 0, earn: 0, week: 0, spent: +gm?.sq?.[q]?.[g] || 0, adj: +gm?.aq?.[q]?.[g] || 0, bal: 0, g: 0, w: 0 }])) });
   const Q = (q) => (L[q] ||= blank(q));
   if (t0) Q(curQ());
+  for (const q of Object.keys(QI.q)) Q(q);
+  for (const q of Object.keys(gm?.lw || {})) Q(q);
   for (const m of S.st.matches) {
     if (m.at < t0) continue;
     const x = Q(qKey(m.at)), T = x;
@@ -147,15 +151,22 @@ export function ledger() {
     }
     for (const side of ['blue', 'red']) gs[side].forEach((G) => { if (!G) return; const win = m.winner === side; if (win) T[G].win += e.win; else T[G].lose += e.lose; if (thisWeek) T[G].week += win ? e.win : -e.lose; });
   }
-  for (const x of Object.values(L)) for (const g of GK) { const t = x[g]; t.earn = t.win - t.lose + t.gwWin - t.gwLose; t.bal = t.earn - t.spent + t.adj; }
-  LMEMO = { st: S.st, gm, pv: S.pv, v: L };
+  // 현상금(상점): 걸린 동안(48시간) 그 사람이 진 판에서 이긴 팀에 건 문파원이 있으면, 처음 한 번만 건 문파 +보너스
+  for (const b of Array.isArray(gm?.bh) ? gm.bh : []) {
+    if (!GUILDS[b.g] || !b.id) continue;
+    const m = S.st.matches.find((m) => m.at >= +b.at && m.at < +b.exp && m.at >= t0 && (() => { const side = m.blue.includes(b.id) ? 'blue' : m.red.includes(b.id) ? 'red' : ''; if (!side || m.winner === side) return false; return m[side === 'blue' ? 'red' : 'blue'].some((id) => { const G = gAt(id, m.at); return G === b.g && m.at >= gActiveFrom(G); }); })());
+    if (m) { const x = Q(qKey(m.at)); x[b.g].bounty += BOUNTY_WIN; if (wkKey(m.at) === wk) x[b.g].week += BOUNTY_WIN; }
+  }
+  if (t0) { const x = Q(curQ()); for (const g of GK) x[g].week += QI.week[g]; } // 이번 주 깬 퀘스트 보상
+  for (const x of Object.values(L)) for (const g of GK) { const t = x[g]; t.earn = t.win - t.lose + t.gwWin - t.gwLose + t.quest + t.lotto + t.bounty; t.bal = t.earn - t.spent + t.adj; }
+  LMEMO = { st: S.st, gm, pv: S.pv, wk, v: L };
   return L;
 }
 // 이번 분기 금고
 // 금고(분기마다 초기화하지 않음): 창설 이후 모든 분기를 더한다. 분기별 수입·지출은 '분기 결과 보관'에서 따로 볼 수 있음
 export function treasury() {
   const L = ledger(), out = { q: curQ() };
-  for (const g of GK) { const t = { win: 0, lose: 0, gwWin: 0, gwLose: 0, earn: 0, week: 0, spent: 0, adj: 0, bal: 0 }; for (const x of Object.values(L)) for (const k of Object.keys(t)) t[k] += x[g][k]; out[g] = t; }
+  for (const g of GK) { const t = { win: 0, lose: 0, gwWin: 0, gwLose: 0, quest: 0, lotto: 0, bounty: 0, earn: 0, week: 0, spent: 0, adj: 0, bal: 0 }; for (const x of Object.values(L)) for (const k of Object.keys(t)) t[k] += x[g][k]; out[g] = t; }
   return out;
 }
 export { qName };
@@ -211,7 +222,7 @@ function guildPage(g) {
     const members = live().filter((p) => p.guild === g).map((p) => p.id);
     const rl = realm(rwins(g)), tt = gTitles(g), lead = leadOf(g);
     return `<div class="gd gd-${g}">
-      <section class="gd-hero${fxOn(g, 'feast') ? ' feast' : ''}" data-k="hero">${drift(g)}${fxOn(g, 'feast') ? '<span class="gd-lant" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : ''}${mine === g ? '<em class="gd-mine">내 문파</em>' : ''}<a class="gd-other" href="${ghref(other(g))}">${gem(other(g))}${gName(other(g))} 보기 ›</a>
+      <section class="gd-hero${fxOn(g, 'feast') ? ' feast' : ''}${+fxOf(g).dojo ? ` dojo${Math.min(3, +fxOf(g).dojo)}` : ''}" data-k="hero">${drift(g)}${fxOn(g, 'feast') ? '<span class="gd-lant" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : ''}${mine === g ? '<em class="gd-mine">내 문파</em>' : ''}<a class="gd-other" href="${ghref(other(g))}">${gem(other(g))}${gName(other(g))} 보기 ›</a>
         <div class="gd-seal">${seal(g, rl.lv)}</div>
         <div class="gd-id"><small class="gd-en">${GUILDS[g].en}</small><h1><span class="gd-hj">${GUILDS[g].h}</span>${gName(g)}</h1>
           <p class="gd-intro">${esc(introOf(g))}</p>
@@ -320,7 +331,7 @@ function flowPanel(g, d) {
   </section>`;
 }
 // 문파 직위: 내전 통산 판수로 정한다(길드장은 무림맹주·천마). 단계가 오를수록 테두리가 진해진다
-export const RANKS = { j: [[0, '속가제자'], [80, '삼대제자'], [200, '이대제자'], [400, '일대제자'], [800, '장로']], m: [[0, '외당 신도'], [80, '내당 신도'], [200, '향주'], [400, '당주'], [800, '호법']] }; // 처음 기준(0·20·50·100·200)의 4배
+export const RANKS = { j: [[0, '속가제자'], [180, '삼대제자'], [300, '이대제자'], [500, '일대제자'], [900, '장로']], m: [[0, '외당 신도'], [180, '내당 신도'], [300, '향주'], [500, '당주'], [900, '호법']] }; // 2026-11-30: 각 단계 100판씩 올림(전: 80·200·400·800)
 export function rankOf(g, id) {
   const n = S.st?.P[id]?.g || 0, R = RANKS[g] || RANKS.j;
   if (leadOf(g) === id) return { n: GUILDS[g].lead, lv: 5, games: n, next: '', need: 0 };
@@ -333,7 +344,7 @@ function memberPanel(g, d, members, tt) {
   const tw = d.w || 1, dist = [...RANKS[g]].reverse().map(([, n]) => [n, rows.filter((x) => x.r.n === n).length]).filter(([, k]) => k);
   return `<section class="gp gp-mem" data-k="mem">${ph('門', GUILDS[g].mem, `<small class="gp-s">${members.length}명 · 직위는 내전 통산 판수 · 기여도 = 문파 승리 중 내 승리</small>`)}
     <div class="gd-rkd">${leadOf(g) ? `<span class="lv5">${GUILDS[g].lead} 1</span>` : ''}${dist.map(([n, k]) => { const lv = RANKS[g].findIndex((x) => x[1] === n); return `<span class="lv${lv}">${esc(n)} ${k}</span>`; }).join('')}<small>${RANKS[g].map(([n, t]) => `${t} ${n}판`).join(' · ')}</small></div>
-    <div class="gm-grid">${rows.map(({ id, s, v }) => { const ch = s ? cardChamp(s) : ''; return `<a class="gm-c" href="#/players/${id}" style="--img:url('${ch ? artUrl(ch) : ''}')"><span class="gm-top">${gname(id)}${rkChip(g, id)}</span><span class="gm-tt">${fxOn(g, 'favor') && fxOf(g).favor.id === id ? `<span class="gd-tt fav">${FAVOR[g]}</span>` : ''}${tchips((tt[id] || []).filter((t) => t.n !== GUILDS[g].lead))}</span>
+    <div class="gm-grid">${rows.map(({ id, s, v }) => { const ch = s ? cardChamp(s) : ''; return `<a class="gm-c" href="#/players/${id}" style="--img:url('${ch ? artUrl(ch) : ''}')"><span class="gm-top">${gname(id)}${rkChip(g, id)}</span><span class="gm-tt">${gTitle(id)}${fxOn(g, 'favor') && fxOf(g).favor.id === id ? `<span class="gd-tt fav">${FAVOR[g]}</span>` : ''}${tchips((tt[id] || []).filter((t) => t.n !== GUILDS[g].lead))}</span>
       <span class="gm-st"><b class="mono">${wrs(v)}</b><small>${v.g}판${v.g ? ` · 기여 ${Math.round(v.w / tw * 100)}%` : ''}</small></span><span class="gm-nx">${(() => { const r = rankOf(g, id); return r.next ? `통산 ${r.games}판 · ${esc(r.next)}까지 ${r.need}판` : `통산 ${r.games}판`; })()}</span><span class="gm-ft">${s ? `${LANE_ICON[s.mainLane] || ''}<small class="mono">MMR ${Math.round(s.mmr)}</small>${dots(s.recent)}` : ''}</span></a>`; }).join('')}</div>
   </section>`;
 }
@@ -458,7 +469,7 @@ function boardPanel(g) {
   } else {
     body = BD.posts.length ? `<ul class="gb-list">${BD.posts.map((x, i) => `<li><button data-a="gbOpen" data-id="${x.id}"><i class="mono">${BD.posts.length - i}</i><b>${esc(x.t)}</b>${(x.cm || []).length ? `<em>${x.cm.length}</em>` : ''}<small>${who(x)} · ${tm(x.at)}</small></button></li>`).join('')}</ul>` : none(`${gName(g)} 게시판의 첫 글을 남겨 보세요. 작전·후기·잡담 무엇이든 좋아요.`);
   }
-  return `<section class="gp gp-bd" data-k="bd">${ph('帖', `${gName(g)} 게시판`, `${p || BD.write ? '' : `<button class="btn xs pri" data-a="gbWrite">${ic('edit')}글쓰기</button>`}`)}${body}</section>`;
+  return `<section class="gp gp-bd" data-k="bd">${ph('帖', `${gName(g)} 게시판`, `${p || BD.write ? '' : `<button class="btn xs pri" data-a="gbWrite">${ic('edit')}글쓰기</button>`}`)}${p || BD.write ? '' : questPanel(g)}${body}</section>`;
 }
 act('gbWrite', () => { BD.write = !BD.write; BD.open = ''; refresh(); });
 act('gbUnlock', () => { BD.open = ''; BD.write = true; refresh(); }); // 비밀번호 칸을 띄운다(넣고 나면 글쓰기·댓글 모두 가능)
@@ -535,6 +546,14 @@ export async function createGuilds(plan) {
   sysChat(`⚔️ 정파 · 마교 창설! 정파 ${plan.j.length}명 · 마교 ${plan.m.length}명. 문파 메뉴에서 내 문파를 확인해 보세요`);
 }
 export async function adminSet(id, g) { await setGuild(id, g, 'admin'); }
+// 인재 쟁탈전 결과를 문파 소속으로 한꺼번에 등록: [[선수, 문파]] 중 지금과 다른 사람만 바꾸고 채팅에는 한 줄로 알린다
+export async function bulkAssign(list, by) {
+  const ch = list.filter(([id, g]) => GUILDS[g] && S.store.data.players[id] && !S.store.data.players[id].deleted && gOf(id) !== g);
+  if (!ch.length) return 0;
+  await S.store.bulk(async () => { for (const [id, g] of ch) await S.store.patch('players', id, { guild: g, glog: glogAdd(S.store.data.players[id], g, by) }); });
+  sysChat(`⚔️ 인재 쟁탈전 결과 등록: ${GK.map((g) => { const n = ch.filter((x) => x[1] === g).map(([id]) => nameOf(id)); return n.length ? `${gName(g)} ← ${n.join(', ')}` : ''; }).filter(Boolean).join(' · ')}`);
+  return ch.length;
+}
 export const GUILD_COLS = ['gchat_j', 'gchat_m', 'gboard_j', 'gboard_m'];
 
 // 큰 작업(창설·전체 다시 나누기)은 관리자 모드여도 PIN을 한 번 더 묻는다

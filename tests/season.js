@@ -60,7 +60,11 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok((await A.evaluate(() => location.hash)) === '#/rank' && /S0/.test(await A.$eval('.sz-seg button.on', (e) => e.innerText)), '홈 띠를 누르면 이번 시즌 순위로');
   errs.push(...A.errs);
   const E = await go('E', '2026-12-28T20:00:00');
-  ok(/종료 4일 전/.test(await E.$eval('.sz-home', (e) => e.innerText)) && !!(await E.$('.sz-home.end')), '시즌 마지막 주: 홈 띠에 "종료 n일 전" 강조');
+  const he = await E.$eval('.sz-home', (e) => e.innerText.replace(/\s+/g, ' '));
+  ok(/종료 알림\s*D-4/.test(he) && /1월 1일 새벽 6시에 끝나고 시즌 1이 시작돼요/.test(he) && /순위권 \d+판 이상/.test(he) && !!(await E.$('.sz-home.end')), '시즌 끝나기 일주일 안: 홈 띠가 시즌 종료 알림(D-n · 끝나는 시각 · 다음 시즌 · 순위권 판수): ' + he);
+  const E2 = await go('E2', '2026-12-24T12:00:00');
+  ok(!/종료 알림/.test(await E2.$eval('.sz-home', (e) => e.innerText)) && !(await E2.$('.sz-home.end')), '일주일보다 많이 남으면 평소 띠(남은 n일)');
+  errs.push(...E2.errs);
   errs.push(...E.errs);
   // 5) 새 시즌(1월): 빈 시즌 · 지난 시즌 1위 알림 · 배지
   const J = await go('J', '2027-01-03T20:00:00', { width: 390, height: 844 });

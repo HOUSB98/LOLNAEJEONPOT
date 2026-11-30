@@ -58,11 +58,15 @@ export const gmark = (id) => gem(gOf(id));
 // 왼쪽 메뉴·메뉴 창: 정파·마교는 색이 있는 문파 엠블럼(한눈에 구분)
 export const navIc = (p) => (p === 'jeongpa' ? gem('j').replace('class="gem', 'class="gem nvg') : p === 'magyo' ? gem('m').replace('class="gem', 'class="gem nvg') : ic(p));
 // 이름 + 엠블럼 + 밑줄. name을 주면 그 글자(이미 화면에 쓰던 이름), 없으면 선수 이름
-export const gname = (id, name) => { const g = gOf(id), t = esc(name ?? (S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?')); return g ? `<span class="gnm g-${g}">${gem(g)}<u>${t}</u></span>` : t; };
+export const gname = (id, name) => { const g = gOf(id), t = esc(name ?? (S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?')); return g ? `<span class="gnm g-${g}">${gem(g)}<u>${t}</u>${bountyOn(id) ? '<i class="gbty" title="현상금이 걸린 사람(이기면 상대 문파에 보너스)">💰</i>' : ''}</span>` : t; };
+// 문파 상점 효과: 현상금이 걸린 사람(48시간) · 문파 칭호(7일, 문파원 모두)
+export const bountyOn = (id) => { const fx = guildMeta()?.fx; if (!fx) return false; for (const g of GK) { const b = fx[g]?.bounty; if (b?.id === id && +b.exp > Date.now()) return true; } return false; };
+export const gTitle = (id) => { const g = gOf(id), t = g && guildMeta()?.fx?.[g]?.title; return t?.t && +t.exp > Date.now() ? `<em class="gttl g-${g}" title="문파 칭호(상점)">${esc(t.t)}</em>` : ''; };
 
 // ---------- 아이콘 (선형 SVG) ----------
 const I = {
   recap: '<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C10.500 4 7 3.200 7 5.300S10 7 12 7zm0 0c1.500-3 5-3.800 5-1.700S14 7 12 7z"/>',
+  gterr: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>',
   guilds: '<circle cx="12" cy="12" r="9"/><path d="M12 3a4.500 4.500 0 0 1 0 9 4.500 4.500 0 0 0 0 9"/><circle cx="12" cy="7.500" r="1"/><circle cx="12" cy="16.500" r="1"/>',
   gshop: '<ellipse cx="12" cy="6" rx="7" ry="2.500"/><path d="M5 6v4c0 1.400 3.100 2.500 7 2.500s7-1.100 7-2.500V6M5 10v4c0 1.400 3.100 2.500 7 2.500s7-1.100 7-2.500v-4M5 14v4c0 1.400 3.100 2.500 7 2.500s7-1.100 7-2.500v-4"/>',
   jeongpa: '<circle cx="12" cy="6.500" r="3.300"/><circle cx="17.200" cy="10.300" r="3.300"/><circle cx="15.200" cy="16.400" r="3.300"/><circle cx="8.800" cy="16.400" r="3.300"/><circle cx="6.800" cy="10.300" r="3.300"/><circle cx="12" cy="12" r="1.400"/>',
@@ -188,14 +192,14 @@ export const recapYear = (d = new Date()) => (d.getMonth() === 0 ? d.getFullYear
 export const NAV = [
   ['home', '홈'], ['me', '내 페이지'],
   ['', '내전'], ['today', '팀 구성하기'], ['matches', '경기 기록'], ['auction', '팀 경매'],
-  ['', '기록'], ['rank', '랭킹'], ['players', '선수 카드'], ['champs', '챔피언'], ['chem', '케미'],
+  ['', '기록'], ['rank', '랭킹'], ['players', '선수 카드'], ['champs', '챔피언'],
   ['', '문파'], ['guilds', '문파'],
   ['', '즐길 거리'], ['gacha', '가챠'], ['talk', '익명 게시판'],
 ];
 // 합친 화면: 메뉴에는 대표 한 칸만, 들어가면 위쪽 탭으로 오간다(주소는 예전 그대로 열림). 연말 결산은 홈 띠로
-export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']] };
+export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']] };
 export const PARENT = Object.fromEntries(Object.entries(SUBS).flatMap(([r, l]) => l.map(([p]) => [p, r])));
-const NAV_SUB = [['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gshop', '문파 상점'], ['recap', '연말 결산']];
+const NAV_SUB = [['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점'], ['recap', '연말 결산']];
 const navOn = (p) => p === S.page || p === PARENT[S.page];
 const subnav = () => { const r = PARENT[S.page]; return r ? `<nav class="subnav" data-k="subnav">${SUBS[r].map(([p, t]) => `<a href="#/${p}" class="${p === S.page ? 'on' : ''}">${navIc(p)}<span>${t}</span></a>`).join('')}</nav>` : ''; };
 // 거의 안 쓰는 화면: PC는 왼쪽 메뉴 맨 아래 작은 버튼 줄, 휴대폰은 메뉴 창 맨 아래 묶음
@@ -207,7 +211,7 @@ const navGroups = () => { const g = [{ t: '', items: [] }]; NAV.forEach((n) => (
 function pageTitle() {
   if (S.page === 'home') return 'NAEJEONPOT · 내전 기록실';
   const nm = NAV_ALL.find((n) => n[0] === S.page)?.[1] || pages[S.page]?.title || ''; // 왼쪽 메뉴에 없는 화면(내전 모집)은 page()의 title
-  const who = (S.page === 'players' || S.page === 'chem') && S.arg[0] && S.st?.P?.[S.arg[0]]?.name;
+  const who = S.page === 'players' && S.arg[0] && S.st?.P?.[S.arg[0]]?.name;
   return [who, nm, 'NAEJEONPOT'].filter(Boolean).join(' · ');
 }
 export function go(hash) { if (MH.backing) MH.next = hash; else location.hash = hash; } // 창 기록을 되돌리는 중이면 끝난 뒤에 이동
@@ -672,6 +676,14 @@ export function modal(html, cls = '') {
   return m.firstElementChild;
 }
 function shut() { const m = document.getElementById('modal'); m.classList.remove('on'); m.innerHTML = ''; }
+// 휴대폰 자판이 올라오면 창(#modal)을 자판 위 '보이는 영역'(visualViewport)에 맞춘다. 아래에 붙는 창(관리자 PIN 등)이 자판에 가려지지 않게.
+// 자판이 없을 때(보이는 높이 ≈ 화면 높이)는 원래 CSS 그대로
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const fit = () => { const m = document.getElementById('modal'); if (!m) return; const kb = innerWidth <= 860 && innerHeight - vv.height > 120;
+    m.classList.toggle('kb', kb); m.style.top = kb ? vv.offsetTop + 'px' : ''; m.style.height = kb ? vv.height + 'px' : ''; m.style.bottom = kb ? 'auto' : ''; };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+}
 export function closeModal() {
   shut();
   if (MH.on) { MH.on = false; MH.backing = true; try { WH.back(); } catch { MH.backing = false; } }

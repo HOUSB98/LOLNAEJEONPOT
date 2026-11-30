@@ -1,7 +1,7 @@
-// 선수 카드(홀로 카드) / 솔랭 분석 / 케미 분석
+// 선수 카드(홀로 카드) / 솔랭 분석 (케미 화면은 2026-11-30 없앰)
 import { S, page, act, esc, pname, go, refresh, fmtDT, wrClass, wrBar, dots, streak, titleChips, champIcon, splashUrl, tileUrl, artUrl, sigChamp, baseChamp, skinList, skinBad, pickChamp, needAdmin, isAdmin, modal, closeModal, mh, toast, ic, logo, countUp, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
-import { chem, playerLine, duoRank, CHEM_RULE } from './stats.js';
-import { cardChamp, canPickChamp, swipeZone, swiping, gname, gOf, GUILDS, szStats } from './core.js';
+import { chem, playerLine } from './stats.js';
+import { cardChamp, canPickChamp, gname, gOf, GUILDS, szStats, gTitle } from './core.js';
 import { szList, szCur, szShort, szName } from './stats.js';
 import { gcBadge } from './gacha.js';
 
@@ -171,6 +171,7 @@ function cardView(id) {
     <select class="inp" data-c="pcSel">${st.list.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
   <div class="pdetail">${holo(s, n)}
    <div class="pd-info">
+    ${gTitle(id) ? `<p class="pd-gttl">${gTitle(id)}</p>` : ''}
     <div class="kstats">
       <div class="ks ovr"><small>OVERALL</small><b class="mono" data-count="${s.ovr}">${s.ovr}</b><span>리그 <em>${s.ovrRank}위</em> / ${n}명</span></div>
       <div class="ks wr ${s.g ? (s.wr >= 55 ? 'up' : s.wr <= 45 ? 'dn' : '') : ''}"><small>WIN RATE</small><b class="mono" ${s.g ? `data-count="${s.wr}" data-suf="%"` : ''}>${s.g ? s.wr + '%' : '—'}</b><span>${s.g}판 ${s.w}승 ${s.g - s.w}패</span><i class="ksbar"><u style="width:${s.g ? s.wr : 0}%"></u></i></div>
@@ -189,7 +190,7 @@ function cardView(id) {
         ${row('진영 전적', `<span class="blue">${s.side.blue.w}승 ${s.side.blue.g - s.side.blue.w}패</span> · <span class="red">${s.side.red.w}승 ${s.side.red.g - s.side.red.w}패</span>`)}
         ${row('내전 MMR', `<span class="mono">${Math.round(s.mmr).toLocaleString()}</span> <small class="${s.mmrLast >= 0 ? 'good' : 'bad'}">${s.g ? (s.mmrLast >= 0 ? '▲' : '▼') + Math.abs(Math.round(s.mmrLast)) : ''}</small> <small>시작 ${s.mmrInit} · 신뢰도 ${s.rel[1]}</small>`)}
         ${row('평균 KDA', kda)}${row('마지막 출전', s.lastAt ? `${fmtDT(s.lastAt)} (${Math.floor((Date.now() - s.lastAt) / 864e5)}일 전)` : '—')}</div>
-      <div class="panel"><div class="ph"><b>케미</b><a class="btn xs" href="#/chem/${id}">자세히</a></div>
+      <div class="panel"><div class="ph"><b>케미</b></div>
         ${row('베스트 듀오', who(c.best, duoF))}${row('상극 듀오', who(c.worst, duoF))}${row('천적 (내가 약한 상대)', who(c.nemesis, vsF))}${row('내가 강한 상대', who(c.prey, vsF))}
         <div class="ph"><b>맞라인 전적</b></div>${LANES.map((l) => row(`${LANE_ICON[l]} ${LANE_NAME[l]}`, laneOpp(l))).join('')}</div>
     </div>
@@ -288,92 +289,4 @@ act('pvLane', (d) => { PV.dl = d.l; refresh(); });
 act('pcReplay', () => { const w = document.querySelector('.holo-wrap'); if (w?.summon && !w.classList.contains('intro')) w.summon(); });
 act('pcSel', (d, el) => go('#/players/' + el.value));
 
-// ---------- 케미 분석 ----------
-const CM = { min: 5, mode: 'duo', pa: 0, pb: 0, t: 0 };
-const PER = 5; // 듀오 순위 한 장에 5팀, 최대 3장(15팀)이 자동으로 넘어간다
-page('chem', {
-  keyed: 'auto', // 바뀐 구역만 다시 그림(core.js autoKeys)
-  render(id) {
-    const st = S.st, on = st.list.filter((s) => s.g).sort((a, b) => b.g - a.g);
-    if (!on.length) return `<h1>${ic('chem')}케미 분석</h1><div class="panel empty">경기 기록이 쌓이면 듀오 시너지와 천적 관계가 표시됩니다.</div>`;
-    const cur = st.P[id]?.g ? id : on[0].id, c = chem(st, cur, CM.min);
-    const { top: topDuo, low: lowDuo } = duoRank(st, CM.min, PER * 3);
-    const face = (pid) => { const ch = sigChamp(st.P[pid]); return ch ? champIcon(ch, 'face') : `<span class="ci face txt">${pname(pid).slice(0, 1)}</span>`; };
-    const lvl = (w) => (w >= 60 ? 'hi' : w >= 45 ? 'mid' : 'lo');
-    const row = (tone) => (x, i) => `<div class="duo ${tone}" style="--img:url('${artUrl(sigChamp(st.P[x.ids[i % 2]]))}');--d:${i % PER}">
-      <i class="drk mono">${i + 1}</i><span class="faces">${face(x.ids[0])}${face(x.ids[1])}</span>
-      <span class="dnm"><b>${gname(x.ids[0])}</b><em>&amp;</em><b>${gname(x.ids[1])}</b><small class="mono">${x.g}판 · ${x.w}승 ${x.g - x.w}패</small></span>
-      <span class="dwr"><b class="mono ${tone}">${x.wr}<small>%</small></b><span class="wrb"><i style="width:${x.wr}%" class="${lvl(x.wr)}"></i></span></span></div>`;
-    const rank = (arr, tone, key) => {
-      if (!arr.length) return `<p class="mut">${CM.min}판 이상 함께한 조합 중 해당하는 듀오가 없습니다.</p>`;
-      const pages = Math.ceil(arr.length / PER); CM[key] %= pages;
-      return `<div class="dpages" data-k="${key}" style="--rows:${Math.min(PER, arr.length)}">${Array.from({ length: pages }, (_, pi) => `<div class="dpage ${pi === CM[key] ? 'on' : ''}">${arr.slice(pi * PER, pi * PER + PER).map((x, j) => row(tone)(x, pi * PER + j)).join('')}</div>`).join('')}</div>
-        ${pages > 1 ? `<div class="dnav"><span class="dprog"><i></i></span>${Array.from({ length: pages }, (_, pi) => `<button class="${pi === CM[key] ? 'on' : ''}" data-a="cmPage" data-k="${key}" data-i="${pi}">${pi * PER + 1}–${Math.min(arr.length, pi * PER + PER)}</button>`).join('')}</div>` : ''}`;
-    };
-    const hi = (cap, t, x, f, tone) => `<div class="ins ${tone}" style="--img:url('${x ? tileUrl(sigChamp(st.P[x.id])) : ''}')"><small>${cap}</small><span>${t}</span><b>${x ? pname(x.id) : '—'}</b><em>${x ? f(x) : `${CM.min}판 이상 기록 없음`}</em></div>`;
-    const duoF = (x) => `함께 ${x.g}판 · 승률 ${x.wr}%`, vsF = (x) => `${x.g}번 대결 · ${x.w}승 ${x.g - x.w}패`;
-    const bars = (arr) => [...arr].sort((x, y) => y.wr - x.wr || y.g - x.g).map((x, i) => `<a class="rel" href="#/chem/${x.id}" style="--d:${i}">${face(x.id)}<span class="rnm"><b>${gname(x.id)}</b><small class="mono">${x.g}판 · ${x.w}승 ${x.g - x.w}패</small></span><span class="wrb"><i style="width:${x.wr}%" class="${lvl(x.wr)}"></i></span><b class="mono ${wrClass(x.wr)}">${x.wr}%</b></a>`).join('') || `<p class="mut">${CM.min}판 이상 기록이 없습니다.</p>`;
-    const cell = (a, b) => {
-      if (a === b) return '<td class="self">—</td>';
-      const v = CM.mode === 'duo' ? st.together[a < b ? a + '|' + b : b + '|' + a] : st.versus[a + '>' + b];
-      if (!v || !v.g) return '<td></td>';
-      const w = pct(v.w, v.g), dim = v.g < CM.min;
-      return `<td class="mono ${dim ? 'dim' : ''}" style="background:${w >= 50 ? `rgba(63,208,224,${((w - 50) / 50) * 0.5})` : `rgba(240,80,110,${((50 - w) / 50) * 0.5})`}" title="${st.P[a].name} ${CM.mode === 'duo' ? '+' : 'vs'} ${st.P[b].name}: ${v.w}승 ${v.g - v.w}패">${w}<small>${v.g}</small></td>`;
-    };
-    return `<div class="h2row"><h1>${ic('chem')}케미 분석</h1><span class="grow"></span><label class="mini">최소 <input class="inp xs" type="number" min="1" value="${CM.min}" data-c="cmMin"> 판 이상만 집계</label></div>
-    <div class="grid2">
-      <div class="cbox good"><div class="cbh"><small>SYNERGY · TOP ${topDuo.length || PER}</small><h2>${ic('chem')}최강의 듀오</h2><span>같은 팀일 때 가장 잘 이기는 조합 · 승률 50% 초과</span></div>${rank(topDuo, 'good', 'pa')}</div>
-      <div class="cbox bad"><div class="cbh"><small>ANTI-SYNERGY · TOP ${lowDuo.length || PER}</small><h2>${ic('alert')}상극의 듀오</h2><span>같은 팀일 때 가장 고전하는 조합 · 승률 50% 미만</span></div>${rank(lowDuo, 'bad', 'pb')}</div>
-    </div>
-    <div class="sec-h"><h2>${ic('users')}선수별 관계도</h2><span class="mut sm">선수를 누르면 그 선수 기준으로 바뀝니다</span></div>
-    <div class="psel">${LANES.map((l) => { const g = on.filter((s) => s.mainLane === l).sort((a, b) => b.ovr - a.ovr); return g.length ? `<div class="psel-r" style="--tc:${LANE_COLOR[l]}"><span class="psel-l">${LANE_ICON[l]}<b>${LANE_NAME[l]}</b></span><div>${g.map((s) => `<a class="${s.id === cur ? 'on' : ''}" href="#/chem/${s.id}" title="${s.g}판 · 승률 ${s.wr}%">${face(s.id)}<span>${esc(s.name)}</span><small class="mono">${s.g}</small></a>`).join('')}</div></div>` : ''; }).join('')}</div>
-    <div class="focus" style="--img:url('${artUrl(sigChamp(st.P[cur]))}')"><div class="fc-in">${face(cur)}<div><small>FOCUS</small><b>${gname(cur)}</b><span class="mono">${st.P[cur].g}판 · 승률 ${st.P[cur].wr}% · MMR ${Math.round(st.P[cur].mmr)}</span></div></div></div>
-    <div class="insg">${hi('BEST PARTNER', '베스트 듀오', c.best, duoF, 'teal')}${hi('WORST PARTNER', '상극 듀오', c.worst, duoF, 'purple')}${hi('NEMESIS', '천적 (내가 약한 상대)', c.nemesis, vsF, 'red')}${hi('STRONG AGAINST', '내가 강한 상대', c.prey, vsF, 'gold')}</div>
-    <p class="hint">선정 기준 · ${CHEM_RULE} · 최소 ${CM.min}판</p>
-    <div class="grid2"><div class="cbox"><div class="cbh"><small>TEAMMATE</small><h2>${pname(cur)}와 같은 팀일 때</h2><span>듀오 승률 · 높은 순</span></div>${bars(c.duo)}</div>
-      <div class="cbox"><div class="cbh"><small>RIVALRY</small><h2>${pname(cur)}가 상대했을 때</h2><span>상대 전적 · 높은 순</span></div>${bars(c.vs)}</div></div>
-    <details class="panel"><summary><b>전체 매트릭스 펼치기</b><small class="mut"> 세로 선수 기준 · 큰 숫자는 승률(%), 작은 숫자는 판수</small></summary>
-      <div class="row"><div class="seg"><button class="${CM.mode === 'duo' ? 'on' : ''}" data-a="cmMode" data-v="duo">같은 팀(듀오)</button><button class="${CM.mode === 'vs' ? 'on' : ''}" data-a="cmMode" data-v="vs">상대 전적</button></div></div>
-      ${CM.open ? `<div class="tw"><table class="tbl mx"><thead><tr><th class="l">선수</th>${on.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr></thead>
-      <tbody>${on.map((a) => `<tr><td class="l nm">${esc(a.name)}</td>${on.map((b) => cell(a.id, b.id)).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</details>`;
-  },
-  after() {
-    const d = document.querySelector('details.panel'); if (d) { d.open = !!CM.open; d.ontoggle = () => { if (CM.open === d.open) return; CM.open = d.open; if (d.open) refresh(); }; } // 매트릭스 표는 펼칠 때만 그린다
-    clearInterval(CM.t); // 듀오 순위 자동 넘김(6초). 마우스를 올려 두면 멈춘다
-    CM.t = setInterval(() => {
-      if (S.page !== 'chem') return clearInterval(CM.t);
-      if (document.visibilityState !== 'visible') return;
-      document.querySelectorAll('.dpages').forEach((box) => { const n = box.children.length; if (n > 1 && !box.closest('.cbox').matches(':hover') && !swiping() && Date.now() - (CM.sw || 0) > 6000) chemPage(box.dataset.k, (CM[box.dataset.k] + 1) % n); });
-    }, 6000);
-  },
-});
-function chemPage(key, i, dir = 1) {
-  const prev = CM[key]; CM[key] = i;
-  const box = document.querySelector(`.dpages[data-k="${key}"]`); if (!box) return;
-  // 이전 페이지로 갈 때는 새 페이지가 왼쪽에서 들어오고, 나가는 페이지는 민 쪽으로 빠진다(transform·opacity만)
-  const out = box.children[prev], inn = box.children[i];
-  if (inn && out && inn !== out) {
-    inn.style.transition = 'none'; inn.style.transform = `translateX(${dir > 0 ? 28 : -28}px)`; void inn.offsetWidth; inn.style.transition = inn.style.transform = '';
-    if (!out.style.transform) out.style.transform = `translateX(${dir > 0 ? -28 : 28}px)`; // 손가락으로 밀던 중이면 그 자리에서 사라진다
-    clearTimeout(out._t); out._t = setTimeout(() => { if (!out.classList.contains('on')) out.style.transform = ''; }, 600);
-  }
-  [...box.children].forEach((p, j) => p.classList.toggle('on', j === i));
-  const nav = box.nextElementSibling;
-  if (nav?.classList.contains('dnav')) { nav.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === i)); const pr = nav.querySelector('.dprog i'); if (pr) { pr.style.animation = 'none'; void pr.offsetWidth; pr.style.animation = ''; } }
-}
-// 휴대폰: 듀오 순위를 손가락으로 좌우로 밀어 넘기기(끝에서 처음으로 돌아감, 버튼·자동 넘김과 같은 순서)
-swipeZone('.dpages', {
-  move(el, dx, w) {
-    if (el.children.length < 2) return;
-    const cur = el.querySelector('.dpage.on'); if (!cur) return;
-    cur.style.transition = 'none'; cur.style.transform = `translateX(${dx}px)`; cur.style.opacity = String(1 - Math.min(1, Math.abs(dx) / w) * 0.7);
-  },
-  end(el, dir) {
-    const cur = el.querySelector('.dpage.on'), n = el.children.length, k = el.dataset.k; CM.sw = Date.now();
-    if (cur) { cur.style.transition = ''; cur.style.opacity = ''; if (!dir) cur.style.transform = ''; }
-    if (dir && n > 1) chemPage(k, (CM[k] + dir + n) % n, dir);
-  },
-});
-act('cmPage', (d) => chemPage(d.k, +d.i, +d.i < CM[d.k] ? -1 : 1));
-act('cmMin', (d, el) => { CM.min = Math.max(1, +el.value || 1); CM.pa = CM.pb = 0; refresh(); });
-act('cmMode', (d) => { CM.mode = d.v; refresh(); });
+// 케미 화면(#/chem)은 2026-11-30 없앰. 케미 계산(stats.js chem)은 그대로 두고 선수 상세·내 페이지의 케미 칸에서 쓴다

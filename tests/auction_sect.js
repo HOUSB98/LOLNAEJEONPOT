@@ -24,6 +24,14 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await H.waitForTimeout(900);
   const v = await H.evaluate(() => ({ emp: document.querySelectorAll('.kv.emp').length, foot: [...document.querySelectorAll('.au-tf')].map((e) => e.innerText.replace(/\s+/g, ' ')), note: '' }));
   ok(v.emp === 0 && /영입 6명/.test(v.foot.join('|')), '진행 화면: 빈 자리 줄 없음 · 한 팀 6명 영입(제한 없음): ' + JSON.stringify(v.foot));
+  // 끝나면 결과대로 문파 소속 등록(관리자): 정파 팀 매물은 정파, 마교 팀 매물은 마교로
+  await H.evaluate(async (rid) => { const { S } = await import('/js/core.js'); const r = S.store.data.auctions[rid]; const pool = r.pool; const t1 = { ...r.teams[1], members: pool.map((pid) => ({ pid, price: 10 })), points: 960 }; await S.store.patch('auctions', rid, { teams: [r.teams[0], t1], pool: [], status: 'done', cur: null }); }, rid);
+  await H.waitForTimeout(900);
+  const want = await H.evaluate(async (rid) => { const { S, gOf } = await import('/js/core.js'); const r = S.store.data.auctions[rid]; return r.teams.flatMap((t) => t.members.map((m) => [m.pid, gOf(t.captain)])); }, rid);
+  ok(!!(await H.$('[data-a=auSectReg]')), '경매 완료: 결과대로 문파 소속 등록 버튼');
+  await H.click('[data-a=auSectReg]'); await H.waitForTimeout(1200);
+  ok(want.length === 10 && want.every(([id, g]) => be.db.players[id].guild === g) && !!R().reg && !(await H.$('[data-a=auSectReg]')) && /문파 소속에 등록했어요/.test(await H.$eval('#main', (e) => e.innerText)), '등록: 매물 10명이 각 팀 대장 문파로 · 방에 등록 시각 · 버튼 사라짐');
+  ok(Object.values(be.db.chat || {}).some((c) => /인재 쟁탈전 결과 등록/.test(c.t)), '채팅에 등록 알림 한 줄');
   console.log('오류:', H.errs.join(' | ') || '없음'); ok(!H.errs.length, '페이지 오류 없음');
   await b.close();
 })();

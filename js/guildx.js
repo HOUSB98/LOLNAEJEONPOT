@@ -4,7 +4,7 @@
 import { S, page, act, esc, ic, refresh, toast, modal, closeModal, mh, isAdmin, needAdmin, champIcon, fmtDay, uid, LANES, LANE_NAME, LANE_ICON, pct, GUILDS, GK, guildMeta, guildOn, gOf, gem, gname, ghref } from './core.js';
 import { dayKey } from './stats.js';
 import { sysChat } from './social.js';
-import { curQ, ledger, qName, gData, realm, rwins, RANKS, rankOf, counts, meId, treasury, econ, money, CUR, fxOf, fxOn, pill, FAVOR, loadAssets, leadOf, introOf, myPin, other, assetsOk } from './guild.js';
+import { curQ, ledger, qName, gData, realm, rwins, RANKS, rankOf, counts, meId, treasury, econ, money, CUR, fxOf, fxOn, pill, FAVOR, loadAssets, leadOf, introOf, myPin, other, assetsOk, BOUNTY_WIN } from './guild.js';
 import { seal, ensureArt } from './guildart.js';
 
 const N = (g) => GUILDS[g].n;
@@ -69,7 +69,14 @@ export const SHOP = [
   { id: 'chal', n: '도전장', p: 15000, e: '⚔️', d: '상대 문파에 정마대전 도전장을 보내요. 채팅 공지 + 24시간 동안 천하정세·상대 문파 화면에 도전장 표시.', hours: 24 },
   { id: 'banner', n: '포고문', p: 20000, e: '📯', d: '24시간 동안 모든 사람의 홈 화면 맨 위에 우리 문파 포고문 한 줄이 걸려요.', ask: '포고문 내용', hours: 24 },
   { id: 'pill', n: '영약', p: 50000, e: '💊', d: '문파 경지 게이지에 10승을 영구히 더해요(엠블럼 별이 빨리 늘어나요).' },
+  // 2026-11-30 추가
+  { id: 'bounty', n: '현상금', p: 8000, e: '💰', d: `상대 문파원 한 명에게 48시간 현상금을 걸어요. 이름 옆에 💰 표시, 그동안 그 사람을 이기면 ${BOUNTY_WIN.toLocaleString()}냥 보너스(한 번).`, foe: true, hours: 48 },
+  { id: 'title', n: '문파 칭호', p: 15000, e: '🏷️', d: '7일 동안 우리 문파원 모두의 이름 옆(문파·선수 화면, 채팅)에 칭호 한 줄을 달아요.', ask: '칭호 (10자까지)', max: 10, hours: 168 },
+  { id: 'fort', n: '요새 건설', p: 20000, e: '🏯', d: '영역전 지도의 우리 영역 한 칸에 요새(성채·깃발)를 세워요. 요새 수가 지도에 표시돼요.', fort: true },
+  { id: 'dojo', n: '수련장 확장', p: 30000, e: '⛩️', d: '문파 화면 현판이 한 단계 화려해져요(영구, 최대 3단계).', lv: 3 },
 ];
+// 살 수 없는 까닭(없으면 '')
+const why = (it, g) => it.id === 'dojo' && (+fxOf(g).dojo || 0) >= 3 ? '이미 최대(3단계)' : it.id === 'fort' && !terr().cells.some((c) => c.g === g && !(fxOf(g).forts || []).includes(c.id)) ? '요새를 세울 우리 영역이 없어요' : '';
 const canBuy = (g) => isAdmin() || (!!leadOf(g) && leadOf(g) === meId());
 const SH = { logs: [], un: null };
 function shWatch() { if (SH.un) return; SH.un = S.store.watchRecent('gshop', 20, (docs) => { SH.logs = docs; if (S.page === 'gshop') refresh(); }, () => {}); }
@@ -83,13 +90,14 @@ page('gshop', {
     const T = treasury(), e = econ();
     const vault = (g) => { const t = T[g], fx = []; if (fxOn(g, 'feast')) fx.push('🏮 연회 중'); if (fxOn(g, 'banner')) fx.push('📯 포고문 게시 중'); if (fxOn(g, 'chal')) fx.push('⚔️ 도전장 발송'); if (fxOn(g, 'favor')) fx.push(`🎖️ ${esc(S.st.P[fxOf(g).favor.id]?.name || '?')} 총애`); if (pill(g)) fx.push(`💊 영약 ${pill(g)}개`);
       return `<div class="wl-h gd-${g} gs-v"><span class="wl-gem">${gem(g)}</span><small>${N(g)} 금고</small><div class="wl-big"><b class="mono">${money(t.bal)}</b></div>
-        <dl class="gs-dl"><div><dt>일반 내전 승리</dt><dd>+${money(t.win)}</dd></div><div><dt>일반 내전 패배</dt><dd>−${money(t.lose)}</dd></div><div><dt>정마대전</dt><dd>+${money(t.gwWin)} / −${money(t.gwLose)}</dd></div><div><dt>상점 지출</dt><dd>−${money(t.spent)}</dd></div>${t.adj ? `<div><dt>관리자 조정</dt><dd>${t.adj > 0 ? '+' : '−'}${money(Math.abs(t.adj))}</dd></div>` : ''}</dl>
+        <dl class="gs-dl"><div><dt>일반 내전 승리</dt><dd>+${money(t.win)}</dd></div><div><dt>일반 내전 패배</dt><dd>−${money(t.lose)}</dd></div><div><dt>정마대전</dt><dd>+${money(t.gwWin)} / −${money(t.gwLose)}</dd></div>${t.quest ? `<div><dt>문파 퀘스트</dt><dd>+${money(t.quest)}</dd></div>` : ''}${t.lotto ? `<div><dt>복권 당첨</dt><dd>+${money(t.lotto)}</dd></div>` : ''}${t.bounty ? `<div><dt>현상금</dt><dd>+${money(t.bounty)}</dd></div>` : ''}<div><dt>상점 지출</dt><dd>−${money(t.spent)}</dd></div>${t.adj ? `<div><dt>관리자 조정</dt><dd>${t.adj > 0 ? '+' : '−'}${money(Math.abs(t.adj))}</dd></div>` : ''}</dl>
         <span class="wl-sub">${fx.length ? fx.join(' · ') : '진행 중인 효과 없음'}</span><span class="gs-who">${canBuy(g) ? '구매 가능' : `구매: 관리자 · ${GUILDS[g].lead}`}</span></div>`; };
     return `<div class="wl gs">
       <div class="h2row" data-k="h"><h1>${ic('gshop')}문파 상점</h1><span class="tag">단위 ${CUR}</span><span class="grow"></span></div>
       <section class="wl-row" data-k="v">${vault('j')}<div class="wl-mid"><i class="wl-hj">庫</i><b>금고</b>${bar(T.j.bal, T.m.bal, (v) => money(v))}</div>${vault('m')}</section>
       <p class="hint gs-rule" data-k="r">${ic('coin')} 버는 법: 일반 내전에서 문도·교도가 이기면 한 사람당 <b>+${e.win}${CUR}</b>, 지면 <b>−${e.lose}${CUR}</b>. 정마대전(블루·레드가 각각 한 문파로만 구성된 경기)은 이긴 문파 <b>+${e.gwWin}${CUR}</b>, 진 문파 <b>−${e.gwLose}${CUR}</b>. 소속이 3명 이상이 된 문파부터 쌓이고, 금고는 분기가 바뀌어도 그대로 이어져요. 기준은 관리자가 바꿀 수 있어요.</p>
-      <section class="gs-items" data-k="it">${SHOP.map((it) => `<div class="gs-it"><span class="gs-e">${it.e}</span><b>${it.n}</b><em class="mono">${money(it.p)}</em><p>${it.d}</p><div class="row">${GK.map((g) => `<button class="btn xs gs-b g-${g}" data-a="gsBuy" data-i="${it.id}" data-g="${g}" ${canBuy(g) && T[g].bal >= it.p ? '' : 'disabled'} title="${canBuy(g) ? (T[g].bal >= it.p ? `${N(g)} 금고로 구매` : '금고가 부족해요') : `관리자 · ${GUILDS[g].lead}만 살 수 있어요`}">${gem(g)}${N(g)}</button>`).join('')}</div></div>`).join('')}</section>
+      <section class="gs-items" data-k="it">${SHOP.map((it) => `<div class="gs-it"><span class="gs-e">${it.e}</span><b>${it.n}</b><em class="mono">${money(it.p)}</em><p>${it.d}</p><div class="row">${GK.map((g) => `<button class="btn xs gs-b g-${g}" data-a="gsBuy" data-i="${it.id}" data-g="${g}" ${canBuy(g) && T[g].bal >= it.p && !why(it, g) ? '' : 'disabled'} title="${!canBuy(g) ? `관리자 · ${GUILDS[g].lead}만 살 수 있어요` : why(it, g) || (T[g].bal >= it.p ? `${N(g)} 금고로 구매` : '금고가 부족해요')}">${gem(g)}${N(g)}${it.id === 'dojo' && +fxOf(g).dojo ? ` <small>${Math.min(3, +fxOf(g).dojo)}단계</small>` : ''}</button>`).join('')}</div></div>`).join('')}</section>
+      ${lottoHTML(T)}
       <section class="gp gs-log" data-k="lg"><div class="gp-h"><i class="gp-hj" aria-hidden="true">帳</i><b>구매 기록</b></div>${SH.logs.length ? `<ul class="gs-ul">${SH.logs.map((x) => `<li>${gem(x.g)}<b>${esc(SHOP.find((i) => i.id === x.item)?.n || x.item)}</b><span>${esc(x.note || '')}</span><small>${money(x.p)} · ${esc(x.by || '')} · ${fmtDay(dayKey(x.at)).slice(5)}</small></li>`).join('')}</ul>` : '<p class="gp-none"><span>아직 구매 기록이 없어요.</span></p>'}</section>
     </div>`;
   },
@@ -99,9 +107,17 @@ act('gsBuy', async (d) => {
   if (!canBuy(g)) return toast(`관리자 · ${GUILDS[g].lead}만 살 수 있어요`);
   if (treasury()[g].bal < it.p) return toast('금고가 부족해요');
   let note = '', target = '';
-  if (it.ask) { note = await askText(`${it.e} ${it.n}`, `${it.ask} (60자까지)`); if (!note) return; }
-  if (it.pick) {
-    const ids = live().filter((p) => p.guild === g);
+  if (why(it, g)) return toast(why(it, g));
+  if (it.ask) { note = await askText(`${it.e} ${it.n}`, it.max ? it.ask : `${it.ask} (60자까지)`, it.max || 60); if (!note) return; }
+  if (it.fort) {
+    const mine = terr().cells.filter((c) => c.g === g && !(fxOf(g).forts || []).includes(c.id));
+    const el = modal(`${mh('요새 건설 · 영역 고르기')}<div class="gs-pick">${mine.map((c) => `<button class="btn" data-a="gsPick" data-id="${esc(c.id)}">영역 #${c.n} <small>${fmtDay(dayKey(c.at)).slice(5)}</small></button>`).join('')}</div>`);
+    target = await new Promise((res) => { SH.pick = res; new MutationObserver((_, ob) => { if (!el.isConnected || !document.querySelector('.gs-pick')) { ob.disconnect(); res(''); } }).observe(document.getElementById('modal'), { childList: true }); });
+    if (!target) return;
+    note = `영역 #${terr().cells.find((c) => c.id === target)?.n || '?'}`;
+  }
+  if (it.pick || it.foe) {
+    const ids = live().filter((p) => p.guild === (it.foe ? other(g) : g));
     const el = modal(`${mh(`${it.n} · 받을 사람`)}<div class="gs-pick">${ids.map((p) => `<button class="btn" data-a="gsPick" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>`);
     target = await new Promise((res) => { SH.pick = res; new MutationObserver((_, ob) => { if (!el.isConnected || !document.querySelector('.gs-pick')) { ob.disconnect(); res(''); } }).observe(document.getElementById('modal'), { childList: true }); });
     if (!target) return;
@@ -109,33 +125,39 @@ act('gsBuy', async (d) => {
   }
   if (!confirm(`${N(g)} 금고 ${money(it.p)}로 '${it.n}'을(를) 살까요?${note ? `\n${note}` : ''}`)) return;
   if (!isAdmin() && !(await myPin(meId(), `${GUILDS[g].lead}만 문파 금고를 쓸 수 있어요.`))) return;
-  const now = Date.now(), fx = {};
-  if (it.hours) fx[it.id] = it.id === 'favor' ? { id: target, exp: now + it.hours * 3600e3 } : it.id === 'banner' ? { t: note, exp: now + it.hours * 3600e3 } : { exp: now + it.hours * 3600e3 };
+  const now = Date.now(), fx = {}; let bad = false;
+  if (it.hours) fx[it.id] = it.id === 'favor' || it.id === 'bounty' ? { id: target, exp: now + it.hours * 3600e3 } : it.id === 'banner' || it.id === 'title' ? { t: note, exp: now + it.hours * 3600e3 } : { exp: now + it.hours * 3600e3 };
   try {
     await S.store.tx('meta', 'guild', (r) => {
       if (!r) return null;
       const q = curQ(), sq = { ...(r.sq || {}) }; sq[q] = { ...(sq[q] || {}) }; sq[q][g] = (+sq[q][g] || 0) + it.p; // 이번 분기 지출(금고는 분기마다 새로 시작)
       const cur = { ...((r.fx || {})[g] || {}) };
-      if (it.id === 'pill') cur.pill = (+cur.pill || 0) + 1; else Object.assign(cur, fx);
-      return { ...r, sq, fx: { ...(r.fx || {}), [g]: cur } };
+      if (it.id === 'pill') cur.pill = (+cur.pill || 0) + 1; else if (it.id === 'dojo') { if ((+cur.dojo || 0) >= 3) { bad = true; return null; } cur.dojo = (+cur.dojo || 0) + 1; } else if (it.id === 'fort') { const f = Array.isArray(cur.forts) ? cur.forts : []; if (f.includes(target)) { bad = true; return null; } cur.forts = [...f, target]; } else Object.assign(cur, fx);
+      const bh = it.id === 'bounty' ? [...(Array.isArray(r.bh) ? r.bh : []), { g, id: target, at: now, exp: fx.bounty.exp }].slice(-60) : r.bh; // 현상금 기록(보너스 계산용)
+      return { ...r, sq, fx: { ...(r.fx || {}), [g]: cur }, ...(bh ? { bh } : {}) };
     });
+    if (bad) return toast('이미 반영돼 있어요');
     const by = isAdmin() ? '관리자' : S.store.data.players[meId()]?.name || '';
     await S.store.put('gshop', uid(), { at: now, g, item: it.id, p: it.p, by, note, deleted: false });
     if (it.id === 'post') sysChat(`📜 [${N(g)} 전서구] ${note}`);
     if (it.id === 'chal') sysChat(`⚔️ ${N(g)}이(가) ${N(other(g))}에 정마대전 도전장을 보냈습니다!`);
     if (it.id === 'banner') sysChat(`📯 ${N(g)} 포고문: ${note}`);
     if (it.id === 'favor') sysChat(`🎖️ ${note}님이 ${FAVOR[g]}을(를) 받았어요`);
+    if (it.id === 'bounty') sysChat(`💰 ${N(g)}이(가) ${note}님에게 현상금을 걸었습니다! 48시간 안에 이기면 ${BOUNTY_WIN.toLocaleString()}냥`);
+    if (it.id === 'title') sysChat(`🏷️ ${N(g)} ${GUILDS[g].mem} 모두에게 칭호 「${note}」 (7일)`);
+    if (it.id === 'fort') sysChat(`🏯 ${N(g)}이(가) 영역전 지도 ${note}에 요새를 세웠습니다`);
+    if (it.id === 'dojo') sysChat(`⛩️ ${N(g)} 수련장이 ${Math.min(3, (+fxOf(g).dojo || 0))}단계로 확장되었습니다`);
     toast(`'${it.n}'을(를) 샀어요`);
   } catch (e) { toast('실패: ' + (e.code || e.message)); }
 });
 // 한 줄 입력 창(전서구·포고문): 브라우저 기본 입력창 대신 사이트 창
-function askText(title, ph) {
+function askText(title, ph, max = 60) {
   return new Promise((res) => {
-    const el = modal(`${mh(esc(title))}<form class="col" id="gsask"><input class="inp" id="gsask-t" maxlength="60" autocomplete="off" placeholder="${esc(ph)}" aria-label="${esc(ph)}"><button class="btn pri">다음</button></form>`);
+    const el = modal(`${mh(esc(title))}<form class="col" id="gsask"><input class="inp" id="gsask-t" maxlength="${max}" autocomplete="off" placeholder="${esc(ph)}" aria-label="${esc(ph)}"><button class="btn pri">다음</button></form>`);
     el.querySelector('#gsask-t').focus();
     let done = false; const fin = (v) => { if (!done) { done = true; res(v); } };
     new MutationObserver((_, ob) => { if (!document.getElementById('gsask')) { ob.disconnect(); fin(''); } }).observe(document.getElementById('modal'), { childList: true });
-    el.querySelector('#gsask').addEventListener('submit', (e) => { e.preventDefault(); const v = el.querySelector('#gsask-t').value.trim().slice(0, 60); if (!v) return toast('내용을 써 주세요'); fin(v); closeModal(); });
+    el.querySelector('#gsask').addEventListener('submit', (e) => { e.preventDefault(); const v = el.querySelector('#gsask-t').value.trim().slice(0, max); if (!v) return toast('내용을 써 주세요'); fin(v); closeModal(); });
   });
 }
 act('gsPick', (d) => { const f = SH.pick; SH.pick = null; closeModal(); f?.(d.id); });
@@ -168,3 +190,106 @@ function archiveHTML() {
     <div class="tw"><table class="tbl ga-arc"><thead><tr><th class="l">분기</th><th>승자</th><th>정마대전</th><th>정파 전적</th><th>정파 금고 (수입 / 지출 → 남음)</th><th>마교 전적</th><th>마교 금고 (수입 / 지출 → 남음)</th></tr></thead>
     <tbody>${qs.map((q) => row(L[q])).join('') || '<tr><td colspan="7" class="empty">아직 기록이 없어요</td></tr>'}</tbody></table></div></div>`;
 }
+
+// ---------- 천운 복권(로또, 2026-11-30): 문파 금고 1,000냥으로 한 장. 당첨금도 문파 금고로 ----------
+// 사는 사람 = 관리자·문파 대장(상점과 같음), 문파마다 하루(새벽 6시 기준) 10장까지. 확률은 화면에 공개
+// 저장: 지출 sq[분기][문파] += 1,000 · 당첨금 lw[분기][문파] += 상금 · 오늘 산 장수 lt = { d: 날짜, j, m } (모두 meta/guild 한 문서, 한 번에)
+// 추첨 기록은 glotto(최근 12장만 실시간으로 봄). 난수는 브라우저 암호 난수(crypto)
+export const LOTTO = { price: 1000, daily: 10, ranks: [[1, '1등', 100000, 1], [2, '2등', 30000, 4], [3, '3등', 10000, 25], [4, '4등', 1000, 70], [5, '5등', 100, 390], [0, '꽝', 0, 510]] }; // [등수, 이름, 상금, 1000장 중 몇 장]
+const LT = { logs: [], un: null, busy: false };
+function ltWatch() { if (LT.un) return; LT.un = S.store.watchRecent('glotto', 12, (docs) => { LT.logs = docs; if (S.page === 'gshop') refresh(); }, () => {}); }
+addEventListener('hashchange', () => setTimeout(() => { if (S.page !== 'gshop' && LT.un) { LT.un(); LT.un = null; } }, 0));
+const ltToday = (g) => { const lt = guildMeta()?.lt; return lt?.d === dayKey(Date.now()) ? +lt[g] || 0 : 0; };
+function draw() { const a = new Uint32Array(1), lim = 4294967296 - (4294967296 % 1000); let v; do { crypto.getRandomValues(a); v = a[0]; } while (v >= lim); v %= 1000; let acc = 0; for (const r of LOTTO.ranks) { acc += r[3]; if (v < acc) return r; } return LOTTO.ranks[LOTTO.ranks.length - 1]; }
+function lottoHTML(T) {
+  ltWatch();
+  const btn = (g) => { const n = ltToday(g), no = !canBuy(g) ? `관리자 · ${GUILDS[g].lead}만 살 수 있어요` : n >= LOTTO.daily ? '오늘은 다 샀어요(내일 새벽 6시에 다시)' : T[g].bal < LOTTO.price ? '금고가 부족해요' : '';
+    return `<button class="btn gs-b lt-b g-${g}" data-a="ltBuy" data-g="${g}" ${no ? `disabled title="${no}"` : `title="${N(g)} 금고 ${money(LOTTO.price)}로 한 장"`}>${gem(g)}${N(g)} 한 장 <small class="mono">${n}/${LOTTO.daily}</small></button>`; };
+  return `<section class="gp lt" data-k="lt"><div class="gp-h"><i class="gp-hj" aria-hidden="true">運</i><b>천운 복권</b><small class="gp-s">한 장 ${money(LOTTO.price)} · 문파마다 하루 ${LOTTO.daily}장 · 당첨금은 문파 금고로</small></div>
+    <div class="lt-in"><table class="lt-odds"><thead><tr><th>등수</th><th>당첨금</th><th>확률</th></tr></thead><tbody>${LOTTO.ranks.map(([k, n, p, c]) => `<tr class="r${k}"><td><b>${n}</b></td><td class="mono">${p ? money(p) : '—'}</td><td class="mono">${(c / 10).toLocaleString(undefined, { maximumFractionDigits: 1 })}%</td></tr>`).join('')}</tbody></table>
+    <div class="lt-side"><div class="row lt-btns">${GK.map(btn).join('')}</div><p class="hint">한 장 기대 당첨금은 ${LOTTO.ranks.reduce((a, r) => a + (r[2] * r[3]) / 1000, 0).toLocaleString()}냥이에요(금고를 불리는 수단이 아니라 운 시험). 1~3등은 채팅에 알려요.</p>
+      <ul class="lt-log">${LT.logs.length ? LT.logs.map((x) => `<li class="r${x.rank}">${gem(x.g)}<b>${x.rank ? `${x.rank}등` : '꽝'}</b><span class="mono">${x.prize ? '+' + money(x.prize) : ''}</span><small>${esc(x.by || '')} · ${fmtDay(dayKey(x.at)).slice(5)}</small></li>`).join('') : '<li class="mut">아직 추첨 기록이 없어요</li>'}</ul></div></div></section>`;
+}
+act('ltBuy', async (d) => {
+  const g = d.g; if (!GUILDS[g] || LT.busy) return;
+  if (!canBuy(g)) return toast(`관리자 · ${GUILDS[g].lead}만 살 수 있어요`);
+  if (ltToday(g) >= LOTTO.daily) return toast('오늘은 다 샀어요');
+  if (treasury()[g].bal < LOTTO.price) return toast('금고가 부족해요');
+  if (!confirm(`${N(g)} 금고 ${money(LOTTO.price)}로 천운 복권 한 장을 살까요?\n(오늘 ${ltToday(g) + 1}/${LOTTO.daily}장째)`)) return;
+  if (!isAdmin() && !(await myPin(meId(), `${GUILDS[g].lead}만 문파 금고를 쓸 수 있어요.`))) return;
+  LT.busy = true;
+  const r = draw(), [rank, name, prize] = r, day = dayKey(Date.now()); let over = false;
+  try {
+    await S.store.tx('meta', 'guild', (x) => {
+      if (!x) return null;
+      const lt = x.lt?.d === day ? { ...x.lt } : { d: day, j: 0, m: 0 };
+      if ((+lt[g] || 0) >= LOTTO.daily) { over = true; return null; }
+      lt[g] = (+lt[g] || 0) + 1;
+      const q = curQ(), sq = { ...(x.sq || {}) }; sq[q] = { ...(sq[q] || {}) }; sq[q][g] = (+sq[q][g] || 0) + LOTTO.price;
+      const lw = { ...(x.lw || {}) }; if (prize) { lw[q] = { ...(lw[q] || {}) }; lw[q][g] = (+lw[q][g] || 0) + prize; }
+      return { ...x, lt, sq, lw };
+    });
+    if (over) { LT.busy = false; return toast('오늘은 다 샀어요'); }
+    const by = isAdmin() ? '관리자' : S.store.data.players[meId()]?.name || '';
+    await S.store.put('glotto', uid(), { at: Date.now(), g, rank, prize, by, deleted: false });
+    if (rank && rank <= 3) sysChat(`🎫 ${N(g)} 천운 복권 ${name} 당첨! +${money(prize)}`);
+    modal(`<div class="lt-res r${rank}"><small>${N(g)} · 천운 복권</small><div class="lt-tk"><i></i><b>${rank ? name : '꽝'}</b></div><p>${prize ? `<b class="mono">+${money(prize)}</b> 문파 금고로` : '다음 기회에…'}</p><button class="btn pri" data-a="close">확인</button></div>`, 'lt-sheet');
+  } catch (e) { toast('실패: ' + (e.code || e.message)); }
+  LT.busy = false;
+});
+
+// ---------- 영역전(#/gterr, 2026-11-30): 정마대전이 열릴 때마다 이긴 문파의 영역이 지도에 한 칸씩 늘어난다 ----------
+// 저장 없음: 정마대전(경기 기록) 순서대로 다시 그린다. 정해진 횟수 없이 계속 늘어나고, 지도는 칸이 늘면 알아서 넓어진다.
+// 새 칸 자리: 이긴 문파 영역(처음엔 본산) 옆 빈칸 중 자기 본산에 가까운 곳(조금 상대 쪽으로 · 상대 본산 바로 옆은 피함 · 같으면 경기마다 정해지는 난수).
+// 옆에 빈칸이 하나도 없으면(본산이 둘러싸임) 자기 본산에서 가장 가까운 빈칸. 요새(상점)는 칸에 성채 표시
+const HEX = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+const hd = (a, b) => (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[0] + a[1] - b[0] - b[1])) / 2;
+const hh = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+const CAP = { j: [-3, 0], m: [3, 0] };
+let TR = { st: null, gm: null, pv: null, v: null };
+export function terr() {
+  const gm = guildMeta();
+  if (TR.st === S.st && TR.gm === gm && TR.pv === S.pv && TR.v) return TR.v;
+  const wars = [...gData('all').wars].reverse(), own = new Map(), cells = [];
+  const key = (c) => c[0] + ',' + c[1];
+  own.set(key(CAP.j), 'J'); own.set(key(CAP.m), 'M'); // 본산(영역 수에는 안 셈)
+  wars.forEach((w, i) => {
+    const g = w.wg, foe = CAP[other(g)], mine = [CAP[g], ...cells.filter((c) => c.g === g).map((c) => c.c)];
+    const cand = new Map();
+    for (const c of mine) for (const [dq, dr] of HEX) { const n = [c[0] + dq, c[1] + dr], k = key(n); if (!own.has(k) && !cand.has(k)) cand.set(k, n); }
+    if (!cand.size) for (let r = 1; r < 60 && !cand.size; r++) for (let dq = -r; dq <= r; dq++) for (let dr = Math.max(-r, -dq - r); dr <= Math.min(r, -dq + r); dr++) { const n = [CAP[g][0] + dq, CAP[g][1] + dr], k = key(n); if (!own.has(k)) cand.set(k, n); }
+    let best = null, bv = Infinity;
+    for (const [k, n] of cand) { const v = hd(n, CAP[g]) + 0.15 * hd(n, foe) + (hd(n, foe) <= 1 ? 3 : 0) + 0.3 * hh(w.m.id + k); if (v < bv) { bv = v; best = n; } }
+    own.set(key(best), g); cells.push({ n: i + 1, id: w.m.id, g, c: best, at: w.m.at });
+  });
+  return (TR = { st: S.st, gm, pv: S.pv, v: { cells, count: { j: cells.filter((c) => c.g === 'j').length, m: cells.filter((c) => c.g === 'm').length } } }).v;
+}
+page('gterr', {
+  keyed: true, title: '영역전',
+  render() {
+    if (!assetsOk()) return wait('gterr');
+    if (!guildOn()) return notYet();
+    ensureArt();
+    const T = terr(), R = 22, W = Math.sqrt(3) * R;
+    const xy = (c) => [W * (c[0] + c[1] / 2), 1.5 * R * c[1]];
+    const pts = [[...CAP.j], [...CAP.m], ...T.cells.map((c) => c.c)].map(xy), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const pad = R * 2.2, x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, vw = Math.max(...xs) - Math.min(...xs) + pad * 2, vh = Math.max(...ys) - Math.min(...ys) + pad * 2;
+    const hex = (x, y, r = R * 0.94) => Array.from({ length: 6 }, (_, k) => { const a = (Math.PI / 180) * (60 * k - 30); return `${(x + r * Math.cos(a)).toFixed(1)},${(y + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
+    const forts = { j: fxOf('j').forts || [], m: fxOf('m').forts || [] }, last = T.cells[T.cells.length - 1];
+    // 빈 땅(주변 한 겹)도 옅게 그려 지도처럼 보이게
+    const own = new Set([CAP.j, CAP.m, ...T.cells.map((c) => c.c)].map((c) => c.join(','))), ring = new Map();
+    for (const c of [CAP.j, CAP.m, ...T.cells.map((x) => x.c)]) for (const [dq, dr] of HEX) { const n = [c[0] + dq, c[1] + dr], k = n.join(','); if (!own.has(k)) ring.set(k, n); }
+    const svg = `<svg class="tr-map" style="max-width:${Math.round(vw * 1.7)}px" viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" role="img" aria-label="영역전 지도: 정파 ${T.count.j}칸, 마교 ${T.count.m}칸">
+      ${[...ring.values()].map((c) => { const [x, y] = xy(c); return `<polygon class="tr-e" points="${hex(x, y)}"/>`; }).join('')}
+      ${T.cells.map((c) => { const [x, y] = xy(c.c), f = forts[c.g].includes(c.id); return `<g class="tr-c t-${c.g}${c === last ? ' new' : ''}${f ? ' fort' : ''}"><title>영역 #${c.n} · ${N(c.g)} · ${fmtDay(dayKey(c.at))} 정마대전${f ? ' · 요새' : ''}</title><polygon points="${hex(x, y)}"/>${f ? `<text x="${x.toFixed(1)}" y="${(y + 6).toFixed(1)}" class="tr-f">🏯</text>` : `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" class="tr-n">${c.n}</text>`}</g>`; }).join('')}
+      ${GK.map((g) => { const [x, y] = xy(CAP[g]); return `<g class="tr-cap t-${g}"><title>${N(g)} 본산</title><polygon points="${hex(x, y, R * 1.02)}"/><text x="${x.toFixed(1)}" y="${(y + 5).toFixed(1)}">${g === 'j' ? '正' : '魔'}</text></g>`; }).join('')}
+    </svg>`;
+    const side = (g) => `<div class="wl-h gd-${g} tr-s"><span class="wl-gem">${gem(g)}</span><small>${N(g)} 영역</small><div class="wl-big"><b class="mono">${T.count[g]}</b><small>칸</small></div><span class="wl-sub">요새 ${forts[g].filter((id) => T.cells.some((c) => c.id === id && c.g === g)).length}개</span></div>`;
+    return `<div class="wl tr">
+      <div class="h2row" data-k="h"><h1>${ic('gterr')}영역전</h1><span class="tag">정마대전마다 한 칸</span><span class="grow"></span><small class="mut">정마대전에서 이긴 문파의 영역이 지도에 하나씩 늘어나요</small></div>
+      <section class="wl-row" data-k="sum">${side('j')}<div class="wl-mid"><i class="wl-hj">域</i><b>영역</b>${bar(T.count.j, T.count.m, (v) => v + '칸')}</div>${side('m')}</section>
+      <section class="gp tr-box" data-k="map">${T.cells.length ? svg : `<div class="tr-empty">${svg}<p>아직 정마대전이 없어요. 정마대전(블루·레드가 각각 한 문파로만 구성된 경기)이 열릴 때마다 이긴 문파의 영역이 하나씩 늘어나요.</p></div>`}</section>
+      ${T.cells.length ? `<section class="gp" data-k="log"><div class="gp-h"><i class="gp-hj" aria-hidden="true">史</i><b>영역 기록</b><small class="gp-s">최근 순 · 요새는 상점에서</small></div><ul class="tr-log">${[...T.cells].reverse().slice(0, 20).map((c) => `<li>${gem(c.g)}<b>영역 #${c.n}</b><span>${N(c.g)} 차지${forts[c.g].includes(c.id) ? ' · 🏯 요새' : ''}</span><small>${fmtDay(dayKey(c.at))}</small></li>`).join('')}</ul></section>` : ''}
+    </div>`;
+  },
+});
