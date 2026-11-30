@@ -1,5 +1,5 @@
 // 문파 추가 콘텐츠(2026-11-30): 주간 문파 퀘스트(게시판 고정·매주 다른 5개·달성 보상 금고) · 천운 복권(확률 공개·하루 10장·당첨금 금고)
-// · 새 상점 아이템(현상금·문파 칭호·요새·수련장) · 영역전(정마대전마다 이긴 문파 영역 한 칸, 요새 표시) · 휴대폰 화면
+// · 새 상점 아이템(현상금·문파 칭호·요새·수련장) · 영역전 무림 지도(중립 땅부터 넓히고 다 차면 상대 땅 탈취, 본산·요새는 못 빼앗음) · 휴대폰 화면
 const { chromium } = require('playwright'); const { makeSeed, client, device, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -61,8 +61,11 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(be.db.meta.guild.fx.j.title.t === '검의 길을 걷는 자', '문파 칭호: 10자까지 · 7일');
   for (let i = 0; i < 3; i++) await buy('dojo'), await A.waitForTimeout(700);
   ok(be.db.meta.guild.fx.j.dojo === 3 && await A.evaluate(() => document.querySelector('[data-a=gsBuy][data-i=dojo][data-g=j]').disabled), '수련장 확장: 3단계까지, 그다음은 버튼 잠김');
-  await buy('fort'); await A.waitForSelector('.gs-pick button'); const fort = await A.$eval('.gs-pick button', (e) => e.dataset.id); await A.click('.gs-pick button'); await A.waitForTimeout(1200);
-  ok((be.db.meta.guild.fx.j.forts || []).includes(fort), '요새 건설: 우리 영역 한 칸 골라 요새');
+  // 요새: 마교 본산(천마신교)과 맞닿은 정파 땅 하나를 고른다(본산은 목록에 없음)
+  const fortCand = await A.evaluate(async () => { const g = await import('/js/gmap.js'), x = await import('/js/guildx.js'), T = x.terr(), G = g.geo(), m0 = g.regionIdx('r3'); return [...G.adj[m0]].filter((i) => T.owner[i] === 'j').map((i) => g.regionId(i)); });
+  await buy('fort'); await A.waitForSelector('.gs-pick button'); const picks = await A.$$eval('.gs-pick button', (x) => x.map((e) => e.dataset.id));
+  const fort = fortCand.find((r) => picks.includes(r)); await A.click(`.gs-pick button[data-id="${fort}"]`); await A.waitForTimeout(1200);
+  ok(!!fort && !picks.includes('r0') && (be.db.meta.guild.fx.j.forts || []).some((f) => f.r === fort && f.at > 0), `요새 건설: 우리 땅 골라 요새(${fort}), 본산은 목록에 없음`);
   // 현상금 보너스: 걸린 사람이 정파가 있는 팀에 지면 정파 +1,000(한 번)
   const bq0 = (await bal()).bounty;
   await A.evaluate(async ({ j, m, foe }) => { const { S } = await import('/js/core.js'); const red = [foe, ...m.filter((x) => x !== foe).slice(0, 4)]; for (const k of [0, 1]) await S.store.put('matches', 'bty' + k, { at: Date.now() + 5000 + k * 1000, seq: 990 + k, seriesId: 'bt' + k, blue: j.slice(0, 5), red, winner: 'blue', champs: { blue: [], red: [] }, bans: { blue: [], red: [] } }); }, { ...G, foe });
@@ -74,11 +77,20 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(ef.dojo && ef.ttl === document_count(G.j.length) && ef.txt === '검의 길을 걷는 자', `정파 화면: 수련장 3단계 현판 · 문도 ${ef.ttl}명 모두 칭호`);
   await open(A, 'magyo', 1500);
   ok(await A.evaluate((foe) => !!document.querySelector(`.gm-c[href="#/players/${foe}"] .gbty`), foe), '현상금이 걸린 사람 이름 옆에 💰');
-  // 5) 영역전 지도
+  // 5) 영역전 무림 지도: 지금까지 정마대전 44판(정파 40승 → 마교 2승 → 정파 2승)
+  const w1 = await A.evaluate(async () => { const x = await import('/js/guildx.js'), T = x.terr(); return { c: T.count, ev: T.ev.map((e) => e.kind + ':' + e.g).join(','), cap: [T.owner[0], T.owner[3]] }; });
+  const kinds = w1.ev.split(',');
+  ok(w1.c.j + w1.c.m + w1.c.n === 24 && w1.c.n === 0 && w1.cap.join() === 'j,m' && kinds.slice(0, 18).every((k) => k === 'take:j') && kinds[18] === 'seize:j' && kinds.slice(40, 42).every((k) => k === 'seize:m'), `지도 24곳: 정파가 중립 18곳 먼저 → 다 차면 마교 땅 탈취 · 본산은 그대로 · 마교도 이기면 탈취: ${JSON.stringify(w1.c)}`);
+  ok(kinds.slice(20, 40).every((k) => k === 'hold:j'), '마교 땅이 본산만 남으면 정파가 이겨도 더 넓힐 땅 없음(본산은 못 빼앗음)');
+  // 요새 뒤 마교 6연승: 천마신교와 맞닿은 정파 땅을 빼앗아 가도 요새 땅은 그대로(요새가 없었다면 빼앗겼을 땅)
+  await A.evaluate(async ({ j, m }) => { const { S } = await import('/js/core.js'); for (let k = 0; k < 6; k++) await S.store.put('matches', 'mw' + k, { at: Date.now() + 9000 + k * 1000, seq: 995 + k, seriesId: 'mw' + k, blue: j.slice(0, 5), red: m.slice(0, 5), winner: 'red', champs: { blue: [], red: [] }, bans: { blue: [], red: [] } }); }, G);
+  await A.waitForTimeout(1000);
+  const w2 = await A.evaluate(async (fort) => { const { S } = await import('/js/core.js'), g = await import('/js/gmap.js'), x = await import('/js/guildx.js'), T = x.terr(), fi = g.regionIdx(fort); const fx = S.store.data.meta.guild.fx.j, keep = fx.forts; fx.forts = []; const noFort = g.simulate([...(await import('/js/guild.js')).gData('all').wars].reverse()); fx.forts = keep; return { own: T.owner[fi], noFort: noFort.owner[fi], m: T.count.m, last: T.ev.slice(-6).map((e) => e.kind).join() }; }, fort);
+  ok(w2.own === 'j' && w2.noFort === 'm' && w2.m >= 7 && /seize/.test(w2.last), `요새 땅은 마교가 6연승해도 정파 땅(요새가 없으면 마교 땅): ${JSON.stringify(w2)}`);
   await open(A, 'gterr', 1500);
-  const tr = await A.evaluate((fort) => ({ cells: document.querySelectorAll('.tr-c').length, j: document.querySelectorAll('.tr-c.t-j').length, m: document.querySelectorAll('.tr-c.t-m').length, caps: document.querySelectorAll('.tr-cap').length, fort: document.querySelectorAll('.tr-c.fort').length, sub: document.querySelector('.subnav a.on')?.textContent, title: document.title, last: !!document.querySelector('.tr-c.new'), sum: document.querySelector('[data-k=sum]')?.innerText.replace(/\s+/g, ' ') }), fort);
-  ok(tr.cells === 44 && tr.j === 42 && tr.m === 2 && tr.caps === 2, `영역전: 정마대전 44판 → 정파 42칸 · 마교 2칸(본산 2곳은 따로): ${JSON.stringify(tr)}`);
-  ok(tr.fort === 1 && tr.last && tr.sub === '영역전' && tr.title === '영역전 · NAEJEONPOT', '요새 칸 표시 · 마지막 영역 강조 · 문파 위쪽 탭 영역전 · 탭 제목');
+  const tr = await A.evaluate(() => ({ regions: document.querySelectorAll('.gm-r').length, castles: document.querySelectorAll('.gm-castle').length, j: document.querySelectorAll('.gm-r.o-j').length, m: document.querySelectorAll('.gm-r.o-m').length, wall: document.querySelectorAll('.gm-wall').length, front: document.querySelectorAll('.gm-bd.front').length, rivers: document.querySelectorAll('.gm-river').length, hj: [...document.querySelectorAll('.gm-hj')].map((e) => e.textContent).join(), last: !!document.querySelector('.gm-r.last'), log: document.querySelectorAll('.tr-log li').length, sub: document.querySelector('.subnav a.on')?.textContent, title: document.title }));
+  ok(tr.regions === 24 && tr.castles === 24 && tr.j + tr.m === 24 && tr.rivers === 2 && tr.hj === '少林,天魔', `무림 지도: 지역 24곳·성 24개·강·본산(少林·天魔), 주인 색: ${JSON.stringify(tr)}`);
+  ok(tr.wall === 1 && tr.front > 0 && tr.last && tr.log === 24 && tr.sub === '영역전' && tr.title === '영역전 · NAEJEONPOT', '요새 성벽 표시 · 두 문파 경계선 · 마지막으로 바뀐 땅 강조 · 전황 기록(최근 24) · 위쪽 탭 · 탭 제목');
   // 6) 휴대폰: 가로 넘침 없음
   const M = await client(b, be, 'WORK', 'M', { ctx: await device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
   for (const h of ['gterr', 'gshop', 'jeongpa']) { await open(M, h, 1400); const w = await M.evaluate(() => document.documentElement.scrollWidth); ok(w <= 361, `휴대폰 ${h} 가로 넘침 없음(${w})`); }

@@ -388,7 +388,7 @@ page('rank', {
     const cols = COLS[LB.view], sortCol = cols.find((c) => c[0] === LB.sort) || cols[0];
     const sig = cardChamp; // 선수가 고른 대표 챔피언
     const base = st.list.filter((s) => s.g >= LB.min);
-    // 시즌 순위: 순위에 든 사람(2/3 이상 출전) 승률 순 → 아직 덜 뛴 사람은 판수 순으로 아래에
+    // 시즌 순위: 순위에 든 사람(최다 출전의 절반 이상) 승률 순 → 아직 덜 뛴 사람은 판수 순으로 아래에
     const rows = srk ? [...ss.ranked.filter((s) => s.g >= LB.min), ...base.filter((s) => !s.srk).sort((a, b) => b.g - a.g || b.ovr - a.ovr)]
       : base.sort((a, b) => LB.dir * (sortCol[2](a) - sortCol[2](b)) || b.ovr - a.ovr);
     // 상단 TOP 3 카드: 시즌 순위면 순위에 든 1~3위, 아니면 지금 정렬 기준의 1~3위. 큰 숫자는 늘 OVR(승률은 아래 줄)
@@ -430,7 +430,7 @@ function szBar(k, ss) {
   const rec = [ss.ranked[0] && `<span>🏆 ${ss.done ? '시즌 1위' : '현재 1위'} <b>${nm(ss.ranked[0])}</b> ${ss.ranked[0].wr}%</span>`, ss.mvp && ss.mvp.up > 0 && `<span>📈 MMR 상승 <b>${nm(ss.mvp.s)}</b> +${Math.round(ss.mvp.up)}</span>`, ss.most && `<span>🔥 최다 출전 <b>${nm(ss.most)}</b> ${ss.most.g}판</span>`].filter(Boolean).join('');
   return `<div class="sz-bar">${seg}
     <div class="sz-info"><b>${szName(k)}</b><small>${szMonths(k)}${ss.done ? ' · 종료' : ` · 남은 ${left}일`}</small></div>
-    <p class="sz-rule">${ss.n ? `순위 기준: 이 시즌 최다 출전 ${ss.max}판의 2/3인 <b>${ss.need}판 이상</b> 뛴 소환사 중 승률 순 (같으면 판수 → MMR)` : '아직 이 시즌 경기가 없어요 · 순위 기준: 이 시즌 최다 출전 판수의 2/3 이상 뛴 소환사 중 승률 순'}</p>
+    <p class="sz-rule">${ss.n ? `순위 기준: 이 시즌 최다 출전 ${ss.max}판의 절반인 <b>${ss.need}판 이상</b> 뛴 소환사 중 승률 순 (같으면 판수 → MMR)` : '아직 이 시즌 경기가 없어요 · 순위 기준: 이 시즌 최다 출전 판수의 2/3 이상 뛴 소환사 중 승률 순'}</p>
     ${rec ? `<div class="sz-rec">${rec}</div>` : ''}</div>`;
 }
 act('lbSort', (d) => { if (LB.sort === d.k) LB.dir *= -1; else { LB.sort = d.k; LB.dir = -1; } refresh(); });
