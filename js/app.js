@@ -10,16 +10,16 @@ import { watchBoard } from './board.js';
 import './players.js';
 import './finder.js';
 import './gacha.js';
-import { lazyPage, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
-// 자주 안 쓰는 화면은 들어갈 때 받는다. 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
+import { lazyPage, lazyCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
+// 자주 안 쓰는 화면은 들어갈 때 받는다(그 화면 전용 스타일 css/p-*.css 도 함께). 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
 const LAZY_GET = [
-  lazyPage('replay', () => import('./replay.js'), ['matchReplay']),
-  lazyPage('auction', () => import('./auction.js')),
-  lazyPage('admin', () => import('./admin.js'), ['slOpen']),
-  lazyPage('scores', () => import('./scores.js')),
-  lazyPage('maker', () => import('./maker.js')),
-  lazyPage('me', () => import('./me.js')),
-  lazyPage('recap', () => import('./recap.js')),
+  lazyPage('replay', () => Promise.all([import('./replay.js'), lazyCss('replay')]).then(([m]) => m), ['matchReplay']),
+  lazyPage('auction', () => Promise.all([import('./auction.js'), lazyCss('auction')]).then(([m]) => m)),
+  lazyPage('admin', () => Promise.all([import('./admin.js'), lazyCss('admin')]).then(([m]) => m), ['slOpen']),
+  lazyPage('scores', () => Promise.all([import('./scores.js'), lazyCss('scores')]).then(([m]) => m)),
+  lazyPage('maker', () => Promise.all([import('./maker.js'), lazyCss('maker')]).then(([m]) => m)),
+  lazyPage('me', () => Promise.all([import('./me.js'), lazyCss('me')]).then(([m]) => m)),
+  lazyPage('recap', () => Promise.all([import('./recap.js'), lazyCss('recap')]).then(([m]) => m)),
   lazyPage('guild', () => import('./guild.js'), ['gJoin', 'gMove', 'gNotice']),
   lazyPage('jeongpa', () => import('./guild.js')),
   lazyPage('magyo', () => import('./guild.js')),
@@ -236,8 +236,26 @@ function formPanel() {
 }
 // 홈 연말 결산 띠: 11/20 ~ 1/31, 그해 경기가 있을 때만(누르면 #/recap)
 // 홈 시즌 띠: 이번 시즌 이름·남은 날·현재 1위. 시즌 마지막 7일은 '종료 n일 전', 새 시즌 첫 7일은 지난 시즌 1위를 알려 준다
+// 새 시즌 첫날(시작부터 24시간): 시즌 띠 대신 지난 시즌 최종 결과(1~3위·MVP·최다 출전). 누르면 랭킹의 지난 시즌 순위
+const FIN_MS = 864e5;
+const szFin = () => { const list = szList(); if (!list[1]) return null; if (Date.now() - szStats(list[0]).a >= FIN_MS) return null; const pv = szStats(list[1]); return pv.ranked.length ? pv : null; };
+const szFinBar = (pv) => `<a class="rcp-home sz-home sz-fin" href="#/rank" data-a="szFin" data-v="${pv.k}"><span class="rcp-hi">🏁</span><span class="rcp-htx"><b>${szName(pv.k)} 최종 결과<em>${esc(szName(szCur()))} 시작</em></b>
+  <span class="szf-pod">${pv.ranked.slice(0, 3).map((s, i) => `<span class="r${i + 1}"><i>${i + 1}</i><u>${esc(s.name)}</u><small>${s.wr}% · ${s.g}판</small></span>`).join('')}</span>
+  <small>${pv.mvp && pv.mvp.up > 0 ? `MVP ${esc(pv.mvp.s.name)} (MMR +${Math.round(pv.mvp.up)})` : ''}${pv.mvp && pv.mvp.up > 0 && pv.most ? ' · ' : ''}${pv.most ? `최다 출전 ${esc(pv.most.name)} ${pv.most.g}판` : ''}</small></span><span class="grow"></span><span class="btn gold xs">최종 순위</span></a>`;
+act('szFin', (d) => { LB.sz = d.v; LB.view = 'all'; LB.sort = 'srk'; LB.dir = -1; });
+// 시즌이 바뀌는 순간(1·4·7·10월 1일 새벽 6시) 열어 둔 화면도 새 시즌으로: 시즌 통계 기억을 비우고(끝난 시즌 표시·배지) 다시 그린다.
+// 랭킹·챔피언의 '이번 시즌' 선택은 그대로 새 시즌을 가리킨다. 첫날 결과 칸이 끝날 때(24시간)도 홈을 다시 그림. 읽기·쓰기 없음
+let szWas = szCur(), finWas = null;
+setInterval(() => {
+  if (!S.st) return;
+  const k = szCur(), turned = k !== szWas;
+  if (turned) { szWas = k; szReset(); }
+  const fin = !!(S.st.matches.length && szFin()), finChanged = finWas !== null && fin !== finWas; finWas = fin;
+  if ((turned && ['home', 'rank', 'champs', 'players'].includes(S.page)) || (finChanged && S.page === 'home')) refresh();
+}, 30e3);
 const szHomeBar = () => {
   if (!S.st.matches.length) return '';
+  const fin = szFin(); if (fin) return szFinBar(fin);
   const k = szCur(), ss = szStats(k), left = Math.max(1, Math.ceil((ss.b - Date.now()) / 864e5)), fresh = Date.now() - ss.a < 7 * 864e5;
   const prev = fresh && szList()[1] ? szStats(szList()[1]) : null, pw = prev?.ranked[0];
   const sub = pw ? `지난 시즌 1위 ${esc(pw.name)} · 승률 ${pw.wr}% (${pw.g}판)` : ss.ranked[0] ? `현재 1위 ${esc(ss.ranked[0].name)} · 승률 ${ss.ranked[0].wr}% (${ss.ranked[0].g}판)` : '이번 시즌 첫 경기를 기다리는 중';

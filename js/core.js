@@ -172,6 +172,15 @@ export const page = (id, def) => (pages[id] = def);
 export const act = (name, fn) => (acts[name] = fn);
 // 자주 안 쓰는 화면은 처음 들어갈 때 코드를 받는다(첫 접속 용량 절약). 다른 화면에서 쓰는 버튼(actNames)은 누를 때 받는다.
 const LAZY = {};
+// 화면 전용 스타일(css/p-이름.css): style.css에서 그 화면에서만 쓰는 규칙을 옮겨 둔 파일. 화면(모듈)을 받을 때 함께 받고, 다 받은 뒤 화면을 그린다(스타일 없는 순간 없음)
+const CSSP = {};
+export function lazyCss(name) {
+  return (CSSP[name] ||= new Promise((res) => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/p-' + name + '.css' + (window.NP_V ? '?v=' + window.NP_V : '');
+    l.onload = () => res(); l.onerror = () => { delete CSSP[name]; l.remove(); res(); }; // 못 받으면 다음에 다시(화면은 그대로 연다)
+    document.head.appendChild(l);
+  }));
+}
 export function lazyPage(id, load, actNames = []) {
   const get = () => (LAZY[id] ||= load().catch((e) => { delete LAZY[id]; throw e; }));
   const stub = pages[id] = {
@@ -225,7 +234,8 @@ export function refresh(dataChanged) {
   if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); });
 }
 // 시즌 통계(stats.js seasonCompute): 통산 통계(S.st)가 다시 계산될 때까지 시즌별로 한 번만 계산해 기억한다
-const SZC = new WeakMap();
+let SZC = new WeakMap();
+export const szReset = () => { SZC = new WeakMap(); }; // 시즌 경계를 넘으면(app.js) 기억을 비워 '끝난 시즌' 표시를 새로 계산
 export function szStats(k = szCur()) {
   if (S.dirty) { S.st = compute(col('players'), col('matches'), settings()); S.dirty = false; }
   let m = SZC.get(S.st); if (!m) SZC.set(S.st, (m = new Map()));
