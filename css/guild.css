@@ -367,3 +367,4 @@ body.lite .gm-last,body.lite .gm-site.last .gm-cs{animation:none}
 .tr-log li{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.025);border:1px solid var(--line);font-size:12.5px}.tr-log li .gem{width:16px;height:16px}.tr-log li small{margin-left:auto;color:var(--mut);font-size:11px}
 .gs .lt,.tr .gp{--ac:#d9a441;--ac2:#f6e3a8}
 .tr-map{margin:0 auto}
+.gq-rp{margin:0;padding:7px 10px;border-radius:9px;background:rgba(217,164,65,.09);border:1px dashed rgba(217,164,65,.45);font-size:11.5px;color:#d9cfb8}.gq-rp b{color:var(--gold2)}
