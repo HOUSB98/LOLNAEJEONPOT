@@ -363,6 +363,34 @@ function initPerf() {
   }
   const idle = () => document.body.classList.toggle('idle', document.hidden || !document.hasFocus());
   addEventListener('blur', idle); addEventListener('focus', idle); document.addEventListener('visibilitychange', idle);
+  initRest();
+}
+// ---------- 손을 안 대면 장식 멈춤(rest) ----------
+// 20초 동안 마우스·터치·키보드·스크롤이 없으면 계속 도는 장식 애니메이션(반복 무한)만 그 자리에 멈추고, 눈은 그대로 얼린다.
+// 한 번 반짝 같은 짧은 효과(값 바뀜 알림 등)는 건드리지 않는다. 손을 대면 바로 이어서 움직인다.
+// 경매·팀 구성 화면은 손을 안 대고 지켜보는 화면이라 멈추지 않는다. 배너·명예의 전당 넘김 같은 내용 넘김도 그대로
+export const REST_MS = window.NP_REST_MS || 20e3; // NP_REST_MS: 시험에서만 짧게
+const REST_SKIP = ['auction', 'today'];
+function initRest() {
+  if (!document.getAnimations) return;
+  const held = new Set(); let t = 0, scan = 0;
+  const hold = () => {
+    if (REST_SKIP.includes(S.page)) return wake();
+    for (const a of document.getAnimations()) if (a.playState === 'running' && a.effect?.getTiming?.().iterations === Infinity) { a.pause(); held.add(a); }
+  };
+  const rest = () => { t = 0; if (REST_SKIP.includes(S.page)) return arm(); document.body.classList.add('rest'); hold(); scan = setInterval(hold, 5e3); }; // 다시 그려져 새로 생긴 장식도 5초 안에 멈춘다
+  const wake = () => {
+    clearInterval(scan); scan = 0;
+    if (document.body.classList.contains('rest')) document.body.classList.remove('rest');
+    for (const a of held) { try { if (a.playState === 'paused') a.play(); } catch {} } held.clear();
+  };
+  const arm = () => { clearTimeout(t); t = setTimeout(rest, REST_MS); };
+  let last = 0;
+  const poke = () => { const n = Date.now(); if (scan) wake(); else if (n - last < 500) return; last = n; arm(); }; // 마우스를 움직이는 동안 타이머를 초마다 수십 번 다시 걸지 않게
+  for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) addEventListener(e, poke, { passive: true, capture: true });
+  addEventListener('scroll', poke, { passive: true, capture: true });
+  addEventListener('hashchange', () => { if (scan) wake(); arm(); });
+  arm();
 }
 // ---------- 새 버전 알림 ----------
 // 사이트를 고쳐 올리면(index.html의 V가 바뀜) 열어 둔 화면은 옛 파일로 계속 돈다. 화면이 보이는 동안 10분마다, 그리고 다른 창에서
@@ -473,11 +501,15 @@ export function initShell() {
     POS.set(cur, [window.scrollY, main.scrollTop]); // 떠나는 화면의 위치
     const back = WH.state?.k && POS.has(WH.state.k);
     tag(); parseHash();
+    // 돌아온 화면은 잠깐 '화면 밖 칸 나중에 그리기'(content-visibility)를 끄고 전부 그린다: 어림 높이로 자리를 잡으면 보던 위치가 어긋나서.
+    // 한 번 그린 칸은 크기를 기억해서(auto) 다시 켜도 위치가 그대로다
+    if (back) main.classList.add('cv-off');
     window.scrollTo(0, 0); main.scrollTop = 0; render();
     if (back) { // 그린 뒤 보던 위치로(늦게 그려지는 화면을 위해 한 번 더)
-      const [y, my] = POS.get(cur), to = () => { if (WH.state?.k !== cur) return; window.scrollTo(0, y); main.scrollTop = my; };
+      const [y, my] = POS.get(cur), k = cur, to = () => { if (WH.state?.k !== k) return; window.scrollTo(0, y); main.scrollTop = my; };
       to(); requestAnimationFrame(to); setTimeout(to, 350);
-    }
+      clearTimeout(main.cvT); main.cvT = setTimeout(() => main.classList.remove('cv-off'), 900);
+    } else { clearTimeout(main.cvT); main.classList.remove('cv-off'); }
   });
   parseHash(); render();
 }

@@ -18,8 +18,9 @@ function renderQuota() {
 
 export const cid = localStorage.getItem('naejeon:cid') || (() => { const v = uid(); localStorage.setItem('naejeon:cid', v); return v; })();
 export const nick = () => localStorage.getItem('naejeon:nick') || '';
-// 10분마다 생존 신호를 보내고, 12분 동안 신호가 없으면 나간 것으로 본다. 탭을 닫으면 그 즉시 나감 표시(at:0)를 보낸다.
-const ONLINE_MS = 12 * 60e3, BEAT_MS = 10 * 60e3;
+// 15분마다 생존 신호를 보내고, 17분 동안 신호가 없으면 나간 것으로 본다. 탭을 닫으면 그 즉시 나감 표시(at:0)를 보낸다.
+// (2026-11-30 10분·12분 → 15분·17분: 신호 쓰기와 그것을 모든 접속자가 다시 읽는 양이 1/3 줄어든다. 대신 탭을 닫지 않고 끊긴 사람은 목록에서 조금 늦게 빠짐)
+const ONLINE_MS = 17 * 60e3, BEAT_MS = 15 * 60e3;
 const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 // 접속자 아이콘: 닉네임이 선수 이름(또는 롤 닉네임)과 같으면 그 선수의 주 라인 아이콘, 아니면 사람 아이콘
 const squash = (s) => String(s || '').replace(/\s/g, '').toLowerCase();
@@ -37,7 +38,7 @@ export const KICK_PERM = 4102444800000;
 const kickedUntil = (id = cid) => +(S.store.data.meta?.kicks?.[id] || 0);
 const isKicked = (id = cid) => kickedUntil(id) > Date.now();
 // 신호를 보낼 때마다 모든 접속자가 그 문서를 다시 읽는다. 롤과 창을 오갈 때(화면이 다시 보일 때)는 5분에 한 번까지만 보낸다.
-// 표시 기준은 12분이고 10분마다 정기 신호가 가므로 접속 중 표시는 그대로다. 나감 표시(at:0)를 보낸 뒤에는 바로 다시 보낸다.
+// 표시 기준은 17분이고 15분마다 정기 신호가 가므로 접속 중 표시는 그대로다. 나감 표시(at:0)를 보낸 뒤에는 바로 다시 보낸다.
 let lastBeat = 0, byeSent = false;
 const VISIBLE_BEAT_MS = 5 * 60e3;
 function beat(off) {
