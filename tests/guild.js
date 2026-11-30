@@ -175,8 +175,8 @@ const crypto = require('crypto');
   ok(w1 === w0 + 1, `저장하면 정마대전으로 자동 집계(정파 정마대전 ${w0} → ${w1}판)`);
   // 문파 직위(통산 판수) · 금고(경기 기록으로 계산) · 천하정세 · 상점
   await open(A, 'jeongpa', 1200);
-  const rk = await A.evaluate(async () => { const { S } = await import('/js/core.js'); const g = await import('/js/guild.js'); const id = Object.keys(S.store.data.players).find((x) => S.store.data.players[x].guild === 'j' && g.rankOf('j', x).lv < 5); const n = S.st.P[id].g, r = g.rankOf('j', id); const want = [...g.RANKS.j].reverse().find((x) => n >= x[0])[1]; return { ok: r.n === want, chips: document.querySelectorAll('.gm-c .gd-rk').length, n, r: r.n, want }; });
-  ok(rk.ok && rk.chips >= 5, `문파 직위: 통산 ${rk.n}판 → ${rk.r}(기대 ${rk.want}), 길드원 카드마다 직위 표시`);
+  const rk = await A.evaluate(async () => { const { S } = await import('/js/core.js'); const g = await import('/js/guild.js'); const id = Object.keys(S.store.data.players).find((x) => S.store.data.players[x].guild === 'j' && g.rankOf('j', x).lv < 5); const n = S.st.P[id].g, r = g.rankOf('j', id); const want = [...g.RANKS.j].reverse().find((x) => n >= x[0])[1]; return { ok: r.n === want && g.RANKS.j.map((x) => x[0]).join() === '0,180,300,500,900' && g.RANKS.m.map((x) => x[0]).join() === '0,180,300,500,900', chips: document.querySelectorAll('.gm-c .gd-rk').length, n, r: r.n, want }; });
+  ok(rk.ok && rk.chips >= 5, `문파 직위(기준 0·180·300·500·900판): 통산 ${rk.n}판 → ${rk.r}(기대 ${rk.want}), 길드원 카드마다 직위 표시`);
   const tw = (() => { const e = { win: 10, lose: 5, gwWin: 100, gwLose: 50 }, t0 = G().at, T = { j: 0, m: 0 };
     const at = (id, t) => { const lg = P()[id].glog || []; let g = ''; for (const x of lg) if (x.at <= t) g = x.g; return g || (lg.length ? '' : P()[id].guild); };
     const qk = (t) => { const d = new Date(t - 6 * 3600e3); return d.getFullYear() + 'Q' + Math.ceil((d.getMonth() + 1) / 3); }, cq = qk(Date.now());
@@ -184,11 +184,11 @@ const crypto = require('crypto');
       if (bj && rj && bj !== rj) { const w = m.winner === 'blue' ? bj : rj; T[w] += e.gwWin; T[w === 'j' ? 'm' : 'j'] -= e.gwLose; continue; }
       for (const sd of ['blue', 'red']) gs[sd].forEach((g) => { if (g) T[g] += m.winner === sd ? e.win : -e.lose; }); }
     return T; })();
-  const tg = await A.evaluate(async () => { const t = (await import('/js/guild.js')).treasury(); return { j: t.j.bal, m: t.m.bal }; });
-  ok(tg.j === tw.j && tg.m === tw.m, `금고: 일반 내전 승 +10·패 −5(1인당), 정마대전 승 +100·패 −50 = 따로 계산: 정파 ${tg.j} · 마교 ${tg.m}`);
+  const tg = await A.evaluate(async () => { const t = (await import('/js/guild.js')).treasury(); return { j: t.j.bal, m: t.m.bal, qj: t.j.quest, qm: t.m.quest }; }); // 퀘스트 보상(2026-11-30)은 guild_more.js에서 따로 확인
+  ok(tg.j - tg.qj === tw.j && tg.m - tg.qm === tw.m, `금고: 일반 내전 승 +10·패 −5(1인당), 정마대전 승 +100·패 −50 = 따로 계산(+ 퀘스트 보상 정파 ${tg.qj}·마교 ${tg.qm}): 정파 ${tg.j} · 마교 ${tg.m}`);
   await open(A, 'guilds', 1500);
   const gxv = await A.evaluate(() => ({ rows: document.querySelectorAll('.wl-row').length, halves: [...document.querySelectorAll('.wl-row')].every((r) => r.querySelector('.wl-h.gd-j .gem, .wl-h.gd-j .wl-seal') && r.querySelector('.wl-h.gd-m .gem, .wl-h.gd-m .wl-seal')), gold: document.querySelector('[data-k=gold]')?.innerText || '', nav: [...document.querySelectorAll('.subnav a')].map((a) => a.getAttribute('href').slice(2)).join() }));
-  ok(gxv.rows >= 8 && gxv.halves && gxv.gold.includes('냥') && /guilds,jeongpa,magyo,gshop/.test(gxv.nav), `천하정세: 구역 ${gxv.rows}개 모두 왼쪽 정파·오른쪽 마교(엠블럼), 금고(냥) 공개, 위쪽 탭 순서 천하정세·정파·마교·상점`);
+  ok(gxv.rows >= 8 && gxv.halves && gxv.gold.includes('냥') && /guilds,jeongpa,magyo,gterr,gshop/.test(gxv.nav), `천하정세: 구역 ${gxv.rows}개 모두 왼쪽 정파·오른쪽 마교(엠블럼), 금고(냥) 공개, 위쪽 탭 순서 천하정세·정파·마교·영역전·상점`);
   ok(await A.evaluate(() => !!document.querySelector('.subnav a[href="#/jeongpa"] .gem.nvg') && !!document.querySelector('.subnav a[href="#/magyo"] .gem.nvg')), '문파 위쪽 탭 정파·마교에 문파 엠블럼');
   await A.evaluate(async () => { const { S } = await import('/js/core.js'); await S.store.patch('meta', 'guild', { aq: { [(await import('/js/guild.js')).curQ()]: { j: 100000, m: 0 } } }); S.admin = true; }); await A.waitForTimeout(500);
   await open(A, 'gshop', 1500);

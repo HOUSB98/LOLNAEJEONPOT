@@ -189,7 +189,7 @@ function lobbyList() {
       ['blind', 'mask', '익명 경매', '누구인지 숨기고 힌트만 보고 입찰 · 끝나면 한꺼번에 공개'],
       ['batch', 'edit', '일괄 입찰', '모든 매물 가격을 제출한 뒤 한 번에 공개'],
       ['sect', 'guilds', '인재 쟁탈전', '문파 대장이 익명으로 문파원을 영입 · 인원 제한 없이 모두 영입할 때까지'],
-    ].map(([v, i, t, d]) => { const on = v === 'sect' ? AU.mode === 'live' && AU.sect : v === 'blind' ? AU.mode === 'live' && AU.blind && !AU.sect : v === 'live' ? AU.mode === 'live' && !AU.blind : AU.mode === v; return `<label class="au-mode m-${v}${on ? ' on' : ''}"><input type="radio" name="auMode" value="${v}" data-c="auMode" ${on ? 'checked' : ''}>${ic(i)}<b>${t}</b><small>${d}</small></label>`; }).join('')}</div>${AU.mode === 'live' && AU.blind ? `<small class="mut">${AU.sect ? '인재 쟁탈전: 익명 경매와 같고 팀 인원 제한이 없어요. 팀장은 정파·마교 대장으로 정하면 팀 이름이 문파 이름이 돼요. ' : '익명 경매: '}라인 유형·라인 점수 등급·최근 승률·플레이 스타일·소통 같은 힌트만 보여요.</small>` : ''}</div>
+    ].map(([v, i, t, d]) => { const on = v === 'sect' ? AU.mode === 'live' && AU.sect : v === 'blind' ? AU.mode === 'live' && AU.blind && !AU.sect : v === 'live' ? AU.mode === 'live' && !AU.blind : AU.mode === v; return `<label class="au-mode m-${v}${on ? ' on' : ''}"><input type="radio" name="auMode" value="${v}" data-c="auMode" ${on ? 'checked' : ''}>${ic(i)}<b>${t}</b><small>${d}</small></label>`; }).join('')}</div>${AU.mode === 'live' && AU.blind ? `<small class="mut">${AU.sect ? '인재 쟁탈전: 익명 경매와 같고 팀 인원 제한이 없어요. 팀장은 정파·마교 대장으로 정하면 팀 이름이 문파 이름이 돼요. ' : '익명 경매: '}라인 유형·라인 점수 등급·주라인 실전 승률·플레이 스타일·소통 같은 힌트만 보여요(최근 승패는 안 보여요).</small>` : ''}</div>
     <div class="ausel">
       <div class="au-pool">
         <div class="ph"><b>참가자</b><span class="tag ok">${parts.length + caps.length}명 선택</span><small class="mut">이름을 누르면 참가 ↔ 제외 · 왕관을 누르면 팀장</small><span class="grow"></span><button class="btn xs" data-a="auRecent">최근 내전 참가자</button><button class="btn xs" data-a="auAll">전원</button><button class="btn xs ghost" data-a="auNone">해제</button></div>
@@ -317,6 +317,21 @@ function revealHTML(r) {
     return `<div class="au-rvc" style="--i:${i}${ti >= 0 ? `;--tc:${teamColor(ti)}` : ''}"><small>매물 ${esc(a)}</small><b>${pname(pid)}</b><span>${ti >= 0 ? `${tname(r, ti)} · ${m.price ? m.price + 'P' : '자동 배정'}` : '예비'}</span></div>`;
   }).join('')}</div></div>`;
 }
+// 인재 쟁탈전이 끝나면: 팀(대장 문파)대로 문파 소속 등록(관리자). 이미 그 문파인 사람은 그대로, 등록하면 방에 등록 시각을 남긴다
+const sectPlan = (r) => r.teams.flatMap((t) => { const g = gOf(t.captain); return g ? t.members.map((m) => [m.pid, g]) : []; });
+function sectReg(r) {
+  if (!r.cfg.sect) return '';
+  const plan = sectPlan(r), ch = plan.filter(([id, g]) => gOf(id) !== g);
+  if (!plan.length) return '<p class="hint">팀장이 문파 대장이 아니라서 문파 등록은 할 수 없어요(관리 → 문파에서 직접 배정).</p>';
+  return `<div class="au-sreg">${r.reg ? `<p class="good">${ic('flag', 'ie')}문파 소속에 등록했어요 · ${new Date(r.reg).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>` : ''}
+    ${ch.length ? `<button class="btn gold block" data-a="auSectReg" data-id="${r.id}">${ic('guilds')}결과대로 문파 소속 등록 (${ch.length}명 변경)</button><p class="hint">${r.teams.map((t) => { const g = gOf(t.captain); return g ? `${esc(GUILDS[g].n)} ${t.members.length}명` : ''; }).filter(Boolean).join(' · ')} · 관리자만 할 수 있어요. 이미 그 문파인 사람은 그대로 둬요.</p>` : r.reg ? '' : '<p class="hint">모두 이미 결과대로 소속돼 있어요.</p>'}</div>`;
+}
+act('auSectReg', (d) => needAdmin(async () => {
+  const r = room(d.id); if (!r || !r.cfg.sect || r.status !== 'done') return;
+  const plan = sectPlan(r), n = plan.filter(([id, g]) => gOf(id) !== g).length;
+  if (!n || !confirm(`인재 쟁탈전 결과대로 ${n}명의 문파 소속을 바꿀까요?`)) return;
+  try { const { bulkAssign } = await import('./guild.js'); const k = await bulkAssign(plan, 'auction'); await S.store.patch('auctions', r.id, { reg: Date.now() }); toast(`${k}명을 문파에 등록했어요`); } catch (e) { toast('등록 실패: ' + (e.code || e.message)); }
+}));
 function roomView(id, token) {
   const r = room(id), st = S.st;
   if (!r || r.deleted || r.status === 'deleted') return `<div class="panel empty">이 경매 방은 삭제되어 더 이상 참여할 수 없습니다. <a href="#/auction">경매 목록으로</a></div>`;
@@ -346,7 +361,6 @@ function roomView(id, token) {
     const s = st.P[pid]; if (!s) return '';
     const H = blindBase(st), tk = talkOf(pid), sc = (l) => +s.p.scores?.[l] || 0;
     const ss = LANES.map(sc).sort((a, b) => b - a), ltype = ss[0] - ss[1] >= 4 ? '한 라인 특화' : ss[0] - ss[4] <= 3 ? '올라운더' : ss[1] - ss[2] >= 2 ? '두 라인형' : '여러 라인 가능';
-    const r10 = (s.results || []).slice(-10), w10 = r10.length >= 5 ? (r10.filter(Boolean).length / r10.length) * 100 : null;
     const sub = LANES.filter((l) => l !== s.mainLane).sort((a, b) => sc(b) - sc(a))[0];
     const ml = s.lanes?.[s.mainLane], mwr = ml?.g >= 5 ? (ml.w / ml.g) * 100 : null;
     const g3 = (k) => `<b class="au-g g${k}">${['평균 이하', '평균', '평균 이상'][k]}</b>`;
@@ -357,8 +371,7 @@ function roomView(id, token) {
         ${tile('부라인', sub ? `<b>${LANE_ICON[sub]} ${LANE_NAME[sub]}</b>` : '<small>—</small>')}
         ${tile('주라인 실전 승률', mwr === null ? '<small>기록 적음(5판 미만)</small>' : g3(mwr < 45 ? 0 : mwr > 55 ? 2 : 1))}
         ${tile('라인 점수 <small>(라인별 전체 평균 ±1점 = 평균)</small>', `<div class="au-shape">${LANES.map((l) => { const d = sc(l) - H.lavg[l], k = d < -1 ? 0 : d > 1 ? 2 : 1; return `<span class="g${k}" title="${LANE_NAME[l]} ${['평균 이하', '평균', '평균 이상'][k]}"><i>${LANE_ICON[l]}</i><em>${LANE_NAME[l]}</em><small>${['평균 이하', '평균', '평균 이상'][k]}</small></span>`; }).join('')}</div>`, ' wide')}
-        ${tile('최근 흐름', s.g ? `${dots(s.recent)}${streak(s.cur)}` : '<small>내전 기록 없음</small>')}
-        ${tile(`최근 ${r10.length >= 5 ? r10.length : 10}판 승률`, w10 === null ? '<small>기록 적음(5판 미만)</small>' : g3(w10 < 45 ? 0 : w10 > 55 ? 2 : 1))}
+        ${''/* 최근 흐름·최근 판 승률(최근 승패)은 2026-11-30 요청으로 보여 주지 않음 */}
         ${tile('플레이 스타일', kdaStyle(s, H) || '<small>KDA 기록 적음</small>')}
         ${tile('소통', tk ? talkIcon(tk) + `<small>${['과묵', '조용', '수다', '샷콜러'][tk - 1] || ''}</small>` : '<small>정보 없음</small>')}
       </div></div></div>`;
@@ -382,6 +395,7 @@ function roomView(id, token) {
     stage = `<div class="panel stage"><h2>${ic('flag')}경매 완료</h2>${r.unsold.length ? `<p class="mut">예비: ${r.unsold.map(pname).join(', ')}</p>` : ''}
       ${(() => { const x = resultStats(r); return `<div class="au-stats">${x.top ? `<div><small>${ic('coin', 'ie')}최고가</small><b>${pname(x.top.pid)}</b><span>${tname(r, x.top.ti)} · ${x.top.price}P</span></div>` : ''}${x.value ? `<div><small>${ic('leaf', 'ie')}가성비</small><b>${pname(x.value.pid)}</b><span>OVR ${x.value.ovr} · ${x.value.price}P</span></div>` : ''}${x.teams.map((t, i) => `<div class="au-st" style="--tc:${teamColor(i)}"><small>${esc(t.name)}</small><b>평균 OVR ${t.avg}</b><span>사용 ${t.used}P · 남은 ${t.points}P</span></div>`).join('')}</div>`; })()}
       ${r.cfg.blind ? revealHTML(r) : ''}
+      ${sectReg(r)}
       <button class="btn block" data-a="auResult" data-id="${r.id}">${ic('copy')}결과 복사 (단톡방에 붙여 넣기)</button>${kakaoBtn('auction', r.id, '카톡으로 결과 공유').replace('class="btn kk-btn"', 'class="btn block kk-btn"')}
       ${r.teams.length >= 2 ? `${r.teams.length > 2 ? `<div class="row au-dl">${['블루', '레드'].map((side, k) => `<label class="fld"><span>${side}</span><select class="inp" data-c="auDl" data-i="${k}">${r.teams.map((t, i) => `<option value="${i}" ${Math.min(AU.dl[k], r.teams.length - 1) === i ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
       <button class="btn pri block big" data-a="auToDraft" data-id="${r.id}">${ic('today')}이 팀으로 팀 구성하기 라인업 채우기</button><p class="hint">${r.teams.length > 2 ? '고른 두 팀이' : '첫 번째 팀이 블루, 두 번째 팀이 레드로'} 들어가고 라인은 점수 기준으로 자동 배치됩니다(이후 수정 가능).</p>` : ''}

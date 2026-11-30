@@ -30,8 +30,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok((await hash()) === '#/rank', 'X로 닫은 뒤 뒤로 가기 한 번에 이전 페이지(헛돌지 않음): ' + await hash());
   // 창 안 링크로 이동(더보기 메뉴 대신 빠른 이동 창 → 선택) 후 뒤로 가기
   await A.evaluate(() => (location.hash = '#/today')); await A.waitForTimeout(600);
-  await A.keyboard.press('Control+k'); await A.waitForTimeout(200); await A.fill('#fd-q', '케미'); await A.keyboard.press('Enter'); await A.waitForTimeout(700);
-  ok((await hash()) === '#/chem' && !(await on()), '빠른 이동으로 케미 이동: ' + await hash());
+  await A.keyboard.press('Control+k'); await A.waitForTimeout(200); await A.fill('#fd-q', '가챠'); await A.keyboard.press('Enter'); await A.waitForTimeout(700);
+  ok((await hash()) === '#/gacha' && !(await on()), '빠른 이동으로 가챠 이동: ' + await hash());
   await A.evaluate(() => history.back()); await A.waitForTimeout(600);
   ok((await hash()) === '#/today', '뒤로 가기 → 오늘의 내전(중간 기록 없음): ' + await hash());
   // 바깥 눌러 닫기 → 기록 정리
@@ -64,8 +64,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   // 휴대폰: 더보기 메뉴 링크 이동 후 뒤로 가기, 좁은 화면
   const ctx = await device(b, be, 'WORK', 'M', { ...devices['iPhone SE'] }); const M = await client(b, be, 'WORK', 'M', { ctx });
   await open(M, 'home', 1500);
-  await M.tap('[data-a=tabMore]'); await M.waitForTimeout(300); await M.tap('#modal.on a[href="#/chem"]'); await M.waitForTimeout(800);
-  ok(await M.evaluate(() => location.hash) === '#/chem' && !(await M.$('#modal.on')), '휴대폰 더보기 → 케미 이동, 창 닫힘');
+  await M.tap('[data-a=tabMore]'); await M.waitForTimeout(300); await M.tap('#modal.on a[href="#/gacha"]'); await M.waitForTimeout(800);
+  ok(await M.evaluate(() => location.hash) === '#/gacha' && !(await M.$('#modal.on')), '휴대폰 더보기 → 가챠 이동, 창 닫힘');
   await M.evaluate(() => history.back()); await M.waitForTimeout(700);
   ok(await M.evaluate(() => location.hash) === '#/home', '뒤로 가기 → 홈(더보기 창 기록 없음)');
   await M.tap('[data-a=tabMore]'); await M.waitForTimeout(300);

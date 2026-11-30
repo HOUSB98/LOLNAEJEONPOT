@@ -198,7 +198,7 @@ page('me', {
     <div class="me-grid"><div class="me-col">
       ${card('recent', 'matches', '최근 경기', recentHTML(games), games.length ? '<a class="lnk sm" href="#/matches">전체 기록</a>' : '')}
       ${card('prep', 'today', '다음 내전 준비', prepHTML(id))}
-      ${card('chem', 'chem', '케미', chemHTML(id), `<a class="lnk sm" href="#/chem/${id}">자세히</a>`)}
+      ${card('chem', 'chem', '케미', chemHTML(id), '')}
     </div><div class="me-col">
       ${card('flow', 'rank', 'MMR 흐름', spark(s, games))}
       ${card('lanes', 'scale', '라인별 점수 · 승률', laneHTML(s))}
