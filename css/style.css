@@ -2007,6 +2007,21 @@ body.lite #chtb tr.ch-hit td{animation:none;background:rgba(217,164,65,.14)}
 .rc-p em{font-style:normal;font:700 11px var(--mono);margin-right:5px;color:#fee500;opacity:.85}
 .rc-chips button.on.wait{background:rgba(254,229,0,.08);border:1px dashed #fee500;color:#fee500}
 .rc-chips button.wait::after{content:attr(data-w);margin-left:6px;font:700 10.5px var(--mono);opacity:.85}
+/* 내전 모집: 몇 시까지(선택) · 시간대별 인원 */
+.rc-ut{margin-left:6px;font:700 11px var(--mono);color:var(--mut);white-space:nowrap}.rc-p.me .rc-ut{color:rgba(254,229,0,.75)}.rc-chips button.on .rc-ut{color:rgba(26,20,0,.7)}
+.rc-until{display:flex;flex-direction:column;gap:7px;margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(254,229,0,.25);background:rgba(254,229,0,.04)}
+.rc-until>small{font-size:12.5px;color:var(--text)}.rc-until>small b{color:#fee500}.rc-until>small em{margin-left:4px;font-style:normal;font-size:11px;color:var(--mut)}
+.rc-uts{display:flex;flex-wrap:wrap;gap:6px}.rc-uts button{min-height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--text);font-size:12.5px;font-weight:600;cursor:pointer}
+.rc-uts button:hover{border-color:rgba(254,229,0,.5)}.rc-uts button.on{background:linear-gradient(180deg,#ffe94d,#f2cf1c);border-color:#fee500;color:#1a1400}.rc-uts button.un.on{background:rgba(255,255,255,.08);border-color:var(--line2);color:var(--text)}
+.rc-tl{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:rgba(0,0,0,.18)}
+.rc-tl-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.rc-tl-h b{display:flex;align-items:center;gap:6px;font-size:13px}.rc-tl-h b .ic{width:15px;height:15px;color:#fee500}.rc-tl-h small{font-size:11px;color:var(--mut)}
+.rc-tl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:6px;margin:10px 0 6px}
+.rc-tl-c{display:flex;flex-direction:column;align-items:center;gap:4px}.rc-tl-c>b{font-size:13px;color:#fee500}.rc-tl-c.low>b{color:#ff9aad}
+.rc-tl-c>i{position:relative;display:flex;flex-direction:column-reverse;width:100%;max-width:34px;height:56px;border-radius:7px;background:#141c29;overflow:hidden}
+.rc-tl-c>i s{display:block;background:linear-gradient(0deg,#f2cf1c,#fee500)}.rc-tl-c>i u{display:block;background:rgba(254,229,0,.28)}
+.rc-tl-c.low>i{box-shadow:inset 0 0 0 1px rgba(255,120,140,.45)}.rc-tl-c>small{font:700 10.5px var(--mono);color:var(--mut)}
+.rc-tl-low,.rc-tl-ok,.rc-tl-tip{margin:4px 0 0;font-size:12px}.rc-tl-low{color:#ffb3c0}.rc-tl-low b{color:#ff9aad}.rc-tl-ok{color:#9fe0b0}.rc-tl-tip{margin-top:10px;color:var(--mut)}.rc-tl-tip b{color:var(--text)}
+@media (max-width:860px){.rc-uts button{min-height:38px;padding:0 13px}.rc-tl-c>i{height:48px}}
 .rc-full{margin:-4px 0 2px}
 /* 왼쪽 메뉴 정리(2026-11-25): 맨 위 홈·내 페이지(묶음 제목 없음) · 맨 아래 관리·제작자 작은 버튼 줄 · 휴대폰 메뉴 창 '설정·정보' */
 #nav .nav-top{margin-bottom:4px}

@@ -1,6 +1,7 @@
 // 오늘 내전 모집(라인 지원과 따로 셈): 오늘의 내전 위쪽 칸·홈 맨 위 띠. 시간을 정해 시작(내 이름 자동 선택), 참가는 '이름 골라 참가' 창에서
 // 선수 이름을 눌러 참가 ↔ 취소(선수 기준이라 PC·휴대폰에서 같은 이름은 한 명), 다른 기기 실시간, 시간 바꿔도 명단 유지, 라인 지원을 열면
 // 모집 참가자를 미리 골라 둠('모집 참가자 N명' 버튼), 휴대폰 버튼 배치, 6시간 뒤 끝. 카톡 카드엔 인원·이름 없음
+// · 몇 시까지(선택): 내 이름 줄에서 시각 고르기·미정, 이름 옆 ~시각, 시간대별 인원 막대·부족 안내
 const { chromium } = require('playwright'); const { makeSeed, client, device, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -127,6 +128,27 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.evaluate(() => (location.hash = '#/today')); await A.waitForTimeout(500);
   ok(await A.$$eval('#main .lrow', (x) => x.length) === 5 && !!(await A.$('#main [data-a=tSave]')), '오늘의 내전 라인업·결과 저장은 그대로');
   await A.evaluate(() => (location.hash = '#/recruit')); await A.waitForTimeout(500);
+  // 몇 시까지(선택, 2026-11-30): 참가한 '나'만 고르는 줄 · 고르면 이름 옆 ~시각 · 시간대별 인원(확실+미정) · 부족한 시간대 안내 · 미정으로 되돌리면 칸 지움
+  await A.evaluate(async (id) => { localStorage.setItem('naejeon:rcme', id); (await import('/js/core.js')).refresh(); }, ids[0]); await A.waitForTimeout(400); // 앞에서 친구 대신 누른 이름이 '나'로 기억돼 있어 되돌림
+  const tip0 = await A.evaluate(() => ({ tip: !!document.querySelector('#main .rc-tl-tip'), tl: !!document.querySelector('#main .rc-tl'), row: [...document.querySelectorAll('#main .rc-until button')].map((e) => e.innerText), un: document.querySelector('#main .rc-until button.un')?.classList.contains('on') }));
+  ok(tip0.tip && !tip0.tl && tip0.row.length >= 2 && tip0.row[tip0.row.length - 1] === '미정' && tip0.un, '아무도 안 골랐을 때: 안내 한 줄 + 내 이름의 몇 시까지 줄(기본 미정): ' + tip0.row.join(','));
+  const r0u = be.byCol['reads:meta'] || 0, w0u = be.byCol['writes:meta'] || 0;
+  const pickT = await A.evaluate(() => { const bs = [...document.querySelectorAll('#main .rc-until button:not(.un)')]; const b = bs[1] || bs[0]; return { v: +b.dataset.v, t: b.innerText }; });
+  await A.click(`#main .rc-until button[data-v="${pickT.v}"]`); await A.waitForTimeout(800);
+  ok(R().list[ids[0]].until === pickT.v && (be.byCol['writes:meta'] || 0) - w0u === 1, `시각을 누르면 내 칸에 저장(쓰기 1번): ${pickT.t}`);
+  const tl1 = await A.evaluate((id) => ({ tag: document.querySelector('#main .rc-p.me .rc-ut')?.innerText, on: document.querySelector('#main .rc-until button.on')?.innerText, cells: [...document.querySelectorAll('#main .rc-tl-c')].map((c) => c.querySelector('b').innerText), low: document.querySelector('#main .rc-tl-low')?.innerText }), ids[0]);
+  ok(/^~/.test(tl1.tag || '') && tl1.on === pickT.t && tl1.cells.length >= 2 && tl1.cells[0] === '3' && /부족해요/.test(tl1.low || ''), '이름 옆 ~시각 · 고른 버튼 노란색 · 시간대별 인원 막대(첫 시간 3명) · 부족 안내: ' + JSON.stringify(tl1));
+  await A.evaluate(async ({ id, v }) => { const { S } = await import('/js/core.js'); await S.store.tx('meta', 'recruit', (r) => ({ ...r, list: { ...r.list, [id]: { ...r.list[id], until: v } } })); }, { id: ids[2], v: pickT.v - 3600e3 });
+  await A.waitForTimeout(700);
+  const cnt = await A.evaluate(() => [...document.querySelectorAll('#main .rc-tl-c')].map((c) => +c.querySelector('b').innerText));
+  ok(cnt[0] === 3 && cnt.some((n) => n === 2), '한 사람이 더 일찍 끝나면 그 뒤 시간대 인원이 줄어듦: ' + cnt.join(','));
+  await M.tap('#main .rc-box [data-a=rcPick]'); await M.waitForTimeout(500);
+  const mp = await M.evaluate(() => ({ row: !!document.querySelector('#modal.on .rc-until'), tag: [...document.querySelectorAll('#modal.on .rc-chips .rc-ut')].length, w: document.documentElement.scrollWidth - innerWidth }));
+  ok(mp.row && mp.tag >= 2 && mp.w <= 0, '휴대폰 이름 고르기 창: 내 이름 몇 시까지 줄 · 이름 옆 ~시각 · 가로 넘침 없음: ' + JSON.stringify(mp));
+  await M.tap('#modal.on [data-a=close]'); await M.waitForTimeout(300);
+  await A.click('#main .rc-until button.un'); await A.waitForTimeout(800);
+  ok(!('until' in R().list[ids[0]]) && !(await A.$('#main .rc-p.me .rc-ut')), "'미정'을 누르면 시각을 지움(칸에서 빠짐)");
+  ok((be.byCol['reads:meta'] || 0) - r0u <= 9, `시각 고르기 동안 읽기 ${(be.byCol['reads:meta'] || 0) - r0u}번(바꾼 3번 × 저장 확인 1 + 접속자 2명)`);
   // 끝(시작 + 6시간)
   await A.evaluate(async () => { const { S } = await import('/js/core.js'); await S.store.tx('meta', 'recruit', (r) => ({ ...r, when: Date.now() - 7 * 3600e3 })); }); await A.waitForTimeout(800);
   ok(!!(await A.$('#main .rc-empty')) && !(await A.$('#main .rc-box')), '시작 + 6시간이 지나면 모집 끝 → 빈 칸');

@@ -5,6 +5,8 @@
 //   meta는 모두가 이미 실시간으로 받고 있는 묶음이라 따로 구독이 늘지 않는다(누가 참가할 때마다 접속자마다 읽기 1).
 //   시작 시각 + 6시간이 지나면 끝난 모집으로 보고 보여 주지 않는다(문서는 지우지 않고 다음 모집이 덮어쓴다).
 // 카톡 카드에는 시간만 넣는다(카카오 카드는 보낸 뒤에 바뀌지 않음). '참가하러 가기'를 누르면 사이트에서 실시간 인원을 본다.
+// 몇 시까지(2026-11-30): 참가한 사람은 '몇 시까지 되는지'를 고를 수 있다(선택, list[id].until = 그 시각 ms, 없으면 미정). 모집 칸에 시간대별 인원(된다고 고른 사람 + 미정)을 막대로 보여 주고
+//   10명이 안 되는 시간대를 알려 그 시간에 될 사람이 더 지원하게 한다. 고를 수 있는 시각 = 시작 다음 정시부터 6시간 안의 정시
 // 대기자(2026-11-25): 누른 순서(at)대로 앞 10명이 참가, 11번째부터 대기. 참가자가 빠지면 대기 1번이 저절로 참가가 된다(따로 저장하지 않고 순서로 정함).
 import { gname, S, act, page, esc, ic, toast, modal, closeModal, mh, refresh, moreHooks } from './core.js';
 import { cid, nick } from './social.js';
@@ -14,7 +16,7 @@ import { KAKAO_JS_KEY } from './config.js';
 const NEED = 10, LIVE_MS = 6 * 3600e3;
 const doc = () => S.store?.data?.meta?.recruit || null;
 export const recruitOn = (d = doc()) => !!(d && +d.when && Date.now() < +d.when + LIVE_MS);
-const people = (d = doc()) => Object.entries(d?.list || {}).map(([id, v]) => ({ id, pid: v?.pid || '', g: !!v?.g, n: (v?.pid && S.st?.P?.[v.pid]?.name) || v?.n || '?', at: +v?.at || 0 })).sort((a, b) => a.at - b.at);
+const people = (d = doc()) => Object.entries(d?.list || {}).map(([id, v]) => ({ id, pid: v?.pid || '', g: !!v?.g, n: (v?.pid && S.st?.P?.[v.pid]?.name) || v?.n || '?', at: +v?.at || 0, until: +v?.until || 0 })).sort((a, b) => a.at - b.at);
 // 라인 지원 창이 참가자를 미리 골라 둘 때 쓰는 선수 id 목록(진행 중인 모집, 지금 선수 목록에 있는 사람만)
 export const recruitIds = () => (recruitOn() ? people().slice(0, NEED).map((p) => p.pid).filter((id) => id && S.st?.P?.[id]) : []);
 // 참가(앞 10명)·대기(11번째부터) 나누기
@@ -30,6 +32,31 @@ const dayWord = (t) => {
   const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
   return diff === 0 ? '오늘' : diff === 1 ? '내일' : k(d) < k(n) ? '지난' : `${d.getMonth() + 1}월 ${d.getDate()}일`;
 };
+// ---------- 몇 시까지(선택) ----------
+const HR = 3600e3;
+const hour0 = (t) => { const d = new Date(t); d.setMinutes(0, 0, 0); return d.getTime(); };
+const untilOpts = (when) => { const out = []; for (let k = 1; k <= 6; k++) { const t = hour0(when) + k * HR; if (t >= when + 30 * 60e3 && t <= when + LIVE_MS) out.push(t); } return out; };
+const hourWord = (t) => { const h = new Date(t).getHours(); return h === 0 ? '자정' : h < 6 ? `새벽 ${h}시` : h < 12 ? `오전 ${h}시` : h === 12 ? '낮 12시' : h < 18 ? `오후 ${h - 12}시` : `밤 ${h - 12}시`; };
+const hourShort = (t) => { const h = new Date(t).getHours(); return h === 0 ? '자정' : `${h > 12 ? h - 12 : h}시`; };
+const untilTag = (p) => (p.until ? `<small class="rc-ut">~${hourShort(p.until)}</small>` : '');
+// 고르는 줄: 그 사람이 참가 중일 때만(보통 '나'). 다시 누르면 미정
+function untilRow(d, pid) {
+  const v = d?.list?.[pid]; if (!v) return '';
+  const opts = untilOpts(+d.when), cur = +v.until || 0; if (!opts.length) return '';
+  return `<div class="rc-until"><small><b>${esc(S.st?.P?.[pid]?.name || v.n || '')}</b> 몇 시까지 돼요? <em>선택</em></small><div class="rc-uts">${opts.map((t) => `<button class="${cur === t ? 'on' : ''}" data-a="rcUntil" data-id="${esc(pid)}" data-v="${t}">${hourWord(t)}</button>`).join('')}<button class="${cur ? '' : 'on'} un" data-a="rcUntil" data-id="${esc(pid)}" data-v="0">미정</button></div></div>`;
+}
+// 시간대별 인원: 그 시간이 끝날 때까지 된다고 고른 사람(진한 막대) + 시간 미정(옅은 막대). 참가·대기 모두 센다(늦은 시간엔 대기자가 들어올 수 있어서)
+function timeline(d, ps) {
+  if (!ps.some((p) => p.until)) return ps.length ? '<p class="rc-tl-tip">참가한 뒤 <b>몇 시까지 되는지</b> 고르면 시간대별 인원이 여기에 보여요(선택).</p>' : '';
+  const opts = untilOpts(+d.when); if (!opts.length) return '';
+  const slots = [hour0(+d.when), ...opts.slice(0, -1)];
+  const cells = slots.map((s) => { const end = s + HR, sure = ps.filter((p) => p.until >= end), unk = ps.filter((p) => !p.until); return { s, sure, unk, tot: sure.length + unk.length }; });
+  const low = cells.find((c) => c.tot < NEED);
+  const pctH = (n) => Math.min(100, (n / NEED) * 100).toFixed(0);
+  return `<div class="rc-tl"><div class="rc-tl-h"><b>${ic('clock')}시간대별 인원</b><small>진한 막대 = 그 시간까지 된다고 고른 사람 · 옅은 막대 = 시간 미정</small></div>
+    <div class="rc-tl-g">${cells.map((c) => `<div class="rc-tl-c${c.tot < NEED ? ' low' : ''}" title="${hourWord(c.s)}~${hourWord(c.s + HR)}: 확실 ${c.sure.length}명${c.sure.length ? ` (${c.sure.map((p) => p.n).join(', ')})` : ''} · 미정 ${c.unk.length}명"><b class="mono">${c.tot}</b><i><s style="height:${pctH(c.sure.length)}%"></s><u style="height:${pctH(Math.min(c.unk.length, NEED - Math.min(NEED, c.sure.length)))}%"></u></i><small>${hourShort(c.s)}~</small></div>`).join('')}</div>
+    ${low ? `<p class="rc-tl-low">${hourWord(low.s)}부터 <b>${NEED - low.tot}명</b> 부족해요. 그 시간에 할 수 있으면 참가해 주세요!</p>` : '<p class="rc-tl-ok">모든 시간대에 10명 이상이에요</p>'}</div>`;
+}
 const dateLabel = (t) => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`; };
 // 카톡 카드 내용(kakao.js가 부름): 시간만 알리고 지원 인원·지원자 이름은 넣지 않는다
 // (카톡 카드는 보낸 뒤에 바뀌지 않아 인원이 금방 옛 숫자가 되므로. 실시간 인원은 사이트 오늘의 내전 화면에서)
@@ -49,7 +76,7 @@ export function recruitPanel() {
       <button class="btn kk-btn big" data-a="rcOpen">${KK_SM}시간 정하고 모집 시작</button></section>`;
   }
   const ps = people(d), { main, wait } = split(ps), n = main.length, mine = myPid(), meIn = !!(mine && d.list?.[mine]);
-  const chip = (p, w) => `<span class="rc-p${isMe(p) ? ' me' : ''}${w ? ' wait' : ''}">${w ? `<em>${w}</em>` : ''}${p.pid ? gname(p.pid, p.n) : esc(p.n)}</span>`;
+  const chip = (p, w) => `<span class="rc-p${isMe(p) ? ' me' : ''}${w ? ' wait' : ''}">${w ? `<em>${w}</em>` : ''}${p.pid ? gname(p.pid, p.n) : esc(p.n)}${untilTag(p)}</span>`;
   const slots = Array.from({ length: NEED }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
   return `<section class="panel rc-box" data-k="rc">
     <div class="rc-top"><span class="rc-ic">${ic('users')}</span><div class="rc-h"><b>${dayWord(d.when)} ${fmtTime(d.when)} 내전 모집</b><small class="mut">${esc(d.by || '')}님이 시작 · 라인 지원과 따로 세는 참가 인원</small></div>
@@ -57,6 +84,7 @@ export function recruitPanel() {
     <div class="rc-slots" aria-label="참가 ${n}명${wait.length ? `, 대기 ${wait.length}명` : ''}">${slots}</div>
     <div class="rc-ppl">${main.map((p) => chip(p)).join('') || '<span class="mut sm">아직 지원한 사람이 없어요</span>'}</div>
     ${wait.length ? `<div class="rc-ppl rc-wait"><small class="rc-wl">대기</small>${wait.map((p, i) => chip(p, i + 1)).join('')}<small class="mut rc-wn">참가자가 빠지면 순서대로 자동 참가</small></div>` : ''}
+    ${meIn ? untilRow(d, mine) : ''}${timeline(d, ps)}
     <div class="rc-act"><button class="btn ${meIn ? 'ghost' : 'pri'} rc-join" data-a="rcPick">${ic('users')}${meIn ? '이름 골라 참가 · 취소' : '이름 골라 참가'}</button>
       <div class="rc-sub"><button class="btn ghost" data-a="rcOpen">${ic('clock')}시간 바꾸기</button>${KAKAO_JS_KEY ? `<button class="btn kk-btn" data-a="rcShare">${KK_SM}카톡으로 모집</button>` : ''}</div></div>
   </section>`;
@@ -134,7 +162,8 @@ function pickHTML() {
       ${on ? `<p class="mut sm"><b>${dayWord(d.when)} ${fmtTime(d.when)}</b> 내전 · 이름을 누르면 바로 <b class="good">참가</b>, 다시 누르면 취소예요. 친구 대신 눌러 줘도 돼요.</p>` : '<p class="mut">모집이 끝났어요. 왼쪽 위(휴대폰은 메뉴) \'내전 모집\'으로 새로 시작해 주세요.</p>'}
       <div class="ph"><b>참가</b><span class="tag ${nMain >= NEED ? 'ok' : ''}">${nMain}/${NEED}명</span>${waitTag(wn.size)}</div>
       ${nMain >= NEED && on ? '<p class="mut sm rc-full">10명이 다 찼어요. 지금 누르면 <b>대기</b>로 들어가고, 참가자가 빠지면 순서대로 자동 참가돼요.</p>' : ''}
-      <div class="chipsel rc-chips">${list.map((s) => `<button class="${inSet.has(s.id) ? 'on' : ''}${s.id === mine ? ' mine' : ''}${wb(s.id)}" data-a="rcToggle" data-id="${s.id}" ${on ? '' : 'disabled'}>${gname(s.id, s.name)}</button>`).join('')}</div>
+      <div class="chipsel rc-chips">${list.map((s) => { const u = ps.find((p) => p.pid === s.id); return `<button class="${inSet.has(s.id) ? 'on' : ''}${s.id === mine ? ' mine' : ''}${wb(s.id)}" data-a="rcToggle" data-id="${s.id}" ${on ? '' : 'disabled'}>${gname(s.id, s.name)}${u ? untilTag(u) : ''}</button>`; }).join('')}</div>
+      ${on && mine && inSet.has(mine) ? untilRow(d, mine) : ''}
       ${guests.length ? `<div class="ph"><b>목록에 없는 사람</b></div><div class="chipsel rc-chips">${guests.map((p) => `<button class="on${wb(p.id)}" data-a="rcGuestOff" data-id="${esc(p.id)}" title="누르면 참가 취소">${esc(p.n)}</button>`).join('')}</div>` : ''}
       ${on ? `<div class="rc-guest"><input class="inp" id="rc-gname" maxlength="12" placeholder="목록에 없는 사람 이름" autocomplete="off"><button class="btn" data-a="rcGuest">${ic('plus')}추가</button></div>` : ''}
       ${extra.length ? `<p class="mut sm">이름 없이 참가: ${extra.map((p) => esc(p.n)).join(', ')}${extra.some((p) => p.id === cid) ? ' <button class="lnk" data-a="rcOldOff">내 참가 취소</button>' : ''}</p>` : ''}
@@ -170,6 +199,19 @@ act('rcGuest', async () => {
     let pos = 0;
     const ok = await S.store.tx('meta', 'recruit', (r) => { if (!recruitOn(r)) return null; if (r.list?.[key]) return null; pos = Object.keys(r.list || {}).length + 1; return { ...r, list: { ...(r.list || {}), [key]: { n, g: true, by: cid, at: Date.now() } } }; });
     toast(ok ? `${n} ${pos > NEED ? `대기 ${pos - NEED}번으로 신청했어요` : '참가!'}` : '이미 참가했거나 모집이 끝났어요'); if (ok && el) el.value = '';
+  } catch (e) { toast('저장하지 못했어요: ' + (e.message || e)); }
+});
+// 몇 시까지: 고른 시각을 그 사람 칸에 적는다(미정 = 지움). 참가 중일 때만
+act('rcUntil', async (x) => {
+  const v = +x.v || 0;
+  try {
+    const ok = await S.store.tx('meta', 'recruit', (r) => {
+      if (!recruitOn(r) || !r.list?.[x.id]) return null;
+      const { until, ...rest } = r.list[x.id]; // 미정이면 칸을 지운다(undefined를 넣지 않음)
+      return { ...r, list: { ...r.list, [x.id]: v ? { ...rest, until: v } : rest } };
+    });
+    if (!ok) return toast('참가 중일 때만 고를 수 있어요');
+    toast(v ? `${hourWord(v)}까지로 적었어요` : '시간 미정으로 바꿨어요');
   } catch (e) { toast('저장하지 못했어요: ' + (e.message || e)); }
 });
 act('rcGuestOff', async (x) => { await S.store.tx('meta', 'recruit', (r) => { if (!r?.list?.[x.id]) return null; const list = { ...r.list }; delete list[x.id]; return { ...r, list }; }).then(() => toast('참가 취소')).catch(() => {}); });

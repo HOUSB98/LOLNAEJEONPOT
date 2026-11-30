@@ -65,7 +65,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const fortCand = await A.evaluate(async () => { const g = await import('/js/gmap.js'), x = await import('/js/guildx.js'), T = x.terr(), G = g.geo(), m0 = g.regionIdx('r3'); return [...G.adj[m0]].filter((i) => T.owner[i] === 'j').map((i) => g.regionId(i)); });
   await buy('fort'); await A.waitForSelector('.gs-pick button'); const picks = await A.$$eval('.gs-pick button', (x) => x.map((e) => e.dataset.id));
   const fort = fortCand.find((r) => picks.includes(r)); await A.click(`.gs-pick button[data-id="${fort}"]`); await A.waitForTimeout(1200);
-  ok(!!fort && !picks.includes('r0') && (be.db.meta.guild.fx.j.forts || []).some((f) => f.r === fort && f.at > 0), `요새 건설: 우리 땅 골라 요새(${fort}), 본산은 목록에 없음`);
+  ok(!!fort && !picks.includes('r2') && (be.db.meta.guild.fx.j.forts || []).some((f) => f.r === fort && f.at > 0), `요새 건설: 우리 땅 골라 요새(${fort}), 본산은 목록에 없음`);
   // 현상금 보너스: 걸린 사람이 정파가 있는 팀에 지면 정파 +1,000(한 번)
   const bq0 = (await bal()).bounty;
   await A.evaluate(async ({ j, m, foe }) => { const { S } = await import('/js/core.js'); const red = [foe, ...m.filter((x) => x !== foe).slice(0, 4)]; for (const k of [0, 1]) await S.store.put('matches', 'bty' + k, { at: Date.now() + 5000 + k * 1000, seq: 990 + k, seriesId: 'bt' + k, blue: j.slice(0, 5), red, winner: 'blue', champs: { blue: [], red: [] }, bans: { blue: [], red: [] } }); }, { ...G, foe });
@@ -89,7 +89,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(w2.own === 'j' && w2.noFort === 'm' && w2.m >= 7 && /seize/.test(w2.last), `요새 땅은 마교가 6연승해도 정파 땅(요새가 없으면 마교 땅): ${JSON.stringify(w2)}`);
   await open(A, 'gterr', 1500);
   const tr = await A.evaluate(() => ({ regions: document.querySelectorAll('.gm-hit').length, castles: document.querySelectorAll('.gm-cs').length + document.querySelectorAll('.gm-flag').length, cj: document.querySelectorAll('.gm-cs[href*="castle-j"]').length, cm: document.querySelectorAll('.gm-cs[href*="castle-m"]').length, img: document.querySelector('.gm-map image')?.getAttribute('href'), j: document.querySelectorAll('.gm-r.o-j').length, m: document.querySelectorAll('.gm-r.o-m').length, wall: document.querySelectorAll('.gm-wall').length, front: (document.querySelector('.gm-front')?.getAttribute('d') || '').split('M').length - 1, hj: [...document.querySelectorAll('.gm-hj')].map((e) => e.textContent).join(), last: !!document.querySelector('.gm-last'), log: document.querySelectorAll('.tr-log li').length, sub: document.querySelector('.subnav a.on')?.textContent, title: document.title }));
-  ok(tr.regions === 24 && tr.castles === 24 && tr.j + tr.m === 24 && tr.cj === tr.j && tr.cm === tr.m && tr.img === 'img/gmap.webp' && tr.hj === '少林,天魔', `무림 지도 그림 위: 지역 24곳 · 땅마다 문파 성 그림 · 본산(少林·天魔), 주인 색: ${JSON.stringify(tr)}`);
+  ok(tr.regions === 24 && tr.castles === 24 && tr.j + tr.m === 24 && tr.cj === tr.j && tr.cm === tr.m && tr.img === 'img/gmap.webp' && tr.hj === '華山,天魔', `무림 지도 그림 위: 지역 24곳 · 땅마다 문파 성 그림 · 본산(華山·天魔), 주인 색: ${JSON.stringify(tr)}`);
   ok(tr.wall === 1 && tr.front > 0 && tr.last && tr.log === 24 && tr.sub === '영역전' && tr.title === '영역전 · NAEJEONPOT', '요새 성벽 표시 · 두 문파 경계선 · 마지막으로 바뀐 땅 강조 · 전황 기록(최근 24) · 위쪽 탭 · 탭 제목');
   // 6) 휴대폰: 가로 넘침 없음
   const M = await client(b, be, 'WORK', 'M', { ctx: await device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
