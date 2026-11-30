@@ -1,6 +1,7 @@
 // 시즌제 점검: 3개월(문파 분기와 같은 기간, 새벽 6시 기준) · 2026년 4분기 = 시즌 0(프리시즌) · 시즌 경계 · MMR은 시즌이 바뀌어도 이어짐(통산과 같은 값)
 // · 시즌 순위(최다 출전의 절반 이상 중 승률 → 판수 → MMR) · 랭킹 기본 = 이번 시즌(기준 문구) ↔ 통산(OVR 순) · 홈 시즌 띠(남은 날 / 종료 n일 전 / 지난 시즌 1위)
 // · 새 시즌 첫날(빈 시즌) · 끝난 시즌 1~3위 배지 · 선수 상세 시즌 기록 · 휴대폰 가로 넘침 없음
+// · 시즌 경계: 열어 둔 화면이 새 시즌으로 · 첫날 홈 지난 시즌 최종 결과 칸(1~3위·MVP) · 하루 뒤 평소 띠
 const { chromium } = require('playwright'); const { makeSeed, client, device, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -83,6 +84,27 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(!(await J.$('.chip.szb')), '4위 이하는 배지 없음');
   ok(rj.w <= 0 && pd.w <= 0, '휴대폰 랭킹·선수 상세 가로 넘침 없음');
   errs.push(...J.errs);
+  // 6) 시즌이 바뀌는 순간(2026-11-30 추가): 열어 둔 랭킹이 새 시즌으로 · 첫날(24시간) 홈에 지난 시즌 최종 결과(1~3위·MVP·최다 출전) · 누르면 지난 시즌 순위 · 하루 뒤 평소 띠
+  const B = await go('B', '2027-01-01T05:58:30');
+  await open(B, 'rank', 0); await B.clock.runFor(1500);
+  const b0 = await B.evaluate(() => [...document.querySelectorAll('.sz-seg button')].map((e) => e.innerText.replace(/\s+/g, ' ')));
+  await B.clock.runFor(95000);
+  const b1 = await B.evaluate(() => ({ seg: [...document.querySelectorAll('.sz-seg button')].map((e) => e.innerText.replace(/\s+/g, ' ')), on: document.querySelector('.sz-seg button.on')?.innerText }));
+  ok(b0.length === 2 && /S0/.test(b0[0]) && b1.seg.length === 3 && /S1/.test(b1.on) && /진행 중/.test(b1.seg[0]), '열어 둔 랭킹: 새벽 6시가 지나면 새로고침 없이 새 시즌(S1 진행 중)으로: ' + JSON.stringify([b0, b1.seg]));
+  await B.evaluate(() => (location.hash = '#/home')); await B.clock.runFor(1500);
+  const fin = await B.evaluate(() => { const e = document.querySelector('.sz-fin'); return e && { t: e.innerText.replace(/\s+/g, ' '), pod: [...e.querySelectorAll('.szf-pod u')].map((x) => x.innerText), n: document.querySelectorAll('.sz-home').length }; });
+  const want3 = await B.evaluate(async () => { const { szStats } = await import('/js/core.js'); const x = szStats('2026Q4'); return { top: x.ranked.slice(0, 3).map((s) => s.name), mvp: x.mvp?.s.name, most: x.most?.name, done: x.done }; });
+  ok(!!fin && want3.done && JSON.stringify(fin.pod) === JSON.stringify(want3.top) && /시즌 0 · 프리시즌 최종 결과/.test(fin.t) && /시즌 1 시작/.test(fin.t) && fin.t.includes('MVP ' + want3.mvp) && fin.t.includes('최다 출전 ' + want3.most) && fin.n === 1, '새 시즌 첫날 홈: 지난 시즌 최종 결과 칸(1~3위·MVP·최다 출전, 시즌 띠 대신 하나만): ' + (fin && fin.t));
+  await B.click('.sz-fin'); await B.clock.runFor(1200);
+  ok((await B.evaluate(() => location.hash)) === '#/rank' && (await B.$eval('.sz-seg button.on', (e) => e.innerText)) === 'S0' && /종료/.test(await B.$eval('.sz-info', (e) => e.innerText)), '결과 칸을 누르면 지난 시즌(S0) 최종 순위');
+  await B.evaluate(() => (location.hash = '#/home')); await B.clock.runFor(1000);
+  await B.clock.fastForward('24:00:00'); await B.clock.runFor(61000);
+  const after = await B.evaluate(() => ({ fin: !!document.querySelector('.sz-fin'), t: document.querySelector('.sz-home')?.innerText.replace(/\s+/g, ' ') }));
+  ok(!after.fin && new RegExp(`지난 시즌 1위 ${want.top}`).test(after.t || ''), '하루가 지나면 열어 둔 홈도 평소 시즌 띠(지난 시즌 1위 한 줄)로: ' + after.t);
+  const M2 = await go('M2', '2027-01-01T09:00:00', { width: 390, height: 844 });
+  const m2 = await M2.evaluate(() => { const e = document.querySelector('.sz-fin'); return e && { w: document.documentElement.scrollWidth - innerWidth, pod: getComputedStyle(e.querySelector('.szf-pod')).display, h: Math.round(e.getBoundingClientRect().height) }; });
+  ok(!!m2 && m2.w <= 0 && m2.pod === 'flex' && m2.h < 160, '휴대폰: 결과 칸 보임·가로 넘침 없음: ' + JSON.stringify(m2));
+  errs.push(...B.errs, ...M2.errs);
   console.log('오류:', errs.join(' | ') || '없음'); ok(!errs.length, '페이지 오류 없음');
   await b.close();
 })();

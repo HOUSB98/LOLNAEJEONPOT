@@ -1,0 +1,41 @@
+/* maker 화면 전용 스타일: style.css에서 이 화면에서만 쓰는 규칙을 순서 그대로 옮김(2026-11-30, 화면을 처음 열 때만 받음 · core.js lazyCss) */
+#mkcv{position:fixed;top:0;left:var(--sw);width:calc(100vw - var(--sw) - var(--cw));height:100vh;z-index:0;opacity:1;pointer-events:none}
+.mk-top{padding:26px 4px 22px}
+.mk-top small{font:700 12px/1 inherit;letter-spacing:.2em;color:var(--teal)}
+.mk-decl{display:flex;align-items:center;gap:6px;margin:14px 0 10px;font:700 clamp(24px,4.4vw,56px)/1.2 "JetBrains Mono",Consolas,monospace;letter-spacing:-.02em;text-shadow:0 0 34px rgba(199,146,234,.35)}
+.mk-type{display:inline-block;white-space:nowrap;animation:mktype 1.7s steps(24) .35s both}
+.mk-top p{margin:0;font-size:14px;line-height:1.6}
+.mk-nw{white-space:nowrap}
+.mk-top p b{color:var(--v);text-shadow:0 0 16px rgba(255,203,107,.6)}
+.mk-caret{display:inline-block;width:.5em;height:1.05em;background:var(--v);box-shadow:0 0 18px var(--v);animation:blink .9s steps(1) infinite;flex:none}
+.mk-caret.sm{width:8px;height:15px;vertical-align:-2px}
+.mk-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start}
+.mk-win,.mk-term{border-radius:12px;overflow:hidden;border:1px solid #2a3550;background:rgba(9,13,22,.84);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 30px 60px -30px #000,0 0 50px -24px var(--k)}
+.mk-term{box-shadow:0 30px 60px -30px #000,0 0 50px -24px var(--s)}
+.mk-bar{display:flex;align-items:center;gap:7px;padding:10px 12px;background:#0f1626;border-bottom:1px solid #1e2a40;font-size:12px;color:#8592a8}
+.mk-bar i{width:11px;height:11px;border-radius:50%;background:#ff5f57}
+.mk-bar i:nth-child(2){background:#febc2e}
+.mk-bar i:nth-child(3){background:#28c840}
+.mk-bar span{display:inline-flex;align-items:center;gap:6px;margin-left:8px}
+.mk-bar .ic{width:14px;height:14px;color:var(--f)}
+.mk-bar em{margin-left:auto;font-style:normal;color:var(--f)}
+.mk-code{margin:0;padding:12px 0;font:400 13px/1.75 inherit;overflow-x:auto;color:#d6deeb}
+.mk-code div{display:flex;white-space:pre;padding-right:16px;opacity:0;animation:mkline .4s ease-out forwards;animation-delay:calc(.7s + var(--d)*55ms)}
+.mk-code div:hover{background:rgba(130,170,255,.07)}
+.mk-code u{flex:none;width:44px;padding-right:14px;text-align:right;text-decoration:none;color:#3c4759;user-select:none}
+.mk-term pre{margin:0;padding:12px 14px;font:400 12.500px/1.8 inherit;white-space:pre-wrap;color:#c3ccdb}
+.mk-side{display:grid;gap:16px}
+.mk-eq{display:flex;flex-wrap:wrap;gap:8px}
+.mk-eq b{font:600 13px inherit;padding:8px 12px;border-radius:9px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);color:var(--c);background:color-mix(in srgb,var(--c) 9%,rgba(9,13,22,.8));box-shadow:0 0 22px -10px var(--c);animation:eqfloat 4s ease-in-out infinite alternate;--c:var(--k)}
+.mk-eq b:nth-child(2){--c:var(--s);animation-delay:-.8s}
+.mk-eq b:nth-child(3){--c:var(--v);animation-delay:-1.6s}
+.mk-eq b:nth-child(4){--c:var(--o);animation-delay:-2.4s}
+.mk-eq b:nth-child(5){--c:var(--n);animation-delay:-3.2s}
+@media (max-width:1280px){#mkcv{width:calc(100vw - var(--sw))}}
+@media (max-width:1100px){.mk-grid{grid-template-columns:1fr}}
+@media (max-width:860px){#mkcv{left:0;width:100vw}}
+@media (max-width:860px){.mk-code{font-size:11.500px}}
+@media (min-width:861px) and (max-width:1280px){
+  body:not(.chat-closed) #mkcv{width:calc(100vw - var(--sw) - var(--cw))}
+}
+@media (min-width:1281px){body.chat-closed #mkcv{width:calc(100vw - var(--sw))}}

@@ -1,0 +1,29 @@
+/* replay 화면 전용 스타일: style.css에서 이 화면에서만 쓰는 규칙을 순서 그대로 옮김(2026-11-30, 화면을 처음 열 때만 받음 · core.js lazyCss) */
+.dr-ic{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:rgba(217,164,65,.12);border:1px solid #6b5320;color:var(--gold)}
+.dr-ic .ic{width:28px;height:28px}
+.errbox{border-color:#6b2333;color:#ff8ea2;display:flex;gap:8px;align-items:center}
+.stat .sm2{font-size:15px;word-break:break-all}
+.warnsel{border-color:var(--red)!important}
+.rlist{margin:0;padding-left:18px;line-height:2;color:#c3ccdb;font-size:13px}
+.soonbox{display:flex;gap:12px;align-items:flex-start;border-color:#6b5320;background:rgba(217,164,65,.07)}
+.soonbox .ic{color:var(--gold);width:22px;height:22px;margin-top:2px}
+.soonbox div{display:flex;flex-direction:column;gap:3px}
+.soonbox span{font-size:13px;color:#c3ccdb}
+.soonbox a,.soonbox em{color:var(--gold2);font-style:normal;font-weight:700}
+.rq{display:grid;gap:10px}
+.rq-it{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;background:linear-gradient(180deg,var(--panel2),var(--panel));display:grid;gap:10px}
+.rq-it.ok{border-color:rgba(79,208,139,.45)}
+.rq-it.ambig{border-color:rgba(217,164,65,.55)}
+.rq-it.none,.rq-it.err{border-color:rgba(240,80,110,.45)}
+.rq-it.done{opacity:.65}
+.rq-it.err{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rq-h,.rq-f{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rq-h b{font-size:14px;word-break:break-all}
+.rq-f select{flex:1 1 280px;min-width:0}
+.rq-teams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rq-teams>div{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:8px;border-radius:9px;background:rgba(0,0,0,.25)}
+.rq-teams em{font-style:normal;font:700 11px var(--mono);letter-spacing:.12em;margin-right:4px}
+.rq-teams span{display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 2px;border-radius:99px;background:var(--panel2);font-size:12px;font-weight:600}
+.rq-teams span .ci{width:20px;height:20px;border-radius:50%}
+.rq-teams span.miss{opacity:.55;font-style:italic}
+@media (max-width:860px){.rq-teams{grid-template-columns:1fr}}
