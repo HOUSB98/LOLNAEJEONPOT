@@ -108,7 +108,7 @@ function szPanel(id) {
   const cur = szCur();
   const rows = szList().map((k) => ({ k, x: szStats(k) })).map(({ k, x }) => ({ k, x, s: x.st.P[id] })).filter((r) => r.s?.g);
   const body = rows.map(({ k, x, s }) => `<div class="szp-r"><b>${szShort(k)}${k === cur ? '<i>진행 중</i>' : ''}</b><span>${s.g}판 ${s.w}승 ${s.g - s.w}패 · <em class="${wrClass(s.wr)}">${s.wr}%</em></span><span class="szp-rk">${s.srk ? `${s.srk <= 3 ? MEDAL[s.srk] + ' ' : ''}시즌 ${s.srk}위` : `<small>순위 기준 ${x.need}판까지 ${x.need - s.g}판</small>`}</span></div>`).join('');
-  return `<div class="panel szp"><div class="ph"><b>시즌 기록</b><small class="mut">시즌 순위: 그 시즌 최다 출전의 2/3 이상 뛴 사람 중 승률 순</small></div>${body || `<p class="mut sm">${szName(cur)} 출전 기록이 아직 없어요.</p>`}</div>`;
+  return `<div class="panel szp"><div class="ph"><b>시즌 기록</b><small class="mut">시즌 순위: 그 시즌 최다 출전의 절반 이상 뛴 사람 중 승률 순</small></div>${body || `<p class="mut sm">${szName(cur)} 출전 기록이 아직 없어요.</p>`}</div>`;
 }
 
 // 성장 그래프: 경기마다 내전 MMR / 누적 승률(+최근 10판 승률)의 변화. 선은 SVG로 늘려 그리고, 점·눈금 글자는 HTML로 얹어 화면 폭이 달라도 찌그러지지 않게 한다

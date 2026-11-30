@@ -6,6 +6,7 @@ import { dayKey } from './stats.js';
 import { sysChat } from './social.js';
 import { curQ, ledger, qName, gData, realm, rwins, RANKS, rankOf, counts, meId, treasury, econ, money, CUR, fxOf, fxOn, pill, FAVOR, loadAssets, leadOf, introOf, myPin, other, assetsOk, BOUNTY_WIN } from './guild.js';
 import { seal, ensureArt } from './guildart.js';
+import { simulate, mapSVG, fortsOf, CAPS, regionName, regionId, regionIdx } from './gmap.js';
 
 const N = (g) => GUILDS[g].n;
 const wr = (v) => (v.g ? v.w / v.g : 0);
@@ -72,11 +73,11 @@ export const SHOP = [
   // 2026-11-30 추가
   { id: 'bounty', n: '현상금', p: 8000, e: '💰', d: `상대 문파원 한 명에게 48시간 현상금을 걸어요. 이름 옆에 💰 표시, 그동안 그 사람을 이기면 ${BOUNTY_WIN.toLocaleString()}냥 보너스(한 번).`, foe: true, hours: 48 },
   { id: 'title', n: '문파 칭호', p: 15000, e: '🏷️', d: '7일 동안 우리 문파원 모두의 이름 옆(문파·선수 화면, 채팅)에 칭호 한 줄을 달아요.', ask: '칭호 (10자까지)', max: 10, hours: 168 },
-  { id: 'fort', n: '요새 건설', p: 20000, e: '🏯', d: '영역전 지도의 우리 영역 한 칸에 요새(성채·깃발)를 세워요. 요새 수가 지도에 표시돼요.', fort: true },
+  { id: 'fort', n: '요새 건설', p: 20000, e: '🏯', d: '영역전 지도의 우리 땅 하나에 요새를 세워요. 요새를 세운 땅은 정마대전에서 져도 상대가 빼앗지 못해요.', fort: true },
   { id: 'dojo', n: '수련장 확장', p: 30000, e: '⛩️', d: '문파 화면 현판이 한 단계 화려해져요(영구, 최대 3단계).', lv: 3 },
 ];
 // 살 수 없는 까닭(없으면 '')
-const why = (it, g) => it.id === 'dojo' && (+fxOf(g).dojo || 0) >= 3 ? '이미 최대(3단계)' : it.id === 'fort' && !terr().cells.some((c) => c.g === g && !(fxOf(g).forts || []).includes(c.id)) ? '요새를 세울 우리 영역이 없어요' : '';
+const why = (it, g) => it.id === 'dojo' && (+fxOf(g).dojo || 0) >= 3 ? '이미 최대(3단계)' : it.id === 'fort' && !fortable(g).length ? '요새를 세울 우리 땅이 없어요(본산·요새 제외)' : '';
 const canBuy = (g) => isAdmin() || (!!leadOf(g) && leadOf(g) === meId());
 const SH = { logs: [], un: null };
 function shWatch() { if (SH.un) return; SH.un = S.store.watchRecent('gshop', 20, (docs) => { SH.logs = docs; if (S.page === 'gshop') refresh(); }, () => {}); }
@@ -110,11 +111,10 @@ act('gsBuy', async (d) => {
   if (why(it, g)) return toast(why(it, g));
   if (it.ask) { note = await askText(`${it.e} ${it.n}`, it.max ? it.ask : `${it.ask} (60자까지)`, it.max || 60); if (!note) return; }
   if (it.fort) {
-    const mine = terr().cells.filter((c) => c.g === g && !(fxOf(g).forts || []).includes(c.id));
-    const el = modal(`${mh('요새 건설 · 영역 고르기')}<div class="gs-pick">${mine.map((c) => `<button class="btn" data-a="gsPick" data-id="${esc(c.id)}">영역 #${c.n} <small>${fmtDay(dayKey(c.at)).slice(5)}</small></button>`).join('')}</div>`);
+    const el = modal(`${mh('요새 건설 · 땅 고르기')}<p class="mut sm">요새를 세운 땅은 상대가 빼앗지 못해요.</p><div class="gs-pick">${fortable(g).map((i) => `<button class="btn" data-a="gsPick" data-id="${regionId(i)}">${regionName(i)}</button>`).join('')}</div>`);
     target = await new Promise((res) => { SH.pick = res; new MutationObserver((_, ob) => { if (!el.isConnected || !document.querySelector('.gs-pick')) { ob.disconnect(); res(''); } }).observe(document.getElementById('modal'), { childList: true }); });
     if (!target) return;
-    note = `영역 #${terr().cells.find((c) => c.id === target)?.n || '?'}`;
+    note = regionName(regionIdx(target));
   }
   if (it.pick || it.foe) {
     const ids = live().filter((p) => p.guild === (it.foe ? other(g) : g));
@@ -132,7 +132,7 @@ act('gsBuy', async (d) => {
       if (!r) return null;
       const q = curQ(), sq = { ...(r.sq || {}) }; sq[q] = { ...(sq[q] || {}) }; sq[q][g] = (+sq[q][g] || 0) + it.p; // 이번 분기 지출(금고는 분기마다 새로 시작)
       const cur = { ...((r.fx || {})[g] || {}) };
-      if (it.id === 'pill') cur.pill = (+cur.pill || 0) + 1; else if (it.id === 'dojo') { if ((+cur.dojo || 0) >= 3) { bad = true; return null; } cur.dojo = (+cur.dojo || 0) + 1; } else if (it.id === 'fort') { const f = Array.isArray(cur.forts) ? cur.forts : []; if (f.includes(target)) { bad = true; return null; } cur.forts = [...f, target]; } else Object.assign(cur, fx);
+      if (it.id === 'pill') cur.pill = (+cur.pill || 0) + 1; else if (it.id === 'dojo') { if ((+cur.dojo || 0) >= 3) { bad = true; return null; } cur.dojo = (+cur.dojo || 0) + 1; } else if (it.id === 'fort') { const f = (Array.isArray(cur.forts) ? cur.forts : []).filter((x) => x && typeof x === 'object'); if (f.some((x) => x.r === target)) { bad = true; return null; } cur.forts = [...f, { r: target, at: now }]; } else Object.assign(cur, fx);
       const bh = it.id === 'bounty' ? [...(Array.isArray(r.bh) ? r.bh : []), { g, id: target, at: now, exp: fx.bounty.exp }].slice(-60) : r.bh; // 현상금 기록(보너스 계산용)
       return { ...r, sq, fx: { ...(r.fx || {}), [g]: cur }, ...(bh ? { bh } : {}) };
     });
@@ -145,7 +145,7 @@ act('gsBuy', async (d) => {
     if (it.id === 'favor') sysChat(`🎖️ ${note}님이 ${FAVOR[g]}을(를) 받았어요`);
     if (it.id === 'bounty') sysChat(`💰 ${N(g)}이(가) ${note}님에게 현상금을 걸었습니다! 48시간 안에 이기면 ${BOUNTY_WIN.toLocaleString()}냥`);
     if (it.id === 'title') sysChat(`🏷️ ${N(g)} ${GUILDS[g].mem} 모두에게 칭호 「${note}」 (7일)`);
-    if (it.id === 'fort') sysChat(`🏯 ${N(g)}이(가) 영역전 지도 ${note}에 요새를 세웠습니다`);
+    if (it.id === 'fort') sysChat(`🏯 ${N(g)}이(가) 영역전 지도 ${note}에 요새를 세웠습니다(빼앗기지 않음)`);
     if (it.id === 'dojo') sysChat(`⛩️ ${N(g)} 수련장이 ${Math.min(3, (+fxOf(g).dojo || 0))}단계로 확장되었습니다`);
     toast(`'${it.n}'을(를) 샀어요`);
   } catch (e) { toast('실패: ' + (e.code || e.message)); }
@@ -238,58 +238,32 @@ act('ltBuy', async (d) => {
   LT.busy = false;
 });
 
-// ---------- 영역전(#/gterr, 2026-11-30): 정마대전이 열릴 때마다 이긴 문파의 영역이 지도에 한 칸씩 늘어난다 ----------
-// 저장 없음: 정마대전(경기 기록) 순서대로 다시 그린다. 정해진 횟수 없이 계속 늘어나고, 지도는 칸이 늘면 알아서 넓어진다.
-// 새 칸 자리: 이긴 문파 영역(처음엔 본산) 옆 빈칸 중 자기 본산에 가까운 곳(조금 상대 쪽으로 · 상대 본산 바로 옆은 피함 · 같으면 경기마다 정해지는 난수).
-// 옆에 빈칸이 하나도 없으면(본산이 둘러싸임) 자기 본산에서 가장 가까운 빈칸. 요새(상점)는 칸에 성채 표시
-const HEX = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-const hd = (a, b) => (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[0] + a[1] - b[0] - b[1])) / 2;
-const hh = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
-const CAP = { j: [-3, 0], m: [3, 0] };
+// ---------- 영역전(#/gterr): 정파·마교가 함께 쓰는 무림 지도(js/gmap.js). 정마대전에서 이긴 문파가 땅을 하나씩 넓히고, 중립 땅이 없으면 상대 땅을 빼앗는다 ----------
 let TR = { st: null, gm: null, pv: null, v: null };
 export function terr() {
   const gm = guildMeta();
   if (TR.st === S.st && TR.gm === gm && TR.pv === S.pv && TR.v) return TR.v;
-  const wars = [...gData('all').wars].reverse(), own = new Map(), cells = [];
-  const key = (c) => c[0] + ',' + c[1];
-  own.set(key(CAP.j), 'J'); own.set(key(CAP.m), 'M'); // 본산(영역 수에는 안 셈)
-  wars.forEach((w, i) => {
-    const g = w.wg, foe = CAP[other(g)], mine = [CAP[g], ...cells.filter((c) => c.g === g).map((c) => c.c)];
-    const cand = new Map();
-    for (const c of mine) for (const [dq, dr] of HEX) { const n = [c[0] + dq, c[1] + dr], k = key(n); if (!own.has(k) && !cand.has(k)) cand.set(k, n); }
-    if (!cand.size) for (let r = 1; r < 60 && !cand.size; r++) for (let dq = -r; dq <= r; dq++) for (let dr = Math.max(-r, -dq - r); dr <= Math.min(r, -dq + r); dr++) { const n = [CAP[g][0] + dq, CAP[g][1] + dr], k = key(n); if (!own.has(k)) cand.set(k, n); }
-    let best = null, bv = Infinity;
-    for (const [k, n] of cand) { const v = hd(n, CAP[g]) + 0.15 * hd(n, foe) + (hd(n, foe) <= 1 ? 3 : 0) + 0.3 * hh(w.m.id + k); if (v < bv) { bv = v; best = n; } }
-    own.set(key(best), g); cells.push({ n: i + 1, id: w.m.id, g, c: best, at: w.m.at });
-  });
-  return (TR = { st: S.st, gm, pv: S.pv, v: { cells, count: { j: cells.filter((c) => c.g === 'j').length, m: cells.filter((c) => c.g === 'm').length } } }).v;
+  const sim = simulate([...gData('all').wars].reverse());
+  return (TR = { st: S.st, gm, pv: S.pv, v: sim }).v;
 }
+// 요새를 세울 수 있는 우리 땅(본산·이미 요새인 곳 빼고)
+const fortable = (g) => { const T = terr(), have = fortsOf(g).map((f) => f.r); return T.owner.map((o, i) => (o === g && regionId(i) !== CAPS[g] && !have.includes(regionId(i)) ? i : -1)).filter((i) => i >= 0); };
+const kindTxt = (e) => (e.kind === 'hold' ? '더 넓힐 땅이 없음' : e.kind === 'seize' ? `${regionName(e.r)} 탈취(${N(e.from)}에게서)` : `${regionName(e.r)} 점령`);
 page('gterr', {
   keyed: true, title: '영역전',
+  after(entering) { const w = document.querySelector('.gm-wrap'); if (entering && w && w.scrollWidth > w.clientWidth) w.scrollLeft = (w.scrollWidth - w.clientWidth) / 2; }, // 휴대폰: 지도 가운데부터
   render() {
     if (!assetsOk()) return wait('gterr');
     if (!guildOn()) return notYet();
     ensureArt();
-    const T = terr(), R = 22, W = Math.sqrt(3) * R;
-    const xy = (c) => [W * (c[0] + c[1] / 2), 1.5 * R * c[1]];
-    const pts = [[...CAP.j], [...CAP.m], ...T.cells.map((c) => c.c)].map(xy), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    const pad = R * 2.2, x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, vw = Math.max(...xs) - Math.min(...xs) + pad * 2, vh = Math.max(...ys) - Math.min(...ys) + pad * 2;
-    const hex = (x, y, r = R * 0.94) => Array.from({ length: 6 }, (_, k) => { const a = (Math.PI / 180) * (60 * k - 30); return `${(x + r * Math.cos(a)).toFixed(1)},${(y + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
-    const forts = { j: fxOf('j').forts || [], m: fxOf('m').forts || [] }, last = T.cells[T.cells.length - 1];
-    // 빈 땅(주변 한 겹)도 옅게 그려 지도처럼 보이게
-    const own = new Set([CAP.j, CAP.m, ...T.cells.map((c) => c.c)].map((c) => c.join(','))), ring = new Map();
-    for (const c of [CAP.j, CAP.m, ...T.cells.map((x) => x.c)]) for (const [dq, dr] of HEX) { const n = [c[0] + dq, c[1] + dr], k = n.join(','); if (!own.has(k)) ring.set(k, n); }
-    const svg = `<svg class="tr-map" style="max-width:${Math.round(vw * 1.7)}px" viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" role="img" aria-label="영역전 지도: 정파 ${T.count.j}칸, 마교 ${T.count.m}칸">
-      ${[...ring.values()].map((c) => { const [x, y] = xy(c); return `<polygon class="tr-e" points="${hex(x, y)}"/>`; }).join('')}
-      ${T.cells.map((c) => { const [x, y] = xy(c.c), f = forts[c.g].includes(c.id); return `<g class="tr-c t-${c.g}${c === last ? ' new' : ''}${f ? ' fort' : ''}"><title>영역 #${c.n} · ${N(c.g)} · ${fmtDay(dayKey(c.at))} 정마대전${f ? ' · 요새' : ''}</title><polygon points="${hex(x, y)}"/>${f ? `<text x="${x.toFixed(1)}" y="${(y + 6).toFixed(1)}" class="tr-f">🏯</text>` : `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" class="tr-n">${c.n}</text>`}</g>`; }).join('')}
-      ${GK.map((g) => { const [x, y] = xy(CAP[g]); return `<g class="tr-cap t-${g}"><title>${N(g)} 본산</title><polygon points="${hex(x, y, R * 1.02)}"/><text x="${x.toFixed(1)}" y="${(y + 5).toFixed(1)}">${g === 'j' ? '正' : '魔'}</text></g>`; }).join('')}
-    </svg>`;
-    const side = (g) => `<div class="wl-h gd-${g} tr-s"><span class="wl-gem">${gem(g)}</span><small>${N(g)} 영역</small><div class="wl-big"><b class="mono">${T.count[g]}</b><small>칸</small></div><span class="wl-sub">요새 ${forts[g].filter((id) => T.cells.some((c) => c.id === id && c.g === g)).length}개</span></div>`;
+    const T = terr(), lastEv = [...T.ev].reverse().find((e) => e.r >= 0), fortsBy = Object.fromEntries(GK.map((g) => [g, fortsOf(g).map((f) => f.r)]));
+    const side = (g) => `<div class="wl-h gd-${g} tr-s"><span class="wl-gem">${gem(g)}</span><small>${N(g)} 영역</small><div class="wl-big"><b class="mono">${T.count[g]}</b><small>곳</small></div><span class="wl-sub">본산 ${regionName(regionIdx(CAPS[g]))} · 요새 ${fortsBy[g].filter((r) => T.owner[regionIdx(r)] === g).length}곳</span></div>`;
     return `<div class="wl tr">
-      <div class="h2row" data-k="h"><h1>${ic('gterr')}영역전</h1><span class="tag">정마대전마다 한 칸</span><span class="grow"></span><small class="mut">정마대전에서 이긴 문파의 영역이 지도에 하나씩 늘어나요</small></div>
-      <section class="wl-row" data-k="sum">${side('j')}<div class="wl-mid"><i class="wl-hj">域</i><b>영역</b>${bar(T.count.j, T.count.m, (v) => v + '칸')}</div>${side('m')}</section>
-      <section class="gp tr-box" data-k="map">${T.cells.length ? svg : `<div class="tr-empty">${svg}<p>아직 정마대전이 없어요. 정마대전(블루·레드가 각각 한 문파로만 구성된 경기)이 열릴 때마다 이긴 문파의 영역이 하나씩 늘어나요.</p></div>`}</section>
-      ${T.cells.length ? `<section class="gp" data-k="log"><div class="gp-h"><i class="gp-hj" aria-hidden="true">史</i><b>영역 기록</b><small class="gp-s">최근 순 · 요새는 상점에서</small></div><ul class="tr-log">${[...T.cells].reverse().slice(0, 20).map((c) => `<li>${gem(c.g)}<b>영역 #${c.n}</b><span>${N(c.g)} 차지${forts[c.g].includes(c.id) ? ' · 🏯 요새' : ''}</span><small>${fmtDay(dayKey(c.at))}</small></li>`).join('')}</ul></section>` : ''}
+      <div class="h2row" data-k="h"><h1>${ic('gterr')}영역전</h1><span class="tag">무림 지도</span><span class="grow"></span><small class="mut">정마대전에서 이긴 문파가 땅을 하나씩 넓혀요 · 중립 ${T.count.n}곳</small></div>
+      <section class="wl-row" data-k="sum">${side('j')}<div class="wl-mid"><i class="wl-hj">域</i><b>천하 판도</b>${bar(T.count.j, T.count.m, (v) => v + '곳')}</div>${side('m')}</section>
+      <section class="gp tr-box" data-k="map"><div class="gm-wrap">${mapSVG(T, { fortsBy, last: lastEv ? lastEv.r : -1 })}</div>
+        <p class="gm-legend"><span class="o-j">정파</span><span class="o-m">마교</span><span class="o-n">중립</span><span class="gm-lg-f">요새(빼앗기지 않음)</span><span class="gm-swipe">↔ 지도를 옆으로 밀어 보세요</span><small>처음엔 정파 서쪽 3곳·마교 동쪽 3곳. 이기면 맞닿은 중립 땅 하나 → 중립이 없으면 상대의 맞닿은 땅 하나를 빼앗아요. 본산과 요새는 빼앗기지 않아요.</small></p></section>
+      <section class="gp" data-k="log"><div class="gp-h"><i class="gp-hj" aria-hidden="true">史</i><b>전황 기록</b><small class="gp-s">정마대전 ${T.ev.length}회 · 최근 순 · 요새는 상점에서</small></div>${T.ev.length ? `<ul class="tr-log">${[...T.ev].reverse().slice(0, 24).map((e) => `<li class="${e.kind}">${gem(e.g)}<b>#${e.n}</b><span>${N(e.g)} ${kindTxt(e)}</span><small>${fmtDay(dayKey(e.at)).slice(5)}</small></li>`).join('')}</ul>` : '<p class="gp-none"><span>아직 정마대전이 없어요. 정마대전(블루·레드가 각각 한 문파로만 구성된 경기)이 열릴 때마다 이긴 문파의 영역이 넓어져요.</span></p>'}</section>
     </div>`;
   },
 });
