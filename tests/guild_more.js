@@ -28,7 +28,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const qp = await A.evaluate(async () => {
     const q = await import('/js/guildq.js'), wk = q.wkKey(Date.now()), nx = q.wkKey(q.wkStart(wk) + 8 * 864e5), a = q.questPlan(wk), c = q.questPlan(nx);
     const byId = Object.fromEntries(q.QUESTS.map((x) => [x.id, x]));
-    return { n: a.length, uniq: new Set(a.map((x) => x.id)).size, overlap: a.filter((x) => c.some((y) => y.id === x.id)).length, inRange: a.every((x) => x.T >= byId[x.id].base * 0.94 && x.T <= byId[x.id].base * 1.16), same: JSON.stringify(a) === JSON.stringify(q.questPlan(wk)), pool: q.QUESTS.length };
+    return { n: a.length, uniq: new Set(a.map((x) => x.id)).size, overlap: a.filter((x) => c.some((y) => y.id === x.id)).length, inRange: a.every((x) => { const b = byId[x.id].base, d = byId[x.id].kind === 'kda' ? 0.1 : byId[x.id].kind === 'vis' ? 100 : 1; return x.T >= b * 0.95 - d && x.T <= b * 1.15 + d; }) /* 반올림 한 칸 허용(예: 노데스 6×1.15=6.9 → 7) */, same: JSON.stringify(a) === JSON.stringify(q.questPlan(wk)), pool: q.QUESTS.length };
   });
   ok(qp.n === 5 && qp.uniq === 5 && qp.pool === 11, `이번 주 퀘스트 5개(목록 11개 중): ${JSON.stringify(qp)}`);
   ok(qp.overlap === 0 && qp.inRange && qp.same, '다음 주 퀘스트는 이번 주와 하나도 안 겹침 · 목표는 기준의 95~115% · 누가 봐도 같은 결과');
@@ -94,6 +94,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   // 6) 휴대폰: 가로 넘침 없음
   const M = await client(b, be, 'WORK', 'M', { ctx: await device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
   for (const h of ['gterr', 'gshop', 'jeongpa']) { await open(M, h, 1400); const w = await M.evaluate(() => document.documentElement.scrollWidth); ok(w <= 361, `휴대폰 ${h} 가로 넘침 없음(${w})`); }
+  ok(await M.evaluate(() => { const n = document.querySelector('.subnav'), r = n.getBoundingClientRect(); return n.scrollWidth <= n.clientWidth + 1 && [...n.querySelectorAll('a')].every((a) => { const b = a.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1; }); }), '휴대폰 문파 위쪽 탭 5개가 잘리지 않음(두 줄)');
   const errs = [...A.errs, ...M.errs]; console.log('오류:', errs.join(' | ') || '없음'); ok(!errs.length, '페이지 오류 없음');
   await b.close();
   function document_count(n) { return n; }

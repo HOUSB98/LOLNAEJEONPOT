@@ -17,19 +17,19 @@ const qKey = (t) => { const d = dayKey(t); return `${d.slice(0, 4)}Q${Math.ceil(
 // get(a) = 이번 주 누적값, ok(a, T) = 달성 여부(최소 판수 조건이 있는 것은 따로)
 const r100 = (v) => Math.round(v / 100) * 100;
 export const QUESTS = [
-  { id: 'wr', e: '🏆', n: (T) => `주간 승률 ${T}% 이상`, sub: '문파원 30판 이상 출전', base: 60, reward: 3000, kind: 'pct', get: (a) => (a.g ? (a.w / a.g) * 100 : 0), ok: (a, T) => a.g >= 30 && (a.w / a.g) * 100 >= T, cur: (a) => (a.g ? `${((a.w / a.g) * 100).toFixed(1)}% · ${a.g}판` : '0판') },
-  { id: 'solo', e: '⚔️', n: (T) => `문파원 한 명이 이번 주 ${T}승`, sub: '가장 많이 이긴 문파원 기준', base: 15, reward: 3000, kind: 'n', get: (a) => a.solo, cur: (a) => `최다 ${a.solo}승` },
-  { id: 'war', e: '🔥', n: (T) => `정마대전 ${T}승`, sub: '블루·레드가 각각 한 문파로만 구성된 경기', base: 3, reward: 5000, kind: 'n', get: (a) => a.war },
-  { id: 'dmg', e: '💥', n: (T) => `딜 7만 이상 경기 ${T}회`, sub: '경기 상세 기록(라이엇 갱신)이 있는 판만', base: 3, reward: 10000, kind: 'n', get: (a) => a.dmg70 },
-  { id: 'k10', e: '🗡️', n: (T) => `10킬 이상 경기 ${T}회`, sub: '한 판 10킬 이상', base: 25, reward: 3000, kind: 'n', get: (a) => a.k10 },
-  { id: 'd0w', e: '🛡️', n: (T) => `노데스 승리 ${T}회`, sub: '0데스로 이긴 판', base: 6, reward: 5000, kind: 'n', get: (a) => a.d0w },
-  { id: 'kda5', e: '🎯', n: (T) => `KDA 5 이상 경기 ${T}회`, sub: '(킬+어시) ÷ 데스(0이면 1) ≥ 5', base: 30, reward: 3000, kind: 'n', get: (a) => a.kda5 },
-  { id: 'gkda', e: '📈', n: (T) => `문파 KDA ${T.toFixed(1)} 이상`, sub: 'KDA 기록이 있는 판 30판 이상', base: 3.2, reward: 5000, kind: 'kda', get: (a) => (a.kg ? (a.k + a.as) / Math.max(1, a.d) : 0), ok: (a, T) => a.kg >= 30 && (a.k + a.as) / Math.max(1, a.d) >= T, cur: (a) => (a.kg ? `${((a.k + a.as) / Math.max(1, a.d)).toFixed(2)} · ${a.kg}판` : '0판') },
-  { id: 'vis', e: '👁️', n: (T) => `시야 점수 합 ${T.toLocaleString()}`, sub: '이번 주 문파원 시야 점수 합계', base: 6500, reward: 3000, kind: 'vis', get: (a) => a.vis },
-  { id: 'trio', e: '🤝', n: (T) => `3인 동반 승리 ${T}회`, sub: '문파원 3명 이상이 같은 팀으로 이긴 판', base: 12, reward: 3000, kind: 'n', get: (a) => a.trio },
-  { id: 'g', e: '📜', n: (T) => `문파 출전 ${T}판`, sub: '이번 주 문파원 출전 합계', base: 160, reward: 3000, kind: 'n', get: (a) => a.g },
+  { id: 'wr', e: '🏆', n: (T) => `주간 승률 ${T}% 이상`, sub: '문파원 30판 이상 출전', base: 60, reward: 600, kind: 'pct', get: (a) => (a.g ? (a.w / a.g) * 100 : 0), ok: (a, T) => a.g >= 30 && (a.w / a.g) * 100 >= T, cur: (a) => (a.g ? `${((a.w / a.g) * 100).toFixed(1)}% · ${a.g}판` : '0판') },
+  { id: 'solo', e: '⚔️', n: (T) => `문파원 한 명이 이번 주 ${T}승`, sub: '가장 많이 이긴 문파원 기준', base: 15, reward: 600, kind: 'n', get: (a) => a.solo, cur: (a) => `최다 ${a.solo}승` },
+  { id: 'war', e: '🔥', n: (T) => `정마대전 ${T}승`, sub: '블루·레드가 각각 한 문파로만 구성된 경기', base: 3, reward: 1000, kind: 'n', get: (a) => a.war },
+  { id: 'dmg', e: '💥', n: (T) => `딜 7만 이상 경기 ${T}회`, sub: '리플레이(.rofl)를 올린 판만', rp: true, base: 3, reward: 2000, kind: 'n', get: (a) => a.dmg70 },
+  { id: 'k10', e: '🗡️', n: (T) => `10킬 이상 경기 ${T}회`, sub: '한 판 10킬 이상 · 리플레이 올린 판만', rp: true, base: 25, reward: 600, kind: 'n', get: (a) => a.k10 },
+  { id: 'd0w', e: '🛡️', n: (T) => `노데스 승리 ${T}회`, sub: '0데스로 이긴 판 · 리플레이 올린 판만', rp: true, base: 6, reward: 1000, kind: 'n', get: (a) => a.d0w },
+  { id: 'kda5', e: '🎯', n: (T) => `KDA 5 이상 경기 ${T}회`, sub: '(킬+어시) ÷ 데스(0이면 1) ≥ 5 · 리플레이 올린 판만', rp: true, base: 30, reward: 600, kind: 'n', get: (a) => a.kda5 },
+  { id: 'gkda', e: '📈', n: (T) => `문파 KDA ${T.toFixed(1)} 이상`, sub: '리플레이 올린 판 30판 이상', rp: true, base: 3.2, reward: 1000, kind: 'kda', get: (a) => (a.kg ? (a.k + a.as) / Math.max(1, a.d) : 0), ok: (a, T) => a.kg >= 30 && (a.k + a.as) / Math.max(1, a.d) >= T, cur: (a) => (a.kg ? `${((a.k + a.as) / Math.max(1, a.d)).toFixed(2)} · ${a.kg}판` : '0판') },
+  { id: 'vis', e: '👁️', n: (T) => `시야 점수 합 ${T.toLocaleString()}`, sub: '이번 주 문파원 시야 점수 합계 · 리플레이 올린 판만', rp: true, base: 6500, reward: 600, kind: 'vis', get: (a) => a.vis },
+  { id: 'trio', e: '🤝', n: (T) => `3인 동반 승리 ${T}회`, sub: '문파원 3명 이상이 같은 팀으로 이긴 판', base: 12, reward: 600, kind: 'n', get: (a) => a.trio },
+  { id: 'g', e: '📜', n: (T) => `문파 출전 ${T}판`, sub: '이번 주 문파원 출전 합계', base: 160, reward: 600, kind: 'n', get: (a) => a.g },
 ];
-export const PER_WEEK = 5, ALL_BONUS = 5000;
+export const PER_WEEK = 5, ALL_BONUS = 1000; // 보상은 2026-11-30에 처음의 1/5로 낮춤(600~2,000냥, 모두 달성 1,000냥)
 const QI = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 
 // 주 이름으로 정해지는 난수(모두의 화면에서 같음)
@@ -56,7 +56,7 @@ export function questPlan(wk) {
 
 // 주별·문파별 누적(경기 기록에서). S.st·문파 정보·소속이 바뀔 때만 다시 계산
 let AGG = { st: null, gm: null, pv: null, v: null };
-const blank = () => ({ g: 0, w: 0, solo: 0, war: 0, dmg70: 0, k10: 0, d0w: 0, kda5: 0, k: 0, d: 0, as: 0, kg: 0, vis: 0, trio: 0, mem: {} });
+const blank = () => ({ g: 0, w: 0, norp: 0, solo: 0, war: 0, dmg70: 0, k10: 0, d0w: 0, kda5: 0, k: 0, d: 0, as: 0, kg: 0, vis: 0, trio: 0, mem: {} });
 export function weekAgg() {
   const gm = guildMeta();
   if (AGG.st === S.st && AGG.gm === gm && AGG.pv === S.pv && AGG.v) return AGG.v;
@@ -80,6 +80,7 @@ export function weekAgg() {
     }
     const pw = pureWar(m.blue, m.red, (id) => gs.blue[m.blue.indexOf(id)] || gs.red[m.red.indexOf(id)] || '');
     if (pw) X[pw[m.winner]].war++;
+    if (!m.stats || !Object.keys(m.stats).length) for (const G of GK) if ([...gs.blue, ...gs.red].includes(G)) X[G].norp++; // 리플레이 없는 판(퀘스트 진행도에 안 셈)
   }
   AGG = { st: S.st, gm, pv: S.pv, v: W };
   return W;
@@ -114,5 +115,6 @@ export function questPanel(g) {
   const wk = wkKey(Date.now()), st = questState(g, wk), last = questState(g, wkKey(wkStart(wk) - 3600e3)), prevOn = wkStart(wk) - 3600e3 >= +guildMeta().at;
   return `<div class="gq" data-k="gq"><div class="gq-h"><b>📜 이번 주 문파 퀘스트</b><span class="gq-n mono">${st.n}/${PER_WEEK}</span><small>월요일 새벽 6시에 새 퀘스트 · ${left(wk)} 남음</small></div>
     <ol class="gq-l">${st.list.map((x) => { const y = { ...x, wk, g }; return `<li class="${x.done ? 'done' : ''}"><span class="gq-e">${x.q.e}</span><div class="gq-t"><b>${esc(x.q.n(x.T))}</b><small>${esc(x.q.sub)}</small><i class="gq-bar"><u style="width:${x.pct.toFixed(1)}%"></u></i><span class="gq-v mono">${esc(fmtV(y))} / ${fmtT(x)}</span></div><em class="gq-r mono">${x.done ? '✓ ' : ''}+${x.reward.toLocaleString()}냥</em></li>`; }).join('')}</ol>
+    ${(() => { const n = weekAgg()[wk]?.[g]?.norp || 0; return n && st.list.some((x) => x.q.rp) ? `<p class="gq-rp">🎞️ 이번 주 리플레이를 안 올린 경기 <b>${n}판</b> — 경기 기록에서 '리플레이' 버튼으로 .rofl 파일을 넣으면 퀘스트 진행도에 들어가요.</p>` : ''; })()}
     <p class="gq-f">${st.all ? `🎉 다섯 개 모두 달성! 보너스 <b>+${ALL_BONUS.toLocaleString()}냥</b>` : `다섯 개 모두 깨면 보너스 <b>+${ALL_BONUS.toLocaleString()}냥</b>`} · 보상은 깬 순간 문파 금고로${prevOn ? ` · 지난주 ${last.n}/${PER_WEEK} 달성 +${last.earned.toLocaleString()}냥` : ''}</p></div>`;
 }

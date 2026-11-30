@@ -2723,3 +2723,5 @@ body.lite .gwind{animation:none}
 .gttl{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font:700 10.5px var(--sans);font-style:normal;vertical-align:middle;white-space:nowrap;border:1px solid}
 .gttl.g-j{color:var(--gj2);border-color:color-mix(in srgb,var(--gj) 55%,transparent);background:color-mix(in srgb,var(--gj) 14%,transparent)}.gttl.g-m{color:var(--gm2);border-color:color-mix(in srgb,var(--gm) 55%,transparent);background:color-mix(in srgb,var(--gm) 14%,transparent)}
 .pd-gttl{margin:0 0 8px}.pd-gttl .gttl{margin-left:0;font-size:12px;padding:3px 10px}
+/* 휴대폰: 합친 화면 위쪽 탭이 많으면(문파 5개) 잘리지 않게 두 줄로 */
+@media (max-width:600px){.subnav{flex-wrap:wrap;width:auto;overflow:visible}.subnav a{flex:1 1 auto;justify-content:center;padding:0 10px}}
