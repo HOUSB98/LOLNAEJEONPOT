@@ -21,7 +21,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(await A.evaluate(() => !!document.querySelector('#nav a[data-p=xmas]')?.offsetParent && !!document.querySelector('.xv-gift')), '메뉴 즐길 거리에 크리스마스(오픈 뒤)');
   ok(await A.evaluate(() => [...document.querySelectorAll('.subnav a')].map((a) => a.textContent.trim()).join(',') === '크리스마스 이벤트,내 아이템,확률 설정'), '페이지 위 탭 3개(이벤트·내 아이템·확률 설정)');
   ok(await A.evaluate(() => !!document.querySelector('.xv-hero .xv-gift img') && getComputedStyle(document.querySelector('.xv-bg')).backgroundImage.includes('bg-pc.webp')), '큰 배경 칸(PC 배경 그림)과 선물 상자');
-  ok(await A.evaluate(() => document.querySelectorAll('.xv-o').length === 20 && /안내/.test(document.querySelector('.xv-guide').innerText)), '확률표 20줄(아이템 19 + 꽝) · 안내 문구');
+  ok(await A.evaluate(() => document.querySelectorAll('.xv-o').length === 26 && /안내/.test(document.querySelector('.xv-guide').innerText)), '확률표 26줄(아이템 25 + 꽝) · 안내 문구');
   // 판수 많은 사람 P(15판 이상), 적은 사람 L(15판 미만)
   const info = await A.evaluate(() => import('/js/core.js').then(({ S }) => { const l = [...S.st.list].sort((a, b) => b.g - a.g); const lo = l.find((s) => s.g > 0 && s.g < 15) || null; return { P: l[0].id, g: l[0].g, Q: l[1].id, L: lo?.id || '', lg: lo?.g || 0, R: l[2].id }; }));
   // 선물을 누르면 이름·PIN 창 → 새 PIN 정하기
@@ -33,7 +33,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const tk0 = await A.evaluate(() => +document.querySelector('.xv-tk b')?.textContent);
   ok(tk0 === exp || tk0 === exp - 1, `가챠권 = 판수 ${info.g} ÷ 3 = ${exp}장(로그인 직후 바로 1장 뽑았을 수 있음: ${tk0})`);
   // 확률 고정(관리자 설정 저장과 같은 자리)으로 결과 확인
-  const only = (k) => be.write('meta', 'settings', { xev: { p: Object.fromEntries(['guild', 'ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'gold', 'lotto', 'lane', 'wr', 'title', 'gift', 'snow', 'again'].map((x) => [x, x === k ? 100 : 0])) } }, true, 'Z');
+  const only = (k) => be.write('meta', 'settings', { xev: { p: Object.fromEntries(['guild', 'ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'gold5', 'gold', 'gold2', 'lotto', 'lane', 'wr', 'title', 'frame', 'gift', 'snow', 'fire', 'sh10', 'sh30', 'again'].map((x) => [x, x === k ? 100 : 0])) } }, true, 'Z');
   await A.evaluate(() => document.querySelector('#modal.on [data-a=close]')?.click()); await A.waitForTimeout(300);
   only('ch3'); await A.waitForTimeout(500);
   const sp0 = +be.db.xev?.[info.P]?.spent || 0;
@@ -43,6 +43,13 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   only('again'); await A.waitForTimeout(500);
   await A.click('.xv-res [data-a=xvAgain]'); await A.waitForTimeout(2200);
   ok(be.db.xev[info.P].bonus === 2 && /2장을 돌려받/.test(await A.$eval('.xv-res', (e) => e.innerText)), '가챠권 +2: 바로 2장 돌려받음');
+  await A.evaluate(() => document.querySelector('#modal.on [data-a=close]')?.click());
+  // 5회 뽑기: 가챠권 5장을 한 번에 쓰고 결과 5개
+  only('sh10'); await A.waitForTimeout(500); await open(A, 'xmas', 1200);
+  const sp5 = be.db.xev[info.P].spent, sh0 = +be.db.xev[info.P].inv?.sh10 || 0;
+  ok(await A.evaluate(() => !!document.querySelector('.xv-who [data-a=xvDraw5]')), '가챠권 5장 이상이면 5회 뽑기 버튼');
+  await A.click('.xv-who [data-a=xvDraw5]'); await A.waitForSelector('.xv-multi', { timeout: 9000 }); await A.waitForTimeout(500);
+  ok(be.db.xev[info.P].spent === sp5 + 5 && be.db.xev[info.P].inv.sh10 === sh0 + 5 && (await A.$$eval('.xv-mc', (x) => x.length)) === 5, '5회 뽑기: 가챠권 5장 사용 · 결과 카드 5장 · 보관함에 5개');
   await A.evaluate(() => document.querySelector('#modal.on [data-a=close]')?.click());
   // 15판 미만은 뽑을 수 없음
   if (info.L) {
@@ -58,7 +65,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.waitForTimeout(800);
   const gP = await A.evaluate((P) => import('/js/core.js').then(({ gOf }) => gOf(P)), info.P);
   // 보관함 채우기(아이템 효과 확인용)
-  await be.write('xev', info.P, { inv: { ch3: 1, title: 1, wr: 1, gift: 1, snow: 1, gold: 1, lotto: 5, guild: 1 } }, true, 'Z');
+  await be.write('xev', info.P, { inv: { ch3: 1, title: 1, wr: 1, gift: 1, snow: 1, gold: 1, lotto: 5, guild: 1, gold2: 1, frame: 1, fire: 1, sh30: 1 } }, true, 'Z');
   const B = await client(b, be, 'WORK', 'B'); await B.addInitScript(() => localStorage.setItem('naejeon:chatclosed', '0')); await open(B, 'rank', 800);
   await open(A, 'xmasbag', 1500);
   const nIt = await A.evaluate(() => [...document.querySelectorAll('.xv-itx>b')].map((e) => e.textContent.trim()).join('|'));
@@ -85,6 +92,16 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await use('gold');
   const bal1 = await A.evaluate((g) => import('/js/guild.js').then((m) => m.treasury()[g].bal), gP);
   ok(bal1 - bal0 === 1000, `문파 금고 +1,000냥(${bal0} → ${bal1})`);
+  await use('gold2');
+  ok((await A.evaluate((g) => import('/js/guild.js').then((m) => m.treasury()[g].bal), gP)) - bal1 === 2000, '문파 금고 2,000냥');
+  const shA = +be.db.gacha[info.P].shards || 0; await use('sh30');
+  ok((+be.db.gacha[info.P].shards || 0) - shA === 30, '조각 꾸러미 30개 → 가챠 조각 +30');
+  await use('frame');
+  ok(be.db.players[info.P].xmf > Date.now(), '카드 크리스마스 테두리 저장');
+  await open(A, 'players', 1200); ok(await A.evaluate((P) => !!document.querySelector(`.pcard.xmf[href="#/players/${P}"] .pc-snow`), info.P), '선수 카드에 크리스마스 테두리');
+  await open(A, 'xmasbag', 1200);
+  await use('fire'); await B.waitForTimeout(1200);
+  ok(Object.values(be.db.chat).some((m) => m.fx === 'fire') && await B.evaluate(() => !!document.querySelector('.xfirefx')), '채팅 폭죽: 다른 기기 화면에도 폭죽');
   await use('lotto'); await A.waitForSelector('.xv-res');
   ok(be.db.xev[info.P].inv.lotto === 4 && Object.values(be.db.glotto || {}).some((x) => /🎄/.test(x.by)), '복권 5장 중 1장 긁음 · 추첨 기록(하루 제한·금고 지출 없음)');
   await A.evaluate(() => document.querySelector('#modal.on [data-a=close]')?.click());

@@ -42,6 +42,26 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(await A.evaluate(() => document.querySelector('[data-a=gsBuy][data-i=post][data-g=m]').disabled), '마교 금고(2,000냥) < 전서구(3,000냥): 버튼 잠김');
   const m0 = Object.keys(be.db.gshop).length; await A.evaluate(() => { const b = document.querySelector('[data-a=gsBuy][data-i=post][data-g=m]'); b.disabled = false; b.click(); }); await A.waitForTimeout(700);
   ok(Object.keys(be.db.gshop).length === m0 && !(await A.$('#gsask-t')), '억지로 눌러도 금고 부족이면 사지 않음');
+  // 개편된 상점: 분류 탭 · 한 줄 목록 · 그림
+  ok(await A.evaluate(() => document.querySelectorAll('.gs-list .gs-r').length === 12 && [...document.querySelectorAll('.gs-r img.gs-ic')].every((i) => /img\/gshop\/.+\.webp/.test(i.src)) && !!document.querySelector('.gs-plate')), '상점: 12개 한 줄 목록 + 아이콘 그림 · 현판');
+  await A.click('[data-a=gsCat][data-c=war]'); await A.waitForTimeout(300);
+  ok(await A.evaluate(() => [...document.querySelectorAll('.gs-r')].map((r) => r.dataset.i).join() === 'chal,bounty,fort,spy'), '분류 탭: 대결·영역 4개만');
+  await A.click('[data-a=gsCat][data-c=all]'); await A.waitForTimeout(300);
+  ok(await A.evaluate(() => { const r = document.querySelector('.gs-r').getBoundingClientRect(); return r.height < 100; }), '한 칸 높이가 낮음(PC 100px 미만)');
+  // 군량 보급: 7일 동안 일반 내전 승리 +50% · 첩보: 우리 문파 화면에 상대 퀘스트
+  const s0 = await A.evaluate(() => import('/js/guild.js').then((m) => m.treasury().j));
+  await buy('supply'); await buy('spy'); await A.waitForTimeout(600);
+  ok(be.db.meta.guild.fx.j.supply?.exp > Date.now() + 6.9 * 864e5 && be.db.meta.guild.sup?.length === 1 && be.db.meta.guild.fx.j.spy?.exp > Date.now(), '군량 보급(7일)·첩보(24시간) 저장');
+  const G2 = await A.evaluate(async () => { const { S, gOf } = await import('/js/core.js'); const ids = Object.keys(S.store.data.players).filter((id) => !S.store.data.players[id].deleted); return { j: ids.filter((id) => gOf(id) === 'j'), m: ids.filter((id) => gOf(id) === 'm') }; });
+  await A.evaluate(async ({ j, m }) => { const { S } = await import('/js/core.js'); await S.store.put('matches', 'sup1', { at: Date.now() + 3000, seq: 980, seriesId: 'sup1', blue: [j[0], j[1], j[2], m[0], m[1]], red: [m[2], m[3], m[4], j[3], j[4]], winner: 'blue', champs: { blue: [], red: [] }, bans: { blue: [], red: [] } }); }, G2);
+  await A.waitForTimeout(1200);
+  const s1 = await A.evaluate(() => import('/js/guild.js').then((m) => ({ ...m.treasury().j, e: m.econ() })));
+  ok(s1.sup - s0.sup === Math.round(s1.e.win * 0.5) * 3 && s1.win - s0.win === s1.e.win * 3, `군량 보급 중 승리: 정파 3명 × ${s1.e.win}냥 + 보너스 ${s1.sup - s0.sup}냥(+50%)`);
+  await open(A, 'jeongpa', 1800);
+  ok(await A.evaluate(() => /마교 이번 주 퀘스트/.test(document.querySelector('.gq-spy')?.innerText || '')), '첩보: 정파 화면에 마교 이번 주 퀘스트 진행도');
+  await open(A, 'magyo', 1500);
+  ok(await A.evaluate(() => !document.querySelector('.gq-spy')), '첩보는 산 문파 화면에만');
+  await open(A, 'gshop', 1200);
   // 권한 없는 사람(관리자 아님, 문파장 아님)
   await B.evaluate(async () => { const { S } = await import('/js/core.js'); localStorage.setItem('naejeon:me:' + S.key, Object.keys(S.store.data.players)[3]); });
   await open(B, 'gshop', 1200);

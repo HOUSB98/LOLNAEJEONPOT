@@ -7,22 +7,26 @@
 // 데이터: xev/{선수} = { pid, spent, recv, bonus, inv{아이템:개수}, used{아이템:개수}, log[{at,k,d|u|g}], deleted:false } (구독하지 않는 컬렉션, 이 화면에서만 한 번씩 읽음)
 import { S, page, act, go, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, burst, uid, gOf, GUILDS, GK, guildOn, guildMeta, XEV, xevOn, xevOpen, fmtDT } from './core.js';
 import { pinHash, gmeGet, gmeSet, gachaAdd, xevTake, xevGive } from './gacha.js';
-import { sysChat, snowFx } from './social.js';
+import { sysChat, snowFx, fireFx } from './social.js';
 
 const IMG = (n) => `img/xmas/${n}.webp${window.NP_V ? '?v=' + window.NP_V : ''}`;
 const EVERY = 3, NEED = 15; // 3판마다 가챠권 1장 · 뽑기는 통산 15판 이상
 // 아이템: k = 저장 이름, e = 그림(이모지) 또는 img = 스프라이트, p = 기본 확률(%), use = 보관함에서 쓰는 방법
 const ITEMS = [
   { k: 'guild', n: '문파 변경권', e: '🏯', p: 2, d: '정파 ↔ 마교로 바로 옮겨요(인원 차이·분기 제한 없음). 무소속은 원하는 문파로 바로 합류. 문파 대장(맹주·천마)은 쓸 수 없어요' },
-  ...[1, 2, 3, 4, 5].map((n, i) => ({ k: 'ch' + n, n: `챔피언 가챠권 ${n}장`, e: '🎟️', badge: '×' + n, p: [9, 5, 3, 1.5, 0.5][i], d: `쓰면 가챠 화면의 챔피언 뽑기권이 ${n}장 늘어나요`, t: 'champ', amt: n })),
-  ...[1, 2, 3, 4, 5].map((n, i) => ({ k: 'sk' + n, n: `스킨 가챠권 ${n}장`, e: '🎨', badge: '×' + n, p: [7, 4, 2, 1, 0.3][i], d: `쓰면 가챠 화면의 스킨 뽑기권이 ${n}장 늘어나요`, t: 'skin', amt: n })),
-  { k: 'gold', n: '문파 금고 1,000냥', e: '💰', p: 6, d: '내가 속한 문파 금고에 1,000냥을 더해요(무소속은 문파에 들어간 뒤에 쓸 수 있어요)' },
-  { k: 'lotto', n: '천운 복권 5장', e: '🎫', badge: '×5', p: 6, d: '대장이 아니어도 내가 직접 긁는 복권 5장. 한 장씩 긁고 당첨금은 내 문파 금고로(하루 10장 제한·금고 지출 없음)', give: 5 },
-  { k: 'lane', n: '라인 우선 고정권', e: '📌', p: 5, d: "라인 지원 창의 '🎄 우선 고정권' 버튼으로 써요. 그 라인에 이미 2명이 고정했어도 추첨 없이 들어가요(되돌릴 수 없음)" },
+  ...[1, 2, 3, 4, 5].map((n, i) => ({ k: 'ch' + n, n: `챔피언 가챠권 ${n}장`, e: '🎟️', badge: '×' + n, p: [7, 4, 2.5, 1, 0.5][i], d: `쓰면 가챠 화면의 챔피언 뽑기권이 ${n}장 늘어나요`, t: 'champ', amt: n })),
+  ...[1, 2, 3, 4, 5].map((n, i) => ({ k: 'sk' + n, n: `스킨 가챠권 ${n}장`, e: '🎨', badge: '×' + n, p: [5, 3, 1.5, 0.8, 0.2][i], d: `쓰면 가챠 화면의 스킨 뽑기권이 ${n}장 늘어나요`, t: 'skin', amt: n })),
+  ...[[500, 'gold5', 4, '🪙'], [1000, 'gold', 3, '💰'], [2000, 'gold2', 1.5, '💎']].map(([a, k, p, e]) => ({ k, n: `문파 금고 ${a.toLocaleString()}냥`, e, p, gold: a, d: `내가 속한 문파 금고에 ${a.toLocaleString()}냥을 더해요(무소속은 문파에 들어간 뒤에 쓸 수 있어요)` })),
+  { k: 'lotto', n: '천운 복권 5장', e: '🎫', badge: '×5', p: 5, d: '대장이 아니어도 내가 직접 긁는 복권 5장. 한 장씩 긁고 당첨금은 내 문파 금고로(하루 10장 제한·금고 지출 없음)', give: 5 },
+  { k: 'lane', n: '라인 우선 고정권', e: '📌', p: 4, d: "라인 지원 창의 '🎄 우선 고정권' 버튼으로 써요. 그 라인에 이미 2명이 고정했어도 추첨 없이 들어가요(되돌릴 수 없음)" },
   { k: 'wr', n: '승률 초기화권', e: '♻️', p: 2, d: '내 승률만 0판부터 다시 계산해요(경기 기록·판수·MMR·라인 점수는 그대로). 쓴 뒤의 경기만 승률에 들어가요' },
-  { k: 'title', n: '크리스마스 칭호', e: '🎄', p: 5, d: '이름 옆에 🎄가 붙어요(12/26까지, 모두에게 보여요)' },
+  { k: 'title', n: '크리스마스 칭호', e: '🎄', p: 4, d: '이름 옆에 🎄가 붙어요(12/26까지, 모두에게 보여요)' },
+  { k: 'frame', n: '카드 크리스마스 테두리', img: 'wreath', p: 3, d: '12/26까지 내 선수 카드에 눈 덮인 금빛 테두리가 생겨요(모두에게 보여요)' },
   { k: 'gift', n: '선물 상자', img: 'gift-s', p: 4, d: '다른 사람에게 이벤트 가챠권 1장을 선물해요' },
-  { k: 'snow', n: '채팅 눈송이', img: 'flake-b', p: 8, d: '쓰면 지금 접속한 모두의 화면에 내 이름으로 눈이 펑! 하고 쏟아져요' },
+  { k: 'snow', n: '채팅 눈송이', img: 'flake-b', p: 5, d: '쓰면 지금 접속한 모두의 화면에 내 이름으로 눈이 펑! 하고 쏟아져요' },
+  { k: 'fire', n: '채팅 폭죽', e: '🎆', p: 4, d: '쓰면 지금 접속한 모두의 화면에 폭죽이 펑펑 터져요(당첨 자랑용)' },
+  { k: 'sh10', n: '조각 꾸러미 10개', img: 'orn-y', badge: '×10', p: 4, shard: 10, d: '쓰면 가챠 조각이 10개 늘어나요(가챠 화면에서 뽑기권으로 교환)' },
+  { k: 'sh30', n: '조각 꾸러미 30개', img: 'orn-r', badge: '×30', p: 1.5, shard: 30, d: '쓰면 가챠 조각이 30개 늘어나요(가챠 화면에서 뽑기권으로 교환)' },
   { k: 'again', n: '가챠권 +2', img: 'star', p: 3, d: '뽑자마자 이벤트 가챠권 2장을 바로 돌려받아요(보관함에 쌓이지 않음)' },
 ];
 const MISS = { k: 'miss', n: '꽝', img: 'stock', d: '빈 양말… 다음 선물을 기대해요' };
@@ -74,7 +78,7 @@ const ended = () => Date.now() >= XEV.end;
 const whoBar = () => {
   if (!isIn()) return `<div class="xv-who out"><span>${ic('lock')}선물을 누르면 <b>이름과 PIN</b>을 넣고 뽑아요</span><button class="btn xs gold" data-a="xvLogin">들어가기</button></div>`;
   const t = tix(X.pid, X.doc);
-  return `<div class="xv-who"><span class="xv-me">${ic('user')}<b>${esc(nameOf(X.pid))}</b></span><span class="xv-tk"><small>이벤트 가챠권</small><b class="mono">${t.left}</b>장</span><span class="xv-nx">${t.ok ? `다음 가챠권까지 <b>${t.next}</b>판` : `<span class="bad">통산 ${NEED}판부터 뽑을 수 있어요 (지금 ${t.all}판)</span>`}</span><span class="grow"></span><a class="btn xs" href="#/xmasbag">${ic('xmasbag')}내 아이템</a><button class="btn ghost xs" data-a="xvLock" title="이 기기에서 잠그기">${ic('lock')}</button></div>`;
+  return `<div class="xv-who"><span class="xv-me">${ic('user')}<b>${esc(nameOf(X.pid))}</b></span><span class="xv-tk"><small>이벤트 가챠권</small><b class="mono">${t.left}</b>장</span><span class="xv-nx">${t.ok ? `다음 가챠권까지 <b>${t.next}</b>판` : `<span class="bad">통산 ${NEED}판부터 뽑을 수 있어요 (지금 ${t.all}판)</span>`}</span><span class="grow"></span>${t.ok && t.left >= 5 && xevOpen() ? '<button class="btn xs gold xv-five" data-a="xvDraw5" title="가챠권 5장으로 한 번에 다섯 번">🎁×5 뽑기</button>' : ''}<a class="btn xs" href="#/xmasbag">${ic('xmasbag')}내 아이템</a><button class="btn ghost xs" data-a="xvLock" title="이 기기에서 잠그기">${ic('lock')}</button></div>`;
 };
 const flakes = () => Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 7.3 + 3) % 100}%;--d:${7 + (i % 5) * 1.6}s;--w:${-(i * 1.3) % 9}s;--s:${0.5 + (i % 4) * 0.22}"></i>`).join('');
 
@@ -194,29 +198,48 @@ act('xvDraw', async () => {
   if (!isIn()) { await loadMe(true); if (!isIn()) return loginModal(() => acts_draw()); }
   acts_draw();
 });
-async function acts_draw() {
+// n장 한꺼번에 뽑기(1회 · 5회). 한 번의 쓰기로 가챠권 n장을 쓰고 결과 n개를 보관함에 넣는다
+const acts_draw = () => drawN(1);
+async function drawN(n) {
   const pid = X.pid, t0 = tix(pid, X.doc);
   if (!t0.ok) return toast(`통산 ${NEED}판 이상 뛴 사람만 뽑을 수 있어요 (지금 ${t0.all}판)`);
-  if (t0.left <= 0) return toast(`가챠권이 없어요. 내전 ${t0.next}판을 더 뛰면 1장 생겨요`);
+  if (t0.left < n) return toast(t0.left ? `가챠권이 ${t0.left}장뿐이에요` : `가챠권이 없어요. 내전 ${t0.next}판을 더 뛰면 1장 생겨요`);
   X.busy = true;
-  const k = pick(), it = BY[k]; let none = false;
+  const ks = Array.from({ length: n }, pick); let none = false;
   try {
     await S.store.tx('xev', pid, (d) => {
       const cur = d || blank(pid), t = tix(pid, cur);
-      if (t.left <= 0) { none = true; return null; }
-      const inv = { ...(cur.inv || {}) }; let bonus = +cur.bonus || 0;
-      if (k === 'again') bonus += 2; else if (k !== 'miss') inv[k] = (+inv[k] || 0) + (it.give || 1);
-      return { ...cur, spent: (+cur.spent || 0) + 1, bonus, inv, log: [{ at: Date.now(), k, d: 1 }, ...(cur.log || [])].slice(0, 40) };
+      if (t.left < n) { none = true; return null; }
+      const inv = { ...(cur.inv || {}) }; let bonus = +cur.bonus || 0; const now = Date.now();
+      for (const k of ks) { if (k === 'again') bonus += 2; else if (k !== 'miss') inv[k] = (+inv[k] || 0) + (BY[k].give || 1); }
+      return { ...cur, spent: (+cur.spent || 0) + n, bonus, inv, log: [...ks.map((k) => ({ at: now, k, d: 1 })), ...(cur.log || [])].slice(0, 40) };
     });
   } catch (e) { X.busy = false; return toast('실패: ' + (e.code || e.message)); }
-  if (none) { X.busy = false; await loadMe(true); return toast('가챠권이 없어요'); }
-  const p = odds().list.find((o) => o.k === k)?.p ?? 100, tr = k === 'miss' ? 'miss' : tier(p);
-  if (k !== 'miss') S.store.put('xevlog', uid(), { at: Date.now(), pid, name: nameOf(pid), k, deleted: false }).catch(() => {});
-  if (tr === 'leg') sysChat(`🎁 ${nameOf(pid)}님이 크리스마스 선물에서 '${it.n}'을(를) 뽑았어요!`);
-  await openFx(tr);
+  if (none) { X.busy = false; await loadMe(true); return toast('가챠권이 모자라요'); }
+  const trOf = (k) => (k === 'miss' ? 'miss' : tier(odds().list.find((o) => o.k === k)?.p ?? 100));
+  const now = Date.now();
+  ks.forEach((k, i) => { if (k !== 'miss') S.store.put('xevlog', uid(), { at: now + i, pid, name: nameOf(pid), k, deleted: false }).catch(() => {}); });
+  ks.filter((k) => trOf(k) === 'leg').forEach((k) => sysChat(`🎁 ${nameOf(pid)}님이 크리스마스 선물에서 '${BY[k].n}'을(를) 뽑았어요!`));
+  const best = ['leg', 'epi', 'rar', 'com', 'miss'].find((t) => ks.some((k) => trOf(k) === t));
+  await openFx(best);
   await loadMe(true); X.busy = false;
-  showResult(it, tr);
+  if (n === 1) showResult(BY[ks[0]], trOf(ks[0])); else showMulti(ks, trOf, best);
 }
+function showMulti(ks, trOf, best) {
+  const t = tix(X.pid, X.doc);
+  modal(`<div class="xv-res xv-multi t-${best}"><span class="xv-rb" aria-hidden="true"></span><small>5회 뽑기 결과</small>
+    <div class="xv-mg">${ks.map((k, i) => { const it = BY[k], tr = trOf(k); return `<div class="xv-mc t-${tr}" style="--i:${i}">${art(it, 'mid')}<b>${esc(it.n)}</b><small>${tr === 'miss' ? '빈 양말' : TIER_N[tr]}</small></div>`; }).join('')}</div>
+    ${ks.includes('again') ? `<p class="good">가챠권 +${ks.filter((k) => k === 'again').length * 2}장을 돌려받았어요!</p>` : ''}<p class="mut sm">아이템은 내 아이템 탭에 넣어 뒀어요</p>
+    <div class="row xv-rbtn"><button class="btn gold" data-a="xvAgain5" ${t.left >= 5 ? '' : 'disabled'}>🎁×5 다시 <small>(${t.left}장)</small></button><button class="btn" data-a="xvAgain" ${t.left > 0 ? '' : 'disabled'}>1회</button><button class="btn" data-a="xvBag">내 아이템</button><button class="btn ghost" data-a="close">닫기</button></div></div>`, 'xv-sheet xv-wide');
+  if (best !== 'miss') burst(innerWidth / 2, innerHeight * 0.35, best === 'leg' ? 160 : 90);
+}
+act('xvDraw5', async () => {
+  if (!xevOpen()) return toast('아직 열리지 않았어요');
+  if (X.busy) return;
+  if (!isIn()) { await loadMe(true); if (!isIn()) return loginModal(() => drawN(5)); }
+  drawN(5);
+});
+act('xvAgain5', () => { closeModal(); setTimeout(() => drawN(5), 120); });
 // 선물이 흔들리고 열리는 연출(0.9초 + 빛 0.5초). 움직임 줄이기 설정이면 짧게
 function openFx(tr) {
   const g = document.querySelector('.xv-gift'); if (!g) return Promise.resolve();
@@ -261,10 +284,11 @@ page('xmasbag', {
 function useWhy(x, d) {
   const g = gOf(X.pid);
   if (x.k === 'lane') return '';
-  if (['guild', 'gold', 'lotto'].includes(x.k) && !guildOn()) return '문파가 아직 열리지 않았어요';
-  if ((x.k === 'gold' || x.k === 'lotto') && !g) return '문파에 들어간 뒤에 쓸 수 있어요';
+  if ((x.k === 'guild' || x.gold || x.k === 'lotto') && !guildOn()) return '문파가 아직 열리지 않았어요';
+  if ((x.gold || x.k === 'lotto') && !g) return '문파에 들어간 뒤에 쓸 수 있어요';
   if (x.k === 'guild' && g && guildMeta()?.lead?.[g] === X.pid) return '문파 대장은 쓸 수 없어요';
   if (x.k === 'title' && +S.store.data.players?.[X.pid]?.xmt > Date.now()) return '이미 칭호를 달고 있어요';
+  if (x.k === 'frame' && +S.store.data.players?.[X.pid]?.xmf > Date.now()) return '이미 테두리를 달고 있어요';
   return '';
 }
 async function curQ() { return (await import('./guild.js')).curQ(); }
@@ -291,13 +315,14 @@ async function useItem(k) {
       if (!(await take())) return;
       try { await (await import('./guild.js')).xmasMove(pid, to); } catch (e) { return fail(e); }
       toast(`${GUILDS[to].n}(으)로 옮겼어요`);
-    } else if (k === 'gold') {
-      if (!confirm(`${GUILDS[g].n} 금고에 1,000냥을 더할까요?`)) return;
+    } else if (x.gold) {
+      const a = x.gold;
+      if (!confirm(`${GUILDS[g].n} 금고에 ${a.toLocaleString()}냥을 더할까요?`)) return;
       if (!(await take())) return;
       const q = await curQ();
-      try { await S.store.tx('meta', 'guild', (m) => { if (!m) throw new Error('문파 정보가 없어요'); const xg = { ...(m.xg || {}) }; xg[q] = { ...(xg[q] || {}) }; xg[q][g] = (+xg[q][g] || 0) + 1000; return { ...m, xg }; }); } catch (e) { return fail(e); }
-      sysChat(`🎄 ${nm}님이 ${GUILDS[g].n} 금고에 크리스마스 선물 1,000냥을 넣었어요`);
-      toast(`${GUILDS[g].n} 금고 +1,000냥`);
+      try { await S.store.tx('meta', 'guild', (m) => { if (!m) throw new Error('문파 정보가 없어요'); const xg = { ...(m.xg || {}) }; xg[q] = { ...(xg[q] || {}) }; xg[q][g] = (+xg[q][g] || 0) + a; return { ...m, xg }; }); } catch (e) { return fail(e); }
+      sysChat(`🎄 ${nm}님이 ${GUILDS[g].n} 금고에 크리스마스 선물 ${a.toLocaleString()}냥을 넣었어요`);
+      toast(`${GUILDS[g].n} 금고 +${a.toLocaleString()}냥`);
     } else if (k === 'lotto') {
       if (!(await take())) return;
       let r; try { r = await (await import('./guildx.js')).xmasLotto(g, nm); } catch (e) { return fail(e); }
@@ -320,6 +345,17 @@ async function useItem(k) {
       try { await S.store.tx('xev', to, (r) => { const cur = r || blank(to); return { ...cur, recv: (+cur.recv || 0) + 1, log: [{ at: Date.now(), k: 'tix', g: 1, why: 'gift:' + nm }, ...(cur.log || [])].slice(0, 40) }; }); } catch (e) { return fail(e); }
       sysChat(`🎁 ${nm}님이 ${nameOf(to)}님에게 크리스마스 가챠권을 선물했어요`);
       toast(`${nameOf(to)}님에게 선물했어요`);
+    } else if (k === 'frame') {
+      if (!(await take())) return;
+      try { await S.store.patch('players', pid, { xmf: XEV.end }); } catch (e) { return fail(e); }
+      toast('🎄 내 선수 카드에 크리스마스 테두리를 달았어요 (12/26까지)');
+    } else if (x.shard) {
+      if (!(await take())) return;
+      try { await gachaAdd(pid, 'shards', x.shard); } catch (e) { return fail(e); }
+      toast(`가챠 조각 +${x.shard}개! 가챠 화면에서 뽑기권으로 바꿀 수 있어요`);
+    } else if (k === 'fire') {
+      if (!(await take())) return;
+      sysChat(`🎆 ${nm}님이 폭죽을 쏘아 올렸어요! 메리 크리스마스 🎉`, { fx: 'fire' }); fireFx();
     } else if (k === 'snow') {
       if (!(await take())) return;
       sysChat(`❄️ ${nm}님이 눈을 뿌렸어요! 메리 크리스마스 ☃️`, { fx: 'snow' }); snowFx();
