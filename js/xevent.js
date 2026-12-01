@@ -5,7 +5,7 @@
 //  · 확률은 meta/settings.xev.p(관리자, '확률 설정' 탭). 꽝 = 100 − 나머지 합
 //  · 최근 당첨은 xevlog(이벤트 화면을 보는 동안만 최근 15개 실시간)
 // 데이터: xev/{선수} = { pid, spent, recv, bonus, inv{아이템:개수}, used{아이템:개수}, log[{at,k,d|u|g}], deleted:false } (구독하지 않는 컬렉션, 이 화면에서만 한 번씩 읽음)
-import { S, page, act, go, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, burst, uid, gOf, GUILDS, GK, guildOn, guildMeta, XEV, xevOn, fmtDT } from './core.js';
+import { S, page, act, go, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, burst, uid, gOf, GUILDS, GK, guildOn, guildMeta, XEV, xevOn, xevOpen, fmtDT } from './core.js';
 import { pinHash, gmeGet, gmeSet, gachaAdd, xevTake, xevGive } from './gacha.js';
 import { sysChat, snowFx } from './social.js';
 
@@ -78,15 +78,30 @@ const whoBar = () => {
 };
 const flakes = () => Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 7.3 + 3) % 100}%;--d:${7 + (i % 5) * 1.6}s;--w:${-(i * 1.3) % 9}s;--s:${0.5 + (i % 4) * 0.22}"></i>`).join('');
 
+// ---------- 오픈 전(관리자가 열기 전) ----------
+// 닫혀 있으면 관리자 아닌 사람에게는 '준비 중'만, 관리자는 미리 보기 + 위쪽 오픈 띠(뽑기·아이템은 열린 뒤에만)
+const closedFor = () => !xevOpen() && !isAdmin();
+const closedHTML = () => `<div class="panel empty xv-closed" data-k="c"><img src="${IMG('gift-g')}" alt="" width="120"><h2>${ended() ? '크리스마스 이벤트가 끝났어요' : '크리스마스 이벤트 준비 중'}</h2><p class="mut">${ended() ? '함께해 주셔서 고마워요. 메리 크리스마스!' : '곧 열려요. 조금만 기다려 주세요 🎄'}</p></div>`;
+const adminBar = () => (xevOpen() ? (isAdmin() ? `<div class="xv-adm on" data-k="adm">${ic('shield')}<span><b>이벤트 공개 중</b> · 모두에게 보여요</span><span class="grow"></span><button class="btn ghost xs" data-a="xvOpen" data-v="0">비공개로 돌리기</button></div>` : '')
+  : `<div class="xv-adm" data-k="adm">${ic('shield')}<span><b>아직 비공개</b> · 관리자만 미리 보고 있어요(다른 사람에겐 '준비 중'으로 보이고, 뽑기·아이템은 열린 뒤에 돼요)</span><span class="grow"></span>${xevOn() ? '<button class="btn gold xs" data-a="xvOpen" data-v="1">🎄 이벤트 오픈</button>' : ''}</div>`);
+act('xvOpen', (d) => needAdmin(async () => {
+  const on = d.v === '1';
+  if (!confirm(on ? '크리스마스 이벤트를 열까요?\n메뉴에 나타나고 모두 뽑기·아이템을 쓸 수 있어요.' : '이벤트를 다시 비공개로 돌릴까요?\n메뉴에서 사라지고 뽑기·아이템이 멈춰요(가진 것은 그대로).')) return;
+  await S.store.patch('meta', 'settings', { xev: { ...(settings().xev || {}), open: on, ...(on ? { openAt: Date.now() } : {}) } });
+  if (on) sysChat('🎄 크리스마스 이벤트가 열렸어요! 메뉴 즐길 거리 > 크리스마스에서 선물을 뽑아 보세요');
+  toast(on ? '이벤트를 열었어요' : '비공개로 돌렸어요'); refresh();
+}));
+
 // ---------- 이벤트(가챠) ----------
 page('xmas', {
   keyed: true, title: '크리스마스 이벤트',
   after(entering) { if (entering && X.docFor) loadMe(true); }, // 들어올 때마다 보관함을 새로 읽음(다른 기기에서 받은 선물 등)
   render() {
     watchLog(); loadMe();
-    const O = odds(), open = xevOn();
+    if (closedFor()) return closedHTML();
+    const O = odds(), open = xevOpen();
     const tiles = [...O.list].sort((a, b) => a.p - b.p);
-    return `<div class="xv">
+    return adminBar() + `<div class="xv">
       <section class="xv-hero" data-k="hero">
         <div class="xv-bg" aria-hidden="true"></div><div class="xv-snow" aria-hidden="true">${flakes()}</div>
         <img class="xv-garl" src="${IMG('garland')}" alt="" aria-hidden="true">
@@ -174,7 +189,7 @@ function pick() {
   return 'miss';
 }
 act('xvDraw', async () => {
-  if (!xevOn()) return toast(ended() ? '이벤트가 끝났어요' : '아직 시작 전이에요');
+  if (!xevOpen()) return toast(ended() ? '이벤트가 끝났어요' : '아직 열리지 않았어요');
   if (X.busy) return;
   if (!isIn()) { await loadMe(true); if (!isIn()) return loginModal(() => acts_draw()); }
   acts_draw();
@@ -224,10 +239,11 @@ page('xmasbag', {
   keyed: true, title: '크리스마스 내 아이템',
   after(entering) { if (entering && X.docFor) loadMe(true); }, // 들어올 때마다 보관함을 새로 읽음(다른 기기에서 받은 선물 등)
   render() {
+    if (closedFor()) return closedHTML();
     loadMe();
-    const head = `<div class="h2row" data-k="h"><h1>${ic('xmasbag')}내 크리스마스 아이템</h1><span class="tag gold">${dday()}</span><span class="grow"></span><small class="mut">${kstEnd()}까지 쓸 수 있어요</small></div>`;
+    const head = adminBar() + `<div class="h2row" data-k="h"><h1>${ic('xmasbag')}내 크리스마스 아이템</h1><span class="tag gold">${dday()}</span><span class="grow"></span><small class="mut">${kstEnd()}까지 쓸 수 있어요</small></div>`;
     if (!isIn()) return head + `<div class="panel xv-lock" data-k="l"><img src="${IMG('stock')}" alt="" aria-hidden="true"><div><b>내 이름과 PIN으로 열어요</b><p class="mut sm">보유한 가챠권·아이템을 보고 쓸 수 있어요. PIN이 아직 없으면 여기서 정하면 돼요(가챠와 같은 PIN).</p><button class="btn gold" data-a="xvLogin">${ic('lock')}이름 · PIN 넣기</button></div></div>`;
-    const d = X.doc || blank(X.pid), t = tix(X.pid, d), O = odds(), on = xevOn();
+    const d = X.doc || blank(X.pid), t = tix(X.pid, d), O = odds(), on = xevOpen();
     const owned = ITEMS.filter((x) => (+d.inv?.[x.k] || 0) > 0);
     const g = gOf(X.pid);
     return head + `<div class="xv-bag">
@@ -256,7 +272,7 @@ const reload = async () => { await loadMe(true); };
 act('xvUse', (dd) => useItem(dd.k));
 async function useItem(k) {
   const x = BY[k]; if (!x || !isIn() || X.busy) return;
-  if (!xevOn()) return toast('사용 기간이 끝났어요');
+  if (!xevOpen()) return toast(ended() ? '사용 기간이 끝났어요' : '이벤트가 아직 열리지 않았어요');
   if (k === 'lane') return toast("오늘의 내전 → 라인 지원 창에서 '🎄 우선 고정권' 버튼으로 써요");
   const why = useWhy(x, X.doc); if (why) return toast(why);
   const pid = X.pid, nm = nameOf(pid), g = gOf(pid);
@@ -336,10 +352,11 @@ const SET = { draft: null };
 page('xmasset', {
   keyed: true, title: '크리스마스 확률 설정',
   render() {
+    if (closedFor()) return closedHTML();
     const O = odds(), adm = isAdmin(), cur = SET.draft || Object.fromEntries(O.list.map((x) => [x.k, x.p]));
     const sum = Object.values(cur).reduce((a, v) => a + (+v || 0), 0), miss = 100 - sum;
     const list = [...S.st.list].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-    return `<div class="h2row" data-k="h"><h1>${ic('xmasset')}확률 설정</h1><span class="tag">크리스마스 이벤트</span><span class="grow"></span>${adm ? '<span class="tag good">관리자</span>' : '<button class="btn gold xs" data-a="xsUnlock">관리자 PIN으로 수정</button>'}</div>
+    return adminBar() + `<div class="h2row" data-k="h"><h1>${ic('xmasset')}확률 설정</h1><span class="tag">크리스마스 이벤트</span><span class="grow"></span>${adm ? '<span class="tag good">관리자</span>' : '<button class="btn gold xs" data-a="xsUnlock">관리자 PIN으로 수정</button>'}</div>
       <p class="hint" data-k="hint">아이템마다 나올 확률(%)을 정해요. <b>꽝 = 100 − 합계</b>예요. 저장하면 바로 이벤트 화면의 확률표와 뽑기에 쓰여요. 갯수가 많은 가챠권일수록 낮게 두는 걸 추천해요.</p>
       <div class="panel xs-tbl" data-k="t"><div class="tw"><table class="tbl"><thead><tr><th class="l">아이템</th><th>기본값</th><th>확률(%)</th><th>등급</th></tr></thead><tbody>
         ${ITEMS.map((x) => `<tr><td class="l"><span class="xs-n">${art(x, 'sm')}${esc(x.n)}</span></td><td class="mono mut">${x.p}</td><td><input class="inp xs-in mono" type="number" min="0" max="100" step="0.1" data-c="xsSet" data-k="${x.k}" value="${+cur[x.k] || 0}" ${adm ? '' : 'disabled'}></td><td><span class="xs-t t-${tier(+cur[x.k] || 0)}">${TIER_N[tier(+cur[x.k] || 0)]}</span></td></tr>`).join('')}

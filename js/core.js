@@ -62,6 +62,8 @@ export const gname = (id, name) => { const g = gOf(id), t = esc(name ?? (S.st?.P
 // 크리스마스 이벤트(js/xevent.js): 12/1 0시 ~ 12/27 0시(한국 시간). 칭호(players.xmt = 끝나는 시각)는 이름 옆 🎄
 export const XEV = { start: Date.parse('2026-12-01T00:00:00+09:00'), end: Date.parse('2026-12-27T00:00:00+09:00') };
 export const xevOn = (t = Date.now()) => t >= XEV.start && t < XEV.end;
+// 관리자가 '이벤트 오픈'을 눌러야 열린다(meta/settings.xev.open). 닫혀 있어도 메뉴·빠른 이동에는 보이고, 누르면 '준비 중'(관리자만 미리 보기), 뽑기·아이템·우선 고정권도 막힘
+export const xevOpen = () => xevOn() && !!settings().xev?.open;
 const xmTitle = (id) => { const x = +S.store.data.players?.[id]?.xmt; return x && Date.now() < x ? '<i class="xmt" title="크리스마스 칭호 (12/26까지)">🎄</i>' : ''; };
 // 문파 상점 효과: 현상금이 걸린 사람(48시간) · 문파 칭호(7일, 문파원 모두)
 export const bountyOn = (id) => { const fx = guildMeta()?.fx; if (!fx) return false; for (const g of GK) { const b = fx[g]?.bounty; if (b?.id === id && +b.exp > Date.now()) return true; } return false; };

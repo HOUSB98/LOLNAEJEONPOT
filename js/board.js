@@ -1,7 +1,7 @@
 // 라인 지원: 참가자가 원하는 라인(탑~서폿·상관없음)을 직접 고르고 '선택 완료'를 누른다. 모두 완료하면 자동으로 추첨이 시작되고,
 // 2명 넘게 몰린 라인은 무작위로 2명을 뽑아 라인업에 넣는다. 연 사람·관리자는 취소하거나 강제 마감할 수 있다.
 // meta/board 문서 하나로 모든 접속자가 같은 지원 현황과 같은 추첨 장면을 같은 시각에 본다(시작 시각은 서버 시계 기준).
-import { gname, S, act, go, isAdmin, esc, modal, closeModal, mh, toast, burst, refresh, ic, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, xevOn } from './core.js';
+import { gname, S, act, go, isAdmin, esc, modal, closeModal, mh, toast, burst, refresh, ic, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, xevOpen } from './core.js';
 import { confirmPin, xevTake, xevGive } from './gacha.js';
 import { recruitIds } from './recruit.js'; // 오늘 내전 모집 참가자(라인 지원 참가자로 미리 골라 둠)
 import { setDraftTeams, placedIds } from './today.js';
@@ -67,7 +67,7 @@ const priOf = (d, id) => !!d.pri?.[id] && !!fixOf(d, id);
 const priN = (d, l) => d.ids.filter((id) => priOf(d, id) && fixOf(d, id) === l).length;
 const XT = {}; // 선수별 우선 고정권 수(라인 지원 창에서만 한 번 읽음, 1분)
 function laneTix(pid) {
-  if (!xevOn() || !pid) return 0;
+  if (!xevOpen() || !pid) return 0;
   const c = XT[pid];
   if (!c || (!c.busy && Date.now() - c.at > 60e3)) { XT[pid] = { busy: true, at: Date.now(), n: c?.n || 0 }; S.store.get('xev', pid).catch(() => null).then((d) => { XT[pid] = { at: Date.now(), n: +d?.inv?.lane || 0 }; if (document.querySelector('#modal.on .lp-h') && BD.me === pid) draw(); }); }
   return XT[pid].n;
@@ -428,7 +428,7 @@ act('bdPriGo', async (x) => {
   const d = cur(); if (!d || d.status !== 'open' || !LANES.includes(x.o) || BD.priBusy) return;
   if (!live(d)) { toast('2시간 동안 움직임이 없어 라인 지원이 닫혔어요. 다시 열어 주세요'); closeModal(); if (S.page === 'today') refresh(); return; }
   const me = BD.me; if (!d.ids.includes(me)) return toast('위쪽 참가자 목록에서 본인 이름을 먼저 눌러 주세요');
-  if (!xevOn()) return toast('크리스마스 아이템 사용 기간이 끝났어요');
+  if (!xevOpen()) return toast('크리스마스 이벤트가 열려 있지 않아요');
   if (!confirm(`${NAME[x.o]} 라인에 우선 고정권 1장을 쓸까요?\n이미 2명이 고정했으면 그중 한 명의 고정이 풀리고, 쓰고 나면 되돌릴 수 없어요.`)) return;
   if (!(await confirmPin(me, '우선 고정권은 본인만 쓸 수 있어요.'))) return;
   BD.priBusy = true;
