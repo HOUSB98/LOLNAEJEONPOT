@@ -10,7 +10,7 @@ import { watchBoard } from './board.js';
 import './players.js';
 import './finder.js';
 import './gacha.js';
-import { XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, burst } from './core.js';
+import { XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, burst, xnow } from './core.js';
 import { lazyPage, lazyCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
 // 자주 안 쓰는 화면은 들어갈 때 받는다(그 화면 전용 스타일 css/p-*.css 도 함께). 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
 const LAZY_GET = [
@@ -990,7 +990,7 @@ const xpImg = (n) => `img/xmas/${n}.webp${window.NP_V ? '?v=' + window.NP_V : ''
 const xpHTML = () => { const soon = xevSoon(); if (soon) cdStart();
   return `<div class="xp${soon ? ' soon' : ''}"><button class="xp-x" data-a="close" aria-label="닫기">✕</button><i class="xp-snow" aria-hidden="true"></i>
     <img class="xp-scene" src="${xpImg('pop-scene')}" alt="Christmas Event" width="720" height="493" decoding="async">
-    ${soon ? `<div class="xp-clock"><img src="${xpImg('pop-clock')}" alt="" width="560" height="453" decoding="async"><b class="mono" data-cd="${XEV.open}">${cdFmt(XEV.open - Date.now())}</b></div>` : ''}
+    ${soon ? `<div class="xp-clock"><img src="${xpImg('pop-clock')}" alt="" width="560" height="453" decoding="async"><b class="mono" data-cd="${XEV.open}">${cdFmt(XEV.open - xnow())}</b></div>` : ''}
     <div class="xp-b"><h2>${soon ? '오늘 밤 <em>7시</em> OPEN' : '크리스마스 가챠 <em>OPEN!</em>'}</h2>
       <p class="xp-l"><b>3판 = 뽑기권 1장</b><span>이미 쌓여 있어요</span></p>
       <small class="xp-s">🎁 선물 25종 · 12월 26일까지</small>

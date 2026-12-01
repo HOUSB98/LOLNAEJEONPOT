@@ -146,6 +146,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await open(M, 'xmas', 1500);
   const mv = await M.evaluate(() => ({ bg: getComputedStyle(document.querySelector('.xv-bg')).backgroundImage, w: document.documentElement.scrollWidth, gift: document.querySelector('.xv-gift').getBoundingClientRect() }));
   ok(mv.bg.includes('bg-m.webp') && mv.w <= 390 && mv.gift.width > 150, `휴대폰: 세로 배경 그림 · 가로 넘침 없음(${mv.w}) · 선물 상자 크게(${Math.round(mv.gift.width)})`);
+  const mo = await M.evaluate(() => { const bs = [...document.querySelectorAll('.xv-o b')]; return { n: bs.length, cut: bs.filter((b) => b.scrollWidth > b.clientWidth + 1 || getComputedStyle(b).textOverflow === 'ellipsis').length, cols: getComputedStyle(document.querySelector('.xv-ol')).gridTemplateColumns.split(' ').length, tall: bs.filter((b) => b.getBoundingClientRect().height > 20).length }; });
+  ok(mo.n >= 26 && mo.cut === 0 && mo.cols === 1 && mo.tall === 0, `휴대폰: 선물 목록·확률 이름이 잘리지 않음(… 없음 ${mo.cut}개, 한 줄에 하나, 두 줄 이상 ${mo.tall}개)`);
   await open(M, 'xmasbag', 1000);
   ok(M.errs.length === 0, '휴대폰 오류 없음 ' + M.errs.join(' | '));
   // ---------- 12/1 19시 자동 오픈 · 남은 시간 · 공지 창(12/1~3) ----------
