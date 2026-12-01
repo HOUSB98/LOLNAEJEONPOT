@@ -87,6 +87,15 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await open(A, 'xmasbag', 1200);
   await A.click('[data-a=xvUse][data-k=gift]'); await A.waitForSelector('.xv-ppick'); await A.click(`.xv-ppick [data-id="${info.Q}"]`); await A.waitForTimeout(1500);
   ok(be.db.xev[info.Q]?.recv === 1 && Object.values(be.db.chat).some((m) => /크리스마스 가챠권을 선물/.test(m.t)), '선물 상자: 받는 사람 가챠권 +1 · 채팅 알림');
+  ok(be.db.players[info.Q]?.xgift?.n === 1 && !!be.db.players[info.Q].xgift.from, '선물 상자: 받는 사람 선수 문서에 선물 도착 표시(xgift)');
+  { // 받는 사람 기기: 들어오면 '선물 도착!' 창, 한 번 보면 다시 안 뜸
+    const R = await client(b, be, 'WORK', 'R'); await R.addInitScript((id) => { localStorage.setItem('naejeon:me:test', id); localStorage.setItem('naejeon:pop:guild-open2', '1'); }, info.Q);
+    await R.goto('https://site.test/?k=test#/home'); await R.waitForSelector('#modal.on .gift-pop', { timeout: 20000 }).catch(() => {});
+    const gp = await R.evaluate(() => document.querySelector('#modal.on .gift-pop')?.innerText || '');
+    ok(/선물 도착/.test(gp) && /가챠권/.test(gp) && !!(await R.$('#modal.on .gift-pop a[href="#/xmas"]')), '받는 사람: 들어오면 선물 도착 창(보낸 사람 · 뽑으러 가기)');
+    await R.evaluate(() => document.querySelector('#modal.on [data-a=close]').click()); await R.goto('https://site.test/?k=test#/home'); await R.waitForTimeout(3500);
+    ok(!(await R.$('#modal.on .gift-pop')) && !R.errs.length, '한 번 본 선물 알림은 다시 안 뜸 ' + R.errs.join(' | ')); await R.close();
+  }
   await use('snow'); await B.waitForTimeout(1200);
   ok(Object.values(be.db.chat).some((m) => m.fx === 'snow') && await B.evaluate(() => !!document.querySelector('.xsnowfx')), '눈송이: 다른 기기 화면에도 눈이 펑');
   const lead = await A.evaluate(() => import('/js/core.js').then(({ guildMeta }) => guildMeta().lead));
@@ -202,6 +211,14 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await open(F, 'gacha', 1200);
   ok(await F.evaluate(() => /PIN 하나로/.test(document.querySelector('.pin-note')?.innerText || '')), "가챠 잠금 화면: 'PIN 하나로 가챠·크리스마스·문파 금고' 안내");
   ok(annN() === ann0 + 1, `여러 화면이 19시 뒤에 들어와도 자동 오픈 알림은 한 번(${annN() - ann0}번)`);
+  // 12/27 0시(이벤트 끝): 메뉴·빠른 이동에서 사라지고, 링크로 들어오면 '끝났어요', 칭호 🎄·카드 테두리·공지 창·우선 고정권 없음
+  const E = await client(b, be, 'WORK', 'E'); await E.addInitScript(() => { const o = Date.now.bind(Date), d = Date.parse('2026-12-27T00:00:10+09:00') - o(); Date.now = () => o() + d; sessionStorage.removeItem('naejeon:xpop'); });
+  await E.goto('https://site.test/?k=test#/xmas'); await E.waitForFunction(() => window.NP_OK, null, { timeout: 20000 }).catch(() => {}); await E.waitForTimeout(1500);
+  await E.evaluate(async () => { const { S } = await import('/js/core.js'); S.store.serverNow = () => Date.now(); });
+  const ev6 = await E.evaluate(async () => { const c = await import('/js/core.js'); return { nav: !!document.querySelector('#nav a[data-p=xmas]'), end: /끝났어요/.test(document.querySelector('#main').innerText), on: c.xevOn(), open: c.xevOpen(), pop: !!document.querySelector('#modal.on .xp'), xmt: !!document.querySelector('.xmt'), xmf: !!document.querySelector('.pcard.xmf') }; });
+  await open(E, 'players', 1500);
+  const ev7 = await E.evaluate(() => ({ xmt: !!document.querySelector('#main .xmt'), xmf: !!document.querySelector('.pcard.xmf') }));
+  ok(!ev6.nav && ev6.end && !ev6.on && !ev6.open && !ev6.pop && !ev7.xmt && !ev7.xmf && !E.errs.length, `12/27 이벤트 끝: 메뉴에서 빠짐 · 링크는 '끝났어요' · 공지 창 없음 · 🎄 칭호·카드 테두리 사라짐 ${E.errs.join(' | ')}`);
   ok([C, Q, Q2, Q3, F].every((p) => !p.errs.length), '자동 오픈·공지 창·소식 접기 오류 없음 ' + [C, Q, Q2, Q3, F].flatMap((p) => p.errs).join(' | '));
   await b.close();
 })();

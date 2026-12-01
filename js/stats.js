@@ -182,6 +182,12 @@ export function compute(playerList, matchList, settings, opt = {}) { // opt.mmr0
   const dx3 = list.filter((s) => s.dx && s.dx.g >= 3), topOf = (k) => [...dx3].sort((a, b) => b.dx[k] - a.dx[k])[0];
   const ctx = { q15, maxG, todayTopW, top: byOvr[0], together, versus, topVis: topOf('vpm'), topTank: topOf('taken'), topScore: [...dx3].sort((a, b) => b.dx.score - a.dx.score)[0] };
   for (const s of list) s.titles = TITLES.filter((t) => { try { return t.test(s, ctx); } catch { return false; } });
+  // 챔피언 장인 배지(2026-12-01): 한 챔피언으로 10판 이상 · 승률 60% 이상이면 '○○ 장인'을 칭호 맨 앞에(여럿이면 승률 → 판수 순으로 가장 좋은 하나, 나머지는 설명에)
+  for (const s of list) {
+    const ms = Object.entries(s.champs || {}).filter(([, v]) => v.g >= MASTER_G && v.w / v.g >= MASTER_WR).sort((a, b) => b[1].w / b[1].g - a[1].w / a[1].g || b[1].g - a[1].g);
+    s.masters = ms.map(([c, v]) => ({ c, g: v.g, w: v.w }));
+    if (ms.length) s.titles.unshift({ e: '🛠️', n: `${ms[0][0]} 장인`, d: `챔피언 장인: 한 챔피언 ${MASTER_G}판 이상 · 승률 ${MASTER_WR * 100}% 이상 · ` + s.masters.map((m) => `${m.c} ${m.g}판 ${Math.round((m.w / m.g) * 100)}%`).join(', '), master: ms[0][0] });
+  }
 
   const best10 = list.filter((s) => s.rg >= 10).sort((a, b) => b.wr - a.wr)[0];
   const best5 = list.filter((s) => s.rg >= 5).sort((a, b) => b.wr - a.wr)[0];
@@ -270,6 +276,7 @@ const anyPair = (s, c, map, self, min, ok) => (pairIdx(map, self).get(s.id) || [
 const first5 = (s) => s.results.slice(0, 5).filter(Boolean).length;
 const last5 = (s) => s.recent.filter(Boolean).length;
 const all8 = (s) => LANES.every((l) => (s.p.scores?.[l] || 0) >= 8);
+export const MASTER_G = 10, MASTER_WR = 0.6; // 챔피언 장인 배지 기준(compute에서 칭호 맨 앞에 붙임)
 export const TITLES = [
   { e: '👑', n: '천하제일인', d: '15판 이상 출전자 중 승률 1위 (승률 55% 이상)', test: (s, c) => c.q15 === s && s.wr >= 55 },
   { e: '🐐', n: '무림맹주', d: '오버롤 1위 + 10판 이상 출전', test: (s, c) => c.top === s && s.g >= 10 },
@@ -363,8 +370,13 @@ export function duoRank(st, min, n = 15) {
 }
 
 // 라인업 평가 (오늘의 내전 보드)
+// 라인 실전 보정(2026-12-01, 관리 > 설정에서 끌 수 있음 settings.laneAdj === false): 팀 짜기·AI 추천·예상 승률에서 관리자가 매긴 라인 점수에
+// 그 라인의 실제 승률을 조금 더한다. 보정 승률 (승+2)/(판+4) − 50% 에 ×6, 20판 미만은 판수 비율만큼 줄이고 ±1.5점까지(예: 그 라인 20판 70% → +1.0)
+// 저장하지 않고 매번 계산. 지난 경기의 예상 승률·MMR(경기 때 저장한 snap)은 그대로
+export const laneAdj = (s, l) => { const v = s?.lanes?.[l]; if (!v?.g) return 0; const a = ((v.w + 2) / (v.g + 4) - 0.5) * 6 * Math.min(1, v.g / 20); return Math.round(Math.max(-1.5, Math.min(1.5, a)) * 10) / 10; };
+export const laneScore = (st, id, l) => { const s = st.P[id]; if (!s) return 0; const b = +s.p.scores?.[l] || 0; return st.cfg.laneAdj === false ? b : Math.max(0, Math.round((b + laneAdj(s, l)) * 10) / 10); };
 export function evalLineup(blue, red, st) {
-  const sc = (id, l) => (id && st.P[id] ? +st.P[id].p.scores?.[l] || 0 : 0);
+  const sc = (id, l) => (id && st.P[id] ? laneScore(st, id, l) : 0);
   const lanes = LANES.map((l, i) => ({ lane: l, b: blue[i], r: red[i], bs: sc(blue[i], l), rs: sc(red[i], l) }));
   const bs = lanes.reduce((a, x) => a + x.bs, 0), rs = lanes.reduce((a, x) => a + x.rs, 0);
   const mm = (ids) => { const v = ids.filter((id) => st.P[id]); return v.length ? v.reduce((a, id) => a + st.P[id].mmr, 0) / v.length : 0; };
@@ -378,7 +390,7 @@ export function evalLineup(blue, red, st) {
 export function aiBalance(pairs, st) {
   if (pairs.length !== 5 || pairs.some((p) => !p[0] || !p[1])) return null;
   const A = LANES.indexOf('adc'), U = LANES.indexOf('sup');
-  const sc = (id, l) => +st.P[id]?.p.scores?.[l] || 0, mmr = (id) => st.P[id]?.mmr || 1200;
+  const sc = (id, l) => laneScore(st, id, l), mmr = (id) => st.P[id]?.mmr || 1200;
   const [a0, a1] = pairs[A].map((id) => sc(id, 'adc')), [u0, u1] = pairs[U].map((id) => sc(id, 'sup'));
   let best = null;
   for (let mask = 0; mask < 32; mask++) {

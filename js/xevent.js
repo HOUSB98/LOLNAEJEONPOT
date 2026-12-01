@@ -347,6 +347,7 @@ async function useItem(k) {
       if (!confirm(`${nameOf(to)}님에게 이벤트 가챠권 1장을 선물할까요?`)) return;
       if (!(await take())) return;
       try { await S.store.tx('xev', to, (r) => { const cur = r || blank(to); return { ...cur, recv: (+cur.recv || 0) + 1, log: [{ at: Date.now(), k: 'tix', g: 1, why: 'gift:' + nm }, ...(cur.log || [])].slice(0, 40) }; }); } catch (e) { return fail(e); }
+      S.store.patch('players', to, { xgift: { n: (+S.store.data.players[to]?.xgift?.n || 0) + 1, from: nm, at: Date.now() } }).catch(() => {}); // 받는 사람 화면에 '선물 도착' 알림(app.js giftCheck, 선수 문서는 이미 구독 중이라 읽기 추가 없음)
       sysChat(`🎁 ${nm}님이 ${nameOf(to)}님에게 크리스마스 가챠권을 선물했어요`);
       toast(`${nameOf(to)}님에게 선물했어요`);
     } else if (k === 'frame') {
