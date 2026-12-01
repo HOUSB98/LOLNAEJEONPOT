@@ -2289,3 +2289,36 @@ body.lite .gwind{animation:none}
 .pcard.xmf{border-color:#e9c46a!important;box-shadow:0 0 0 1px rgba(255,230,160,.55),0 0 18px rgba(255,205,110,.35),inset 0 0 0 2px rgba(255,240,200,.2)}
 .pcard .pc-snow{position:absolute;left:0;right:0;top:0;height:12px;pointer-events:none;z-index:3;background:radial-gradient(circle at 8% 100%,#fff 0 5px,transparent 6px),radial-gradient(circle at 26% 100%,#fff 0 4px,transparent 5px),radial-gradient(circle at 48% 100%,#fff 0 6px,transparent 7px),radial-gradient(circle at 70% 100%,#fff 0 4px,transparent 5px),radial-gradient(circle at 90% 100%,#fff 0 5px,transparent 6px),linear-gradient(#f4f8ff,#dfe9f7);filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
 .holo-wrap.xmf{box-shadow:0 0 0 2px #e9c46a,0 0 28px rgba(255,205,110,.4)}
+/* 크리스마스 이벤트 공지 창(12/1~12/3, app.js xmasPop): 무대 그림 + 시계(남은 시간) + 짧은 문구 + 참여 버튼 */
+#modal:has(.xp-popw){align-items:center;padding:14px}
+#modal .sheet.xp-popw{width:min(400px,100%);max-height:94vh;padding:0;border:2px solid #e9c46a;border-radius:22px;overflow-x:hidden;overflow-y:auto;background:radial-gradient(120% 55% at 50% 0,#7a1414 0,#3a0909 55%,#170404 100%);box-shadow:0 0 0 4px rgba(233,196,106,.18),0 0 60px rgba(255,80,60,.35),0 40px 90px -30px #000;animation:xpin .5s cubic-bezier(.2,1.3,.4,1)}
+@keyframes xpin{0%{transform:scale(.7) translateY(30px);opacity:0}100%{transform:none;opacity:1}}
+.xp{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding-bottom:18px}
+.xp-x{position:absolute;top:8px;right:8px;z-index:4;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,230,170,.5);background:rgba(20,4,4,.6);color:#ffe6a8;font-size:16px;cursor:pointer}
+.xp-snow{position:absolute;inset:0;pointer-events:none;z-index:3;background-image:radial-gradient(2px 2px at 12% 20%,#fff,transparent),radial-gradient(1.5px 1.5px at 68% 12%,#fff,transparent),radial-gradient(2px 2px at 85% 44%,#fff,transparent),radial-gradient(1.5px 1.5px at 30% 62%,#fff,transparent),radial-gradient(2px 2px at 52% 84%,#fff,transparent),radial-gradient(1.5px 1.5px at 6% 78%,#fff,transparent);background-size:100% 50%;animation:xpsnow 9s linear infinite;opacity:.8}
+@keyframes xpsnow{to{background-position:0 100%,0 100%,0 100%,0 100%,0 100%,0 100%}}
+.xp-scene{display:block;width:104%;max-width:none;height:auto;margin:-2px -2% 0;filter:drop-shadow(0 10px 20px rgba(0,0,0,.6))}
+.xp-clock,.xv-clock{position:relative;width:230px;max-width:62%;margin:-64px auto -4px;z-index:2;filter:drop-shadow(0 8px 18px rgba(0,0,0,.7))}
+.xp-clock img,.xv-clock img{display:block;width:100%;height:auto}
+.xp-clock b,.xv-clock b{position:absolute;left:51.4%;top:61%;transform:translate(-50%,-50%);font-size:clamp(20px,7.4vw,30px);font-weight:900;letter-spacing:.5px;white-space:nowrap;color:#ffe9a6;background:linear-gradient(180deg,#fff6cf 10%,#ffd25a 55%,#f39b1e 95%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 6px rgba(255,170,40,.75)) drop-shadow(0 2px 0 #5a1500)}
+.xp-b{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 18px 0}
+.xp h2{margin:4px 0 0;font-size:30px;font-weight:900;letter-spacing:-1px;line-height:1.15;color:#fff;text-shadow:0 0 18px rgba(255,90,60,.8),0 3px 0 #4a0a05;justify-content:center}
+.xp h2 em,.xv-closed.soon h2 em{font-style:normal;color:#ffd25a;text-shadow:0 0 16px rgba(255,200,60,.9),0 3px 0 #5a2a00}
+.xp.soon h2{font-size:28px}
+.xp-l{margin:2px 0 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+.xp-l b{font-size:21px;font-weight:900;color:#1f0703;background:linear-gradient(180deg,#fff2c0,#ffc94a);padding:5px 16px;border-radius:999px;box-shadow:0 0 0 2px #7a2a05,0 0 22px rgba(255,200,80,.55);transform:rotate(-2deg)}
+.xp-l span{font-size:14px;color:#ffd9c9;font-weight:700;margin-top:4px}
+.xp-s{font-size:12.5px;color:#f3c7b6}
+.xp-go{display:block;width:250px;max-width:80%;margin-top:4px;animation:xpgo 1.6s ease-in-out infinite}
+.xp-go img{display:block;width:100%;height:auto}
+@keyframes xpgo{0%,100%{transform:scale(1);filter:drop-shadow(0 0 0 rgba(255,210,90,0))}50%{transform:scale(1.05);filter:drop-shadow(0 0 14px rgba(255,210,90,.75))}}
+@media (prefers-reduced-motion:reduce){.xp-go,.xp-snow,#modal .sheet.xp-popw{animation:none}}
+/* 홈 '소식' 접기(포고문·연말 결산·시즌 띠): 한 줄 요약, 누르면 펼침 */
+.hb-fold{margin:0 0 12px;border:1px solid var(--line2);border-radius:12px;background:var(--panel)}
+.hb-fold>summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 14px;cursor:pointer;list-style:none;font-size:13.5px}
+.hb-fold>summary::-webkit-details-marker{display:none}
+.hb-t{display:flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}.hb-t b{color:var(--gold,#e9c46a)}.hb-t svg{width:16px;height:16px}
+.hb-c{display:flex;gap:6px;overflow:hidden;min-width:0}.hb-c i{font-style:normal;font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.06);color:#c9cfdb;white-space:nowrap}
+.hb-m{transition:transform .2s;color:#9aa3b5}.hb-fold[open] .hb-m{transform:rotate(180deg)}
+.hb-in{display:flex;flex-direction:column;gap:8px;padding:0 10px 10px}.hb-in>*{margin:0!important}
+.pin-note{margin:6px 0 0;padding:7px 10px;border-radius:9px;background:rgba(233,196,106,.1);border:1px solid rgba(233,196,106,.28);font-size:12.5px;line-height:1.5;color:#e9dcb8}
