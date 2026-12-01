@@ -2282,3 +2282,10 @@ body.lite .gwind{animation:none}
 .lp-fxq.xpri{color:#9ff0b8}
 .lp-bump{margin:0 0 8px;padding:7px 11px;border-radius:9px;border:1px solid #6b5320;background:rgba(217,164,65,.08);font-size:12.5px;color:var(--gold2)}
 .wr-rs{display:inline-block;margin-left:5px;font-size:11px;font-weight:600;color:var(--mut);white-space:nowrap}
+.xfirefx{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden}
+.xfirefx i{position:absolute;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--c);box-shadow:0 0 8px 2px var(--c);opacity:0;animation:xfire 1.3s cubic-bezier(.15,.7,.3,1) both}
+@keyframes xfire{0%{transform:translate(0,0) scale(.4);opacity:0}8%{opacity:1}70%{opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 40px)) scale(.6);opacity:0}}
+/* 크리스마스 '카드 크리스마스 테두리'(players.xmf): 선수 카드에 눈 덮인 금빛 테두리(12/26까지) */
+.pcard.xmf{border-color:#e9c46a!important;box-shadow:0 0 0 1px rgba(255,230,160,.55),0 0 18px rgba(255,205,110,.35),inset 0 0 0 2px rgba(255,240,200,.2)}
+.pcard .pc-snow{position:absolute;left:0;right:0;top:0;height:12px;pointer-events:none;z-index:3;background:radial-gradient(circle at 8% 100%,#fff 0 5px,transparent 6px),radial-gradient(circle at 26% 100%,#fff 0 4px,transparent 5px),radial-gradient(circle at 48% 100%,#fff 0 6px,transparent 7px),radial-gradient(circle at 70% 100%,#fff 0 4px,transparent 5px),radial-gradient(circle at 90% 100%,#fff 0 5px,transparent 6px),linear-gradient(#f4f8ff,#dfe9f7);filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.holo-wrap.xmf{box-shadow:0 0 0 2px #e9c46a,0 0 28px rgba(255,205,110,.4)}

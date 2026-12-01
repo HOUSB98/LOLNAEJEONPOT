@@ -12,7 +12,7 @@ import { seal, ensureArt, drift, entryFx } from './guildart.js';
 import { hasKey, unlock } from './gchat.js';
 import { nick, sysChat } from './social.js';
 import { notify } from './hook.js';
-import { wkKey, questIncome, questPanel } from './guildq.js';
+import { wkKey, questIncome, questPanel, spyPanel } from './guildq.js';
 
 // ---------- 화면 전용 스타일·글꼴(이 화면을 처음 열 때만 받음) ----------
 const HANJA = '正派魔敎天下爭霸武林盟主教一二三四季';
@@ -118,6 +118,7 @@ export function gData(mode) {
 export const CUR = '냥';
 export const ECON_DEF = { win: 10, lose: 5, gwWin: 100, gwLose: 50 };
 export const BOUNTY_WIN = 1000; // 현상금 걸린 사람을 이기면 건 문파에 한 번
+export const SUPPLY_PCT = 50; // 상점 '군량 보급': 일반 내전 승리 수입 +50%
 export const econ = () => ({ ...ECON_DEF, ...(guildMeta()?.econ || {}) });
 export const money = (n) => `${Math.round(n).toLocaleString()}${CUR}`;
 // 금고 장부는 분기별로 나눠 계산하고(분기 수입 − 분기 지출 sq[분기] + 분기 조정 aq[분기]), 금고 잔액은 모든 분기를 더한다(초기화 없음)
@@ -129,7 +130,8 @@ export function ledger() {
   if (LMEMO.st === S.st && LMEMO.gm === gm && LMEMO.pv === S.pv && LMEMO.wk === wkKey(Date.now()) && LMEMO.v) return LMEMO.v; // 주가 바뀌면 이번 주 몫·퀘스트도 새로
   const e = econ(), t0 = +gm?.at || 0, wk = wkKey(Date.now()), L = {};
   const QI = questIncome(); // 문파 퀘스트 보상(guildq.js, 경기 기록에서 계산)
-  const blank = (q) => ({ q, war: { j: 0, m: 0 }, gw: { j: 0, m: 0 }, ...Object.fromEntries(GK.map((g) => [g, { win: 0, lose: 0, gwWin: 0, gwLose: 0, quest: +QI.q[q]?.[g] || 0, lotto: +gm?.lw?.[q]?.[g] || 0, xmas: +gm?.xg?.[q]?.[g] || 0, bounty: 0, earn: 0, week: 0, spent: +gm?.sq?.[q]?.[g] || 0, adj: +gm?.aq?.[q]?.[g] || 0, bal: 0, g: 0, w: 0 }])) });
+  const SUP = (Array.isArray(gm?.sup) ? gm.sup : []).filter((x) => x && GUILDS[x.g]); // 상점 '군량 보급' 기간
+  const blank = (q) => ({ q, war: { j: 0, m: 0 }, gw: { j: 0, m: 0 }, ...Object.fromEntries(GK.map((g) => [g, { win: 0, lose: 0, gwWin: 0, gwLose: 0, quest: +QI.q[q]?.[g] || 0, lotto: +gm?.lw?.[q]?.[g] || 0, xmas: +gm?.xg?.[q]?.[g] || 0, sup: 0, bounty: 0, earn: 0, week: 0, spent: +gm?.sq?.[q]?.[g] || 0, adj: +gm?.aq?.[q]?.[g] || 0, bal: 0, g: 0, w: 0 }])) });
   const Q = (q) => (L[q] ||= blank(q));
   if (t0) Q(curQ());
   for (const q of Object.keys(QI.q)) Q(q);
@@ -149,7 +151,8 @@ export function ledger() {
       if (thisWeek) { T[wg].week += e.gwWin; T[lg].week -= e.gwLose; }
       continue;
     }
-    for (const side of ['blue', 'red']) gs[side].forEach((G) => { if (!G) return; const win = m.winner === side; if (win) T[G].win += e.win; else T[G].lose += e.lose; if (thisWeek) T[G].week += win ? e.win : -e.lose; });
+    for (const side of ['blue', 'red']) gs[side].forEach((G) => { if (!G) return; const win = m.winner === side; if (win) T[G].win += e.win; else T[G].lose += e.lose; if (thisWeek) T[G].week += win ? e.win : -e.lose;
+      if (win && SUP.some((x) => x.g === G && m.at >= +x.at && m.at < +x.exp)) { const b = Math.round((e.win * SUPPLY_PCT) / 100); T[G].sup += b; if (thisWeek) T[G].week += b; } }); // 군량 보급 중 승리 보너스
   }
   // 현상금(상점): 걸린 동안(48시간) 그 사람이 진 판에서 이긴 팀에 건 문파원이 있으면, 처음 한 번만 건 문파 +보너스
   for (const b of Array.isArray(gm?.bh) ? gm.bh : []) {
@@ -158,7 +161,7 @@ export function ledger() {
     if (m) { const x = Q(qKey(m.at)); x[b.g].bounty += BOUNTY_WIN; if (wkKey(m.at) === wk) x[b.g].week += BOUNTY_WIN; }
   }
   if (t0) { const x = Q(curQ()); for (const g of GK) x[g].week += QI.week[g]; } // 이번 주 깬 퀘스트 보상
-  for (const x of Object.values(L)) for (const g of GK) { const t = x[g]; t.earn = t.win - t.lose + t.gwWin - t.gwLose + t.quest + t.lotto + t.xmas + t.bounty; t.bal = t.earn - t.spent + t.adj; }
+  for (const x of Object.values(L)) for (const g of GK) { const t = x[g]; t.earn = t.win - t.lose + t.gwWin - t.gwLose + t.quest + t.lotto + t.xmas + t.sup + t.bounty; t.bal = t.earn - t.spent + t.adj; }
   LMEMO = { st: S.st, gm, pv: S.pv, wk, v: L };
   return L;
 }
@@ -166,7 +169,7 @@ export function ledger() {
 // 금고(분기마다 초기화하지 않음): 창설 이후 모든 분기를 더한다. 분기별 수입·지출은 '분기 결과 보관'에서 따로 볼 수 있음
 export function treasury() {
   const L = ledger(), out = { q: curQ() };
-  for (const g of GK) { const t = { win: 0, lose: 0, gwWin: 0, gwLose: 0, quest: 0, lotto: 0, xmas: 0, bounty: 0, earn: 0, week: 0, spent: 0, adj: 0, bal: 0 }; for (const x of Object.values(L)) for (const k of Object.keys(t)) t[k] += x[g][k]; out[g] = t; }
+  for (const g of GK) { const t = { win: 0, lose: 0, gwWin: 0, gwLose: 0, quest: 0, lotto: 0, xmas: 0, sup: 0, bounty: 0, earn: 0, week: 0, spent: 0, adj: 0, bal: 0 }; for (const x of Object.values(L)) for (const k of Object.keys(t)) t[k] += x[g][k]; out[g] = t; }
   return out;
 }
 export { qName };
@@ -469,7 +472,7 @@ function boardPanel(g) {
   } else {
     body = BD.posts.length ? `<ul class="gb-list">${BD.posts.map((x, i) => `<li><button data-a="gbOpen" data-id="${x.id}"><i class="mono">${BD.posts.length - i}</i><b>${esc(x.t)}</b>${(x.cm || []).length ? `<em>${x.cm.length}</em>` : ''}<small>${who(x)} · ${tm(x.at)}</small></button></li>`).join('')}</ul>` : none(`${gName(g)} 게시판의 첫 글을 남겨 보세요. 작전·후기·잡담 무엇이든 좋아요.`);
   }
-  return `<section class="gp gp-bd" data-k="bd">${ph('帖', `${gName(g)} 게시판`, `${p || BD.write ? '' : `<button class="btn xs pri" data-a="gbWrite">${ic('edit')}글쓰기</button>`}`)}${p || BD.write ? '' : questPanel(g)}${body}</section>`;
+  return `<section class="gp gp-bd" data-k="bd">${ph('帖', `${gName(g)} 게시판`, `${p || BD.write ? '' : `<button class="btn xs pri" data-a="gbWrite">${ic('edit')}글쓰기</button>`}`)}${p || BD.write ? '' : (fxOn(g, 'spy') ? spyPanel(other(g), fxOf(g).spy.exp) : '') + questPanel(g)}${body}</section>`;
 }
 act('gbWrite', () => { BD.write = !BD.write; BD.open = ''; refresh(); });
 act('gbUnlock', () => { BD.open = ''; BD.write = true; refresh(); }); // 비밀번호 칸을 띄운다(넣고 나면 글쓰기·댓글 모두 가능)

@@ -4,7 +4,7 @@
 import { S, page, act, esc, ic, refresh, toast, modal, closeModal, mh, isAdmin, needAdmin, champIcon, fmtDay, uid, LANES, LANE_NAME, LANE_ICON, pct, GUILDS, GK, guildMeta, guildOn, gOf, gem, gname, ghref } from './core.js';
 import { dayKey } from './stats.js';
 import { sysChat } from './social.js';
-import { curQ, ledger, qName, gData, realm, rwins, RANKS, rankOf, counts, meId, treasury, econ, money, CUR, fxOf, fxOn, pill, FAVOR, loadAssets, leadOf, introOf, myPin, other, assetsOk, BOUNTY_WIN } from './guild.js';
+import { curQ, ledger, qName, gData, realm, rwins, RANKS, rankOf, counts, meId, treasury, econ, money, CUR, fxOf, fxOn, pill, FAVOR, loadAssets, leadOf, introOf, myPin, other, assetsOk, BOUNTY_WIN, SUPPLY_PCT } from './guild.js';
 import { seal, ensureArt } from './guildart.js';
 import { simulate, mapSVG, fortsOf, CAPS, regionName, regionId, regionIdx } from './gmap.js';
 
@@ -64,18 +64,23 @@ page('guilds', {
 // ---------- 문파 상점 ----------
 // 효과는 모두 화면 표시만 바꾼다(경기 기록·점수·팀 짜기에는 영향 없음)
 export const SHOP = [
-  { id: 'post', n: '전서구', p: 3000, e: '📜', d: '사이트 채팅에 우리 문파 이름으로 공지 한 줄을 띄워요.', ask: '채팅에 띄울 한 줄' },
-  { id: 'feast', n: '연회', p: 6000, e: '🏮', d: '24시간 동안 문파 화면 현판에 연회 장식(정파 매화 등불 · 마교 혈등)이 걸려요.', hours: 24 },
-  { id: 'favor', n: '총애 하사', p: 10000, e: '🎖️', d: '문도·교도 한 명에게 7일 동안 특별 칭호(맹주의 총애 · 천마의 총애)를 내려요.', pick: true, hours: 168 },
-  { id: 'chal', n: '도전장', p: 15000, e: '⚔️', d: '상대 문파에 정마대전 도전장을 보내요. 채팅 공지 + 24시간 동안 천하정세·상대 문파 화면에 도전장 표시.', hours: 24 },
-  { id: 'banner', n: '포고문', p: 20000, e: '📯', d: '24시간 동안 모든 사람의 홈 화면 맨 위에 우리 문파 포고문 한 줄이 걸려요.', ask: '포고문 내용', hours: 24 },
-  { id: 'pill', n: '영약', p: 50000, e: '💊', d: '문파 경지 게이지에 10승을 영구히 더해요(엠블럼 별이 빨리 늘어나요).' },
+  { id: 'post', n: '전서구', p: 3000, e: '📜', img: 'letter', cat: 'say', d: '사이트 채팅에 우리 문파 이름으로 공지 한 줄을 띄워요.', ask: '채팅에 띄울 한 줄' },
+  { id: 'feast', n: '연회', p: 6000, e: '🏮', img: 'lantern', cat: 'look', d: '24시간 동안 문파 화면 현판에 연회 장식(정파 매화 등불 · 마교 혈등)이 걸려요.', hours: 24 },
+  { id: 'favor', n: '총애 하사', p: 10000, e: '🎖️', img: 'lotus', cat: 'look', d: '문도·교도 한 명에게 7일 동안 특별 칭호(맹주의 총애 · 천마의 총애)를 내려요.', pick: true, hours: 168 },
+  { id: 'chal', n: '도전장', p: 15000, e: '⚔️', img: 'i-scroll', cat: 'war', d: '상대 문파에 정마대전 도전장을 보내요. 채팅 공지 + 24시간 동안 천하정세·상대 문파 화면에 도전장 표시.', hours: 24 },
+  { id: 'banner', n: '포고문', p: 20000, e: '📯', img: 'b-red', cat: 'say', d: '24시간 동안 모든 사람의 홈 화면 맨 위에 우리 문파 포고문 한 줄이 걸려요.', ask: '포고문 내용', hours: 24 },
+  { id: 'pill', n: '영약', p: 50000, e: '💊', img: 'jar', cat: 'grow', d: '문파 경지 게이지에 10승을 영구히 더해요(엠블럼 별이 빨리 늘어나요).' },
   // 2026-11-30 추가
-  { id: 'bounty', n: '현상금', p: 8000, e: '💰', d: `상대 문파원 한 명에게 48시간 현상금을 걸어요. 이름 옆에 💰 표시, 그동안 그 사람을 이기면 ${BOUNTY_WIN.toLocaleString()}냥 보너스(한 번).`, foe: true, hours: 48 },
-  { id: 'title', n: '문파 칭호', p: 15000, e: '🏷️', d: '7일 동안 우리 문파원 모두의 이름 옆(문파·선수 화면, 채팅)에 칭호 한 줄을 달아요.', ask: '칭호 (10자까지)', max: 10, hours: 168 },
-  { id: 'fort', n: '요새 건설', p: 20000, e: '🏯', d: '영역전 지도의 우리 땅 하나에 요새를 세워요. 요새를 세운 땅은 정마대전에서 져도 상대가 빼앗지 못해요.', fort: true },
-  { id: 'dojo', n: '수련장 확장', p: 30000, e: '⛩️', d: '문파 화면 현판이 한 단계 화려해져요(영구, 최대 3단계).', lv: 3 },
+  { id: 'bounty', n: '현상금', p: 8000, e: '💰', img: 'pouch', cat: 'war', d: `상대 문파원 한 명에게 48시간 현상금을 걸어요. 이름 옆에 💰 표시, 그동안 그 사람을 이기면 ${BOUNTY_WIN.toLocaleString()}냥 보너스(한 번).`, foe: true, hours: 48 },
+  { id: 'title', n: '문파 칭호', p: 15000, e: '🏷️', img: 'b-pur', cat: 'look', d: '7일 동안 우리 문파원 모두의 이름 옆(문파·선수 화면, 채팅)에 칭호 한 줄을 달아요.', ask: '칭호 (10자까지)', max: 10, hours: 168 },
+  { id: 'fort', n: '요새 건설', p: 20000, e: '🏯', img: 'house', cat: 'war', d: '영역전 지도의 우리 땅 하나에 요새를 세워요. 요새를 세운 땅은 정마대전에서 져도 상대가 빼앗지 못해요.', fort: true },
+  { id: 'dojo', n: '수련장 확장', p: 30000, e: '⛩️', img: 'i-yy', cat: 'look', d: '문파 화면 현판이 한 단계 화려해져요(영구, 최대 3단계).', lv: 3 },
+  // 2026-12-01 추가
+  { id: 'supply', n: '군량 보급', p: 2000, e: '🌾', img: 'chest', cat: 'grow', d: `7일 동안 일반 내전에서 이기면 금고 수입 +${SUPPLY_PCT}%(한 사람당). 많이 뛸수록 이득이에요. 이미 보급 중이면 7일 연장.`, hours: 168 },
+  { id: 'spy', n: '첩보', p: 3000, e: '🔮', img: 'i-orb', cat: 'war', d: '24시간 동안 우리 문파 화면 게시판 위에 상대 문파의 이번 주 퀘스트 진행도가 보여요.', hours: 24 },
 ];
+const CATS = [['all', '전체'], ['say', '알리기'], ['look', '꾸미기·명예'], ['war', '대결·영역'], ['grow', '성장·금고']];
+const sIco = (n) => `img/gshop/${n}.webp${window.NP_V ? '?v=' + window.NP_V : ''}`;
 // 살 수 없는 까닭(없으면 '')
 const why = (it, g) => it.id === 'dojo' && (+fxOf(g).dojo || 0) >= 3 ? '이미 최대(3단계)' : it.id === 'fort' && !fortable(g).length ? '요새를 세울 우리 땅이 없어요(본산·요새 제외)' : '';
 const canBuy = (g) => isAdmin() || (!!leadOf(g) && leadOf(g) === meId());
@@ -89,20 +94,30 @@ page('gshop', {
     if (!guildOn()) return notYet();
     ensureArt(); shWatch();
     const T = treasury(), e = econ();
-    const vault = (g) => { const t = T[g], fx = []; if (fxOn(g, 'feast')) fx.push('🏮 연회 중'); if (fxOn(g, 'banner')) fx.push('📯 포고문 게시 중'); if (fxOn(g, 'chal')) fx.push('⚔️ 도전장 발송'); if (fxOn(g, 'favor')) fx.push(`🎖️ ${esc(S.st.P[fxOf(g).favor.id]?.name || '?')} 총애`); if (pill(g)) fx.push(`💊 영약 ${pill(g)}개`);
+    const fxList = (g) => { const fx = []; if (fxOn(g, 'feast')) fx.push('🏮 연회'); if (fxOn(g, 'banner')) fx.push('📯 포고문'); if (fxOn(g, 'chal')) fx.push('⚔️ 도전장'); if (fxOn(g, 'favor')) fx.push(`🎖️ ${esc(S.st.P[fxOf(g).favor.id]?.name || '?')} 총애`); if (fxOn(g, 'supply')) fx.push(`🌾 군량 ~${left(fxOf(g).supply.exp)}`); if (fxOn(g, 'spy')) fx.push(`🔮 첩보 ~${left(fxOf(g).spy.exp)}`); if (pill(g)) fx.push(`💊 영약 ${pill(g)}`); return fx; };
+    const vault = (g) => { const t = T[g], fx = fxList(g);
       return `<div class="wl-h gd-${g} gs-v"><span class="wl-gem">${gem(g)}</span><small>${N(g)} 금고</small><div class="wl-big"><b class="mono">${money(t.bal)}</b></div>
-        <dl class="gs-dl"><div><dt>일반 내전 승리</dt><dd>+${money(t.win)}</dd></div><div><dt>일반 내전 패배</dt><dd>−${money(t.lose)}</dd></div><div><dt>정마대전</dt><dd>+${money(t.gwWin)} / −${money(t.gwLose)}</dd></div>${t.quest ? `<div><dt>문파 퀘스트</dt><dd>+${money(t.quest)}</dd></div>` : ''}${t.lotto ? `<div><dt>복권 당첨</dt><dd>+${money(t.lotto)}</dd></div>` : ''}${t.xmas ? `<div><dt>크리스마스 선물</dt><dd>+${money(t.xmas)}</dd></div>` : ''}${t.bounty ? `<div><dt>현상금</dt><dd>+${money(t.bounty)}</dd></div>` : ''}<div><dt>상점 지출</dt><dd>−${money(t.spent)}</dd></div>${t.adj ? `<div><dt>관리자 조정</dt><dd>${t.adj > 0 ? '+' : '−'}${money(Math.abs(t.adj))}</dd></div>` : ''}</dl>
+        <dl class="gs-dl"><div><dt>일반 내전 승리</dt><dd>+${money(t.win)}</dd></div><div><dt>일반 내전 패배</dt><dd>−${money(t.lose)}</dd></div><div><dt>정마대전</dt><dd>+${money(t.gwWin)} / −${money(t.gwLose)}</dd></div>${t.quest ? `<div><dt>문파 퀘스트</dt><dd>+${money(t.quest)}</dd></div>` : ''}${t.sup ? `<div><dt>군량 보급</dt><dd>+${money(t.sup)}</dd></div>` : ''}${t.lotto ? `<div><dt>복권 당첨</dt><dd>+${money(t.lotto)}</dd></div>` : ''}${t.xmas ? `<div><dt>크리스마스 선물</dt><dd>+${money(t.xmas)}</dd></div>` : ''}${t.bounty ? `<div><dt>현상금</dt><dd>+${money(t.bounty)}</dd></div>` : ''}<div><dt>상점 지출</dt><dd>−${money(t.spent)}</dd></div>${t.adj ? `<div><dt>관리자 조정</dt><dd>${t.adj > 0 ? '+' : '−'}${money(Math.abs(t.adj))}</dd></div>` : ''}</dl>
         <span class="wl-sub">${fx.length ? fx.join(' · ') : '진행 중인 효과 없음'}</span><span class="gs-who">${canBuy(g) ? '구매 가능' : `구매: 관리자 · ${GUILDS[g].lead}`}</span></div>`; };
+    const chip = (g) => { const t = T[g], fx = fxList(g); return `<div class="gs-chip g-${g}">${gem(g)}<span><small>${N(g)} 금고${canBuy(g) ? ' · <em>구매 가능</em>' : ''}</small><b class="mono">${money(t.bal)}</b><i>이번 주 ${t.week >= 0 ? '+' : '−'}${money(Math.abs(t.week))}${fx.length ? ' · ' + fx.join(' ') : ''}</i></span></div>`; };
+    const cat = SH.cat || 'all', list = SHOP.filter((it) => cat === 'all' || it.cat === cat);
+    const state = (it, g) => it.id === 'dojo' && +fxOf(g).dojo ? `${Math.min(3, +fxOf(g).dojo)}/3` : it.hours && fxOn(g, it.id) ? '진행 중' : it.id === 'pill' && pill(g) ? `보유 ${pill(g)}` : '';
+    const btn = (it, g) => { const no = !canBuy(g) ? `관리자 · ${GUILDS[g].lead}만 살 수 있어요` : why(it, g) || (T[g].bal >= it.p ? '' : '금고가 부족해요'), st = state(it, g);
+      return `<button class="btn xs gs-b g-${g}" data-a="gsBuy" data-i="${it.id}" data-g="${g}" ${no ? `disabled title="${no}"` : `title="${N(g)} 금고로 구매"`}>${gem(g)}<span>${N(g)}</span>${st ? `<small>${st}</small>` : ''}</button>`; };
     return `<div class="wl gs">
-      <div class="h2row" data-k="h"><h1>${ic('gshop')}문파 상점</h1><span class="tag">단위 ${CUR}</span><span class="grow"></span></div>
-      <section class="wl-row" data-k="v">${vault('j')}<div class="wl-mid"><i class="wl-hj">庫</i><b>금고</b>${bar(T.j.bal, T.m.bal, (v) => money(v))}</div>${vault('m')}</section>
-      <p class="hint gs-rule" data-k="r">${ic('coin')} 버는 법: 일반 내전에서 문도·교도가 이기면 한 사람당 <b>+${e.win}${CUR}</b>, 지면 <b>−${e.lose}${CUR}</b>. 정마대전(블루·레드가 각각 한 문파로만 구성된 경기)은 이긴 문파 <b>+${e.gwWin}${CUR}</b>, 진 문파 <b>−${e.gwLose}${CUR}</b>. 소속이 3명 이상이 된 문파부터 쌓이고, 금고는 분기가 바뀌어도 그대로 이어져요. 기준은 관리자가 바꿀 수 있어요.</p>
-      <section class="gs-items" data-k="it">${SHOP.map((it) => `<div class="gs-it"><span class="gs-e">${it.e}</span><b>${it.n}</b><em class="mono">${money(it.p)}</em><p>${it.d}</p><div class="row">${GK.map((g) => `<button class="btn xs gs-b g-${g}" data-a="gsBuy" data-i="${it.id}" data-g="${g}" ${canBuy(g) && T[g].bal >= it.p && !why(it, g) ? '' : 'disabled'} title="${!canBuy(g) ? `관리자 · ${GUILDS[g].lead}만 살 수 있어요` : why(it, g) || (T[g].bal >= it.p ? `${N(g)} 금고로 구매` : '금고가 부족해요')}">${gem(g)}${N(g)}${it.id === 'dojo' && +fxOf(g).dojo ? ` <small>${Math.min(3, +fxOf(g).dojo)}단계</small>` : ''}</button>`).join('')}</div></div>`).join('')}</section>
+      <section class="gs-hero" data-k="hero"><div class="gs-hbg" aria-hidden="true"></div><img class="gs-plate" src="${sIco('plate')}" alt="문파상점" width="300" height="74"><p>문파 금고(${CUR})로 효과를 사요 · 살 수 있는 사람: 관리자 · ${GUILDS.j.lead} · ${GUILDS.m.lead}</p><div class="gs-chips">${chip('j')}${chip('m')}</div></section>
+      <section class="gs-shop" data-k="it"><div class="gs-cats" role="tablist">${CATS.map(([k, t]) => `<button class="${cat === k ? 'on' : ''}" data-a="gsCat" data-c="${k}" role="tab" aria-selected="${cat === k}">${t}<small>${k === 'all' ? SHOP.length : SHOP.filter((x) => x.cat === k).length}</small></button>`).join('')}</div>
+        <div class="gs-list">${list.map((it) => `<div class="gs-r" data-i="${it.id}"><img class="gs-ic" src="${sIco(it.img)}" alt="" loading="lazy" decoding="async" width="52" height="52"><div class="gs-tx"><b>${it.n}<em class="mono">${money(it.p)}</em></b><p>${it.d}</p></div><div class="gs-bt">${GK.map((g) => btn(it, g)).join('')}</div></div>`).join('')}</div></section>
       ${lottoHTML(T)}
+      <details class="gs-led" data-k="v"><summary><b>${ic('coin')}금고 장부 자세히</b><small>수입·지출 내역 · 버는 법</small></summary>
+        <section class="wl-row">${vault('j')}<div class="wl-mid"><i class="wl-hj">庫</i><b>금고</b>${bar(T.j.bal, T.m.bal, (v) => money(v))}</div>${vault('m')}</section>
+        <p class="hint gs-rule">${ic('coin')} 버는 법: 일반 내전에서 문도·교도가 이기면 한 사람당 <b>+${e.win}${CUR}</b>, 지면 <b>−${e.lose}${CUR}</b>. 정마대전(블루·레드가 각각 한 문파로만 구성된 경기)은 이긴 문파 <b>+${e.gwWin}${CUR}</b>, 진 문파 <b>−${e.gwLose}${CUR}</b>. 군량 보급 중에는 일반 내전 승리 수입이 <b>+${SUPPLY_PCT}%</b>. 소속이 3명 이상이 된 문파부터 쌓이고, 금고는 분기가 바뀌어도 그대로 이어져요. 기준은 관리자가 바꿀 수 있어요.</p></details>
       <section class="gp gs-log" data-k="lg"><div class="gp-h"><i class="gp-hj" aria-hidden="true">帳</i><b>구매 기록</b></div>${SH.logs.length ? `<ul class="gs-ul">${SH.logs.map((x) => `<li>${gem(x.g)}<b>${esc(SHOP.find((i) => i.id === x.item)?.n || x.item)}</b><span>${esc(x.note || '')}</span><small>${money(x.p)} · ${esc(x.by || '')} · ${fmtDay(dayKey(x.at)).slice(5)}</small></li>`).join('')}</ul>` : '<p class="gp-none"><span>아직 구매 기록이 없어요.</span></p>'}</section>
     </div>`;
   },
 });
+const left = (exp) => { const h = Math.max(0, Math.ceil((+exp - Date.now()) / 3600e3)); return h >= 24 ? `${Math.floor(h / 24)}일${h % 24 ? ` ${h % 24}시간` : ''}` : `${h}시간`; };
+act('gsCat', (d) => { SH.cat = d.c; refresh(); });
 act('gsBuy', async (d) => {
   const g = d.g, it = SHOP.find((x) => x.id === d.i); if (!it || !GUILDS[g]) return;
   if (!canBuy(g)) return toast(`관리자 · ${GUILDS[g].lead}만 살 수 있어요`);
@@ -126,15 +141,16 @@ act('gsBuy', async (d) => {
   if (!confirm(`${N(g)} 금고 ${money(it.p)}로 '${it.n}'을(를) 살까요?${note ? `\n${note}` : ''}`)) return;
   if (!isAdmin() && !(await myPin(meId(), `${GUILDS[g].lead}만 문파 금고를 쓸 수 있어요.`))) return;
   const now = Date.now(), fx = {}; let bad = false;
-  if (it.hours) fx[it.id] = it.id === 'favor' || it.id === 'bounty' ? { id: target, exp: now + it.hours * 3600e3 } : it.id === 'banner' || it.id === 'title' ? { t: note, exp: now + it.hours * 3600e3 } : { exp: now + it.hours * 3600e3 };
+  if (it.hours) fx[it.id] = it.id === 'favor' || it.id === 'bounty' ? { id: target, exp: now + it.hours * 3600e3 } : it.id === 'banner' || it.id === 'title' ? { t: note, exp: now + it.hours * 3600e3 } : it.id === 'supply' ? { exp: Math.max(now, fxOn(g, 'supply') ? +fxOf(g).supply.exp : 0) + it.hours * 3600e3 } : { exp: now + it.hours * 3600e3 };
   try {
     await S.store.tx('meta', 'guild', (r) => {
       if (!r) return null;
       const q = curQ(), sq = { ...(r.sq || {}) }; sq[q] = { ...(sq[q] || {}) }; sq[q][g] = (+sq[q][g] || 0) + it.p; // 이번 분기 지출(금고는 분기마다 새로 시작)
       const cur = { ...((r.fx || {})[g] || {}) };
       if (it.id === 'pill') cur.pill = (+cur.pill || 0) + 1; else if (it.id === 'dojo') { if ((+cur.dojo || 0) >= 3) { bad = true; return null; } cur.dojo = (+cur.dojo || 0) + 1; } else if (it.id === 'fort') { const f = (Array.isArray(cur.forts) ? cur.forts : []).filter((x) => x && typeof x === 'object'); if (f.some((x) => x.r === target)) { bad = true; return null; } cur.forts = [...f, { r: target, at: now }]; } else Object.assign(cur, fx);
+      const sup = it.id === 'supply' ? [...(Array.isArray(r.sup) ? r.sup : []), { g, at: now, exp: fx.supply.exp }].slice(-60) : r.sup; // 군량 보급 기록(금고 보너스 계산용: 기간이 겹치면 한 번만 셈)
       const bh = it.id === 'bounty' ? [...(Array.isArray(r.bh) ? r.bh : []), { g, id: target, at: now, exp: fx.bounty.exp }].slice(-60) : r.bh; // 현상금 기록(보너스 계산용)
-      return { ...r, sq, fx: { ...(r.fx || {}), [g]: cur }, ...(bh ? { bh } : {}) };
+      return { ...r, sq, fx: { ...(r.fx || {}), [g]: cur }, ...(bh ? { bh } : {}), ...(sup ? { sup } : {}) };
     });
     if (bad) return toast('이미 반영돼 있어요');
     const by = isAdmin() ? '관리자' : S.store.data.players[meId()]?.name || '';
@@ -146,6 +162,8 @@ act('gsBuy', async (d) => {
     if (it.id === 'bounty') sysChat(`💰 ${N(g)}이(가) ${note}님에게 현상금을 걸었습니다! 48시간 안에 이기면 ${BOUNTY_WIN.toLocaleString()}냥`);
     if (it.id === 'title') sysChat(`🏷️ ${N(g)} ${GUILDS[g].mem} 모두에게 칭호 「${note}」 (7일)`);
     if (it.id === 'fort') sysChat(`🏯 ${N(g)}이(가) 영역전 지도 ${note}에 요새를 세웠습니다(빼앗기지 않음)`);
+    if (it.id === 'supply') sysChat(`🌾 ${N(g)}이(가) 군량을 보급했습니다! 7일 동안 일반 내전 승리 수입 +${SUPPLY_PCT}%`);
+    if (it.id === 'spy') sysChat(`🔮 ${N(g)}이(가) 첩자를 보냈습니다… (24시간)`);
     if (it.id === 'dojo') sysChat(`⛩️ ${N(g)} 수련장이 ${Math.min(3, (+fxOf(g).dojo || 0))}단계로 확장되었습니다`);
     toast(`'${it.n}'을(를) 샀어요`);
   } catch (e) { toast('실패: ' + (e.code || e.message)); }

@@ -118,3 +118,11 @@ export function questPanel(g) {
     ${(() => { const n = weekAgg()[wk]?.[g]?.norp || 0; return n && st.list.some((x) => x.q.rp) ? `<p class="gq-rp">🎞️ 이번 주 리플레이를 안 올린 경기 <b>${n}판</b> — 경기 기록에서 '리플레이' 버튼으로 .rofl 파일을 넣으면 퀘스트 진행도에 들어가요.</p>` : ''; })()}
     <p class="gq-f">${st.all ? `🎉 다섯 개 모두 달성! 보너스 <b>+${ALL_BONUS.toLocaleString()}냥</b>` : `다섯 개 모두 깨면 보너스 <b>+${ALL_BONUS.toLocaleString()}냥</b>`} · 보상은 깬 순간 문파 금고로${prevOn ? ` · 지난주 ${last.n}/${PER_WEEK} 달성 +${last.earned.toLocaleString()}냥` : ''}</p></div>`;
 }
+
+// 상점 '첩보'(24시간): 우리 문파 게시판 위에 상대 문파(t)의 이번 주 퀘스트 진행도를 작게 보여 준다
+export function spyPanel(t, exp) {
+  if (!guildMeta()?.at) return '';
+  const wk = wkKey(Date.now()), st = questState(t, wk), h = Math.max(0, Math.ceil((+exp - Date.now()) / 3600e3));
+  return `<div class="gq gq-spy" data-k="spy"><div class="gq-h"><b>🔮 첩보 · ${t === 'j' ? '정파' : '마교'} 이번 주 퀘스트</b><span class="gq-n mono">${st.n}/${PER_WEEK}</span><small>${h}시간 뒤 첩자 철수</small></div>
+    <ol class="gq-l">${st.list.map((x) => `<li class="${x.done ? 'done' : ''}"><span class="gq-e">${x.q.e}</span><div class="gq-t"><b>${esc(x.q.n(x.T))}</b><i class="gq-bar"><u style="width:${x.pct.toFixed(1)}%"></u></i><span class="gq-v mono">${Math.round(x.pct)}%</span></div><em class="gq-r mono">${x.done ? '✓' : ''}</em></li>`).join('')}</ol></div>`;
+}

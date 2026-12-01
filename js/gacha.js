@@ -79,7 +79,7 @@ export async function xevGive(pid, k, n = 1, note = '') {
 }
 // 이벤트 아이템 '챔피언·스킨 가챠권 n장': gacha/{선수}.xm{champ,skin} 에 더한다(뽑기권 계산에 포함)
 export async function gachaAdd(pid, k, n) {
-  await S.store.tx('gacha', pid, (doc) => { const cur = doc || blankDoc(pid), xm = { champ: 0, skin: 0, ...(cur.xm || {}) }; xm[k] = (+xm[k] || 0) + n; return { ...cur, xm }; });
+  await S.store.tx('gacha', pid, (doc) => { const cur = doc || blankDoc(pid); if (k === 'shards') return { ...cur, shards: (+cur.shards || 0) + n }; const xm = { champ: 0, skin: 0, ...(cur.xm || {}) }; xm[k] = (+xm[k] || 0) + n; return { ...cur, xm }; }); // k = champ·skin(뽑기권) 또는 shards(조각 꾸러미)
   delete TK_CACHE[pid]; if (G.pid === pid) { G.docFor = null; if (S.page === 'gacha') loadDoc(); }
 }
 const champById = () => Object.fromEntries(S.champs.map((c) => [c.id, c]));

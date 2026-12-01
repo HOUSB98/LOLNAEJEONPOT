@@ -247,7 +247,7 @@ const setBadge = () => { const b = document.getElementById('chatbadge'); if (b) 
 let snowT = 0;
 function snowCheck(list) {
   if (!snowT) { snowT = Math.max(Date.now(), ...list.map((m) => m.at || 0)); return; }
-  for (const m of list) if (m.at > snowT && m.fx === 'snow') { snowT = m.at; snowFx(); }
+  for (const m of list) if (m.at > snowT && (m.fx === 'snow' || m.fx === 'fire')) { snowT = m.at; m.fx === 'fire' ? fireFx() : snowFx(); }
 }
 export function snowFx() {
   if (document.querySelector('.xsnowfx')) return;
@@ -255,6 +255,18 @@ export function snowFx() {
   el.className = 'xsnowfx'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = Array.from({ length: n }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;--d:${(2.6 + Math.random() * 2).toFixed(2)}s;--w:${(Math.random() * 0.8).toFixed(2)}s;--x:${Math.round(Math.random() * 80 - 40)}px;font-size:${Math.round(12 + Math.random() * 18)}px">${Math.random() < 0.7 ? '❄' : '✦'}</i>`).join('');
   document.body.appendChild(el); setTimeout(() => el.remove(), 5200);
+}
+// 크리스마스 '채팅 폭죽'(fx:'fire'): 화면 곳곳에서 폭죽이 몇 번 터진다(캔버스 없이 작은 점 + CSS 이동)
+export function fireFx() {
+  if (document.querySelector('.xfirefx')) return;
+  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, shots = rm ? 2 : innerWidth < 700 ? 4 : 6, cols = ['#ffd76a', '#ff6b8a', '#7fd3ff', '#9fffb5', '#d6a3ff', '#fff'];
+  const el = document.createElement('div'); el.className = 'xfirefx'; el.setAttribute('aria-hidden', 'true');
+  let h = '';
+  for (let s = 0; s < shots; s++) {
+    const x = 12 + Math.random() * 76, y = 14 + Math.random() * 42, c = cols[s % cols.length], dl = (s * 0.42).toFixed(2), n = rm ? 10 : 18;
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, r = 70 + Math.random() * 60; h += `<i style="left:${x}%;top:${y}%;--c:${c};--dx:${Math.round(Math.cos(a) * r)}px;--dy:${Math.round(Math.sin(a) * r)}px;animation-delay:${dl}s"></i>`; }
+  }
+  el.innerHTML = h; document.body.appendChild(el); setTimeout(() => el.remove(), shots * 420 + 1600);
 }
 export function renderChat(force) {
   const log = document.getElementById('chatlog'); if (!log) return;
