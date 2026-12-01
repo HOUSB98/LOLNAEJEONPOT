@@ -68,7 +68,7 @@ export const xevOn = (t = Date.now()) => t >= XEV.start && t < XEV.end;
 // 19시 뒤에 관리자가 '비공개'로 돌리면 그 결정(at ≥ 19시)을 따른다. 닫혀 있어도 메뉴·빠른 이동에는 보이고, 누르면 '준비 중'(남은 시간)
 export const xevOpen = () => { if (!xevOn()) return false; const x = settings().xev || {}; return +x.at >= XEV.open ? !!x.open : !!x.open || Date.now() >= XEV.open; };
 // 자동 오픈 전(남은 시간을 보여 줄 때): 아직 안 열렸고 19시 전
-export const xevSoon = () => xevOn() && !xevOpen() && Date.now() < XEV.open;
+export const xevSoon = () => xevOn() && !xevOpen() && Date.now() < XEV.open && !(+settings().xev?.at >= XEV.open); // 19시 뒤 결정으로 닫아 둔 경우는 '준비 중'만
 // 카운트다운 글자(data-cd = 목표 시각 ms): 1초마다 글자만 바꾸고(다시 그리지 않음), 0이 되는 순간 한 번 화면을 다시 그리고 'np:cd'를 알린다.
 // 화면에 카운트다운이 없으면 타이머를 멈춘다. 읽기·쓰기 없음
 export const cdFmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((v) => String(v).padStart(2, '0')).join(':'); };
