@@ -1,5 +1,5 @@
 // 경기 기록·선수 전체 다시 받기 주기: 처음 접속은 전체, 그 뒤엔 바뀐 것만. 하루가 지나면 서버 문서 수만 세어(읽기 1) 같으면 전체를 받지 않고,
-// 기기에 빠진 문서가 있으면(수가 다르면) 그 자리에서 전체를 다시 받아 채움. 7일이 지나면 전체(예전: 하루마다 전체)
+// 기기에 빠진 문서가 있으면(수가 다르면) 그 자리에서 전체를 다시 받아 채움. 14일이 지나면 전체(예전: 7일, 그 전엔 하루마다). 경기 저장 한 번에 통계 재계산은 한 번
 const { chromium } = require('playwright'); const { makeSeed, client, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -31,8 +31,10 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(got[0] && got[1] === nM + 1 && got[2] === nM + 1, `빠진 문서가 있으면 그 자리에서 전체를 다시 받아 채움(경기 ${got[1]}개, 통계 ${got[2]}경기, 읽기 ${r3.m})`);
   const r4 = await reopen();
   ok(r4.m < 10, `그 다음 접속은 다시 바뀐 것만(경기 ${r4.m})`);
-  const r5 = await reopen({ full: ago(8), cnt: ago(0.1) });
-  ok(r5.m >= nM && r5.p >= nP, `7일이 지나면 전체 다시 받기(경기 ${r5.m} · 선수 ${r5.p})`);
+  const r8 = await reopen({ full: ago(8), cnt: ago(0.1) });
+  ok(r8.m < 10 && r8.p < 10, `8일 뒤에도 바뀐 것만(전체 다시 받기는 14일마다로 늘림, 경기 ${r8.m} · 선수 ${r8.p})`);
+  const r5 = await reopen({ full: ago(15), cnt: ago(0.1) });
+  ok(r5.m >= nM && r5.p >= nP, `14일이 지나면 전체 다시 받기(경기 ${r5.m} · 선수 ${r5.p})`);
   const r6 = await reopen();
   ok(r6.m < 10 && r6.p < 10, `그 뒤엔 다시 바뀐 것만(경기 ${r6.m} · 선수 ${r6.p})`);
   // 다른 기기에서 고친 기록은 그대로 바로 반영
@@ -40,6 +42,16 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await B.evaluate(async () => { const { S } = await import('/js/core.js'); await S.store.patch('players', 'p3', { memo: '바뀜2' }); });
   await A.waitForTimeout(800);
   ok(await A.evaluate(async () => (await import('/js/core.js')).S.store.data.players.p3.memo === '바뀜2'), '다른 기기에서 고친 선수 정보는 바로 반영');
+  // 경기 저장 한 번 = 통계 다시 계산 한 번(서버 시각(upd) 확정 알림은 값만 담고 다시 계산하지 않음), 다른 기기도 한 번
+  const cnt = (p) => p.evaluate(async () => { const c = await import('/js/core.js'); window.__n = 0; let last = c.S.st; clearInterval(window.__t); window.__t = setInterval(() => { if (c.S.st !== last) { last = c.S.st; window.__n++; } }, 5); });
+  await cnt(A); await cnt(B);
+  await A.evaluate(async () => { const c = await import('/js/core.js'); const m = c.col('matches').slice(-1)[0]; await c.S.store.put('matches', 'zz1', { ...m, id: 'zz1', at: Date.now(), seq: 99999 }); });
+  await A.waitForTimeout(2500);
+  const nn = [await A.evaluate(() => window.__n), await B.evaluate(() => window.__n)];
+  ok(nn[0] === 1 && nn[1] === 1 && await B.evaluate(async () => (await import('/js/core.js')).S.st.matches.some((m) => m.id === 'zz1')), `경기 저장 한 번에 통계 다시 계산은 기기마다 한 번(저장한 기기 ${nn[0]} · 다른 기기 ${nn[1]}, 예전 2번)`);
+  await A.evaluate(async () => { const c = await import('/js/core.js'); await c.S.store.patch('matches', 'zz1', { winner: c.col('matches').find((m) => m.id === 'zz1').winner === 'blue' ? 'red' : 'blue' }); });
+  await A.waitForTimeout(2000);
+  ok(await B.evaluate(() => window.__n) === 2, '승패를 고치면(내용이 바뀌면) 다른 기기 통계도 다시 계산');
   const errs = [...A.errs, ...B.errs].filter((e) => !/전체 다시 받기/.test(e));
   console.log('오류:', errs.join(' | ') || '없음'); ok(!errs.length, '페이지 오류 없음');
   await b.close();

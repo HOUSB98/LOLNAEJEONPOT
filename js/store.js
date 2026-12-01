@@ -15,6 +15,7 @@ const INC = ['matches', 'players']; // 마지막 수정 시각(upd) 이후 바�
 const POST_LIMIT = 5; // 익명 게시판도 최근 5개만 실시간으로 받고(나머지는 접어 두고 읽지 않음), 이전 글은 '더 보기'를 누를 때 10개씩 한 번만 읽는다
 const FUSE_MSG = '저장이 너무 잦아 이 화면의 저장을 잠시 멈췄어요. 새로고침해 주세요';
 const clean = (o) => JSON.parse(JSON.stringify(o)); // Firestore는 undefined를 받지 않는다
+const noUpd = (d) => JSON.stringify(d, (k, v) => (k === 'upd' ? undefined : v)); // 서버 수정 시각만 다른지 비교할 때
 const FB ='https://www.gstatic.com/firebasejs/10.12.5/'; // index.html 이 같은 주소를 미리 받아 둔다(modulepreload). 버전을 바꾸면 거기도 같이 바꿀 것
 
 export async function createStore(key, onChange, opt = {}) {
@@ -156,11 +157,11 @@ async function firebaseStore(key, onChange, opt = {}) {
   setTimeout(() => startCols.forEach((col) => cached[col] && mark(col)), 4000); // 캐시가 있으면 4초, 없으면(첫 방문·빈 컬렉션) 12초까지 서버를 기다린다
   setTimeout(() => startCols.forEach(mark), 12000);
   // 경기 기록·선수(INC): 기기에 저장된 기록(Firestore 로컬 캐시)을 먼저 쓰고, 서버에서는 마지막 수정 시각(upd) 이후에 바뀐 문서만 받는다.
-  // 전체 다시 받기는 7일에 한 번(예전 하루 1번 → 사람·기기마다 하루에 경기 수만큼 읽던 것이 가장 큰 읽기였다). 대신 하루에 한 번은
+  // 전체 다시 받기는 14일에 한 번(예전 하루 1번 → 사람·기기마다 하루에 경기 수만큼 읽던 것이 가장 큰 읽기였다). 대신 하루에 한 번은
   // 서버의 문서 수만 세어(내려받지 않음, 1,000개당 읽기 1번) 기기 캐시와 다르면(빠진 문서가 있으면) 바로 전체를 다시 받는다.
   // upd 가 없는 예전 문서가 있으면 전체를 받으며 upd 를 채운다.
   // upd 는 사이트의 저장(put·patch·tx → stamp)과 연동 서버의 라이엇 갱신(worker.js patchWrite 의 updateTransforms)이 서버 시각으로 붙인다.
-  const FULL_MS = 7 * 864e5, CNT_MS = 864e5;
+  const FULL_MS = 14 * 864e5, CNT_MS = 864e5; // 전체 다시 받기 7일 → 14일(2026-12-01): 바뀐 문서는 upd로, 빠진 문서는 하루 한 번 문서 수 확인으로 잡으므로
   const fullKey = (col) => 'naejeon:' + (col === 'matches' ? 'mfull' : 'pfull') + ':' + key;
   const cntKey = (col) => 'naejeon:' + (col === 'matches' ? 'mcnt' : 'pcnt') + ':' + key;
   async function incQuery(col, src, force) {
@@ -202,7 +203,12 @@ async function firebaseStore(key, onChange, opt = {}) {
       if (!first && !snap.docChanges().length && !(fullPending && fromServer)) return; // 내용은 그대로이고 상태 표시만 바뀐 알림은 무시(다시 그리지 않음)
       const m = base ? { ...base } : {};
       snap.forEach((d) => (m[d.id] = { ...d.data(), id: d.id }));
+      // 경기·선수를 저장하면 '내 기기 반영'과 '서버 시각(upd) 확정'으로 알림이 두 번 온다. 두 번째처럼 바뀐 문서가 upd 말고는 그대로면
+      // 값만 담고 화면·통계는 다시 계산하지 않는다(바뀐 문서만 비교, 첫 전달·전체 받기 확인은 제외)
+      const prev = data[col];
+      const updOnly = !first && !(fullPending && fromServer) && INC.includes(col) && snap.docChanges().length > 0 && snap.docChanges().every((ch) => ch.type === 'modified' && prev?.[ch.doc.id] && noUpd(prev[ch.doc.id]) === noUpd(m[ch.doc.id]));
       data[col] = m;
+      if (updOnly) return;
       if (first && !fromServer) { cached[col] = snap.size > 0 || cached[col]; return; } // 캐시 값: 담아만 두고 서버 확인을 기다린다
       if (fullPending && fromServer) { fullPending = false; try { localStorage.setItem(fullKey(col), String(Date.now())); localStorage.setItem(cntKey(col), String(Date.now())); } catch {} backfill(col, m); } // 전체를 받았으면 7일 시계·문서 수 확인 시계를 새로
       mark(col);
