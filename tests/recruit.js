@@ -136,11 +136,11 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const pickT = await A.evaluate(() => { const bs = [...document.querySelectorAll('#main .rc-until button:not(.un)')]; const b = bs[1] || bs[0]; return { v: +b.dataset.v, t: b.innerText }; });
   await A.click(`#main .rc-until button[data-v="${pickT.v}"]`); await A.waitForTimeout(800);
   ok(R().list[ids[0]].until === pickT.v && (be.byCol['writes:meta'] || 0) - w0u === 1, `시각을 누르면 내 칸에 저장(쓰기 1번): ${pickT.t}`);
-  const tl1 = await A.evaluate((id) => ({ tag: document.querySelector('#main .rc-p.me .rc-ut')?.innerText, on: document.querySelector('#main .rc-until button.on')?.innerText, cells: [...document.querySelectorAll('#main .rc-tl-c')].map((c) => c.querySelector('b').innerText), low: document.querySelector('#main .rc-tl-low')?.innerText }), ids[0]);
-  ok(/^~/.test(tl1.tag || '') && tl1.on === pickT.t && tl1.cells.length >= 2 && tl1.cells[0] === '3' && /부족해요/.test(tl1.low || ''), '이름 옆 ~시각 · 고른 버튼 노란색 · 시간대별 인원 막대(첫 시간 3명) · 부족 안내: ' + JSON.stringify(tl1));
+  const tl1 = await A.evaluate((id) => ({ tag: document.querySelector('#main .rc-p.me .rc-ut')?.innerText, on: document.querySelector('#main .rc-until button.on')?.innerText, cells: [...document.querySelectorAll('#main .rc-hb-c')].map((c) => parseInt(c.querySelector('b').innerText) + ''), one: document.querySelectorAll('#main .rc-hb').length, ticks: document.querySelectorAll('#main .rc-hb-t span').length, short: [...document.querySelectorAll('#main .rc-hb-c em')].map((e) => e.innerText), low: document.querySelector('#main .rc-tl-low')?.innerText }), ids[0]);
+  ok(/^~/.test(tl1.tag || '') && tl1.on === pickT.t && tl1.cells.length >= 2 && tl1.cells[0] === '3' && tl1.one === 1 && tl1.ticks === tl1.cells.length + 1 && tl1.short[0] === '−7' && /부족해요/.test(tl1.low || ''), '이름 옆 ~시각 · 고른 버튼 노란색 · 한 줄 가로 막대(정시마다 한 칸, 첫 시간 3명 −7) · 부족 안내: ' + JSON.stringify(tl1));
   await A.evaluate(async ({ id, v }) => { const { S } = await import('/js/core.js'); await S.store.tx('meta', 'recruit', (r) => ({ ...r, list: { ...r.list, [id]: { ...r.list[id], until: v } } })); }, { id: ids[2], v: pickT.v - 3600e3 });
   await A.waitForTimeout(700);
-  const cnt = await A.evaluate(() => [...document.querySelectorAll('#main .rc-tl-c')].map((c) => +c.querySelector('b').innerText));
+  const cnt = await A.evaluate(() => [...document.querySelectorAll('#main .rc-hb-c')].map((c) => parseInt(c.querySelector('b').innerText)));
   ok(cnt[0] === 3 && cnt.some((n) => n === 2), '한 사람이 더 일찍 끝나면 그 뒤 시간대 인원이 줄어듦: ' + cnt.join(','));
   await M.tap('#main .rc-box [data-a=rcPick]'); await M.waitForTimeout(500);
   const mp = await M.evaluate(() => ({ row: !!document.querySelector('#modal.on .rc-until'), tag: [...document.querySelectorAll('#modal.on .rc-chips .rc-ut')].length, w: document.documentElement.scrollWidth - innerWidth }));

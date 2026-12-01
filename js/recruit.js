@@ -45,17 +45,19 @@ function untilRow(d, pid) {
   const opts = untilOpts(+d.when), cur = +v.until || 0; if (!opts.length) return '';
   return `<div class="rc-until"><small><b>${esc(S.st?.P?.[pid]?.name || v.n || '')}</b> 몇 시까지 돼요? <em>선택</em></small><div class="rc-uts">${opts.map((t) => `<button class="${cur === t ? 'on' : ''}" data-a="rcUntil" data-id="${esc(pid)}" data-v="${t}">${hourWord(t)}</button>`).join('')}<button class="${cur ? '' : 'on'} un" data-a="rcUntil" data-id="${esc(pid)}" data-v="0">미정</button></div></div>`;
 }
-// 시간대별 인원: 그 시간이 끝날 때까지 된다고 고른 사람(진한 막대) + 시간 미정(옅은 막대). 참가·대기 모두 센다(늦은 시간엔 대기자가 들어올 수 있어서)
+// 시간대별 인원(2026-11-30, 한 줄 가로 막대): 정시마다 한 칸. 칸 = 그 시간이 끝날 때까지 된다고 고른 사람 + 시간 미정(끝까지 되는 것으로 셈).
+// 10명 이상 = 노란 칸, 8~9명 = 주황 칸, 7명 이하 = 분홍 칸(부족한 인원 −n). 참가·대기 모두 센다(늦은 시간엔 대기자가 들어올 수 있어서)
 function timeline(d, ps) {
   if (!ps.some((p) => p.until)) return ps.length ? '<p class="rc-tl-tip">참가한 뒤 <b>몇 시까지 되는지</b> 고르면 시간대별 인원이 여기에 보여요(선택).</p>' : '';
   const opts = untilOpts(+d.when); if (!opts.length) return '';
-  const slots = [hour0(+d.when), ...opts.slice(0, -1)];
-  const cells = slots.map((s) => { const end = s + HR, sure = ps.filter((p) => p.until >= end), unk = ps.filter((p) => !p.until); return { s, sure, unk, tot: sure.length + unk.length }; });
+  const slots = [hour0(+d.when), ...opts.slice(0, -1)], unk = ps.filter((p) => !p.until);
+  const cells = slots.map((s) => { const sure = ps.filter((p) => p.until >= s + HR); return { s, sure, tot: sure.length + unk.length }; });
   const low = cells.find((c) => c.tot < NEED);
-  const pctH = (n) => Math.min(100, (n / NEED) * 100).toFixed(0);
-  return `<div class="rc-tl"><div class="rc-tl-h"><b>${ic('clock')}시간대별 인원</b><small>진한 막대 = 그 시간까지 된다고 고른 사람 · 옅은 막대 = 시간 미정</small></div>
-    <div class="rc-tl-g">${cells.map((c) => `<div class="rc-tl-c${c.tot < NEED ? ' low' : ''}" title="${hourWord(c.s)}~${hourWord(c.s + HR)}: 확실 ${c.sure.length}명${c.sure.length ? ` (${c.sure.map((p) => p.n).join(', ')})` : ''} · 미정 ${c.unk.length}명"><b class="mono">${c.tot}</b><i><s style="height:${pctH(c.sure.length)}%"></s><u style="height:${pctH(Math.min(c.unk.length, NEED - Math.min(NEED, c.sure.length)))}%"></u></i><small>${hourShort(c.s)}~</small></div>`).join('')}</div>
-    ${low ? `<p class="rc-tl-low">${hourWord(low.s)}부터 <b>${NEED - low.tot}명</b> 부족해요. 그 시간에 할 수 있으면 참가해 주세요!</p>` : '<p class="rc-tl-ok">모든 시간대에 10명 이상이에요</p>'}</div>`;
+  const cls = (n) => (n >= NEED ? 'ok' : n >= NEED - 2 ? 'near' : 'low');
+  return `<div class="rc-tl"><div class="rc-tl-h"><b>${ic('clock')}시간대별 인원</b><small><i class="ok"></i>10명 이상 <i class="near"></i>1~2명 부족 <i class="low"></i>3명 이상 부족</small></div>
+    <div class="rc-hb" role="img" aria-label="${cells.map((c) => `${hourWord(c.s)} ${c.tot}명`).join(', ')}">${cells.map((c) => `<div class="rc-hb-c ${cls(c.tot)}" title="${hourWord(c.s)}~${hourWord(c.s + HR)}: ${c.tot}명 (시간 고른 사람 ${c.sure.length}${unk.length ? ` · 미정 ${unk.length}` : ''})"><b class="mono">${c.tot}<small>명</small></b>${c.tot < NEED ? `<em class="mono">−${NEED - c.tot}</em>` : ''}</div>`).join('')}</div>
+    <div class="rc-hb-t">${cells.map((c) => `<span>${hourShort(c.s)}</span>`).join('')}<span class="end">${hourShort(cells[cells.length - 1].s + HR)}</span></div>
+    ${low ? `<p class="rc-tl-low">${hourWord(low.s)}부터 <b>${NEED - low.tot}명</b> 부족해요. 그 시간에 할 수 있으면 참가해 주세요!</p>` : '<p class="rc-tl-ok">모든 시간대에 10명 이상이에요</p>'}${unk.length ? `<p class="rc-tl-unk">시간 미정 ${unk.length}명은 끝까지 되는 것으로 셌어요</p>` : ''}</div>`;
 }
 const dateLabel = (t) => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`; };
 // 카톡 카드 내용(kakao.js가 부름): 시간만 알리고 지원 인원·지원자 이름은 넣지 않는다
