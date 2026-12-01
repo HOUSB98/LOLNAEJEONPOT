@@ -1,7 +1,7 @@
 // 관리: 내보내기/백업, 선수 관리, 시트 데이터 가져오기, 설정, 삭제 복구, 칭호 도감
 import { S, page, act, esc, uid, col, settings, pname, refresh, fmtDT, toast, download, csv, modal, closeModal, mh, sha, needAdmin, isAdmin, history, ic, LANES, LANE_NAME, LANE_ICON } from './core.js';
 import { xevOn, xevOpen, xevSoon } from './core.js';
-import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb } from './stats.js';
+import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, MASTER_G, MASTER_WR } from './stats.js';
 import { guildAdminHTML, GUILD_COLS, smaller, adminSet } from './guild.js';
 import { econAdminHTML } from './guildx.js';
 import { guildOn } from './core.js';
@@ -155,6 +155,7 @@ page('admin', {
         <label class="fld"><span>리그 이름</span><input class="inp" name="leagueName" value="${esc(cfg.leagueName)}"></label>
         <label class="fld"><span>예상승률 스케일 <small class="mut">(작을수록 점수 차에 민감)</small></span><input class="inp" name="scale" type="number" step="0.5" value="${cfg.scale}"></label>
         <label class="fld"><span>MMR 변동폭 K</span><input class="inp" name="k" type="number" value="${cfg.k}"></label>
+        <label class="fld wide mini"><span><input type="checkbox" name="laneAdj" ${cfg.laneAdj === false ? '' : 'checked'}> 라인 실전 보정 <small class="mut">(팀 짜기·AI 추천·예상 승률에서 라인 점수에 그 라인 실제 승률을 ±1.5점까지 더함, 20판부터 온전히)</small></span></label>
         <label class="fld wide"><span>홈 고정 공지 <small class="mut">(첫 줄은 제목, 비우면 표시 안 함)</small></span><textarea class="inp" name="notice" rows="3" placeholder="예: 이번 주 토요일 밤 9시 내전&#10;참가 가능한 사람은 채팅에 남겨 주세요.">${esc(cfg.notice || '')}</textarea></label>
         <label class="fld"><span>&nbsp;</span><button class="btn pri">설정 저장</button></label>
       </form>
@@ -164,8 +165,8 @@ page('admin', {
       <div class="row wrapr"><span class="mut sm">로고 내려받기</span><a class="btn xs" href="brand/naejeonpot-logo-1024.png" download>⬇ PNG 1024</a><a class="btn xs" href="brand/naejeonpot-logo-512.png" download>⬇ PNG 512</a><a class="btn xs" href="brand/naejeonpot-icon-512.png" download title="아래 MAISON 글씨 없는 아이콘">⬇ 아이콘 PNG</a><a class="btn xs ghost" href="brand/naejeonpot-logo.svg" download title="확대해도 깨지지 않는 벡터 파일">⬇ SVG</a></div>
       <p class="hint">${S.store.mode === 'local' ? `${ic('alert')}` + ' 지금은 체험 모드라 데이터가 이 브라우저에만 저장됩니다. Firebase를 연결하면 친구들과 실시간으로 공유됩니다(README 참고).' : '데이터는 Firebase에 저장됩니다. Firestore 무료 요금제는 오래 안 써도 일시정지되지 않지만, 가끔 전체 백업을 내려받아 두세요.'}</p></div>
         ${del.length ? `<div class="panel"><div class="ph"><b>${ic('trash')}삭제된 경기</b></div>${del.map((m) => `<div class="kv"><span>${fmtDT(m.at)} · ${m.blue.map(pname).join(' ')} vs ${m.red.map(pname).join(' ')}</span><button class="btn xs" data-a="mRestore" data-id="${m.id}">복구</button></div>`).join('')}</div>` : ''}</div></div>`,
-      titles: () => `<div class="panel"><div class="ph"><b>${ic('scroll')}칭호 도감</b><small class="mut">${TITLES.length}종</small></div>
-      <div class="dogam">${TITLES.map((t) => { const own = st.list.filter((s) => s.titles.includes(t)); return `<div><b>${t.e} ${t.n}</b><span>${esc(t.d)}</span><small>${own.length ? own.map((s) => esc(s.name)).join(', ') : '—'}</small></div>`; }).join('')}</div></div>`,
+      titles: () => `<div class="panel"><div class="ph"><b>${ic('scroll')}칭호 도감</b><small class="mut">${TITLES.length + 1}종</small></div>
+      <div class="dogam">${TITLES.map((t) => { const own = st.list.filter((s) => s.titles.includes(t)); return `<div><b>${t.e} ${t.n}</b><span>${esc(t.d)}</span><small>${own.length ? own.map((s) => esc(s.name)).join(', ') : '—'}</small></div>`; }).join('')}${(() => { const own = st.list.filter((s) => s.masters?.length); return `<div><b>🛠️ ○○ 장인</b><span>한 챔피언 ${MASTER_G}판 이상 · 승률 ${MASTER_WR * 100}% 이상(가장 좋은 챔피언 이름이 붙음, 칭호 맨 앞)</span><small>${own.length ? own.map((s) => `${esc(s.name)}(${esc(s.masters[0].c)})`).join(', ') : '—'}</small></div>`; })()}</div></div>`,
     };
     return `<h1>${ic('admin')}관리</h1>${admTabsHTML(tab, del.length)}<div class="adm-body" data-t="${tab}">${V[tab]()}</div>`;
   },
@@ -173,7 +174,7 @@ page('admin', {
     loadUsage(false);
     if (hookOn() && !WV.r && !WV.busy) { WV.busy = true; workerVer().then((r) => { WV.r = r; WV.busy = false; const el = document.getElementById('wkver'); if (el) el.innerHTML = verHTML(); admTabsRefresh(); }); }
     const f = document.getElementById('cfgf');
-    if (f) f.onsubmit = (e) => { e.preventDefault(); const d = new FormData(f); needAdmin(async () => { await S.store.patch('meta', 'settings', { leagueName: d.get('leagueName').trim() || DEFAULTS.leagueName, scale: Math.max(1, +d.get('scale') || DEFAULTS.scale), k: Math.max(0, +d.get('k') || DEFAULTS.k), notice: String(d.get('notice') || '').trim().slice(0, 300) }); toast('설정을 저장했습니다'); }); };
+    if (f) f.onsubmit = (e) => { e.preventDefault(); const d = new FormData(f); needAdmin(async () => { await S.store.patch('meta', 'settings', { leagueName: d.get('leagueName').trim() || DEFAULTS.leagueName, scale: Math.max(1, +d.get('scale') || DEFAULTS.scale), k: Math.max(0, +d.get('k') || DEFAULTS.k), laneAdj: d.get('laneAdj') === 'on', notice: String(d.get('notice') || '').trim().slice(0, 300) }); toast('설정을 저장했습니다'); }); };
   },
 });
 

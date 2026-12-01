@@ -225,7 +225,7 @@ function guildPage(g) {
     const members = live().filter((p) => p.guild === g).map((p) => p.id);
     const rl = realm(rwins(g)), tt = gTitles(g), lead = leadOf(g);
     return `<div class="gd gd-${g}">
-      <section class="gd-hero${fxOn(g, 'feast') ? ' feast' : ''}${+fxOf(g).dojo ? ` dojo${Math.min(3, +fxOf(g).dojo)}` : ''}" data-k="hero">${drift(g)}${fxOn(g, 'feast') ? '<span class="gd-lant" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : ''}${mine === g ? '<em class="gd-mine">내 문파</em>' : ''}<a class="gd-other" href="${ghref(other(g))}">${gem(other(g))}${gName(other(g))} 보기 ›</a>
+      <section class="gd-hero${fxOn(g, 'feast') ? ' feast' : ''}${+fxOf(g).dojo ? ` dojo${Math.min(3, +fxOf(g).dojo)}` : ''}" data-k="hero">${drift(g)}${fxOn(g, 'feast') ? '<span class="gd-lant" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : ''}${mine === g ? '<em class="gd-mine">내 문파</em>' : ''}<img class="gd-flag" src="img/guild/flag-${g}.webp" alt="" width="120" height="${g === 'j' ? 242 : 280}" decoding="async" aria-hidden="true"><a class="gd-other" href="${ghref(other(g))}">${gem(other(g))}${gName(other(g))} 보기 ›</a>
         <div class="gd-seal">${seal(g, rl.lv)}</div>
         <div class="gd-id"><small class="gd-en">${GUILDS[g].en}</small><h1><span class="gd-hj">${GUILDS[g].h}</span>${gName(g)}</h1>
           <p class="gd-intro">${esc(introOf(g))}</p>
@@ -238,16 +238,27 @@ function guildPage(g) {
           <div class="gd-realm" title="창설 뒤 문파 누적 ${all[g].w}승${pill(g) ? ` + 영약 ${pill(g) * 10}승` : ''}"><span>경지</span><b>${rl.n}</b><i><u style="width:${Math.round(rl.p * 100)}%"></u></i><small>${rl.next ? `${rl.next}까지 ${rl.need}승` : '최고 경지'}</small></div></div>
       ${V.mode !== 'car' && !d.g ? `<p class="gd-note" data-k="note">${ic('scroll')}${V.mode === 'q' ? '이번 분기' : '창설 후'} ${GUILDS[g].mem}가 뛴 경기가 기록되면 공식 기록이 시작돼요. 지금은 <button class="lnk" data-a="gdMode" data-m="car">${GUILDS[g].mem} 통산</button>으로 전력을 볼 수 있어요.</p>` : ''}
       ${kpis(g, d, members)}
-      <div class="gd-row r1">${boardPanel(g)}${noticePanel(g, members, tt)}</div>
-      <div class="gd-row r1">${warPanel(g, D)}${historyPanel(g)}</div>
-      ${champPanel(g, d, o)}
+      <div class="gd-tabs" role="tablist" data-k="tabs">${GD_TABS.map(([k, n]) => `<button role="tab" aria-selected="${k === gdTab()}" class="${k === gdTab() ? 'on' : ''}" data-a="gdTab" data-t="${k}">${n}</button>`).join('')}</div>
+      <div class="gd-tp" data-tp="news" ${gdTab() === 'news' ? '' : 'hidden'}><div class="gd-row r1">${boardPanel(g)}${noticePanel(g, members, tt)}</div>
+      <div class="gd-row r1">${warPanel(g, D)}${historyPanel(g)}</div></div>
+      <div class="gd-tp" data-tp="rec" ${gdTab() === 'rec' ? '' : 'hidden'}>${champPanel(g, d, o)}
       <div class="gd-row r2">${lanePanel(g, d, members)}${duoPanel(g, d)}</div>
       <div class="gd-row r3">${feedPanel(g, d)}${flowPanel(g, d)}</div>
-      ${memberPanel(g, d, members, tt)}
-      ${recordPanel(g, d, D)}
+      ${recordPanel(g, d, D)}</div>
+      <div class="gd-tp" data-tp="mem" ${gdTab() === 'mem' ? '' : 'hidden'}>${memberPanel(g, d, members, tt)}</div>
     </div>`;
 }
 
+// 문파 화면 탭(2026-12-01): 현판·핵심 수치는 늘 위에, 그 아래를 소식(게시판·공지·정마대전·연혁) · 기록(챔피언·라인·듀오·경기·흐름·명예의 전당) · 문파원으로 나눈다.
+// 세 칸을 모두 그려 두고 보이는 칸만 바꿔서(hidden) 탭을 눌러도 다시 그리지 않는다. 고른 탭은 이 기기에 기억(naejeon:gdtab)
+const GD_TABS = [['news', '소식'], ['rec', '기록'], ['mem', '문파원']];
+let GDT = null;
+const gdTab = () => GDT || (GDT = (() => { try { const v = localStorage.getItem('naejeon:gdtab'); return GD_TABS.some((x) => x[0] === v) ? v : 'news'; } catch { return 'news'; } })());
+act('gdTab', (d) => {
+  GDT = d.t; try { localStorage.setItem('naejeon:gdtab', d.t); } catch {}
+  document.querySelectorAll('.gd-tabs [data-a=gdTab]').forEach((b) => { const on = b.dataset.t === d.t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  document.querySelectorAll('.gd-tp').forEach((p) => { p.hidden = p.dataset.tp !== d.t; });
+});
 function notYet() {
   return `<div class="panel empty gd-wait">${gem('j')}${gem('m')}<h2>정파 · 마교</h2><p>관리자가 문파를 창설하면 열려요.</p>${isAdmin() ? '<a class="btn gold" href="#/admin/guild">문파 창설하러 가기</a>' : ''}</div>`;
 }

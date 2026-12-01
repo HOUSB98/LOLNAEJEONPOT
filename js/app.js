@@ -783,7 +783,7 @@ function metaDiff() {
 // 선수 문서 중 통계 계산에 쓰는 부분의 지문: 문파 소속(guild·glog)·수정 시각(upd)만 바뀌었으면 같다 → 통계 재계산 없이 화면만(바뀐 칸만) 다시 그림
 let pSig = '';
 function playersSig() {
-  const sig = JSON.stringify(Object.values(S.store.data.players || {}).map(({ guild, glog, upd, ...rest }) => rest).sort((a, b) => (a.id < b.id ? -1 : 1)));
+  const sig = JSON.stringify(Object.values(S.store.data.players || {}).map(({ guild, glog, upd, xgift, ...rest }) => rest).sort((a, b) => (a.id < b.id ? -1 : 1)));
   const changed = sig !== pSig; pSig = sig; return changed;
 }
 function onStore(c) {
@@ -806,7 +806,7 @@ function onStore(c) {
   }
   if (c === 'posts') { watchPosts(); postsChanged(); if (S.page === 'talk') refresh(); return; }
   if (c === 'matches') noteMatches();
-  if (c === 'players') { S.pv = (S.pv || 0) + 1; return refresh(playersSig()); } // 문파 배정처럼 통계와 상관없는 변경이면 통계를 다시 계산하지 않음
+  if (c === 'players') { S.pv = (S.pv || 0) + 1; giftCheck(); return refresh(playersSig()); } // 문파 배정처럼 통계와 상관없는 변경이면 통계를 다시 계산하지 않음
   if (c === 'matches') refresh(true);
 }
 // ---------- 사용량 자동 쉬기 ----------
@@ -896,7 +896,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
   siteBg(); offPause();
-  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || noticePop(); xevAnnounceArm();
+  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || noticePop(); xevAnnounceArm(); giftCheck();
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,
 // 다시 보이면 이어서 움직인다. 한 번만 도는 등장·숫자 애니메이션은 건드리지 않는다(끝을 기다리는 코드가 있을 수 있어서).
@@ -1012,6 +1012,26 @@ async function xevAnnounce() {
     sysChat('🎄 크리스마스 이벤트가 열렸어요! 메뉴 즐길 거리 > 크리스마스에서 선물을 뽑아 보세요');
     await S.store.patch('meta', 'settings', { xev: { ...(settings().xev || {}), annAt: Date.now() } });
   } catch {} finally { xannBusy = false; }
+}
+// 선물 도착 알림(크리스마스 선물 상자): 내 선수(내 페이지에서 고른 '나')의 players.xgift.n 이 이 기기에서 본 수보다 크면 작은 창으로 알린다.
+// 들어올 때와 선수 문서가 바뀔 때 확인. 본 수는 이 기기에 기억(naejeon:xgift:리그:선수). 다른 창이 떠 있으면 닫힐 때까지 기다림. 읽기·쓰기 없음
+let giftT = 0;
+function giftCheck() {
+  let me = ''; try { me = localStorage.getItem('naejeon:me:' + S.key) || ''; } catch { return; }
+  const g = me && S.store.data.players?.[me]?.xgift; if (!g?.n) return;
+  const k = 'naejeon:xgift:' + S.key + ':' + me; let seen = 0; try { seen = +localStorage.getItem(k) || 0; } catch { return; }
+  if (seen >= +g.n || giftT) return;
+  if (seen === 0 && Date.now() - +g.at > 7 * 864e5) { try { localStorage.setItem(k, String(g.n)); } catch {} return; } // 아주 오래된 선물은 조용히 넘김
+  let tries = 0;
+  giftT = setInterval(() => {
+    if (++tries > 240) { clearInterval(giftT); giftT = 0; return; }
+    if (document.getElementById('splash') || document.getElementById('modal').classList.contains('on') || document.getElementById('np-closed')) return;
+    clearInterval(giftT); giftT = 0;
+    const x = S.store.data.players?.[me]?.xgift; if (!x?.n) return;
+    let s0 = 0; try { s0 = +localStorage.getItem(k) || 0; localStorage.setItem(k, String(x.n)); } catch {}
+    const n = Math.max(1, +x.n - s0);
+    modal(`<div class="gift-pop"><img src="img/xmas/gift-g.webp${window.NP_V ? '?v=' + window.NP_V : ''}" alt="" width="120" height="109"><h2>🎁 선물 도착!</h2><p><b>${esc(x.from || '누군가')}</b>님이 크리스마스 가챠권을 보냈어요${n > 1 ? ` <small>(그동안 ${n}장)</small>` : ''}</p><div class="row"><button class="btn" data-a="close">닫기</button><a class="btn gold" href="#/xmas" data-a="close">뽑으러 가기</a></div></div>`, 'gift-popw');
+  }, 500);
 }
 function xevAnnounceArm() {
   xevAnnounce();

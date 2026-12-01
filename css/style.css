@@ -2322,3 +2322,16 @@ body.lite .gwind{animation:none}
 .hb-m{transition:transform .2s;color:#9aa3b5}.hb-fold[open] .hb-m{transform:rotate(180deg)}
 .hb-in{display:flex;flex-direction:column;gap:8px;padding:0 10px 10px}.hb-in>*{margin:0!important}
 .pin-note{margin:6px 0 0;padding:7px 10px;border-radius:9px;background:rgba(233,196,106,.1);border:1px solid rgba(233,196,106,.28);font-size:12.5px;line-height:1.5;color:#e9dcb8}
+/* 팀 짜기 라인 점수 옆 실전 보정(+0.7 / −0.4) */
+.sl-score .sl-adj{display:block;font-size:10px;line-height:1;margin-top:2px;font-weight:700}.sl-adj.up{color:#5fd39a}.sl-adj.dn{color:#ff8a8a}
+/* 크리스마스 선물 도착 알림 창 */
+#modal:has(.gift-popw){align-items:center;padding:14px}
+#modal .sheet.gift-popw{width:min(340px,100%);padding:22px 20px 18px;text-align:center;border:2px solid #e9c46a;border-radius:20px;background:radial-gradient(110% 60% at 50% 0,#6e1414,#2a0707 70%)}
+.gift-pop img{display:block;margin:0 auto 4px;filter:drop-shadow(0 0 18px rgba(255,210,120,.55))}
+.gift-pop h2{justify-content:center;margin:4px 0 6px;font-size:24px;font-weight:900;color:#fff;text-shadow:0 0 14px rgba(255,90,60,.7)}
+.gift-pop p{margin:0 0 14px;color:#ffe2d2;line-height:1.5}.gift-pop p b{color:#ffd25a}
+.gift-pop .row{justify-content:center;gap:8px}
+/* 문파 채팅 잠김·빈 화면의 문파 문장(img/guild/med-*.webp) */
+.gch-med{display:block;width:72px;height:auto;margin:0 auto 4px;filter:drop-shadow(0 0 16px rgba(255,190,220,.25))}
+#chat.gt-m .gch-med{filter:drop-shadow(0 0 16px rgba(170,110,240,.35))}
+.cempty .gch-med{opacity:.85}
