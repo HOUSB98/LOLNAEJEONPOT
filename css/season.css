@@ -195,3 +195,6 @@ body.xchat #chat header{overflow:visible}
 body.lite .xswag .xs-img{filter:none}
 @keyframes xtmag{0%,100%{opacity:0;transform:scale(.4) rotate(0)}50%{opacity:1;transform:scale(1.4) rotate(45deg)}}
 @keyframes xtstar{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.06);opacity:.85}}
+
+/* 메뉴 오른쪽 배지(크리스마스 EVENT 등)가 있는 칸이 선택되면 별과 겹치지 않게 배지를 별 왼쪽으로 */
+body.xmas #nav a.on em{margin-right:18px}
