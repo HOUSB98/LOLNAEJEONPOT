@@ -180,7 +180,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await Q3.goto('https://site.test/?k=test#/home'); await Q3.waitForTimeout(4000);
   ok(await Q3.evaluate(() => !document.querySelector('#modal.on .xp')), '12/4부터는 공지 창이 뜨지 않음(사흘)');
   // 홈 소식 접기: 오늘 내전 모집 띠만 펼치고, 시즌·결산·포고문은 '소식 n' 한 줄로(누르면 펼침, 기억)
-  const F = await client(b, be, 'WORK', 'F'); await F.addInitScript(() => localStorage.setItem('naejeon:hbf', '0'));
+  const F = await client(b, be, 'WORK', 'F'); await F.addInitScript(() => { localStorage.setItem('naejeon:hbf', '0'); localStorage.setItem('naejeon:pop:guild-open2', '1'); }); // 앞에서 만든 문파의 창설 공지 창은 건너뜀
   await open(F, 'home', 1500);
   const f1 = await F.evaluate(() => { const d = document.querySelector('.hb-fold'); return d && { open: d.open, n: d.querySelector('.hb-t b')?.textContent, vis: !!document.querySelector('.sz-home')?.checkVisibility(), h: d.querySelector('summary').getBoundingClientRect().height, recruitOut: !document.querySelector('.hb-fold .rc-home') }; });
   ok(f1 && !f1.open && +f1.n >= 1 && !f1.vis && f1.h <= 56 && f1.recruitOut, `홈: 시즌 띠 등은 '소식 ${f1?.n}' 한 줄로 접힘(${Math.round(f1?.h)}px) · 모집 띠는 밖에`);
