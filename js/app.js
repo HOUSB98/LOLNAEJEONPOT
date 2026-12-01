@@ -999,7 +999,7 @@ document.addEventListener('np:cd', () => { const el = document.querySelector('#m
 function xmasPop() {
   const k = 'naejeon:xpop';
   if (!xevOn() || Date.now() >= XPOP_END || (!xevOpen() && !xevSoon())) return false; // 관리자가 19시 뒤에 닫았으면 띄우지 않음
-  try { if (sessionStorage.getItem(k)) return true; } catch { return true; }
+  try { if (sessionStorage.getItem(k)) return false; } catch { return false; } // 이 탭에서 이미 봤으면 다른 공지(문파 창설 등)가 뜰 수 있게
   let n = 0;
   const t = setInterval(() => {
     if (++n > 120) return clearInterval(t);
