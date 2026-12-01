@@ -193,7 +193,8 @@ const crypto = require('crypto');
   await A.evaluate(async () => { const { S } = await import('/js/core.js'); await S.store.patch('meta', 'guild', { aq: { [(await import('/js/guild.js')).curQ()]: { j: 100000, m: 0 } } }); S.admin = true; }); await A.waitForTimeout(500);
   await open(A, 'gshop', 1500);
   const b0 = await A.evaluate(async () => (await import('/js/guild.js')).treasury().j.bal);
-  await A.click('[data-a=gsBuy][data-i=feast][data-g=j]'); await A.waitForTimeout(1500);
+  await A.evaluate(() => document.querySelector('[data-a=gsBuy][data-i=feast][data-g=j]').click()); // 열린 채팅창이 오른쪽 열을 덮어서 직접 누름
+  await A.waitForFunction(async () => (await import('/js/guild.js')).fxOn('j', 'feast'), null, { timeout: 8000 }).catch(() => {}); await A.waitForTimeout(1500);
   const b1 = await A.evaluate(async () => { const g = await import('/js/guild.js'); return { bal: g.treasury().j.bal, feast: g.fxOn('j', 'feast') }; });
   ok(b1.bal === b0 - 6000 && b1.feast && Object.values(be.db.gshop || {}).some((x) => x.item === 'feast' && x.g === 'j'), `상점: 관리자가 연회(6,000냥) 구매 → 금고 ${b0} → ${b1.bal}, 효과 켜짐, 구매 기록`);
   await open(A, 'jeongpa', 1200);
