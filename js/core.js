@@ -58,7 +58,11 @@ export const gmark = (id) => gem(gOf(id));
 // 왼쪽 메뉴·메뉴 창: 정파·마교는 색이 있는 문파 엠블럼(한눈에 구분)
 export const navIc = (p) => (p === 'jeongpa' ? gem('j').replace('class="gem', 'class="gem nvg') : p === 'magyo' ? gem('m').replace('class="gem', 'class="gem nvg') : ic(p));
 // 이름 + 엠블럼 + 밑줄. name을 주면 그 글자(이미 화면에 쓰던 이름), 없으면 선수 이름
-export const gname = (id, name) => { const g = gOf(id), t = esc(name ?? (S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?')); return g ? `<span class="gnm g-${g}">${gem(g)}<u>${t}</u>${bountyOn(id) ? '<i class="gbty" title="현상금이 걸린 사람(이기면 상대 문파에 보너스)">💰</i>' : ''}</span>` : t; };
+export const gname = (id, name) => { const g = gOf(id), t = esc(name ?? (S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?')), x = xmTitle(id); return g ? `<span class="gnm g-${g}">${gem(g)}<u>${t}</u>${x}${bountyOn(id) ? '<i class="gbty" title="현상금이 걸린 사람(이기면 상대 문파에 보너스)">💰</i>' : ''}</span>` : t + x; };
+// 크리스마스 이벤트(js/xevent.js): 12/1 0시 ~ 12/27 0시(한국 시간). 칭호(players.xmt = 끝나는 시각)는 이름 옆 🎄
+export const XEV = { start: Date.parse('2026-12-01T00:00:00+09:00'), end: Date.parse('2026-12-27T00:00:00+09:00') };
+export const xevOn = (t = Date.now()) => t >= XEV.start && t < XEV.end;
+const xmTitle = (id) => { const x = +S.store.data.players?.[id]?.xmt; return x && Date.now() < x ? '<i class="xmt" title="크리스마스 칭호 (12/26까지)">🎄</i>' : ''; };
 // 문파 상점 효과: 현상금이 걸린 사람(48시간) · 문파 칭호(7일, 문파원 모두)
 export const bountyOn = (id) => { const fx = guildMeta()?.fx; if (!fx) return false; for (const g of GK) { const b = fx[g]?.bounty; if (b?.id === id && +b.exp > Date.now()) return true; } return false; };
 export const gTitle = (id) => { const g = gOf(id), t = g && guildMeta()?.fx?.[g]?.title; return t?.t && +t.exp > Date.now() ? `<em class="gttl g-${g}" title="문파 칭호(상점)">${esc(t.t)}</em>` : ''; };
@@ -129,6 +133,9 @@ const I = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4.500 21c.8-4.200 3.800-7 7.500-7s6.700 2.800 7.500 7"/>',
   me: '<circle cx="12" cy="8" r="4"/><path d="M4.500 21c.8-4.200 3.800-7 7.500-7s6.700 2.800 7.500 7"/>',
   more: '<circle cx="5" cy="12" r="1.300" fill="currentColor"/><circle cx="12" cy="12" r="1.300" fill="currentColor"/><circle cx="19" cy="12" r="1.300" fill="currentColor"/>',
+  xmas: '<rect x="4" y="9" width="16" height="11" rx="1.500"/><path d="M3 9h18M12 9v11M12 9c-1.500-3.500-5-4.500-5.500-2.300C6 8.500 9.500 9 12 9c2.500 0 6-.5 5.500-2.300C17 4.500 13.500 5.500 12 9"/>',
+  xmasbag: '<path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/><path d="M12 12.500l.900 1.800 2 .3-1.450 1.400.35 2-1.800-.950-1.800.950.35-2L9.100 14.600l2-.3z" fill="currentColor" stroke="none"/>',
+  xmasset: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   replay: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M7 4l2 4M12 4l2 4M17 4l2 4M10 11.500v5l4.500-2.500z"/>',
 };
 // "⋯" 펼침 메뉴: 자주 안 쓰는 버튼(수정·삭제·비우기 등)을 접어 둔다. 항목은 원래 data-a를 그대로 쓴다.
@@ -203,12 +210,12 @@ export const NAV = [
   ['', '내전'], ['today', '팀 구성하기'], ['matches', '경기 기록'], ['auction', '팀 경매'],
   ['', '기록'], ['rank', '랭킹'], ['players', '선수 카드'], ['champs', '챔피언'],
   ['', '문파'], ['guilds', '문파'],
-  ['', '즐길 거리'], ['gacha', '가챠'], ['talk', '익명 게시판'],
+  ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['talk', '익명 게시판'],
 ];
 // 합친 화면: 메뉴에는 대표 한 칸만, 들어가면 위쪽 탭으로 오간다(주소는 예전 그대로 열림). 연말 결산은 홈 띠로
-export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']] };
+export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']] };
 export const PARENT = Object.fromEntries(Object.entries(SUBS).flatMap(([r, l]) => l.map(([p]) => [p, r])));
-const NAV_SUB = [['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점'], ['recap', '연말 결산']];
+const NAV_SUB = [['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점'], ['recap', '연말 결산'], ['xmasbag', '크리스마스 내 아이템'], ['xmasset', '크리스마스 확률 설정']];
 const navOn = (p) => p === S.page || p === PARENT[S.page];
 const subnav = () => { const r = PARENT[S.page]; return r ? `<nav class="subnav" data-k="subnav">${SUBS[r].map(([p, t]) => `<a href="#/${p}" class="${p === S.page ? 'on' : ''}">${navIc(p)}<span>${t}</span></a>`).join('')}</nav>` : ''; };
 // 거의 안 쓰는 화면: PC는 왼쪽 메뉴 맨 아래 작은 버튼 줄, 휴대폰은 메뉴 창 맨 아래 묶음

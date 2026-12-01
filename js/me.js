@@ -191,7 +191,7 @@ page('me', {
     ${meStrip(id)}
     <div class="me-ks">
       ${kpi('전적', `${s.g}<i>판</i>`, `${s.w}승 ${l}패`, '', undefined)}
-      ${kpi('승률', s.g ? `${s.wr}<i>%</i>` : '—', s.recent.length ? dots(s.recent) : '최근 경기 없음', s.g ? (s.wr >= 60 ? 'pos' : s.wr <= 40 ? 'neg' : '') : '')}
+      ${kpi('승률', s.rg ? `${s.wr}<i>%</i>` : '—', s.rg < s.g ? `승률 초기화 후 ${s.rg}판` : s.recent.length ? dots(s.recent) : '최근 경기 없음', s.rg ? (s.wr >= 60 ? 'pos' : s.wr <= 40 ? 'neg' : '') : '')}
       ${kpi('내전 MMR', Math.round(s.mmr).toLocaleString(), last ? `지난 경기 <b class="${last.dm >= 0 ? 'good' : 'bad'}">${sgn(last.dm, 1)}</b>` : '시작 값', '', Math.round(s.mmr))}
       ${kpi('흐름', streakTxt, `최다 연승 ${s.maxStreak}`, s.cur >= 2 ? 'pos' : s.cur <= -2 ? 'neg' : '')}
     </div>

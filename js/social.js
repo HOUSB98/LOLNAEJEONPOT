@@ -185,12 +185,12 @@ export function sendLobbyChat(text) {
   return true;
 }
 // 다른 화면에서 쓰는 알림 메시지 (경기 저장, 주사위 결과 등)
-export function sysChat(text) {
+export function sysChat(text, extra) {
   const t = String(text).slice(0, 200), who = nick() || '익명';
   chatQ = chatQ.then(() => S.store.clockSoon?.()).then(() => {
     const now = Math.max(S.store.serverNow?.() ?? Date.now(), lastChatAt + 1);
     lastChatAt = now;
-    return S.store.put('chat', now.toString(36) + Math.random().toString(36).slice(2, 6), { at: now, cid, nick: who, k: 'sys', t }).catch(() => {});
+    return S.store.put('chat', now.toString(36) + Math.random().toString(36).slice(2, 6), { at: now, cid, nick: who, k: 'sys', t, ...(extra || {}) }).catch(() => {});
   });
 }
 function buildChat() {
@@ -243,8 +243,22 @@ function pinWatch(log) {
   pinRO.disconnect(); pinRO.observe(log); for (const c of log.children) pinRO.observe(c, { box: 'border-box' });
 }
 const setBadge = () => { const b = document.getElementById('chatbadge'); if (b) { b.hidden = !unread; b.textContent = unread > 99 ? '99+' : unread; } };
+// 크리스마스 '채팅 눈송이'(fx:'snow' 시스템 메시지): 접속해 있는 모두의 화면에 눈이 한 번 펑. 처음 불러온 옛 메시지는 무시
+let snowT = 0;
+function snowCheck(list) {
+  if (!snowT) { snowT = Math.max(Date.now(), ...list.map((m) => m.at || 0)); return; }
+  for (const m of list) if (m.at > snowT && m.fx === 'snow') { snowT = m.at; snowFx(); }
+}
+export function snowFx() {
+  if (document.querySelector('.xsnowfx')) return;
+  const n = matchMedia('(prefers-reduced-motion: reduce)').matches ? 14 : innerWidth < 700 ? 36 : 60, el = document.createElement('div');
+  el.className = 'xsnowfx'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = Array.from({ length: n }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;--d:${(2.6 + Math.random() * 2).toFixed(2)}s;--w:${(Math.random() * 0.8).toFixed(2)}s;--x:${Math.round(Math.random() * 80 - 40)}px;font-size:${Math.round(12 + Math.random() * 18)}px">${Math.random() < 0.7 ? '❄' : '✦'}</i>`).join('');
+  document.body.appendChild(el); setTimeout(() => el.remove(), 5200);
+}
 export function renderChat(force) {
   const log = document.getElementById('chatlog'); if (!log) return;
+  snowCheck(msgs());
   chTabs();
   if (CT !== 'lobby' && isOpen()) return gcRender(log); // 문파 탭: 로비 대신 문파 채팅(로비 안 읽은 수는 탭을 바꿀 때 다시 셈)
   // 채팅창이 닫혀 있으면(휴대폰 기본) 목록은 그리지 않고 안 읽은 숫자만 센다. 열 때 chatToggle 이 renderChat(true)로 그린다(첫 화면이 멈칫하지 않게)

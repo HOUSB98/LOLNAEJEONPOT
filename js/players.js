@@ -26,7 +26,7 @@ function listView() {
   const card = (s, i) => { const r = rarity(s, n); return `<a class="pcard ${r[2]} ${skinTier(s)}${gOf(s.id) ? ' gcard g-' + gOf(s.id) : ''}" href="#/players/${s.id}" style="--tc:${LANE_COLOR[s.mainLane]};--img:url('${tileUrl(cardChamp(s))}');--d:${Math.min(i, 16)}">
     <div class="pc-art"></div><i class="pc-no mono">${i + 1}</i>
     <div class="pc-top"><span class="pc-type">${LANE_ICON[s.mainLane]}</span><b>${gname(s.id, s.name)}</b><span class="pc-ovr mono"><small>OVR</small>${s.ovr}</span></div>
-    <div class="pc-bot"><span class="mono">${s.g ? `${s.wr}% · ${s.g}판` : '출전 없음'}</span><span class="pc-rar">${r[0]}</span></div>
+    <div class="pc-bot"><span class="mono">${s.g ? `${s.rg ? s.wr + '%' : '—'} · ${s.g}판` : '출전 없음'}</span><span class="pc-rar">${r[0]}</span></div>
     <div class="pc-title">${s.titles[0] ? `${s.titles[0].e} ${s.titles[0].n}` : '&nbsp;'}</div></a>`; };
   let k = 0;
   return `<div class="h2row"><h1>${ic('players')}선수 카드</h1><span class="tag">${n}명</span><span class="mut sm">주라인별 · 오버롤 순</span><span class="grow"></span>${seg}</div>
@@ -107,7 +107,7 @@ function szBadges(id) {
 function szPanel(id) {
   const cur = szCur();
   const rows = szList().map((k) => ({ k, x: szStats(k) })).map(({ k, x }) => ({ k, x, s: x.st.P[id] })).filter((r) => r.s?.g);
-  const body = rows.map(({ k, x, s }) => `<div class="szp-r"><b>${szShort(k)}${k === cur ? '<i>진행 중</i>' : ''}</b><span>${s.g}판 ${s.w}승 ${s.g - s.w}패 · <em class="${wrClass(s.wr)}">${s.wr}%</em></span><span class="szp-rk">${s.srk ? `${s.srk <= 3 ? MEDAL[s.srk] + ' ' : ''}시즌 ${s.srk}위` : `<small>순위 기준 ${x.need}판까지 ${x.need - s.g}판</small>`}</span></div>`).join('');
+  const body = rows.map(({ k, x, s }) => `<div class="szp-r"><b>${szShort(k)}${k === cur ? '<i>진행 중</i>' : ''}</b><span>${s.g}판 ${s.w}승 ${s.g - s.w}패 · <em class="${wrClass(s.wr)}">${s.rg ? s.wr + '%' : '—'}</em>${s.rg < s.g ? `<small class="wr-rs">초기화 후 ${s.rg}판</small>` : ''}</span><span class="szp-rk">${s.srk ? `${s.srk <= 3 ? MEDAL[s.srk] + ' ' : ''}시즌 ${s.srk}위` : `<small>순위 기준 ${x.need}판까지 ${x.need - s.g}판</small>`}</span></div>`).join('');
   return `<div class="panel szp"><div class="ph"><b>시즌 기록</b><small class="mut">시즌 순위: 그 시즌 최다 출전의 절반 이상 뛴 사람 중 승률 순</small></div>${body || `<p class="mut sm">${szName(cur)} 출전 기록이 아직 없어요.</p>`}</div>`;
 }
 
@@ -141,7 +141,7 @@ function growthPanel(s) {
   const r10 = h.slice(-10), r10w = r10.filter((x) => x.win).length;
   const stats = mode === 'mmr'
     ? `<span>현재 <b class="mono">${Math.round(s.mmr)}</b></span><span>시작 대비 <b class="mono ${s.mmr >= s.mmrInit ? 'good' : 'bad'}">${s.mmr >= s.mmrInit ? '+' : '−'}${Math.abs(Math.round(s.mmr - s.mmrInit))}</b></span><span>최고 <b class="mono">${Math.round(best.v)}</b>${best.k >= 0 ? ` <small>${best.k + 1}판째</small>` : ''}</span>`
-    : `<span>통산 <b class="mono">${s.wr}%</b></span><span>최근 10판 <b class="mono ${r10w * 2 >= r10.length ? 'good' : 'bad'}">${Math.round((r10w / r10.length) * 100)}%</b> <small>${r10w}승 ${r10.length - r10w}패</small></span>`;
+    : `<span>통산 <b class="mono">${s.rg ? s.wr + '%' : '—'}</b>${s.rg < s.g ? ` <small class="wr-rs">초기화 후 ${s.rg}판</small>` : ''}</span><span>최근 10판 <b class="mono ${r10w * 2 >= r10.length ? 'good' : 'bad'}">${Math.round((r10w / r10.length) * 100)}%</b> <small>${r10w}승 ${r10.length - r10w}패</small></span>`;
   return `<div class="panel gr">${head(seg)}
     <div class="gr-stats">${stats}</div>
     <div class="gr-box ${mode}"><div class="gr-plot">
@@ -174,7 +174,7 @@ function cardView(id) {
     ${gTitle(id) ? `<p class="pd-gttl">${gTitle(id)}</p>` : ''}
     <div class="kstats">
       <div class="ks ovr"><small>OVERALL</small><b class="mono" data-count="${s.ovr}">${s.ovr}</b><span>리그 <em>${s.ovrRank}위</em> / ${n}명</span></div>
-      <div class="ks wr ${s.g ? (s.wr >= 55 ? 'up' : s.wr <= 45 ? 'dn' : '') : ''}"><small>WIN RATE</small><b class="mono" ${s.g ? `data-count="${s.wr}" data-suf="%"` : ''}>${s.g ? s.wr + '%' : '—'}</b><span>${s.g}판 ${s.w}승 ${s.g - s.w}패</span><i class="ksbar"><u style="width:${s.g ? s.wr : 0}%"></u></i></div>
+      <div class="ks wr ${s.g ? (s.wr >= 55 ? 'up' : s.wr <= 45 ? 'dn' : '') : ''}"><small>WIN RATE</small><b class="mono" ${s.rg ? `data-count="${s.wr}" data-suf="%"` : ''}>${s.rg ? s.wr + '%' : '—'}</b><span>${s.g}판 ${s.w}승 ${s.g - s.w}패${s.rg < s.g ? ` · 승률 초기화 후 ${s.rg}판 ${s.rw}승` : ''}</span><i class="ksbar"><u style="width:${s.g ? s.wr : 0}%"></u></i></div>
       <div class="ks mmr"><small>IN-HOUSE MMR</small><b class="mono" data-count="${Math.round(s.mmr)}">${Math.round(s.mmr).toLocaleString()}</b><span>${s.g ? `<em class="${s.mmrLast >= 0 ? 'good' : 'bad'}">${s.mmrLast >= 0 ? '▲' : '▼'}${Math.abs(Math.round(s.mmrLast))}</em> 최근 경기 · ` : ''}시작 ${s.mmrInit}</span></div>
       <div class="ks form"><small>RECENT FORM</small><b>${dots(s.recent)}</b><span>${streak(s.cur) || (s.g ? '연속 기록 없음' : '출전 기록 없음')}</span></div>
     </div>

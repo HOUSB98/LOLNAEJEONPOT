@@ -45,7 +45,43 @@ const G = { pid: '', h: '', doc: null, docFor: null, loading: false, cat: null, 
 const meKey = () => 'naejeon:gme:' + S.key;
 try { const m = JSON.parse(localStorage.getItem(meKey()) || 'null'); if (m) { G.pid = m.pid; G.h = m.h; } } catch {}
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
-const pinHash = (pid, pin) => sha(`gacha:${pid}:${pin}`);
+export const pinHash = (pid, pin) => sha(`gacha:${pid}:${pin}`);
+// 크리스마스 이벤트(js/xevent.js)와 같은 본인 PIN·같은 '이 기기에서 연 선수'를 쓴다
+export const gmeGet = () => ({ pid: G.pid, h: G.h });
+export function gmeSet(pid, h) { if (G.pid !== pid) { G.doc = null; G.docFor = null; } G.pid = pid; G.h = h; saveMe(); }
+// 본인 확인: 이 기기에서 그 선수로 이미 열었으면(같은 PIN 해시) 묻지 않고, 아니면 PIN을 묻는다. PIN이 없으면 false(먼저 만들라고 안내)
+export async function confirmPin(pid, why) {
+  const doc = await S.store.get('gacha', pid).catch(() => null);
+  if (!doc?.pinHash) { toast('본인 PIN이 아직 없어요. 크리스마스 이벤트 \'내 아이템\' 탭이나 가챠 화면에서 PIN을 먼저 정해 주세요'); return false; }
+  if (G.pid === pid && G.h && G.h === doc.pinHash) return true;
+  const nm = esc(S.st.P[pid]?.name || S.store.data.players?.[pid]?.name || '?');
+  return new Promise((res) => {
+    const el = modal(`${mh('본인 확인')}<p class="mut">${esc(why)}<br><b>${nm}</b>님의 PIN(가챠와 같은 PIN)을 넣어 주세요.</p><form class="row" id="xpin"><input class="inp grow" id="xpin-i" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="본인 PIN" aria-label="본인 PIN"><button class="btn pri">확인</button></form>`);
+    el.querySelector('#xpin-i').focus();
+    let done = false; const fin = (v) => { if (!done) { done = true; res(v); } };
+    new MutationObserver((_, ob) => { if (!document.getElementById('xpin')) { ob.disconnect(); fin(false); } }).observe(document.getElementById('modal'), { childList: true });
+    el.querySelector('#xpin').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const h = await pinHash(pid, el.querySelector('#xpin-i').value.trim());
+      if (h !== doc.pinHash) return toast('PIN이 맞지 않아요');
+      gmeSet(pid, h); fin(true); closeModal();
+    });
+  });
+}
+// 크리스마스 이벤트 보관함 xev/{선수}.inv{아이템: 개수} 꺼내기·돌려주기(라인 지원 창의 우선 고정권도 같이 씀). 모자라면 false
+export async function xevTake(pid, k, n = 1) {
+  let ok = false;
+  await S.store.tx('xev', pid, (d) => { const inv = { ...(d?.inv || {}) }; if ((+inv[k] || 0) < n) return null; inv[k] = (+inv[k] || 0) - n; const used = { ...(d.used || {}) }; used[k] = (+used[k] || 0) + n; ok = true; return { ...d, inv, used, log: [{ at: Date.now(), k, u: n }, ...(d.log || [])].slice(0, 40) }; });
+  return ok;
+}
+export async function xevGive(pid, k, n = 1, note = '') {
+  await S.store.tx('xev', pid, (d) => { const cur = d || { pid, spent: 0, recv: 0, bonus: 0, inv: {}, used: {}, log: [], deleted: false }, inv = { ...(cur.inv || {}) }; inv[k] = (+inv[k] || 0) + n; const used = { ...(cur.used || {}) }; if (note === 'refund') used[k] = Math.max(0, (+used[k] || 0) - n); return { ...cur, inv, used, log: [{ at: Date.now(), k, g: n, ...(note ? { why: note } : {}) }, ...(cur.log || [])].slice(0, 40) }; });
+}
+// 이벤트 아이템 '챔피언·스킨 가챠권 n장': gacha/{선수}.xm{champ,skin} 에 더한다(뽑기권 계산에 포함)
+export async function gachaAdd(pid, k, n) {
+  await S.store.tx('gacha', pid, (doc) => { const cur = doc || blankDoc(pid), xm = { champ: 0, skin: 0, ...(cur.xm || {}) }; xm[k] = (+xm[k] || 0) + n; return { ...cur, xm }; });
+  delete TK_CACHE[pid]; if (G.pid === pid) { G.docFor = null; if (S.page === 'gacha') loadDoc(); }
+}
 const champById = () => Object.fromEntries(S.champs.map((c) => [c.id, c]));
 // 쓸 수 있는 챔피언 = 처음 한 번 고른 기본 챔피언(starter) + 뽑기로 얻은 챔피언. 스킨은 그 챔피언을 가지고 있어야 쓸 수 있다
 // 기본 챔피언 id: 직접 고른 것, 없으면 처음부터 가진 것(혜나 등 presetCard)
@@ -63,7 +99,7 @@ function tickets(pid, doc) {
   const st = S.st, s = st.P[pid]; let g = 0, off = 0;
   if (s) st.matches.forEach((m) => { if (m.at < START) return; const side = m.blue.includes(pid) ? 'blue' : m.red.includes(pid) ? 'red' : ''; if (!side) return; g++; if (['top', 'jg', 'mid', 'adc', 'sup'][m[side].indexOf(pid)] !== s.mainLane) off++; });
   const b = doc?.bought || {}, u = doc?.used || {}, c = gcfg(), E = { champ: Math.max(1, +c.every.champ), skin: Math.max(1, +c.every.skin) }, SAC = Math.max(1, +c.sac);
-  const earned = { champ: (+c.welcome.champ || 0) + Math.floor(g / E.champ) + Math.floor(off / SAC) + (+b.champ || 0), skin: (+c.welcome.skin || 0) + Math.floor(g / E.skin) + (+b.skin || 0) };
+  const earned = { champ: (+c.welcome.champ || 0) + Math.floor(g / E.champ) + Math.floor(off / SAC) + (+b.champ || 0) + (+doc?.xm?.champ || 0), skin: (+c.welcome.skin || 0) + Math.floor(g / E.skin) + (+b.skin || 0) + (+doc?.xm?.skin || 0) };
   const today = kstDay(), dd = doc?.daily?.day === today ? doc.daily : {};
   const daily = { champ: Math.max(0, (+c.daily.champ || 0) - (+dd.champ || 0)), skin: Math.max(0, (+c.daily.skin || 0) - (+dd.skin || 0)) };
   const stock = { champ: Math.max(0, earned.champ - (+u.champ || 0)), skin: Math.max(0, earned.skin - (+u.skin || 0)) }; // 경기 기록이 지워져도 음수로 보이지 않게

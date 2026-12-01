@@ -26,6 +26,7 @@ const LAZY_GET = [
   lazyPage('guilds', () => import('./guildx.js')),
   lazyPage('gshop', () => import('./guildx.js')),
   lazyPage('gterr', () => import('./guildx.js')),
+  ...['xmas', 'xmasbag', 'xmasset'].map((p) => lazyPage(p, () => Promise.all([import('./xevent.js'), lazyCss('xevent')]).then(([m]) => m))),
 ];
 setTimeout(() => (window.requestIdleCallback || setTimeout)(() => LAZY_GET.forEach((g) => g().catch(() => {}))), 6000);
 import { watchPosts, postsChanged } from './talk.js';
@@ -345,7 +346,7 @@ page('home', {
           <div class="car-dots">${hof.map((_, i) => `<i class="${i === HM.i ? 'on' : ''}" data-a="carSet" data-i="${i}" title="${i + 1}번째 보기" aria-label="${i + 1}번째 보기"></i>`).join('')}</div>
         </section>
         <section class="panel podium"><div class="sec-h"><h2>${ic('rank')}POWER RANKING</h2><a class="mut sm" href="#/rank">전체 보기 →</a></div>
-          ${top.map((s, i) => `<a class="pod p${i + 1}" href="#/players/${s.id}" style="--img:url('${artUrl(sigChamp(s))}')"><i class="mono">${i + 1}</i><div><b>${gname(s.id, s.name)}</b><small>${LANE_ICON[s.mainLane]} ${LANE_NAME[s.mainLane]} · ${s.wr}% · ${s.g}판</small></div><em class="mono">${s.ovr}</em></a>`).join('') || '<p class="mut">3판 이상 출전한 선수가 생기면 표시됩니다.</p>'}
+          ${top.map((s, i) => `<a class="pod p${i + 1}" href="#/players/${s.id}" style="--img:url('${artUrl(sigChamp(s))}')"><i class="mono">${i + 1}</i><div><b>${gname(s.id, s.name)}</b><small>${LANE_ICON[s.mainLane]} ${LANE_NAME[s.mainLane]} · ${s.rg ? s.wr + '%' : '—'} · ${s.g}판</small></div><em class="mono">${s.ovr}</em></a>`).join('') || '<p class="mut">3판 이상 출전한 선수가 생기면 표시됩니다.</p>'}
         </section>
       </div>
     </div>
@@ -392,7 +393,7 @@ const LB = { view: 'all', sort: 'srk', dir: -1, min: 1, sz: 'cur' }; // 기본: 
 const COLS = {
   all: [
     ['g', '판', (s) => s.g, (s) => `<span class="mono">${s.g}</span>`],
-    ['wr', '승률', (s) => (s.g ? s.wr : -1), (s) => wrBar(s.w, s.g)],
+    ['wr', '승률', (s) => (s.rg ? s.wr : -1), (s) => wrBar(s.rw, s.rg) + (s.rg < s.g ? '<small class="wr-rs" title="승률 초기화권 사용 · 그 뒤 경기만 승률로 셈">초기화 후 ' + s.rg + '판</small>' : '')],
     ['recent', '최근 5판', (s) => s.recent.filter(Boolean).length, (s) => dots(s.recent)],
     ['cur', '연속', (s) => s.cur, (s) => streak(s.cur)],
     ['ovr', 'OVR', (s) => s.ovr, (s) => `<b class="ovr mono" data-live="ovr:${s.id}">${s.ovr}</b>`],
@@ -421,7 +422,7 @@ page('rank', {
     const medal = ['CHAMPION', 'RUNNER-UP', 'THIRD'], top = srk ? ss.ranked.slice(0, 3) : rows.slice(0, 3);
     const spot = top.map((s, i) => `<a class="spot s${i + 1}" href="#/players/${s.id}" style="--img:url('${artUrl(sig(s))}');--d:${i}">
       <span class="sp-rk mono">${i + 1}</span><small>${medal[i]}</small><b>${gname(s.id, s.name)}</b>
-      <span class="sp-meta">${LANE_ICON[s.mainLane]}${LANE_NAME[s.mainLane]}<i></i>${s.g ? `${s.wr}% · ${s.g}판` : '출전 없음'}${T(s)[0] ? `<i></i>${T(s)[0].e} ${T(s)[0].n}` : ''}</span>
+      <span class="sp-meta">${LANE_ICON[s.mainLane]}${LANE_NAME[s.mainLane]}<i></i>${s.g ? `${s.rg ? s.wr + '%' : '—'} · ${s.g}판` : '출전 없음'}${T(s)[0] ? `<i></i>${T(s)[0].e} ${T(s)[0].n}` : ''}</span>
       <span class="sp-val"><em class="mono">${s.ovr}</em><small>OVR</small></span></a>`).join('');
     const rk = (s, i) => (srk ? (s.srk ? `<span class="rkb r${s.srk}">${s.srk}</span>` : '<span class="rkb unr" title="시즌 순위 기준 판수 미달">–</span>') : `<span class="rkb r${i + 1}">${i + 1}</span>`);
     const topCls = (s, i) => (srk ? (s.srk && s.srk <= 3 ? 'top t' + s.srk : s.srk ? '' : 'unr') : i < 3 ? 'top t' + (i + 1) : '');

@@ -2272,3 +2272,13 @@ body.lite .gwind{animation:none}
 .pd-gttl{margin:0 0 8px}.pd-gttl .gttl{margin-left:0;font-size:12px;padding:3px 10px}
 /* 휴대폰: 합친 화면 위쪽 탭이 많으면(문파 5개) 잘리지 않게 두 줄로 */
 @media (max-width:600px){.subnav{flex-wrap:wrap;width:auto;overflow:visible}.subnav a{flex:1 1 auto;justify-content:center;padding:0 10px}}
+/* 크리스마스 이벤트(2026-12): 다른 화면에도 보이는 것만 여기(이벤트 화면 자체는 css/p-xevent.css) — 이름 옆 칭호 · 채팅 눈송이 · 라인 우선 고정권 · 승률 초기화 표시 */
+.xmt{font-style:normal;font-size:.86em;margin-left:3px;filter:drop-shadow(0 0 4px rgba(120,255,160,.45))}
+.xsnowfx{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden}
+.xsnowfx i{position:absolute;top:-40px;color:#fff;font-style:normal;text-shadow:0 0 8px rgba(190,225,255,.9);opacity:0;animation:xsnowfall var(--d) linear var(--w) forwards}
+@keyframes xsnowfall{0%{transform:translate3d(0,0,0) rotate(0);opacity:0}8%{opacity:1}85%{opacity:1}100%{transform:translate3d(var(--x),105vh,0) rotate(220deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.xsnowfx i{animation-duration:2.4s}}
+.lp-xpri{border-color:#2f7d4a;background:linear-gradient(180deg,rgba(60,170,95,.22),rgba(30,90,50,.25));color:#d9ffe6}.lp-xpri b{font-family:var(--mono);margin-left:2px;color:#ffe58f}
+.lp-fxq.xpri{color:#9ff0b8}
+.lp-bump{margin:0 0 8px;padding:7px 11px;border-radius:9px;border:1px solid #6b5320;background:rgba(217,164,65,.08);font-size:12.5px;color:var(--gold2)}
+.wr-rs{display:inline-block;margin-left:5px;font-size:11px;font-weight:600;color:var(--mut);white-space:nowrap}

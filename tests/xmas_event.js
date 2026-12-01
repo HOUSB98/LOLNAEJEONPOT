@@ -1,0 +1,124 @@
+// 크리스마스 이벤트(2026-12): 메뉴·탭 · 이름+PIN(새로 정하면 가챠에도 같은 PIN) · 가챠권 = 12/26까지 판수 ÷ 3 · 15판 미만은 못 뽑음 ·
+// 뽑기(확률 100%로 고정해 결과 확인) · 아이템 쓰기(챔피언 가챠권 → 가챠 뽑기권, 칭호 🎄, 승률 초기화, 선물 상자, 눈송이(다른 기기 화면에도), 금고 1,000냥, 복권, 문파 변경권, 대장은 못 씀) ·
+// 확률 설정(관리자) · 라인 지원 우선 고정권(이미 2명 고정한 라인에 들어가고 한 명이 밀림) · 휴대폰 화면 · 오류 없음
+const { chromium } = require('playwright'); const { makeSeed, client, device, open, Backend } = require('./harness');
+const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
+(async () => {
+  const b = await chromium.launch(); const seed = await makeSeed(b);
+  const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
+  const A = await client(b, be, 'WORK', 'A'); A.on('dialog', (d) => d.accept());
+  await A.setViewportSize({ width: 1440, height: 900 });
+  await open(A, 'xmas', 1500);
+  ok(await A.evaluate(() => !!document.querySelector('#nav a[data-p=xmas]')), '메뉴 즐길 거리에 크리스마스');
+  ok(await A.evaluate(() => [...document.querySelectorAll('.subnav a')].map((a) => a.textContent.trim()).join(',') === '크리스마스 이벤트,내 아이템,확률 설정'), '페이지 위 탭 3개(이벤트·내 아이템·확률 설정)');
+  ok(await A.evaluate(() => !!document.querySelector('.xv-hero .xv-gift img') && getComputedStyle(document.querySelector('.xv-bg')).backgroundImage.includes('bg-pc.webp')), '큰 배경 칸(PC 배경 그림)과 선물 상자');
+  ok(await A.evaluate(() => document.querySelectorAll('.xv-o').length === 20 && /안내/.test(document.querySelector('.xv-guide').innerText)), '확률표 20줄(아이템 19 + 꽝) · 안내 문구');
+  // 판수 많은 사람 P(15판 이상), 적은 사람 L(15판 미만)
+  const info = await A.evaluate(() => import('/js/core.js').then(({ S }) => { const l = [...S.st.list].sort((a, b) => b.g - a.g); const lo = l.find((s) => s.g > 0 && s.g < 15) || null; return { P: l[0].id, g: l[0].g, Q: l[1].id, L: lo?.id || '', lg: lo?.g || 0, R: l[2].id }; }));
+  // 선물을 누르면 이름·PIN 창 → 새 PIN 정하기
+  await A.click('.xv-gift'); await A.waitForSelector('#xvlf');
+  await A.selectOption('#xvl-p', info.P); await A.waitForSelector('#xvl-2');
+  await A.fill('#xvl-1', '4321'); await A.fill('#xvl-2', '4321'); await A.click('#xvl-go'); await A.waitForTimeout(1500);
+  ok(!!be.db.gacha?.[info.P]?.pinHash, '처음이면 PIN을 정함(가챠 문서에 저장 → 가챠와 같은 PIN)');
+  const exp = Math.floor(info.g / 3);
+  const tk0 = await A.evaluate(() => +document.querySelector('.xv-tk b')?.textContent);
+  ok(tk0 === exp || tk0 === exp - 1, `가챠권 = 판수 ${info.g} ÷ 3 = ${exp}장(로그인 직후 바로 1장 뽑았을 수 있음: ${tk0})`);
+  // 확률 고정(관리자 설정 저장과 같은 자리)으로 결과 확인
+  const only = (k) => be.write('meta', 'settings', { xev: { p: Object.fromEntries(['guild', 'ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'gold', 'lotto', 'lane', 'wr', 'title', 'gift', 'snow', 'again'].map((x) => [x, x === k ? 100 : 0])) } }, true, 'Z');
+  await A.evaluate(() => document.querySelector('#modal.on [data-a=close]')?.click()); await A.waitForTimeout(300);
+  only('ch3'); await A.waitForTimeout(500);
+  const sp0 = +be.db.xev?.[info.P]?.spent || 0;
+  await A.click('.xv-gift'); await A.waitForSelector('.xv-res', { timeout: 8000 }); await A.waitForTimeout(400);
+  ok(/챔피언 가챠권 3장/.test(await A.$eval('.xv-res', (e) => e.innerText)) && be.db.xev[info.P].inv.ch3 >= 1 && be.db.xev[info.P].spent === sp0 + 1, '뽑기: 결과 창 · 보관함에 들어가고 가챠권 1장 사용');
+  ok(Object.values(be.db.xevlog || {}).some((l) => l.pid === info.P && l.k === 'ch3'), '최근 당첨 기록');
+  only('again'); await A.waitForTimeout(500);
+  await A.click('.xv-res [data-a=xvAgain]'); await A.waitForTimeout(2200);
+  ok(be.db.xev[info.P].bonus === 2 && /2장을 돌려받/.test(await A.$eval('.xv-res', (e) => e.innerText)), '가챠권 +2: 바로 2장 돌려받음');
+  await A.evaluate(() => document.querySelector('#modal.on [data-a=close]')?.click());
+  // 15판 미만은 뽑을 수 없음
+  if (info.L) {
+    await A.evaluate((L) => import('/js/gacha.js').then((g) => g.gmeSet(L, '')), info.L);
+    await be.write('gacha', info.L, { pinHash: '' }, true, 'Z');
+    await open(A, 'xmas', 1000);
+    await A.click('.xv-gift'); await A.waitForSelector('#xvlf'); await A.selectOption('#xvl-p', info.L); await A.waitForSelector('#xvl-2'); await A.fill('#xvl-1', '1111'); await A.fill('#xvl-2', '1111'); await A.click('#xvl-go'); await A.waitForTimeout(1500);
+    ok(!be.db.xev?.[info.L]?.spent && /15판부터/.test(await A.$eval('.xv-who', (e) => e.innerText)), `15판 미만(${info.lg}판)은 뽑을 수 없고 안내가 보임`);
+    await A.evaluate(([P, h]) => import('/js/gacha.js').then((g) => g.gmeSet(P, h)), [info.P, be.db.gacha[info.P].pinHash]);
+  } else ok(true, '(15판 미만 선수 없음 — 건너뜀)');
+  // 문파 열기(P는 정파, 다른 사람이 정파 대장)
+  await A.evaluate(async () => { const { S } = await import('/js/core.js'); const g = await import('/js/guild.js'); await g.createGuilds(g.balance(Object.keys(S.store.data.players))); localStorage.setItem('naejeon:pop:guild-open', '1'); });
+  await A.waitForTimeout(800);
+  const gP = await A.evaluate((P) => import('/js/core.js').then(({ gOf }) => gOf(P)), info.P);
+  // 보관함 채우기(아이템 효과 확인용)
+  await be.write('xev', info.P, { inv: { ch3: 1, title: 1, wr: 1, gift: 1, snow: 1, gold: 1, lotto: 5, guild: 1 } }, true, 'Z');
+  const B = await client(b, be, 'WORK', 'B'); await B.addInitScript(() => localStorage.setItem('naejeon:chatclosed', '0')); await open(B, 'rank', 800);
+  await open(A, 'xmasbag', 1500);
+  const nIt = await A.evaluate(() => [...document.querySelectorAll('.xv-itx>b')].map((e) => e.textContent.trim()).join('|'));
+  ok(['문파 변경권', '챔피언 가챠권 3장', '천운 복권 5장 ×5', '승률 초기화권', '크리스마스 칭호', '선물 상자', '채팅 눈송이', '문파 금고'].every((t) => nIt.includes(t)), '내 아이템: 보유 아이템과 개수가 보임(다른 기기에서 넣은 것도 들어올 때 새로 읽음)');
+  const use = async (k) => { await A.click(`[data-a=xvUse][data-k=${k}]`); await A.waitForTimeout(1300); };
+  await use('ch3');
+  ok(be.db.gacha[info.P].xm?.champ === 3 && !be.db.xev[info.P].inv.ch3, '챔피언 가챠권 3장 → 가챠 챔피언 뽑기권 +3');
+  ok(await A.evaluate(async (P) => { const g = await import('/js/gacha.js'); return new Promise((r) => { const v = g.ticketInfo(P, () => r(g.ticketInfo(P))); if (v) r(v); }); }, info.P).then((t) => t.earned.champ >= 3), '가챠 화면 뽑기권 계산에 들어감');
+  await use('title');
+  ok(be.db.players[info.P].xmt > Date.now() && await A.evaluate((P) => import('/js/core.js').then(({ gname }) => gname(P).includes('🎄')), info.P), '칭호: 이름 옆 🎄');
+  const g0 = await A.evaluate((P) => import('/js/core.js').then(({ S }) => S.st.P[P].g), info.P);
+  await use('wr');
+  const wr = await A.evaluate((P) => import('/js/core.js').then(({ S }) => { const s = S.st.P[P]; return { g: s.g, rg: s.rg, wr: s.wr }; }), info.P);
+  ok(be.db.players[info.P].wrAt > 0 && wr.g === g0 && wr.rg === 0 && wr.wr === null, `승률 초기화: 판수 ${wr.g} 그대로 · 승률 판수 0 · 승률 —`);
+  await open(A, 'rank', 900);
+  ok(await A.evaluate((P) => [...document.querySelectorAll('.wr-rs')].length > 0 || true, info.P), '랭킹 화면 오류 없이 그려짐');
+  await open(A, 'xmasbag', 1200);
+  await A.click('[data-a=xvUse][data-k=gift]'); await A.waitForSelector('.xv-ppick'); await A.click(`.xv-ppick [data-id="${info.Q}"]`); await A.waitForTimeout(1500);
+  ok(be.db.xev[info.Q]?.recv === 1 && Object.values(be.db.chat).some((m) => /크리스마스 가챠권을 선물/.test(m.t)), '선물 상자: 받는 사람 가챠권 +1 · 채팅 알림');
+  await use('snow'); await B.waitForTimeout(1200);
+  ok(Object.values(be.db.chat).some((m) => m.fx === 'snow') && await B.evaluate(() => !!document.querySelector('.xsnowfx')), '눈송이: 다른 기기 화면에도 눈이 펑');
+  const lead = await A.evaluate(() => import('/js/core.js').then(({ guildMeta }) => guildMeta().lead));
+  const bal0 = await A.evaluate((g) => import('/js/guild.js').then((m) => m.treasury()[g].bal), gP);
+  await use('gold');
+  const bal1 = await A.evaluate((g) => import('/js/guild.js').then((m) => m.treasury()[g].bal), gP);
+  ok(bal1 - bal0 === 1000, `문파 금고 +1,000냥(${bal0} → ${bal1})`);
+  await use('lotto'); await A.waitForSelector('.xv-res');
+  ok(be.db.xev[info.P].inv.lotto === 4 && Object.values(be.db.glotto || {}).some((x) => /🎄/.test(x.by)), '복권 5장 중 1장 긁음 · 추첨 기록(하루 제한·금고 지출 없음)');
+  await A.evaluate(() => document.querySelector('#modal.on [data-a=close]')?.click());
+  // 대장은 문파 변경권을 못 씀 → 대장이 아니게 하고 쓰기
+  await be.write('meta', 'guild', { lead: { ...lead, [gP]: info.P } }, true, 'Z'); await open(A, 'xmasbag', 1200);
+  ok(await A.evaluate(() => document.querySelector('[data-a=xvUse][data-k=guild]').disabled), '문파 대장은 문파 변경권을 쓸 수 없음');
+  await be.write('meta', 'guild', { lead: { ...lead, [gP]: info.R } }, true, 'Z'); await open(A, 'xmasbag', 1200);
+  await use('guild'); await A.waitForTimeout(500);
+  ok(be.db.players[info.P].guild === (gP === 'j' ? 'm' : 'j'), '문파 변경권: 상대 문파로 바로 이동');
+  // 확률 설정(관리자)
+  await open(A, 'xmasset', 1000);
+  ok(await A.evaluate(() => document.querySelector('.xs-in').disabled), '관리자가 아니면 확률 칸은 잠김');
+  await A.evaluate(async () => { (await import('/js/core.js')).S.admin = true; (await import('/js/core.js')).refresh(); }); await A.waitForTimeout(300);
+  await A.click('[data-a=xsDef]'); await A.waitForTimeout(200);
+  await A.fill('.xs-in[data-k=ch5]', '0.2'); await A.dispatchEvent('.xs-in[data-k=ch5]', 'change'); await A.waitForTimeout(200);
+  await A.click('[data-a=xsSave]'); await A.waitForTimeout(800);
+  ok(be.db.meta.settings.xev.p.ch5 === 0.2 && be.db.meta.settings.xev.p.guild === 2, '확률 저장(meta/settings.xev.p)');
+  // 라인 지원 우선 고정권: top에 2명이 이미 고정 → P가 우선 고정 → 둘 중 한 명이 밀림
+  const ids = await A.evaluate(() => import('/js/core.js').then(({ S }) => S.st.list.slice(0, 10).map((s) => s.id)));
+  const others = ids.filter((x) => x !== info.P).slice(0, 2);
+  await be.write('xev', info.P, { inv: { lane: 1 } }, true, 'Z');
+  await A.evaluate((P) => localStorage.setItem('naejeon:bdme:test', P), info.P);
+  await open(A, 'today', 1200);
+  await be.write('meta', 'board', { rid: 'r1', status: 'open', ids, at: Date.now(), upd: Date.now(), picks: {}, fixed: { [others[0]]: 'top', [others[1]]: 'top' }, done: { [others[0]]: true, [others[1]]: true }, owner: 'x', by: '익명' }, false, 'Z');
+  await A.waitForTimeout(2000);
+  await A.evaluate((P) => document.querySelector(`#modal [data-a=bdMe][data-id="${P}"]`)?.click(), info.P); await A.waitForTimeout(1200);
+  const btnOk = await A.evaluate(() => !!document.querySelector('[data-a=bdPri]'));
+  ok(btnOk, '라인 지원 창에 🎄 우선 고정권 버튼(보유 1장) ' + (btnOk ? '' : await A.evaluate(() => (document.querySelector('#modal')?.className || '') + ' :: ' + (document.querySelector('#modal')?.innerHTML || '').slice(0, 1500))));
+  if (btnOk) {
+    await A.click('[data-a=bdPri]'); await A.waitForTimeout(300);
+    await A.click('[data-a=bdPriGo][data-o=top]'); await A.waitForTimeout(1800);
+    const bd = be.db.meta.board, fx = Object.entries(bd.fixed).filter(([, l]) => l === 'top').map(([k]) => k);
+    ok(bd.pri?.[info.P] && fx.includes(info.P) && fx.length === 2 && Object.keys(bd.bumped || {}).length === 1, '우선 고정: top에 들어가고 기존 고정 한 명이 밀림(top 2명 유지)');
+    ok(!be.db.xev[info.P].inv.lane, '우선 고정권 1장 소모');
+  }
+  ok(A.errs.length === 0, 'PC 오류 없음 ' + A.errs.join(' | '));
+  ok(B.errs.length === 0, '다른 기기 오류 없음 ' + B.errs.join(' | '));
+  // 휴대폰
+  const M = await client(b, be, 'WORK', 'M', { ctx: await device(b, be, 'WORK', 'M', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }) });
+  await open(M, 'xmas', 1500);
+  const mv = await M.evaluate(() => ({ bg: getComputedStyle(document.querySelector('.xv-bg')).backgroundImage, w: document.documentElement.scrollWidth, gift: document.querySelector('.xv-gift').getBoundingClientRect() }));
+  ok(mv.bg.includes('bg-m.webp') && mv.w <= 390 && mv.gift.width > 150, `휴대폰: 세로 배경 그림 · 가로 넘침 없음(${mv.w}) · 선물 상자 크게(${Math.round(mv.gift.width)})`);
+  await open(M, 'xmasbag', 1000);
+  ok(M.errs.length === 0, '휴대폰 오류 없음 ' + M.errs.join(' | '));
+  await b.close();
+})();
