@@ -483,5 +483,5 @@ act('seed', () => needAdmin(async () => {
 function xevAdminHTML() {
   if (!xevOn()) return '';
   const on = xevOpen();
-  return `<div class="panel"><div class="ph"><b>🎄 크리스마스 이벤트</b><span class="tag ${on ? 'good' : ''}">${on ? '공개 중' : '비공개'}</span><span class="grow"></span><a class="btn ${on ? 'ghost' : 'gold'} xs" href="#/xmas">${on ? '이벤트 화면' : '미리 보고 오픈하기'}</a></div><p class="hint">${on ? '모두에게 메뉴가 보이고 뽑기·아이템을 쓸 수 있어요. 비공개로 돌리기는 이벤트 화면 위쪽 띠에서.' : '아직 메뉴에 안 보이고 다른 사람에게는 \'준비 중\'으로 보여요. 이벤트 화면에서 미리 본 뒤 위쪽 띠의 \'이벤트 오픈\'을 누르면 열려요. 확률은 \'확률 설정\' 탭에서 먼저 정해 두세요.'}</p></div>`;
+  return `<div class="panel"><div class="ph"><b>🎄 크리스마스 이벤트</b><span class="tag ${on ? 'good' : ''}">${on ? '공개 중' : '비공개'}</span><span class="grow"></span><a class="btn ${on ? 'ghost' : 'gold'} xs" href="#/xmas">${on ? '이벤트 화면' : '미리 보고 오픈하기'}</a></div><p class="hint">${on ? '모두에게 메뉴가 보이고 뽑기·아이템을 쓸 수 있어요. 비공개로 돌리기는 이벤트 화면 위쪽 띠에서.' : '메뉴에는 보이지만 누르면 다른 사람에게는 \'준비 중\'으로 보여요. 이벤트 화면에서 미리 본 뒤 위쪽 띠의 \'이벤트 오픈\'을 누르면 열려요. 확률은 \'확률 설정\' 탭에서 먼저 정해 두세요.'}</p></div>`;
 }

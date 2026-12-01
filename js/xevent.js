@@ -83,7 +83,7 @@ const flakes = () => Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 
 const closedFor = () => !xevOpen() && !isAdmin();
 const closedHTML = () => `<div class="panel empty xv-closed" data-k="c"><img src="${IMG('gift-g')}" alt="" width="120"><h2>${ended() ? '크리스마스 이벤트가 끝났어요' : '크리스마스 이벤트 준비 중'}</h2><p class="mut">${ended() ? '함께해 주셔서 고마워요. 메리 크리스마스!' : '곧 열려요. 조금만 기다려 주세요 🎄'}</p></div>`;
 const adminBar = () => (xevOpen() ? (isAdmin() ? `<div class="xv-adm on" data-k="adm">${ic('shield')}<span><b>이벤트 공개 중</b> · 모두에게 보여요</span><span class="grow"></span><button class="btn ghost xs" data-a="xvOpen" data-v="0">비공개로 돌리기</button></div>` : '')
-  : `<div class="xv-adm" data-k="adm">${ic('shield')}<span><b>아직 비공개</b> · 관리자만 미리 보고 있어요(메뉴에도 안 보이고, 뽑기·아이템은 열린 뒤에 돼요)</span><span class="grow"></span>${xevOn() ? '<button class="btn gold xs" data-a="xvOpen" data-v="1">🎄 이벤트 오픈</button>' : ''}</div>`);
+  : `<div class="xv-adm" data-k="adm">${ic('shield')}<span><b>아직 비공개</b> · 관리자만 미리 보고 있어요(다른 사람에겐 '준비 중'으로 보이고, 뽑기·아이템은 열린 뒤에 돼요)</span><span class="grow"></span>${xevOn() ? '<button class="btn gold xs" data-a="xvOpen" data-v="1">🎄 이벤트 오픈</button>' : ''}</div>`);
 act('xvOpen', (d) => needAdmin(async () => {
   const on = d.v === '1';
   if (!confirm(on ? '크리스마스 이벤트를 열까요?\n메뉴에 나타나고 모두 뽑기·아이템을 쓸 수 있어요.' : '이벤트를 다시 비공개로 돌릴까요?\n메뉴에서 사라지고 뽑기·아이템이 멈춰요(가진 것은 그대로).')) return;
