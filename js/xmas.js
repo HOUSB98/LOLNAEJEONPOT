@@ -281,7 +281,8 @@ function place() {
   if (!document.getElementById('xlights')) garland();
   deco(true); pixie(); // 배경은 사이트 공통 배경 그림(2026-11-27부터, 예전 오로라 밤하늘 대신)
   const brand = document.querySelector('#side .brand');
-  if (brand && !brand.querySelector('.xhat')) brand.insertAdjacentHTML('afterbegin', `<svg class="xhat" viewBox="0 0 44 34" aria-hidden="true"><defs><linearGradient id="xhR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5b4f"/><stop offset="1" stop-color="#9e1414"/></linearGradient></defs><path d="M5 26C10 12 18 4 30 4c5 0 8 3 9 9-7-3-12 1-14 7l-4 8z" fill="url(#xhR)"/><path d="M12 20c4-6 9-10 15-11" stroke="#fff" stroke-opacity=".25" stroke-width="2" fill="none"/><rect x="2" y="22" width="28" height="9" rx="4.500" fill="#fbfbfb"/><rect x="2" y="22" width="28" height="3" rx="1.500" fill="#fff"/><circle cx="39" cy="13" r="4.500" fill="#fff"/></svg>`);
+  // 로고 산타 모자는 2026-12-01 뺌(사이트 로고와 안 어울림). 예전에 붙은 것이 있으면 지움
+  brand?.querySelector('.xhat')?.remove();
   if (!snowStop) { const cv = document.createElement('canvas'); cv.id = 'xsnow'; document.body.appendChild(cv); const stop = snowCanvas(cv, { count: 32, step: 50 }); /* 눈송이 45 → 32(넓은 화면 기준, 휴대폰은 원래도 21개 안팎) */ snowStop = () => { stop(); cv.remove(); snowStop = null; }; }
 }
 function clear() {

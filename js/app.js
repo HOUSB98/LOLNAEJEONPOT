@@ -293,7 +293,7 @@ act('szHome', () => { LB.sz = 'cur'; LB.view = 'all'; LB.sort = 'srk'; LB.dir = 
 const recapBar = (st) => { if (!recapSeason()) return ''; const y = recapYear(); if (!st.matches.some((m) => +dayKey(m.at).slice(0, 4) === y)) return ''; return `<a class="rcp-home" href="#/recap"><span class="rcp-hi">${ic('recap')}</span><span class="rcp-htx"><b>${y} 연말 결산</b><small>올해의 MVP · 개근상 · 베스트 듀오 · 내 결산</small></span><span class="grow"></span><span class="btn gold xs">보러 가기</span></a>`; };
 // 문파 포고문(상점에서 산 24시간 공지): 모든 사람 홈 맨 위에
 const bannerBar = () => { if (!guildOn()) return ''; const fx = S.store.data.meta.guild?.fx || {}; return ['j', 'm'].filter((g) => fx[g]?.banner?.t && +fx[g].banner.exp > Date.now()).map((g) => `<a class="gd-ban g-${g}" href="${ghref(g)}">${gem(g)}<small>${GUILDS[g].n} 포고문</small><b>${esc(fx[g].banner.t)}</b></a>`).join(''); };
-// 홈 길드 띠: 내 문파의 이번 주 전적(창설 뒤, 경기 당시 소속) · 문파가 없으면 고르라는 안내. '나'는 내 페이지에서 고른 선수
+// (2026-12-01 홈에서 뺌 — 문파 화면·내 페이지에서 봄) 홈 길드 띠: 내 문파의 이번 주 전적(창설 뒤, 경기 당시 소속) · 문파가 없으면 고르라는 안내. '나'는 내 페이지에서 고른 선수
 const guildBar = (st) => {
   if (!guildOn()) return '';
   let me = ''; try { me = localStorage.getItem('naejeon:me:' + S.key) || localStorage.getItem('naejeon:bdme:' + S.key) || ''; } catch {}
@@ -315,7 +315,7 @@ page('home', {
     const hof = hofList(), top = st.list.filter((s) => s.g >= 3).sort((a, b) => b.ovr - a.ovr).slice(0, 3), nt0 = notices(), nt = nt0.map((_, i) => nt0[(i - (NT.off % nt0.length) + nt0.length) % nt0.length]);
     const last = [...st.matches].slice(-2).reverse();
     HERO.flip = 0;
-    return `${recruitHomeBar()}${bannerBar()}${guildBar(st)}${recapBar(st)}${szHomeBar()}
+    return `${recruitHomeBar()}${bannerBar()}${recapBar(st)}${szHomeBar()}
     <section class="hero">
       <div class="hero-bg on" style="--img:url('${hero?.url || ''}')"></div><div class="hero-bg alt"></div>
       <div class="hero-in">
@@ -994,7 +994,7 @@ function noticePop() {
         <li>채팅창의 <b>정파 · 마교 탭</b>에서 문파원끼리만 대화할 수 있어요(문파 비밀번호).</li>
         <li>문파 페이지에는 문파원들이 함께 쓰는 게시판이 있어요.</li>
         <li>블루·레드 팀을 각각 한 문파로만 꾸리면 자동으로 '정마대전'으로 기록돼요.</li></ul>
-      <p class="npp-s">내 문파는 홈의 '내 문파' 띠나 내 페이지에서 확인해 보세요.</p>
+      <p class="npp-s">내 문파는 문파 메뉴나 내 페이지에서 확인해 보세요.</p>
       <label class="mini"><input type="checkbox" id="npp-no"> 다시 보지 않기</label>
       <div class="row npp-b"><button class="btn" data-a="nppClose">닫기</button><button class="btn pri" data-a="nppGo" data-h="${ghref(mine || 'j')}">${mine ? '내 문파 보러 가기' : '문파 보러 가기'}</button></div></div>`, 'np-popw');
     el.querySelector('.btn.pri')?.focus({ preventScroll: true });
