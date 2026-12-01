@@ -170,7 +170,7 @@ const crypto = require('crypto');
   await A.evaluate(async ([J, M]) => { const t = await import('/js/today.js'); t.setDraftTeams(J, M); }, [J, M]); await A.waitForTimeout(600);
   ok(!!(await A.$('.gwind.on')), '양 팀이 각각 한 문파로만 → 정마대전 버튼이 빛남');
   const w0 = await A.evaluate(async () => (await import('/js/guild.js')).gData('all').j.war.g);
-  await A.click('[data-a=tWin][data-w=blue]'); await A.click('[data-a=tSave]'); await A.waitForTimeout(1200);
+  await A.click('[data-a=tWin][data-w=blue]'); await A.click('[data-a=tSave]'); await A.click('#tsv-ok'); await A.waitForTimeout(1200); // 저장 확인 창(블루 승리·명단)
   const w1 = await A.evaluate(async () => (await import('/js/guild.js')).gData('all').j.war.g);
   ok(w1 === w0 + 1, `저장하면 정마대전으로 자동 집계(정파 정마대전 ${w0} → ${w1}판)`);
   // 문파 직위(통산 판수) · 금고(경기 기록으로 계산) · 천하정세 · 상점

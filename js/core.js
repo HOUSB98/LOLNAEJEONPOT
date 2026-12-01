@@ -1,5 +1,5 @@
 // 공통: 상태, 라우터, 이벤트 위임, 아이콘·로고, 모달, 챔피언/선수 선택창, 관리자 PIN, 이펙트
-import { compute, seasonCompute, szCur, LANES, LANE_NAME, pct } from './stats.js';
+import { compute, seasonCompute, szCur, LANES, LANE_NAME, pct, todayG } from './stats.js';
 
 export const S = { store: null, key: 'local', st: null, dirty: true, page: 'home', arg: [], admin: false, champs: [], champBy: {}, ver: '' };
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -825,12 +825,15 @@ export async function loadChamps() {
   } catch (e) { console.warn('챔피언 목록을 불러오지 못했습니다', e); }
 }
 let pickCb = null;
-export function pickChamp({ title, used = {}, current = '', onPick, noClear = false, note = '' }) {
+export function pickChamp({ title, used = {}, current = '', onPick, noClear = false, note = '', rec = [] }) {
   pickCb = onPick;
+  // 추천(팀 짜기: 그 선수의 장인 챔피언 · 그 라인에서 많이 이긴 챔피언) — 맨 위 한 줄, 이미 쓴 챔피언은 뺌
+  const recs = rec.filter((r) => r && r.n && !used[r.n]).slice(0, 6), byN = Object.fromEntries(S.champs.map((c) => [c.name, c]));
+  const recRow = recs.length ? `<div class="cp-rec"><small>추천</small>${recs.map((r) => `<button class="cp-r ${r.n === current ? 'cur' : ''}" data-a="cp" data-n="${esc(r.n)}" title="${esc(r.t || '')}">${byN[r.n] ? `<img src="${byN[r.n].img}" alt="" loading="lazy">` : ''}<b>${esc(r.n)}</b><em>${esc(r.s || '')}</em></button>`).join('')}</div>` : '';
   const grid = S.champs.map((c) => `<button class="cp ${used[c.name] ? 'used' : ''} ${c.name === current ? 'cur' : ''}" data-a="cp" data-n="${esc(c.name)}" data-k="${esc(c.name.replace(/\s/g, '') + ' ' + cho(c.name.replace(/\s/g, '')))}" ${used[c.name] ? `disabled title="${esc(used[c.name])}"` : ''}><img src="${c.img}" loading="lazy" alt=""><span>${esc(c.name)}</span></button>`).join('');
   const el = modal(`${mh(esc(title))}
     <div class="row"><input id="cpq" class="inp grow" placeholder="챔피언 검색 (초성 가능: ㅇㄹ)" data-i="cpq" autocomplete="off">
-    ${noClear ? '' : '<button class="btn" data-a="cp" data-n="">비우기</button>'}</div>${note ? `<p class="mut sm">${note}</p>` : ''}
+    ${noClear ? '' : '<button class="btn" data-a="cp" data-n="">비우기</button>'}</div>${note ? `<p class="mut sm">${note}</p>` : ''}${recRow}
     ${S.champs.length ? `<div class="cpgrid" id="cpgrid">${grid}</div><p class="cp-empty mut" id="cp-empty" hidden>검색 결과가 없습니다.</p>` : `<p class="mut">챔피언 목록을 불러오지 못했습니다. 이름을 직접 입력하고 Enter를 누르세요.</p>`}`, 'tall cp-picker');
   const q = el.querySelector('#cpq');
   q.addEventListener('keydown', (e) => {
@@ -857,7 +860,7 @@ export function pickPlayer({ title, exclude = [], lane, onPick, allowClear }) {
   const groups = Object.fromEntries(LANES.map((l) => [l, []]));
   S.st.list.filter((s) => !exclude.includes(s.id)).forEach((s) => (groups[s.mainLane] || (groups[s.mainLane] = [])).push(s));
   const laneOrder = lane && LANES.includes(lane) ? [lane, ...LANES.filter((l) => l !== lane)] : LANES;
-  const playerButton = (s) => `<button class="pp" data-a="pp" data-id="${s.id}"><b>${esc(s.name)}</b><small>${LANE_ICON[s.mainLane]} ${LANE_NAME[s.mainLane]} 주라인${lane ? ` · ${LANE_NAME[lane]} ${s.p.scores?.[lane] ?? 0}점` : ` · 평균 ${s.avg.toFixed(1)}점`}</small></button>`;
+  const playerButton = (s) => `<button class="pp" data-a="pp" data-id="${s.id}"><b>${esc(s.name)}</b>${(() => { const t = todayG(s); return t ? `<em class="pp-tg" title="오늘 뛴 판수">오늘 ${t}판</em>` : ''; })()}<small>${LANE_ICON[s.mainLane]} ${LANE_NAME[s.mainLane]} 주라인${lane ? ` · ${LANE_NAME[lane]} ${s.p.scores?.[lane] ?? 0}점` : ` · 평균 ${s.avg.toFixed(1)}점`}</small></button>`;
   const grouped = laneOrder.map((l) => {
     const players = groups[l].sort((a, b) => (lane ? (b.p.scores?.[lane] || 0) - (a.p.scores?.[lane] || 0) : b.avg - a.avg) || a.name.localeCompare(b.name, 'ko'));
     if (!players.length) return '';

@@ -1,4 +1,4 @@
-// 오늘의 내전: 챔피언·밴·선수 고르는 창을 연 동안 다른 사람이 라인업을 바꿔도, 고른 값이 사라지지 않고 입력된다
+// 오늘의 내전: 팀 구성 개선(오늘 판수·점수 근거·승률 경고·챔피언 추천·저장 확인·휴대폰 해설 접기) · 챔피언·밴·선수 고르는 창을 연 동안 다른 사람이 라인업을 바꿔도, 고른 값이 사라지지 않고 입력된다
 const { chromium } = require('playwright'); const { makeSeed, client, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -52,6 +52,48 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(JSON.stringify(sw1.blue) === JSON.stringify(sw0.red) && JSON.stringify(sw1.red) === JSON.stringify(sw0.blue), '진영 교체: 블루·레드가 서로 바뀜');
   A.once('dialog', (dg) => dg.dismiss()); await A.click('.td-acts [data-a=tClear]'); await A.waitForTimeout(600);
   ok(JSON.stringify((await draft()).blue) === JSON.stringify(sw1.blue), '비우기: 확인 창에서 취소하면 그대로');
+  // ---------- 팀 구성하기 개선(2026-12-01) ----------
+  await A.evaluate(async () => { const t = await import('/js/today.js'), c = await import('/js/core.js'); const ids = c.S.st.list.slice().sort((x, y) => (y.p.scores?.top || 0) - (x.p.scores?.top || 0)).map((x) => x.id); t.setDraftTeams(ids.slice(0, 5), ids.slice(5, 10)); location.hash = '#/today'; c.refresh(); });
+  await A.waitForTimeout(1000);
+  // 오늘 판수(내전 날짜): 계산값과 칸 표시가 같음
+  const tg = await A.evaluate(async () => { const s2 = await import('/js/stats.js'), c = await import('/js/core.js'); const d = c.S.store.data.meta.todayDraft || {}; const ids = [...(d.blue || []), ...(d.red || [])]; const want = ids.filter((id) => s2.todayG(c.S.st.P[id]) > 0).length; return { want, got: document.querySelectorAll('.arena .sl-tg').length }; });
+  ok(tg.got === tg.want, `오늘 판수 표시: 오늘 뛴 사람 ${tg.want}명 = 칸 표시 ${tg.got}개`);
+  // 점수 근거
+  await A.evaluate(() => document.querySelector('.arena [data-a=tWhy][data-s=blue][data-i="0"]').click()); await A.waitForSelector('#modal.on .why');
+  const why = await A.evaluate(async () => { const s2 = await import('/js/stats.js'), c = await import('/js/core.js'); const id = (c.S.store.data.meta.todayDraft || {}).blue[0]; const t = document.querySelector('#modal.on .why .tot b').textContent; return { t: +t, want: s2.laneScore(c.S.st, id, 'top') }; });
+  ok(Math.abs(why.t - why.want) < 0.051, `점수 근거 창: 관리자 점수 + 실전 보정 = ${why.t} (팀 점수 계산값 ${why.want})`);
+  await A.evaluate(() => document.querySelector('#modal.on [data-a=close]').click()); await A.waitForTimeout(300);
+  // 기운 승률 경고: 예상 승률 70% 이상이면 원에 경고(warn)
+  const wr = await A.evaluate(() => { const r = document.querySelector('.wring'); const v = +(r.getAttribute('aria-label').match(/(\d+)%/) || [])[1]; return { v, warn: r.classList.contains('warn') }; });
+  ok(wr.warn === (wr.v >= 70), `예상 승률 ${wr.v}% → 경고 표시 ${wr.warn ? '켜짐' : '꺼짐'}(70% 이상일 때만)`);
+  // 챔피언 추천: 그 선수가 이 라인에서 2판 이상 한 챔피언·장인 챔피언이 맨 위에
+  await A.evaluate(() => document.querySelector('.arena [data-a=tChamp][data-s=blue][data-i="0"]').click()); await A.waitForSelector('#modal.on #cpq');
+  const rec = await A.evaluate(() => [...document.querySelectorAll('#modal.on .cp-rec .cp-r')].map((x) => x.dataset.n));
+  ok(rec.length >= 1 && rec.length <= 6, `챔피언 고르기 창 맨 위 추천 ${rec.length}개(${rec.join(', ')})`);
+  await A.evaluate(() => document.querySelector('#modal.on .cp-rec .cp-r').click()); await A.waitForTimeout(500);
+  ok((await draft()).champs?.blue?.[0] === rec[0], '추천을 누르면 그 챔피언으로 입력');
+  // 선수 고르기 창에도 오늘 판수
+  await A.evaluate(() => document.querySelector('.arena [data-a=tSlot][data-s=blue][data-i="1"]').click()); await A.waitForSelector('#modal.on .pplist');
+  const ppT = await A.evaluate(async () => { const s2 = await import('/js/stats.js'), c = await import('/js/core.js'); const n = c.S.st.list.filter((x) => s2.todayG(x) > 0).length; return { n, shown: document.querySelectorAll('#modal.on .pp-tg').length }; });
+  ok(ppT.shown <= ppT.n && (ppT.n === 0 || ppT.shown > 0), `선수 고르기 창에 오늘 판수(${ppT.shown}명 표시)`);
+  await A.evaluate(() => document.querySelector('#modal.on [data-a=close]').click()); await A.waitForTimeout(300);
+  // 저장 확인 창: 취소하면 저장 안 됨 · 확인하면 저장
+  const n0 = Object.keys(be.db.matches).length;
+  await A.evaluate(() => document.querySelector('[data-a=tWin][data-w=red]').click()); await A.waitForTimeout(300); await A.evaluate(() => document.querySelector('[data-a=tSave]').click()); await A.waitForSelector('#modal.on .tsv');
+  const tsv = await A.evaluate(() => ({ h: document.querySelector('#modal.on .tsv-h').innerText, n: document.querySelectorAll('#modal.on .tsv-t li').length, win: document.querySelector('#modal.on .tsv-t ol.red.win') !== null }));
+  ok(/레드 승리/.test(tsv.h) && tsv.n === 10 && tsv.win, '저장 확인 창: 레드 승리 · 양 팀 10명 명단');
+  await A.evaluate(() => document.querySelector('#modal.on .tsv-b [data-a=close]').click()); await A.waitForTimeout(600);
+  ok(Object.keys(be.db.matches).length === n0, '취소하면 저장 안 됨');
+  await A.evaluate(() => document.querySelector('[data-a=tSave]').click()); await A.waitForSelector('#tsv-ok'); await A.click('#tsv-ok'); await A.waitForTimeout(1500);
+  ok(Object.keys(be.db.matches).length === n0 + 1 && !(await A.$('#modal.on .tsv')), '확인을 누르면 저장되고 창이 닫힘');
+  // 휴대폰: 해설 두 줄 → 누르면 펼침, 가로 넘침 없음
+  const M = await client(b, be, 'WORK', 'M', { ctx: await require('./harness').device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
+  await open(M, 'today', 1500);
+  const t1 = await M.evaluate(() => { const p = document.querySelector('.talk p'); return { h: p.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(p).lineHeight), w: document.documentElement.scrollWidth }; });
+  await M.click('.talk'); await M.waitForTimeout(300);
+  const t2 = await M.evaluate(() => ({ open: document.querySelector('.talk').classList.contains('open'), h: document.querySelector('.talk p').getBoundingClientRect().height }));
+  ok(t1.h <= t1.lh * 2 + 2 && t2.open && t2.h >= t1.h && t1.w <= 360, `휴대폰 해설: 처음 두 줄(${Math.round(t1.h)}px) → 누르면 펼침(${Math.round(t2.h)}px) · 넘침 없음`);
+  ok(!M.errs.length, '휴대폰 오류 없음 ' + M.errs.join(' | '));
   console.log('오류:', [...A.errs, ...B.errs].join(' | ') || '없음'); ok(!A.errs.length && !B.errs.length, '페이지 오류 없음');
   await b.close();
 })();
