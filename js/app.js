@@ -10,6 +10,7 @@ import { watchBoard } from './board.js';
 import './players.js';
 import './finder.js';
 import './gacha.js';
+import { XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, burst } from './core.js';
 import { lazyPage, lazyCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
 // 자주 안 쓰는 화면은 들어갈 때 받는다(그 화면 전용 스타일 css/p-*.css 도 함께). 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
 const LAZY_GET = [
@@ -305,6 +306,14 @@ const guildBar = (st) => {
   for (let i = st.matches.length - 1; i >= 0; i--) { const m = st.matches[i]; if (m.at < t0 || dayKey(m.at) < wk) break; ['blue', 'red'].forEach((sd) => m[sd].forEach((id) => { if (gAt(id, m.at) === g) { n++; if (m.winner === sd) w++; } })); }
   return `<a class="gd-home g-${g}" href="${ghref(g)}">${gem(g)}<span><small>내 문파</small><b>${GUILDS[g].n}</b></span><span class="gh-k"><small>이번 주</small><b class="mono">${n ? `${w}승 ${n - w}패` : '아직 경기 없음'}</b></span><em>문파 보기 ›</em></a>`;
 };
+// 홈 띠 정리(2026-12-01): '오늘 내전 모집' 띠만 펼쳐 두고, 포고문·연말 결산·시즌 띠는 한 줄 '소식'으로 접는다(누르면 펼침, 펼친 상태는 이 기기에 기억)
+const HB = { open: (() => { try { return localStorage.getItem('naejeon:hbf') === '1'; } catch { return false; } })() };
+const foldBars = (st) => {
+  const it = [[bannerBar(), '📯 포고문'], [recapBar(st), '📊 연말 결산'], [szHomeBar(), '🏆 시즌']].filter((x) => x[0]);
+  if (!it.length) return '';
+  return `<details class="hb-fold" data-k="hbf"${HB.open ? ' open' : ''}><summary><span class="hb-t">${ic('mega')}소식 <b>${it.length}</b></span><span class="hb-c">${it.map((x) => `<i>${x[1]}</i>`).join('')}</span><span class="grow"></span><span class="hb-m" aria-hidden="true">▾</span></summary><div class="hb-in">${it.map((x) => x[0]).join('')}</div></details>`;
+};
+document.addEventListener('toggle', (e) => { if (!e.target.classList?.contains('hb-fold')) return; HB.open = e.target.open; try { localStorage.setItem('naejeon:hbf', HB.open ? '1' : '0'); } catch {} }, true);
 page('home', {
   keyed: 'auto', // 바뀐 구역만 다시 그림(core.js autoKeys)
   render() {
@@ -315,7 +324,7 @@ page('home', {
     const hof = hofList(), top = st.list.filter((s) => s.g >= 3).sort((a, b) => b.ovr - a.ovr).slice(0, 3), nt0 = notices(), nt = nt0.map((_, i) => nt0[(i - (NT.off % nt0.length) + nt0.length) % nt0.length]);
     const last = [...st.matches].slice(-2).reverse();
     HERO.flip = 0;
-    return `${recruitHomeBar()}${bannerBar()}${recapBar(st)}${szHomeBar()}
+    return `${recruitHomeBar()}${foldBars(st)}
     <section class="hero">
       <div class="hero-bg on" style="--img:url('${hero?.url || ''}')"></div><div class="hero-bg alt"></div>
       <div class="hero-in">
@@ -887,7 +896,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
   siteBg(); offPause();
-  checkPause(); closedCheck(); if (MAINT) maintBar(); noticePop();
+  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || noticePop();
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,
 // 다시 보이면 이어서 움직인다. 한 번만 도는 등장·숫자 애니메이션은 건드리지 않는다(끝을 기다리는 코드가 있을 수 있어서).
@@ -974,6 +983,33 @@ function maintBar() { if (document.getElementById('np-mbar')) return; document.b
 // 공지 창(로딩 창이 끝나고 홈이 열릴 때 한 번): 길드 창설 안내. 창설 시각부터 3일 동안만, 접속(탭)마다 한 번, '다시 보지 않기'를 누르면 이 기기에서는 끝
 // 저장·읽기 없음(문구는 코드에 있음). 다른 창이 떠 있으면 닫힐 때까지 기다린다
 const POP = { id: 'guild-open2', days: 3 }; // 문구가 바뀌면 id를 바꿔 다시 보이게
+// 크리스마스 이벤트 공지 창: 12/1 ~ 12/3(사흘) 동안 사이트에 들어올 때마다(탭마다 한 번) 띄운다. '다시 보지 않기' 없음.
+// 19시 자동 오픈 전에는 시계 그림 위에 남은 시간, 열리는 순간 창 안 내용이 'OPEN'으로 바뀐다. 그림은 창을 띄울 때만 받는다. 읽기·쓰기 없음
+const XPOP_END = Date.parse('2026-12-04T00:00:00+09:00');
+const xpImg = (n) => `img/xmas/${n}.webp${window.NP_V ? '?v=' + window.NP_V : ''}`;
+const xpHTML = () => { const soon = xevSoon(); if (soon) cdStart();
+  return `<div class="xp${soon ? ' soon' : ''}"><button class="xp-x" data-a="close" aria-label="닫기">✕</button><i class="xp-snow" aria-hidden="true"></i>
+    <img class="xp-scene" src="${xpImg('pop-scene')}" alt="Christmas Event" width="720" height="493" decoding="async">
+    ${soon ? `<div class="xp-clock"><img src="${xpImg('pop-clock')}" alt="" width="560" height="453" decoding="async"><b class="mono" data-cd="${XEV.open}">${cdFmt(XEV.open - Date.now())}</b></div>` : ''}
+    <div class="xp-b"><h2>${soon ? '오늘 밤 <em>7시</em> OPEN' : '크리스마스 가챠 <em>OPEN!</em>'}</h2>
+      <p class="xp-l"><b>3판 = 뽑기권 1장</b><span>이미 쌓여 있어요</span></p>
+      <small class="xp-s">🎁 선물 25종 · 12월 26일까지</small>
+      <a class="xp-go" href="#/xmas" data-a="close"><img src="${xpImg('pop-btn')}" alt="이벤트 참여하기" width="300" height="100"></a></div></div>`; };
+document.addEventListener('np:cd', () => { const el = document.querySelector('#modal .xp'); if (el) { el.outerHTML = xpHTML(); burst(innerWidth / 2, innerHeight / 3, 80); } });
+function xmasPop() {
+  const k = 'naejeon:xpop';
+  if (!xevOn() || Date.now() >= XPOP_END || (!xevOpen() && !xevSoon())) return false; // 관리자가 19시 뒤에 닫았으면 띄우지 않음
+  try { if (sessionStorage.getItem(k)) return true; } catch { return true; }
+  let n = 0;
+  const t = setInterval(() => {
+    if (++n > 120) return clearInterval(t);
+    if (document.getElementById('splash') || document.getElementById('modal').classList.contains('on') || document.getElementById('np-closed') || S.page.startsWith('xmas')) return;
+    clearInterval(t);
+    try { sessionStorage.setItem(k, '1'); } catch {}
+    modal(xpHTML(), 'xp-popw');
+  }, 500);
+  return true;
+}
 function noticePop() {
   const gm = S.store.data.meta?.guild, k = 'naejeon:pop:' + POP.id;
   if (!guildOn() || !gm?.at || Date.now() > +gm.at + POP.days * 864e5) return;

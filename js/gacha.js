@@ -6,7 +6,7 @@
 // 선수 카드 적용: players/{id}.champ + skin{champ,num,name,tier}
 // 데이터: gacha/{선수id} = { starter(처음 고른 기본 챔피언 id), daily{day,champ,skin}(오늘 쓴 출석권), pinHash, used{champ,skin}, bought{champ,skin}, shards, champs{챔피언id:개수}, skins{스킨id:{n,c,num,name,tier}}, log[] }
 //         (구독하지 않는 컬렉션이라 접속자 화면에 퍼지지 않는다. 가챠 화면에서만 한 번씩 읽는다)
-import { S, page, act, go, esc, refresh, toast, sha, needAdmin, ic, burst, settings, modal, closeModal, mh, pickChamp, sigChamp, canPickChamp, DEFAULT_CHAMP, tileUrl, presetCard, fmtDT } from './core.js';
+import { S, page, act, go, esc, refresh, toast, sha, needAdmin, ic, burst, settings, modal, closeModal, mh, pickChamp, sigChamp, canPickChamp, DEFAULT_CHAMP, tileUrl, presetCard, fmtDT, PIN_NOTE } from './core.js';
 import { notify } from './hook.js';
 import { sysChat } from './social.js';
 // 이 등급 이상 스킨을 뽑으면 사이트 채팅과 디스코드에 알린다
@@ -56,7 +56,7 @@ export async function confirmPin(pid, why) {
   if (G.pid === pid && G.h && G.h === doc.pinHash) return true;
   const nm = esc(S.st.P[pid]?.name || S.store.data.players?.[pid]?.name || '?');
   return new Promise((res) => {
-    const el = modal(`${mh('본인 확인')}<p class="mut">${esc(why)}<br><b>${nm}</b>님의 PIN(가챠와 같은 PIN)을 넣어 주세요.</p><form class="row" id="xpin"><input class="inp grow" id="xpin-i" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="본인 PIN" aria-label="본인 PIN"><button class="btn pri">확인</button></form>`);
+    const el = modal(`${mh('본인 확인')}<p class="mut">${esc(why)}<br><b>${nm}</b>님의 PIN(가챠와 같은 PIN)을 넣어 주세요.</p>${PIN_NOTE}<form class="row" id="xpin"><input class="inp grow" id="xpin-i" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="본인 PIN" aria-label="본인 PIN"><button class="btn pri">확인</button></form>`);
     el.querySelector('#xpin-i').focus();
     let done = false; const fin = (v) => { if (!done) { done = true; res(v); } };
     new MutationObserver((_, ob) => { if (!document.getElementById('xpin')) { ob.disconnect(); fin(false); } }).observe(document.getElementById('modal'), { childList: true });
@@ -194,7 +194,7 @@ function lockHTML() {
   const list = [...S.st.list].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   const has = G.doc?.pinHash, sel = G.pid, wait = sel && G.docFor !== sel;
   return `<div class="panel gc-lock">${ic('lock')}<div class="gc-lock-in"><b>내 선수로 들어가기</b>
-    <p class="mut sm">뽑기권은 본인만 쓸 수 있도록 선수마다 PIN으로 잠가요. 처음이면 PIN을 새로 정하고, 이 기기에서는 다시 묻지 않아요.</p>
+    <p class="mut sm">뽑기권은 본인만 쓸 수 있도록 선수마다 PIN으로 잠가요. 처음이면 PIN을 새로 정하고, 이 기기에서는 다시 묻지 않아요.</p>${PIN_NOTE}
     <ol class="gc-steps"><li>PIN 정하기</li><li>기본 챔피언 1개 고르기 <small>(처음 한 번만)</small></li><li>뽑기 · 카드에 적용</li></ol>
     <form id="gcf" class="gc-lock-f"><select class="inp" id="gcp" data-c="gcPick"><option value="">선수 선택</option>${list.map((s) => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
       <input class="inp" id="gcpin" type="password" inputmode="numeric" maxlength="8" placeholder="${sel ? (wait ? '확인 중…' : has ? 'PIN 입력' : '새 PIN 정하기 (4~8자리)') : 'PIN'}" autocomplete="off" ${sel ? '' : 'disabled'}>
@@ -285,6 +285,11 @@ act('gcStReset', () => needAdmin(async () => {
 act('gcReset', () => needAdmin(async () => {
   if (!G.pid || !confirm(`${S.st.P[G.pid]?.name} 선수의 가챠 PIN을 초기화할까요? (뽑기권·보관함은 그대로)`)) return;
   await S.store.patch('gacha', G.pid, { pinHash: '' }); await loadDoc(); toast('PIN을 초기화했어요. 새 PIN을 정해 주세요');
+}));
+// 관리 화면 가챠 현황 표에서 선수별 PIN 초기화(가챠·크리스마스 이벤트·문파 금고 공통 PIN). 뽑기권·보관함·이벤트 아이템은 그대로
+act('gcResetId', (d) => needAdmin(async () => {
+  const r = ADM.rows?.find((x) => x.s.id === d.id); if (!r || !confirm(`${r.s.name} 선수의 본인 PIN을 초기화할까요?\n가챠·크리스마스 이벤트·문파 금고에서 쓰는 PIN이 지워지고, 다음에 들어갈 때 새로 정해요(뽑기권·보관함·아이템은 그대로).`)) return;
+  await S.store.patch('gacha', d.id, { pinHash: '' }); r.pin = false; if (G.pid === d.id) { G.h = ''; await loadDoc(); } toast(`${r.s.name} PIN을 초기화했어요`); refresh();
 }));
 act('gcTab', (d) => { G.tab = d.t; if (document.querySelector('#modal.on .deco-in')) renderDeco(); else refresh(); });
 
@@ -471,8 +476,8 @@ act('gcAdm', async () => {
 function admStatusHTML() {
   return `<div class="gcs"><div class="row"><h4>선수별 가챠 현황</h4><span class="grow"></span><button type="button" class="btn ghost xs" data-a="gcAdm" ${ADM.busy ? 'disabled' : ''}>${ADM.busy ? '불러오는 중…' : ADM.rows ? '새로고침' : '불러오기'}</button></div>
     ${ADM.rows ? `<div class="tblwrap"><table class="tbl gc-tbl"><thead><tr><th class="l">선수</th><th>PIN</th><th class="l">기본 챔피언</th><th>챔피언권</th><th>스킨권</th><th>조각</th><th>보유 챔피언</th><th>보유 스킨</th></tr></thead><tbody>
-      ${ADM.rows.map((r) => `<tr><td class="l">${esc(r.s.name)}</td><td>${r.pin ? '✓' : '<span class="mut">-</span>'}</td><td class="l">${r.st ? esc(r.st) + (r.pre ? ' <small class="mut">(처음부터)</small>' : '') : '<b class="gc-red">아직 안 고름</b>'}</td><td class="mono">${r.t.left.champ}</td><td class="mono">${r.t.left.skin}</td><td class="mono">${r.shards}</td><td class="mono">${r.n.ch}</td><td class="mono">${r.n.sk}</td></tr>`).join('')}
-    </tbody></table></div><p class="gcf-d">뽑기권에는 오늘 출석권이 포함돼요. 기본 챔피언을 안 고른 선수는 뽑기를 할 수 없어요.</p>` : '<p class="gcf-d">누가 기본 챔피언을 골랐는지, 남은 뽑기권·조각·보유 수를 봅니다(누를 때만 불러와요).</p>'}</div>`;
+      ${ADM.rows.map((r) => `<tr><td class="l">${esc(r.s.name)}</td><td>${r.pin ? `✓ <button type="button" class="lnk" data-a="gcResetId" data-id="${esc(r.s.id)}" title="본인 PIN 초기화(가챠·크리스마스·문파 금고 공통)">초기화</button>` : '<span class="mut">-</span>'}</td><td class="l">${r.st ? esc(r.st) + (r.pre ? ' <small class="mut">(처음부터)</small>' : '') : '<b class="gc-red">아직 안 고름</b>'}</td><td class="mono">${r.t.left.champ}</td><td class="mono">${r.t.left.skin}</td><td class="mono">${r.shards}</td><td class="mono">${r.n.ch}</td><td class="mono">${r.n.sk}</td></tr>`).join('')}
+    </tbody></table></div><p class="gcf-d">PIN '초기화'는 가챠·크리스마스 이벤트·문파 금고에서 함께 쓰는 본인 PIN을 지워요(잊었을 때). 뽑기권에는 오늘 출석권이 포함돼요. 기본 챔피언을 안 고른 선수는 뽑기를 할 수 없어요.</p>` : '<p class="gcf-d">누가 기본 챔피언을 골랐는지, 남은 뽑기권·조각·보유 수를 봅니다(누를 때만 불러와요).</p>'}</div>`;
 }
 
 // ---------- 관리 화면: 가챠 설정(확률·지급 기준) ----------

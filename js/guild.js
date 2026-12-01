@@ -6,7 +6,7 @@
 // · 길드원 통산 = 지금 길드원의 전체 경기(창설 전 포함). 공식 기록이 아니라 '전력' 참고용
 // · 길드 채팅은 채팅창의 정파·마교 탭(js/gchat.js, 길드 비밀번호·암호화). 길드 게시판은 이 화면(공개, gboard_j·gboard_m)
 // DB 읽기: 길드 화면을 보는 동안 게시판 최신 30개 실시간, 채팅창 길드 탭을 보는 동안 채팅 최신 60개. 그 밖에는 0
-import { S, page, act, esc, ic, refresh, col, toast, modal, closeModal, mh, sha, needAdmin, isAdmin, champIcon, artUrl, cardChamp, fmtDay, dots, go, uid, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, GUILDS, GK, guildMeta, guildOn, gOf, gAt, gem, gname, GPAGE, ghref, pureWar, gActiveFrom, gTitle } from './core.js';
+import { S, page, act, esc, ic, refresh, col, toast, modal, closeModal, mh, sha, needAdmin, isAdmin, champIcon, artUrl, cardChamp, fmtDay, dots, go, uid, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, GUILDS, GK, guildMeta, guildOn, gOf, gAt, gem, gname, GPAGE, ghref, pureWar, gActiveFrom, gTitle, PIN_NOTE } from './core.js';
 import { dayKey } from './stats.js';
 import { seal, ensureArt, drift, entryFx } from './guildart.js';
 import { hasKey, unlock } from './gchat.js';
@@ -402,7 +402,7 @@ async function myPin(pid, why) {
   const doc = await S.store.get('gacha', pid).catch(() => null);
   if (!doc?.pinHash) { toast('본인 PIN이 아직 없어요. 가챠 화면에서 내 PIN을 먼저 만들어 주세요'); return false; }
   return new Promise((res) => {
-    const el = modal(`${mh('본인 확인')}<p class="mut">${esc(why)}<br>가챠에서 쓰는 <b>${esc(nameOf(pid))}</b>님의 PIN을 넣어 주세요.</p><form class="row" id="gpin"><input class="inp grow" id="gpin-i" type="password" inputmode="numeric" autocomplete="off" placeholder="본인 PIN" aria-label="본인 PIN"><button class="btn pri">확인</button></form>`);
+    const el = modal(`${mh('본인 확인')}<p class="mut">${esc(why)}<br>가챠에서 쓰는 <b>${esc(nameOf(pid))}</b>님의 PIN을 넣어 주세요.</p>${PIN_NOTE}<form class="row" id="gpin"><input class="inp grow" id="gpin-i" type="password" inputmode="numeric" autocomplete="off" placeholder="본인 PIN" aria-label="본인 PIN"><button class="btn pri">확인</button></form>`);
     el.querySelector('#gpin-i').focus();
     let done = false; const fin = (v) => { if (!done) { done = true; res(v); } };
     new MutationObserver((_, ob) => { if (!document.getElementById('gpin')) { ob.disconnect(); fin(false); } }).observe(document.getElementById('modal'), { childList: true });

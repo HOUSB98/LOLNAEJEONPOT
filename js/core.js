@@ -60,10 +60,29 @@ export const navIc = (p) => (p === 'jeongpa' ? gem('j').replace('class="gem', 'c
 // 이름 + 엠블럼 + 밑줄. name을 주면 그 글자(이미 화면에 쓰던 이름), 없으면 선수 이름
 export const gname = (id, name) => { const g = gOf(id), t = esc(name ?? (S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?')), x = xmTitle(id); return g ? `<span class="gnm g-${g}">${gem(g)}<u>${t}</u>${x}${bountyOn(id) ? '<i class="gbty" title="현상금이 걸린 사람(이기면 상대 문파에 보너스)">💰</i>' : ''}</span>` : t + x; };
 // 크리스마스 이벤트(js/xevent.js): 12/1 0시 ~ 12/27 0시(한국 시간). 칭호(players.xmt = 끝나는 시각)는 이름 옆 🎄
-export const XEV = { start: Date.parse('2026-12-01T00:00:00+09:00'), end: Date.parse('2026-12-27T00:00:00+09:00') };
+// 본인 PIN 안내(가챠·크리스마스·문파 금고가 같은 PIN = gacha/{선수}.pinHash). 잊으면 관리자가 관리 화면 > 가챠 현황에서 초기화
+export const PIN_NOTE = '<p class="pin-note">🔑 <b>PIN 하나로</b> 가챠 · 크리스마스 이벤트 · 문파 금고를 모두 써요. 잊었으면 관리자에게 초기화를 부탁하세요.</p>';
+export const XEV = { start: Date.parse('2026-12-01T00:00:00+09:00'), end: Date.parse('2026-12-27T00:00:00+09:00'), open: Date.parse('2026-12-01T19:00:00+09:00') };
 export const xevOn = (t = Date.now()) => t >= XEV.start && t < XEV.end;
-// 관리자가 '이벤트 오픈'을 눌러야 열린다(meta/settings.xev.open). 닫혀 있어도 메뉴·빠른 이동에는 보이고, 누르면 '준비 중'(관리자만 미리 보기), 뽑기·아이템·우선 고정권도 막힘
-export const xevOpen = () => xevOn() && !!settings().xev?.open;
+// 12/1 19시(XEV.open)에 저절로 열린다. 그 전에 관리자가 '이벤트 오픈'을 누르면 바로 열리고(meta/settings.xev.open·at),
+// 19시 뒤에 관리자가 '비공개'로 돌리면 그 결정(at ≥ 19시)을 따른다. 닫혀 있어도 메뉴·빠른 이동에는 보이고, 누르면 '준비 중'(남은 시간)
+export const xevOpen = () => { if (!xevOn()) return false; const x = settings().xev || {}; return +x.at >= XEV.open ? !!x.open : !!x.open || Date.now() >= XEV.open; };
+// 자동 오픈 전(남은 시간을 보여 줄 때): 아직 안 열렸고 19시 전
+export const xevSoon = () => xevOn() && !xevOpen() && Date.now() < XEV.open;
+// 카운트다운 글자(data-cd = 목표 시각 ms): 1초마다 글자만 바꾸고(다시 그리지 않음), 0이 되는 순간 한 번 화면을 다시 그리고 'np:cd'를 알린다.
+// 화면에 카운트다운이 없으면 타이머를 멈춘다. 읽기·쓰기 없음
+export const cdFmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((v) => String(v).padStart(2, '0')).join(':'); };
+let cdT = 0;
+export function cdStart() {
+  if (cdT) return;
+  cdT = setInterval(() => {
+    const els = document.querySelectorAll('[data-cd]');
+    if (!els.length) { clearInterval(cdT); cdT = 0; return; }
+    let hit = false;
+    els.forEach((e) => { const left = +e.dataset.cd - Date.now(); e.textContent = cdFmt(left); if (left <= 0) { hit = true; e.removeAttribute('data-cd'); } });
+    if (hit) { refresh(); document.dispatchEvent(new Event('np:cd')); }
+  }, 1000);
+}
 const xmTitle = (id) => { const x = +S.store.data.players?.[id]?.xmt; return x && Date.now() < x ? '<i class="xmt" title="크리스마스 칭호 (12/26까지)">🎄</i>' : ''; };
 // 문파 상점 효과: 현상금이 걸린 사람(48시간) · 문파 칭호(7일, 문파원 모두)
 export const bountyOn = (id) => { const fx = guildMeta()?.fx; if (!fx) return false; for (const g of GK) { const b = fx[g]?.bounty; if (b?.id === id && +b.exp > Date.now()) return true; } return false; };
