@@ -3,7 +3,7 @@ import { FIREBASE_CONFIG, MAINT } from './config.js';
 import { createStore } from './store.js';
 import { cardChamp, prefetchChamps, isAdmin, sha } from './core.js';
 import { S, page, act, ddMenu, cho, esc, col, settings, pname, go, refresh, initShell, loadChamps, fmtDT, fmtDay, wr, wrClass, wrBar, dots, streak, laneTag, titleChips, champIcon, splashUrl, tileUrl, artUrl, sigChamp, toast, download, csv, needAdmin, history, flipSides, modal, closeModal, mh, ic, logo, countUp, LANES, LANE_NAME, LANE_ICON, pct } from './core.js';
-import { initSocial, renderChat, renderPresence, onMeta, chatStartsOpen } from './social.js';
+import { initSocial, renderChat, renderPresence, onMeta, chatStartsOpen, sysChat } from './social.js';
 import { duoRank, dayKey, szCur, szList, szName, szShort, szNo, szMonths } from './stats.js';
 import { watchDice } from './dice.js';
 import { watchBoard } from './board.js';
@@ -896,7 +896,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
   siteBg(); offPause();
-  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || noticePop();
+  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || noticePop(); xevAnnounceArm();
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,
 // 다시 보이면 이어서 움직인다. 한 번만 도는 등장·숫자 애니메이션은 건드리지 않는다(끝을 기다리는 코드가 있을 수 있어서).
@@ -995,6 +995,30 @@ const xpHTML = () => { const soon = xevSoon(); if (soon) cdStart();
       <p class="xp-l"><b>3판 = 뽑기권 1장</b><span>이미 쌓여 있어요</span></p>
       <small class="xp-s">🎁 선물 25종 · 12월 26일까지</small>
       <a class="xp-go" href="#/xmas" data-a="close"><img src="${xpImg('pop-btn')}" alt="이벤트 참여하기" width="300" height="100"></a></div></div>`; };
+// 19시 자동 오픈 채팅 알림: 19시가 지나 열린 뒤 아직 알림이 없으면(관리자가 직접 열었으면 그때 이미 알렸으므로 openAt이 있음),
+// 처음 확인한 화면 하나만 xev/_ann 문서를 트랜잭션으로 잡고 채팅에 한 번 알린 뒤 settings.xev.annAt을 남긴다(다른 화면은 annAt을 보고 건너뜀).
+// 19시에 화면을 열어 둔 사람은 그 순간(0.5~4.5초 흩어서), 그 뒤 들어온 사람은 시작할 때 확인. 6시간이 지나면 알리지 않음
+let xannBusy = false;
+async function xevAnnounce() {
+  const ok = () => { const x = settings().xev || {}, t = xnow(); return xevOpen() && t >= XEV.open && t < XEV.open + 6 * 3600e3 && !x.annAt && !x.openAt; };
+  if (xannBusy || !ok()) return;
+  xannBusy = true;
+  try {
+    await new Promise((r) => setTimeout(r, 500 + Math.random() * 4000));
+    if (!ok()) return;
+    let mine = false;
+    await S.store.tx('xev', '_ann', (r) => { mine = !r?.at; return mine ? { at: Date.now(), by: 'auto' } : null; });
+    if (!mine) return;
+    sysChat('🎄 크리스마스 이벤트가 열렸어요! 메뉴 즐길 거리 > 크리스마스에서 선물을 뽑아 보세요');
+    await S.store.patch('meta', 'settings', { xev: { ...(settings().xev || {}), annAt: Date.now() } });
+  } catch {} finally { xannBusy = false; }
+}
+function xevAnnounceArm() {
+  xevAnnounce();
+  const left = XEV.open - xnow();
+  if (left > 0 && left < 12 * 3600e3) setTimeout(xevAnnounce, left + 300);
+}
+document.addEventListener('np:cd', () => { xevAnnounce(); });
 document.addEventListener('np:cd', () => { const el = document.querySelector('#modal .xp'); if (el) { el.outerHTML = xpHTML(); burst(innerWidth / 2, innerHeight / 3, 80); } });
 function xmasPop() {
   const k = 'naejeon:xpop';
