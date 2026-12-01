@@ -91,7 +91,7 @@ page('gshop', {
     const T = treasury(), e = econ();
     const vault = (g) => { const t = T[g], fx = []; if (fxOn(g, 'feast')) fx.push('🏮 연회 중'); if (fxOn(g, 'banner')) fx.push('📯 포고문 게시 중'); if (fxOn(g, 'chal')) fx.push('⚔️ 도전장 발송'); if (fxOn(g, 'favor')) fx.push(`🎖️ ${esc(S.st.P[fxOf(g).favor.id]?.name || '?')} 총애`); if (pill(g)) fx.push(`💊 영약 ${pill(g)}개`);
       return `<div class="wl-h gd-${g} gs-v"><span class="wl-gem">${gem(g)}</span><small>${N(g)} 금고</small><div class="wl-big"><b class="mono">${money(t.bal)}</b></div>
-        <dl class="gs-dl"><div><dt>일반 내전 승리</dt><dd>+${money(t.win)}</dd></div><div><dt>일반 내전 패배</dt><dd>−${money(t.lose)}</dd></div><div><dt>정마대전</dt><dd>+${money(t.gwWin)} / −${money(t.gwLose)}</dd></div>${t.quest ? `<div><dt>문파 퀘스트</dt><dd>+${money(t.quest)}</dd></div>` : ''}${t.lotto ? `<div><dt>복권 당첨</dt><dd>+${money(t.lotto)}</dd></div>` : ''}${t.bounty ? `<div><dt>현상금</dt><dd>+${money(t.bounty)}</dd></div>` : ''}<div><dt>상점 지출</dt><dd>−${money(t.spent)}</dd></div>${t.adj ? `<div><dt>관리자 조정</dt><dd>${t.adj > 0 ? '+' : '−'}${money(Math.abs(t.adj))}</dd></div>` : ''}</dl>
+        <dl class="gs-dl"><div><dt>일반 내전 승리</dt><dd>+${money(t.win)}</dd></div><div><dt>일반 내전 패배</dt><dd>−${money(t.lose)}</dd></div><div><dt>정마대전</dt><dd>+${money(t.gwWin)} / −${money(t.gwLose)}</dd></div>${t.quest ? `<div><dt>문파 퀘스트</dt><dd>+${money(t.quest)}</dd></div>` : ''}${t.lotto ? `<div><dt>복권 당첨</dt><dd>+${money(t.lotto)}</dd></div>` : ''}${t.xmas ? `<div><dt>크리스마스 선물</dt><dd>+${money(t.xmas)}</dd></div>` : ''}${t.bounty ? `<div><dt>현상금</dt><dd>+${money(t.bounty)}</dd></div>` : ''}<div><dt>상점 지출</dt><dd>−${money(t.spent)}</dd></div>${t.adj ? `<div><dt>관리자 조정</dt><dd>${t.adj > 0 ? '+' : '−'}${money(Math.abs(t.adj))}</dd></div>` : ''}</dl>
         <span class="wl-sub">${fx.length ? fx.join(' · ') : '진행 중인 효과 없음'}</span><span class="gs-who">${canBuy(g) ? '구매 가능' : `구매: 관리자 · ${GUILDS[g].lead}`}</span></div>`; };
     return `<div class="wl gs">
       <div class="h2row" data-k="h"><h1>${ic('gshop')}문파 상점</h1><span class="tag">단위 ${CUR}</span><span class="grow"></span></div>
@@ -237,6 +237,16 @@ act('ltBuy', async (d) => {
   } catch (e) { toast('실패: ' + (e.code || e.message)); }
   LT.busy = false;
 });
+
+// 크리스마스 이벤트 '천운 복권 5장'(js/xevent.js): 개인이 한 장씩 무료로 긁는다. 금고 지출·하루 10장 제한에 들어가지 않고 당첨금만 내 문파 금고(lw)로
+export async function xmasLotto(g, by) {
+  if (!GUILDS[g]) throw new Error('문파가 없어요');
+  const r = draw(), [rank, name, prize] = r;
+  if (prize) await S.store.tx('meta', 'guild', (x) => { if (!x) return null; const q = curQ(), lw = { ...(x.lw || {}) }; lw[q] = { ...(lw[q] || {}) }; lw[q][g] = (+lw[q][g] || 0) + prize; return { ...x, lw }; });
+  await S.store.put('glotto', uid(), { at: Date.now(), g, rank, prize, by: by + ' 🎄', deleted: false });
+  if (rank && rank <= 3) sysChat(`🎄 ${by}님의 크리스마스 천운 복권 ${name} 당첨! ${N(g)} 금고 +${money(prize)}`);
+  return { rank, name, prize };
+}
 
 // ---------- 영역전(#/gterr): 정파·마교가 함께 쓰는 무림 지도(js/gmap.js). 정마대전에서 이긴 문파가 땅을 하나씩 넓히고, 중립 땅이 없으면 상대 땅을 빼앗는다 ----------
 let TR = { st: null, gm: null, pv: null, v: null };

@@ -38,7 +38,7 @@ export function compute(playerList, matchList, settings, opt = {}) { // opt.mmr0
   for (const p of players) {
     const mmr = opt.mmr0?.[p.id] ?? initMmr(p);
     P[p.id] = {
-      id: p.id, name: p.name, p, g: 0, w: 0, results: [], mmrInit: mmr, mmr, mmrLast: 0,
+      id: p.id, name: p.name, p, g: 0, w: 0, rg: 0, rw: 0, wrAt: +p.wrAt || 0, results: [], mmrInit: mmr, mmr, mmrLast: 0,
       lanes: Object.fromEntries(LANES.map((l) => [l, blank()])), side: { blue: blank(), red: blank() },
       champs: {}, days: {}, off: blank(), upsetWins: 0, dogWins: 0, dogGames: 0, favLosses: 0, pSum: 0,
       hist: [], lastAt: 0, dawn: 0, kda: [0, 0, 0], kdaG: 0, cur: 0, maxStreak: 0, zkw: 0, dx: null, dxl: {},
@@ -75,7 +75,7 @@ export function compute(playerList, matchList, settings, opt = {}) { // opt.mmr0
       ids.forEach((id, i) => {
         const s = P[id]; if (!s) return;
         const lane = LANES[i];
-        add(s, win); add(s.lanes[lane], win); add(s.side[side], win); add((s.days[day] ||= blank()), win);
+        add(s, win); if (m.at >= s.wrAt) { s.rg++; if (win) s.rw++; } add(s.lanes[lane], win); add(s.side[side], win); add((s.days[day] ||= blank()), win);
         if (lane !== s.mainLane) add(s.off, win);
         s.results.push(win); s.lastAt = m.at; s.pSum += myP;
         s.mmrLast = side === 'blue' ? delta : -delta; s.mmr += s.mmrLast;
@@ -157,7 +157,7 @@ export function compute(playerList, matchList, settings, opt = {}) { // opt.mmr0
   const days = Object.keys(dayCount).sort();
   const lastDay = days[days.length - 1] || null;
   for (const s of list) {
-    s.wr = pct(s.w, s.g);
+    s.wr = pct(s.rw, s.rg); // 승률: 승률 초기화권(players.wrAt)을 쓴 사람은 그 뒤 경기만(rg·rw). 안 쓴 사람은 g·w와 같음. 판수(g)는 그대로
     s.recent = s.results.slice(-5);
     const r = s.recent.length ? s.recent.filter(Boolean).length / s.recent.length : null;
     s.cond = r === null ? '➖' : r >= 0.8 ? '⬆️' : r >= 0.6 ? '↗️' : r === 0.5 ? '➡️' : r >= 0.2 ? '↘️' : '⬇️';
@@ -176,15 +176,15 @@ export function compute(playerList, matchList, settings, opt = {}) { // opt.mmr0
     laneAvg[l] = list.length ? list.reduce((a, s) => a + (+s.p.scores?.[l] || 0), 0) / list.length : 0;
     [...list].sort((a, b) => (b.p.scores?.[l] || 0) - (a.p.scores?.[l] || 0)).forEach((s, i) => ((laneRank[s.id] ||= {})[l] = i + 1));
   });
-  const q15 = list.filter((s) => s.g >= 15).sort((a, b) => b.wr - a.wr)[0];
+  const q15 = list.filter((s) => s.rg >= 15).sort((a, b) => b.wr - a.wr)[0];
   const maxG = Math.max(0, ...list.map((s) => s.g));
   const todayTopW = Math.max(0, ...list.map((s) => s.today.w));
   const dx3 = list.filter((s) => s.dx && s.dx.g >= 3), topOf = (k) => [...dx3].sort((a, b) => b.dx[k] - a.dx[k])[0];
   const ctx = { q15, maxG, todayTopW, top: byOvr[0], together, versus, topVis: topOf('vpm'), topTank: topOf('taken'), topScore: [...dx3].sort((a, b) => b.dx.score - a.dx.score)[0] };
   for (const s of list) s.titles = TITLES.filter((t) => { try { return t.test(s, ctx); } catch { return false; } });
 
-  const best10 = list.filter((s) => s.g >= 10).sort((a, b) => b.wr - a.wr)[0];
-  const best5 = list.filter((s) => s.g >= 5).sort((a, b) => b.wr - a.wr)[0];
+  const best10 = list.filter((s) => s.rg >= 10).sort((a, b) => b.wr - a.wr)[0];
+  const best5 = list.filter((s) => s.rg >= 5).sort((a, b) => b.wr - a.wr)[0];
   const n = matches.length;
   const series = Object.entries(seriesMap).map(([id, ms]) => ({ id, ms, day: dayKey(ms[0].at), at: ms[0].at })).sort((a, b) => a.at - b.at);
   return {
@@ -224,7 +224,7 @@ export function seasonCompute(full, playerList, matchList, settings, k) {
   for (const s of full.list) { let v = s.mmrInit; for (const h of s.hist) { if (h.at >= a) break; v = h.mmr; } mmr0[s.id] = v; }
   const st = compute(playerList, ms, settings, { mmr0 });
   const played = st.list.filter((s) => s.g > 0), max = played.reduce((m, s) => Math.max(m, s.g), 0), need = Math.ceil(max / 2);
-  const ranked = played.filter((s) => s.g >= need).sort((x, y) => y.w / y.g - x.w / x.g || y.g - x.g || y.mmr - x.mmr);
+  const ranked = played.filter((s) => s.rg >= need).sort((x, y) => y.rw / y.rg - x.rw / x.rg || y.g - x.g || y.mmr - x.mmr); // 승률 초기화한 사람은 초기화 뒤 판수로 자격
   for (const s of st.list) s.srk = 0;
   ranked.forEach((s, i) => (s.srk = i + 1));
   const mvp = played.map((s) => ({ s, up: s.mmr - mmr0[s.id] })).sort((x, y) => y.up - x.up)[0] || null; // 시즌 중 MMR이 가장 많이 오른 사람
@@ -274,9 +274,9 @@ export const TITLES = [
   { e: '👑', n: '천하제일인', d: '15판 이상 출전자 중 승률 1위 (승률 55% 이상)', test: (s, c) => c.q15 === s && s.wr >= 55 },
   { e: '🐐', n: '무림맹주', d: '오버롤 1위 + 10판 이상 출전', test: (s, c) => c.top === s && s.g >= 10 },
   { e: '🌟', n: '금일무쌍', d: '최근 내전에서 가장 많이 이긴 사람 (3승 이상)', test: (s, c) => s.today.w >= 3 && s.today.w === c.todayTopW },
-  { e: '💯', n: '천하무적', d: '10판 이상 뛰고 한 번도 안 짐', test: (s) => s.g >= 10 && s.w === s.g },
+  { e: '💯', n: '천하무적', d: '10판 이상 뛰고 한 번도 안 짐', test: (s) => s.rg >= 10 && s.rw === s.rg },
   { e: '☀️', n: '경공비상', d: '최근 내전 4판 이상 뛰고 전승', test: (s) => s.today.g >= 4 && s.today.w === s.today.g },
-  { e: '🚌', n: '일기당천', d: '15판 이상, 승률 70% 이상', test: (s) => s.g >= 15 && s.wr >= 70 },
+  { e: '🚌', n: '일기당천', d: '15판 이상, 승률 70% 이상', test: (s) => s.rg >= 15 && s.wr >= 70 },
   { e: '🔥', n: '살성강림', d: '지금 5연승 이상 진행 중', test: (s) => s.cur >= 5 },
   { e: '📈', n: '내공폭발', d: '10판 이상 + 최근 5판 중 4승 이상', test: (s) => s.g >= 10 && last5(s) >= 4 },
   { e: '🏅', n: '라인고수', d: '한 라인 10판 이상, 그 라인 승률 65% 이상', test: (s) => LANES.some((l) => s.lanes[l].g >= 10 && s.lanes[l].w / s.lanes[l].g >= 0.65) },
@@ -298,11 +298,11 @@ export const TITLES = [
   { e: '🫠', n: '주화입마', d: '10판 이상 + 최근 5판 중 1승 이하', test: (s) => s.g >= 10 && last5(s) <= 1 },
   { e: '🌧️', n: '폐관수련', d: '최근 내전 4판 이상 뛰고 전패', test: (s) => s.today.g >= 4 && s.today.w === 0 },
   { e: '🧊', n: '점혈당함', d: '지금 5연패 이상 진행 중', test: (s) => s.cur <= -5 },
-  { e: '🧳', n: '표국손님', d: '15판 이상, 승률 30% 이하', test: (s) => s.g >= 15 && s.wr <= 30 },
+  { e: '🧳', n: '표국손님', d: '15판 이상, 승률 30% 이하', test: (s) => s.rg >= 15 && s.wr <= 30 },
   { e: '💤', n: '은거기인', d: '마지막 출전이 30일 이상 전', test: (s) => s.g > 0 && Date.now() - s.lastAt > 30 * 864e5 },
   { e: '😇', n: '살신성인', d: '10판 이상, 절반 이상을 주라인이 아닌 라인에서 희생', test: (s) => s.g >= 10 && s.off.g / s.g >= 0.5 },
   { e: '🌋', n: '일일천하', d: '하루에 5승 이상 기록한 적 있음', test: (s) => Object.values(s.days).some((d) => d.w >= 5) },
-  { e: '🍀', n: '기연', d: '10판 이상, 실제 승률이 평균 예상 승률보다 15%p 이상 높음', test: (s) => s.g >= 10 && s.wr - (s.pSum / s.g) * 100 >= 15 },
+  { e: '🍀', n: '기연', d: '10판 이상, 실제 승률이 평균 예상 승률보다 15%p 이상 높음', test: (s) => s.rg >= 10 && s.rg === s.g && s.wr - (s.pSum / s.g) * 100 >= 15 },
   { e: '🐢', n: '대기만성', d: '10판 이상, 처음 5판 2승 이하 → 최근 5판 4승 이상', test: (s) => s.g >= 10 && first5(s) <= 2 && last5(s) >= 4 },
   { e: '📉', n: '용두사미', d: '10판 이상, 처음 5판 4승 이상 → 최근 5판 1승 이하', test: (s) => s.g >= 10 && first5(s) >= 4 && last5(s) <= 1 },
   { e: '🌈', n: '천변만화', d: '내전에서 서로 다른 챔피언 10종 이상 사용', test: (s) => s.champKinds >= 10 },

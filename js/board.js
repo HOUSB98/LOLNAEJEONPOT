@@ -1,7 +1,8 @@
 // 라인 지원: 참가자가 원하는 라인(탑~서폿·상관없음)을 직접 고르고 '선택 완료'를 누른다. 모두 완료하면 자동으로 추첨이 시작되고,
 // 2명 넘게 몰린 라인은 무작위로 2명을 뽑아 라인업에 넣는다. 연 사람·관리자는 취소하거나 강제 마감할 수 있다.
 // meta/board 문서 하나로 모든 접속자가 같은 지원 현황과 같은 추첨 장면을 같은 시각에 본다(시작 시각은 서버 시계 기준).
-import { gname, S, act, go, isAdmin, esc, modal, closeModal, mh, toast, burst, refresh, ic, LANES, LANE_NAME, LANE_ICON, LANE_COLOR } from './core.js';
+import { gname, S, act, go, isAdmin, esc, modal, closeModal, mh, toast, burst, refresh, ic, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, xevOn } from './core.js';
+import { confirmPin, xevTake, xevGive } from './gacha.js';
 import { recruitIds } from './recruit.js'; // 오늘 내전 모집 참가자(라인 지원 참가자로 미리 골라 둠)
 import { setDraftTeams, placedIds } from './today.js';
 import { aiBalance } from './stats.js';
@@ -60,6 +61,17 @@ const isDone = (d, id) => !!d.done?.[id];
 // 지원 화면의 라인 카드에는 고정 인원 수만 보여 준다(누가 고정했는지는 최종 라인업에서만 보인다).
 const fixOf = (d, id) => (LANES.includes(d.fixed?.[id]) && d.ids.includes(id) ? d.fixed[id] : '');
 const fixN = (d, l) => d.ids.filter((id) => fixOf(d, id) === l).length;
+// 크리스마스 '라인 우선 고정권'(12/1~12/26): pri[선수] = true. 그 라인에 이미 2명이 (무료) 고정했으면 그중 한 명(무작위)의 고정을 풀고 들어간다(bumped[그 사람] = 라인).
+// 한 라인에 우선 고정은 2명까지. 우선 고정은 되돌릴 수 없다(고정권 1장 소모). 표시는 다른 고정과 같다(숫자만)
+const priOf = (d, id) => !!d.pri?.[id] && !!fixOf(d, id);
+const priN = (d, l) => d.ids.filter((id) => priOf(d, id) && fixOf(d, id) === l).length;
+const XT = {}; // 선수별 우선 고정권 수(라인 지원 창에서만 한 번 읽음, 1분)
+function laneTix(pid) {
+  if (!xevOn() || !pid) return 0;
+  const c = XT[pid];
+  if (!c || (!c.busy && Date.now() - c.at > 60e3)) { XT[pid] = { busy: true, at: Date.now(), n: c?.n || 0 }; S.store.get('xev', pid).catch(() => null).then((d) => { XT[pid] = { at: Date.now(), n: +d?.inv?.lane || 0 }; if (document.querySelector('#modal.on .lp-h') && BD.me === pid) draw(); }); }
+  return XT[pid].n;
+}
 
 // ---------- 1지망 추첨 보정 ----------
 // meta/luck.miss[선수] = 1지망 추첨에서 떨어진 횟수(최대 3). 떨어질 때마다 1지망 추첨 가중치 +50%(1 → 1.5 → 2 → 2.5배),
@@ -191,8 +203,9 @@ function openHTML(d) {
   return `<div class="lp-h"><div><small><i class="live"></i>LIVE · 모두 같은 화면</small><h2>${ic('users')}라인 지원</h2></div><span class="grow"></span>
       <button class="btn ghost xs" data-a="bdMute" title="효과음">${ic(BD.muted ? 'mute' : 'sound')}</button><button class="btn ghost xs" data-a="bdHide" title="닫기 (라인 지원은 계속 열려 있음)">${ic('x')}</button></div>
     <ol class="lp-steps"><li class="${isMe ? 'done' : 'on'}">내 이름 선택</li><li class="${isMe ? (mine.length ? 'done' : 'on') : ''}">라인 1~3지망 선택</li><li class="${meDone ? 'done' : isMe && mine.length ? 'on' : ''}">선택 완료 누르기</li><li>모두 완료 → 자동 추첨</li></ol>
-    ${isMe && myFix ? `<div class="lp-my locked"><b>${esc(nm(BD.me))}</b><span class="lp-rk on" style="--lc:${COLOR[myFix]}"><small>${ic('lock', 'ie')}고정</small>${icon(myFix)}${NAME[myFix]}</span><small class="mut">이 라인으로 고정돼 추첨 없이 배치돼요 · 다른 사람에게는 '고정 1'처럼 숫자만 보여요</small></div>` : ''}
-    ${isMe && !myFix && !meDone ? `<div class="lp-fixrow">${BD.fixing ? `<span class="lp-fxq">${ic('lock', 'ie')}고정할 라인</span>${LANES.map((l) => `<button class="btn xs lp-fxb" data-a="bdFix" data-o="${l}" style="--lc:${COLOR[l]}" ${fixN(d, l) >= 2 ? 'disabled title="이미 2명이 고정했어요"' : ''}>${icon(l)}${NAME[l]}</button>`).join('')}<button class="btn ghost xs" data-a="bdFixOpen">취소</button>` : '<button class="btn ghost xs lp-fxopen" data-a="bdFixOpen" title="오늘 이 라인으로 가기로 정해졌으면 고정하세요">' + ic('lock') + '라인 고정</button>'}</div>` : ''}
+    ${isMe && !myFix && !meDone && d.bumped?.[BD.me] ? `<p class="lp-bump">🎄 ${NAME[d.bumped[BD.me]] || ''} 고정이 <b>우선 고정권</b>에 밀려 풀렸어요. 다시 골라 주세요</p>` : ''}
+    ${isMe && myFix ? `<div class="lp-my locked"><b>${esc(nm(BD.me))}</b><span class="lp-rk on" style="--lc:${COLOR[myFix]}"><small>${ic('lock', 'ie')}${priOf(d, BD.me) ? '우선 고정' : '고정'}</small>${icon(myFix)}${NAME[myFix]}</span><small class="mut">이 라인으로 고정돼 추첨 없이 배치돼요 · 다른 사람에게는 '고정 1'처럼 숫자만 보여요</small></div>` : ''}
+    ${isMe && !myFix && !meDone ? `<div class="lp-fixrow">${BD.fixing ? `<span class="lp-fxq">${ic('lock', 'ie')}고정할 라인</span>${LANES.map((l) => `<button class="btn xs lp-fxb" data-a="bdFix" data-o="${l}" style="--lc:${COLOR[l]}" ${fixN(d, l) >= 2 ? 'disabled title="이미 2명이 고정했어요"' : ''}>${icon(l)}${NAME[l]}</button>`).join('')}<button class="btn ghost xs" data-a="bdFixOpen">취소</button>` : BD.prifix ? `<span class="lp-fxq xpri">🎄 우선 고정할 라인</span>${LANES.map((l) => `<button class="btn xs lp-fxb" data-a="bdPriGo" data-o="${l}" style="--lc:${COLOR[l]}" ${priN(d, l) >= 2 ? 'disabled title="이미 2명이 우선 고정했어요"' : ''}>${icon(l)}${NAME[l]}</button>`).join('')}<button class="btn ghost xs" data-a="bdPri">취소</button>` : '<button class="btn ghost xs lp-fxopen" data-a="bdFixOpen" title="오늘 이 라인으로 가기로 정해졌으면 고정하세요">' + ic('lock') + '라인 고정</button>' + (laneTix(BD.me) > 0 ? `<button class="btn xs lp-xpri" data-a="bdPri" title="크리스마스 아이템: 그 라인에 이미 2명이 고정했어도 추첨 없이 들어가요(1장 소모, 되돌릴 수 없음)">🎄 우선 고정권 <b>${laneTix(BD.me)}</b></button>` : '')}</div>` : ''}
     ${isMe && !myFix ? `<div class="lp-my ${meDone ? 'locked' : ''}"><b>${esc(nm(BD.me))}</b>의 지망${[0, 1, 2].map((r) => `<span class="lp-rk ${mine[r] ? 'on' : ''}" style="--lc:${mine[r] ? COLOR[mine[r]] : '#3a4a64'}"><small>${RANK[r]}</small>${mine[r] ? `${icon(mine[r])}${NAME[mine[r]]}` : '—'}</span>`).join('')}<small class="mut">${meDone ? '완료했어요 · 바꾸려면 아래 \'다시 고르기\'' : '카드를 누른 순서대로 1·2·3지망 · 다시 누르면 빠져요'}</small>${chanceHTML(d, BD.me)}</div>` : ''}
     ${isMe ? talkRow(d) : ''}
     ${isMe && !BD.roster ? `<div class="lp-sec lp-mini"><span>${ic('user')}<b>${esc(nm(BD.me))}</b>(으)로 지원 중</span><button class="btn ghost xs" data-a="bdRoster">참가자 현황 · 대리 지원</button></div>`
@@ -296,7 +309,7 @@ act('bdMe', (x) => {
   // 이미 다른 기기에서 이 이름으로 고르고 있으면 한 번 확인(실수로 남의 지망을 덮어쓰지 않게). 대리 지원은 확인 후 그대로 가능
   const d = cur(), other = d?.who?.[x.id];
   if (x.id !== BD.me && other && other !== cid && !confirm(`${nm(x.id)} 님은 다른 기기에서 이미 지원 중이에요.\n이 이름으로 대리 지원할까요? (그 사람이 고른 지망을 바꿀 수 있어요)`)) return;
-  BD.me = x.id; BD.roster = false; BD.fixing = false; localStorage.setItem('naejeon:bdme:' + S.key, x.id); draw(); });
+  BD.me = x.id; BD.roster = false; BD.fixing = false; BD.prifix = false; localStorage.setItem('naejeon:bdme:' + S.key, x.id); draw(); });
 act('bdRoster', () => { BD.roster = true; draw(); });
 act('bdTalk', async (x) => {
   const d = cur(); if (!d || !['open', 'done'].includes(d.status) || !d.ids.includes(BD.me)) return;
@@ -387,7 +400,7 @@ act('bdDone', async () => {
   if (r?.status === 'play' && r.rid === d.rid) { BD.runner = r.rid; bseen = r.rid + r.status; play(r); }
 });
 // 라인 고정/해제: 고정하면 지망을 지우고 완료로 친다(모두 완료되면 바로 추첨). 해제하면 미완료로 돌아간다.
-act('bdFixOpen', () => { BD.fixing = !BD.fixing; draw(); });
+act('bdFixOpen', () => { BD.fixing = !BD.fixing; BD.prifix = false; draw(); });
 act('bdFix', async (x) => {
   const d = cur(); if (!d || d.status !== 'open' || !LANES.includes(x.o)) return;
   if (!live(d)) { toast('2시간 동안 움직임이 없어 라인 지원이 닫혔어요. 다시 열어 주세요'); closeModal(); if (S.page === 'today') refresh(); return; }
@@ -410,9 +423,43 @@ act('bdFix', async (x) => {
   const r = S.store.mode === 'local' ? cur() : res;
   if (r?.status === 'play' && r.rid === d.rid) { BD.runner = r.rid; bseen = r.rid + r.status; play(r); } else draw();
 });
+act('bdPri', () => { BD.prifix = !BD.prifix; BD.fixing = false; draw(); });
+act('bdPriGo', async (x) => {
+  const d = cur(); if (!d || d.status !== 'open' || !LANES.includes(x.o) || BD.priBusy) return;
+  if (!live(d)) { toast('2시간 동안 움직임이 없어 라인 지원이 닫혔어요. 다시 열어 주세요'); closeModal(); if (S.page === 'today') refresh(); return; }
+  const me = BD.me; if (!d.ids.includes(me)) return toast('위쪽 참가자 목록에서 본인 이름을 먼저 눌러 주세요');
+  if (!xevOn()) return toast('크리스마스 아이템 사용 기간이 끝났어요');
+  if (!confirm(`${NAME[x.o]} 라인에 우선 고정권 1장을 쓸까요?\n이미 2명이 고정했으면 그중 한 명의 고정이 풀리고, 쓰고 나면 되돌릴 수 없어요.`)) return;
+  if (!(await confirmPin(me, '우선 고정권은 본인만 쓸 수 있어요.'))) return;
+  BD.priBusy = true;
+  try {
+    if (!(await xevTake(me, 'lane'))) { XT[me] = { at: Date.now(), n: 0 }; draw(); return toast('우선 고정권이 없어요'); }
+    await S.store.syncServerClock?.();
+    let full = false, res = null;
+    try {
+      res = await S.store.tx('meta', 'board', (r) => {
+        if (!r || r.rid !== d.rid || r.status !== 'open' || !r.ids.includes(me)) return null;
+        if (priN(r, x.o) >= 2 && !priOf(r, me)) { full = true; return null; }
+        const picks = { ...(r.picks || {}) }, fixed = { ...(r.fixed || {}) }, done = { ...(r.done || {}) }, bumped = { ...(r.bumped || {}) }, pri = { ...(r.pri || {}) };
+        const others = r.ids.filter((id) => id !== me && fixOf(r, id) === x.o && !priOf(r, id));
+        if (priN(r, x.o) + others.length >= 2 && others.length) { const v = others[rnd(others.length)]; delete fixed[v]; delete done[v]; bumped[v] = x.o; }
+        delete picks[me]; delete bumped[me]; fixed[me] = x.o; pri[me] = true; done[me] = true;
+        const next = { ...r, picks, fixed, done, bumped, pri, who: { ...(r.who || {}), [me]: cid }, upd: S.store.serverNow() };
+        if (!allDone(next)) return next;
+        return { ...next, status: 'play', startAt: S.store.serverNow() + 1800, ...plan(next), runner: nick() || '익명' };
+      });
+    } catch (e) { res = null; toast('실패: ' + (e.code || e.message)); }
+    if (!res) { await xevGive(me, 'lane', 1, 'refund').catch(() => {}); XT[me] = null; if (full) toast(`${NAME[x.o]}에는 이미 2명이 우선 고정했어요 (고정권은 돌려받았어요)`); return; }
+    XT[me] = { at: Date.now(), n: Math.max(0, (XT[me]?.n || 1) - 1) };
+    BD.prifix = false; sfx('lock'); toast(`🎄 ${NAME[x.o]} 라인으로 우선 고정했어요`);
+    const r = S.store.mode === 'local' ? cur() : res;
+    if (r?.status === 'play' && r.rid === d.rid) { BD.runner = r.rid; bseen = r.rid + r.status; play(r); } else draw();
+  } finally { BD.priBusy = false; }
+});
 act('bdUnfix', async () => {
   const d = cur(); if (!d || d.status !== 'open') return;
   const me = BD.me;
+  if (priOf(d, me)) return toast('우선 고정권으로 고정한 라인은 되돌릴 수 없어요');
   try {
     await S.store.tx('meta', 'board', (r) => {
       if (!r || r.rid !== d.rid || r.status !== 'open' || !fixOf(r, me)) return null;

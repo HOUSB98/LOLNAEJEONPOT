@@ -129,7 +129,7 @@ export function ledger() {
   if (LMEMO.st === S.st && LMEMO.gm === gm && LMEMO.pv === S.pv && LMEMO.wk === wkKey(Date.now()) && LMEMO.v) return LMEMO.v; // 주가 바뀌면 이번 주 몫·퀘스트도 새로
   const e = econ(), t0 = +gm?.at || 0, wk = wkKey(Date.now()), L = {};
   const QI = questIncome(); // 문파 퀘스트 보상(guildq.js, 경기 기록에서 계산)
-  const blank = (q) => ({ q, war: { j: 0, m: 0 }, gw: { j: 0, m: 0 }, ...Object.fromEntries(GK.map((g) => [g, { win: 0, lose: 0, gwWin: 0, gwLose: 0, quest: +QI.q[q]?.[g] || 0, lotto: +gm?.lw?.[q]?.[g] || 0, bounty: 0, earn: 0, week: 0, spent: +gm?.sq?.[q]?.[g] || 0, adj: +gm?.aq?.[q]?.[g] || 0, bal: 0, g: 0, w: 0 }])) });
+  const blank = (q) => ({ q, war: { j: 0, m: 0 }, gw: { j: 0, m: 0 }, ...Object.fromEntries(GK.map((g) => [g, { win: 0, lose: 0, gwWin: 0, gwLose: 0, quest: +QI.q[q]?.[g] || 0, lotto: +gm?.lw?.[q]?.[g] || 0, xmas: +gm?.xg?.[q]?.[g] || 0, bounty: 0, earn: 0, week: 0, spent: +gm?.sq?.[q]?.[g] || 0, adj: +gm?.aq?.[q]?.[g] || 0, bal: 0, g: 0, w: 0 }])) });
   const Q = (q) => (L[q] ||= blank(q));
   if (t0) Q(curQ());
   for (const q of Object.keys(QI.q)) Q(q);
@@ -158,7 +158,7 @@ export function ledger() {
     if (m) { const x = Q(qKey(m.at)); x[b.g].bounty += BOUNTY_WIN; if (wkKey(m.at) === wk) x[b.g].week += BOUNTY_WIN; }
   }
   if (t0) { const x = Q(curQ()); for (const g of GK) x[g].week += QI.week[g]; } // 이번 주 깬 퀘스트 보상
-  for (const x of Object.values(L)) for (const g of GK) { const t = x[g]; t.earn = t.win - t.lose + t.gwWin - t.gwLose + t.quest + t.lotto + t.bounty; t.bal = t.earn - t.spent + t.adj; }
+  for (const x of Object.values(L)) for (const g of GK) { const t = x[g]; t.earn = t.win - t.lose + t.gwWin - t.gwLose + t.quest + t.lotto + t.xmas + t.bounty; t.bal = t.earn - t.spent + t.adj; }
   LMEMO = { st: S.st, gm, pv: S.pv, wk, v: L };
   return L;
 }
@@ -166,7 +166,7 @@ export function ledger() {
 // 금고(분기마다 초기화하지 않음): 창설 이후 모든 분기를 더한다. 분기별 수입·지출은 '분기 결과 보관'에서 따로 볼 수 있음
 export function treasury() {
   const L = ledger(), out = { q: curQ() };
-  for (const g of GK) { const t = { win: 0, lose: 0, gwWin: 0, gwLose: 0, quest: 0, lotto: 0, bounty: 0, earn: 0, week: 0, spent: 0, adj: 0, bal: 0 }; for (const x of Object.values(L)) for (const k of Object.keys(t)) t[k] += x[g][k]; out[g] = t; }
+  for (const g of GK) { const t = { win: 0, lose: 0, gwWin: 0, gwLose: 0, quest: 0, lotto: 0, xmas: 0, bounty: 0, earn: 0, week: 0, spent: 0, adj: 0, bal: 0 }; for (const x of Object.values(L)) for (const k of Object.keys(t)) t[k] += x[g][k]; out[g] = t; }
   return out;
 }
 export { qName };
@@ -546,6 +546,8 @@ export async function createGuilds(plan) {
   sysChat(`⚔️ 정파 · 마교 창설! 정파 ${plan.j.length}명 · 마교 ${plan.m.length}명. 문파 메뉴에서 내 문파를 확인해 보세요`);
 }
 export async function adminSet(id, g) { await setGuild(id, g, 'admin'); }
+// 크리스마스 이벤트 '문파 변경권': 인원 차이·분기 제한 없이 바로 옮김(대장은 쓸 수 없음 — xevent.js에서 막음)
+export async function xmasMove(id, g) { await setGuild(id, g, 'xmas'); }
 // 인재 쟁탈전 결과를 문파 소속으로 한꺼번에 등록: [[선수, 문파]] 중 지금과 다른 사람만 바꾸고 채팅에는 한 줄로 알린다
 export async function bulkAssign(list, by) {
   const ch = list.filter(([id, g]) => GUILDS[g] && S.store.data.players[id] && !S.store.data.players[id].deleted && gOf(id) !== g);
