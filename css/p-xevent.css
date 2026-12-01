@@ -54,8 +54,8 @@
 .xv-ul li b{color:var(--xg2);margin-right:4px}.xv-ul a{color:#ffd88a;text-decoration:underline;text-underline-offset:3px}
 .xv-ol{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .xv-o{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.03);min-width:0}
-.xv-o>span:not(.xv-art){display:flex;flex-direction:column;min-width:0;line-height:1.25}.xv-o b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.xv-o small{font-size:10.5px;color:var(--mut)}
-.xv-o em{margin-left:auto;font-style:normal;font-weight:700;font-size:14px;color:var(--xg2)}
+.xv-o>span:not(.xv-art){flex:1;display:flex;flex-direction:column;min-width:0;line-height:1.25}.xv-o b{font-size:12.5px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere} /* 선물 이름은 줄여 쓰지 않고 줄바꿈해서 다 보이게 */.xv-o small{font-size:10.5px;color:var(--mut)}
+.xv-o em{flex:none;margin-left:auto;font-style:normal;font-weight:700;font-size:14px;color:var(--xg2)}
 .t-leg{border-color:rgba(255,205,90,.55)!important;background:linear-gradient(90deg,rgba(255,196,80,.16),rgba(255,196,80,.03))!important}.t-leg small{color:#ffd56b!important}
 .t-epi{border-color:rgba(175,130,255,.45)!important;background:linear-gradient(90deg,rgba(160,110,255,.14),rgba(160,110,255,.02))!important}.t-epi small{color:#c9a8ff!important}
 .t-rar small{color:#8fd6ff!important}.t-miss{opacity:.8}
@@ -67,7 +67,7 @@
 .xv-art.big{width:118px;height:118px;border-radius:26px;margin:6px auto 8px;background:radial-gradient(circle at 50% 40%,rgba(255,240,200,.3),rgba(255,255,255,.03) 70%);border-color:rgba(255,230,190,.3)}.xv-art.big i{font-size:64px}.xv-art.big b{font-size:16px;line-height:22px;padding:0 7px;right:-8px;bottom:-6px;border-radius:9px}
 .xv-fl{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px}
 .xv-fl li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.03);font-size:13px;min-width:0}
-.xv-fl li>span:not(.xv-art){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xv-fl li small{color:var(--mut);font-size:11px;white-space:nowrap}
+.xv-fl li>span:not(.xv-art){flex:1;min-width:0;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}.xv-fl li small{color:var(--mut);font-size:11px;white-space:nowrap}
 .xv-none{margin:4px 0 0;color:var(--mut);font-size:13px}
 /* ---- 결과·입력 창 ---- */
 #modal .xv-sheet{border-color:rgba(243,207,122,.45);background:linear-gradient(180deg,#2a1214,#120c12);box-shadow:0 24px 70px rgba(0,0,0,.7),0 0 40px rgba(255,170,80,.12)}
@@ -145,3 +145,6 @@ body.lite .xv-snow,body.lite .xv-rays{display:none}
 .xv-ck{letter-spacing:3px;font-weight:800;color:#e9c46a;font-size:12px}
 .xv-closed.soon h2{font-size:30px;font-weight:900;letter-spacing:-1px;color:#fff;text-shadow:0 0 18px rgba(255,90,60,.7)}
 .xv-closed.soon p{margin:0;color:#ffd9c9}.xv-closed.soon p b{color:#ffd25a}
+/* 선물 목록 · 확률: 좁은 휴대폰은 한 줄에 하나(이름이 잘리거나 세 줄로 접히지 않게), 개수 표시(×30)는 한 줄로 */
+.xv-art b{white-space:nowrap}
+@media (max-width:520px){.xv-ol{grid-template-columns:1fr}.xv-o b{font-size:13px}}

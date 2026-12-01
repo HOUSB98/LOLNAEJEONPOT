@@ -63,12 +63,14 @@ export const gname = (id, name) => { const g = gOf(id), t = esc(name ?? (S.st?.P
 // 본인 PIN 안내(가챠·크리스마스·문파 금고가 같은 PIN = gacha/{선수}.pinHash). 잊으면 관리자가 관리 화면 > 가챠 현황에서 초기화
 export const PIN_NOTE = '<p class="pin-note">🔑 <b>PIN 하나로</b> 가챠 · 크리스마스 이벤트 · 문파 금고를 모두 써요. 잊었으면 관리자에게 초기화를 부탁하세요.</p>';
 export const XEV = { start: Date.parse('2026-12-01T00:00:00+09:00'), end: Date.parse('2026-12-27T00:00:00+09:00'), open: Date.parse('2026-12-01T19:00:00+09:00') };
+// 오픈 시각 비교는 서버 시각 보정값이 있으면 그것으로(경매 등에서 맞춰 둔 경우), 없으면 기기 시계. 읽기·쓰기 없음
+export const xnow = () => S.store?.serverNow?.() ?? Date.now();
 export const xevOn = (t = Date.now()) => t >= XEV.start && t < XEV.end;
 // 12/1 19시(XEV.open)에 저절로 열린다. 그 전에 관리자가 '이벤트 오픈'을 누르면 바로 열리고(meta/settings.xev.open·at),
 // 19시 뒤에 관리자가 '비공개'로 돌리면 그 결정(at ≥ 19시)을 따른다. 닫혀 있어도 메뉴·빠른 이동에는 보이고, 누르면 '준비 중'(남은 시간)
-export const xevOpen = () => { if (!xevOn()) return false; const x = settings().xev || {}; return +x.at >= XEV.open ? !!x.open : !!x.open || Date.now() >= XEV.open; };
+export const xevOpen = () => { if (!xevOn()) return false; const x = settings().xev || {}; return +x.at >= XEV.open ? !!x.open : !!x.open || xnow() >= XEV.open; };
 // 자동 오픈 전(남은 시간을 보여 줄 때): 아직 안 열렸고 19시 전
-export const xevSoon = () => xevOn() && !xevOpen() && Date.now() < XEV.open && !(+settings().xev?.at >= XEV.open); // 19시 뒤 결정으로 닫아 둔 경우는 '준비 중'만
+export const xevSoon = () => xevOn() && !xevOpen() && xnow() < XEV.open && !(+settings().xev?.at >= XEV.open); // 19시 뒤 결정으로 닫아 둔 경우는 '준비 중'만
 // 카운트다운 글자(data-cd = 목표 시각 ms): 1초마다 글자만 바꾸고(다시 그리지 않음), 0이 되는 순간 한 번 화면을 다시 그리고 'np:cd'를 알린다.
 // 화면에 카운트다운이 없으면 타이머를 멈춘다. 읽기·쓰기 없음
 export const cdFmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((v) => String(v).padStart(2, '0')).join(':'); };
@@ -79,7 +81,7 @@ export function cdStart() {
     const els = document.querySelectorAll('[data-cd]');
     if (!els.length) { clearInterval(cdT); cdT = 0; return; }
     let hit = false;
-    els.forEach((e) => { const left = +e.dataset.cd - Date.now(); e.textContent = cdFmt(left); if (left <= 0) { hit = true; e.removeAttribute('data-cd'); } });
+    els.forEach((e) => { const left = +e.dataset.cd - xnow(); e.textContent = cdFmt(left); if (left <= 0) { hit = true; e.removeAttribute('data-cd'); } });
     if (hit) { refresh(); document.dispatchEvent(new Event('np:cd')); }
   }, 1000);
 }
