@@ -1,5 +1,6 @@
 // 관리: 내보내기/백업, 선수 관리, 시트 데이터 가져오기, 설정, 삭제 복구, 칭호 도감
 import { S, page, act, esc, uid, col, settings, pname, refresh, fmtDT, toast, download, csv, modal, closeModal, mh, sha, needAdmin, isAdmin, history, ic, LANES, LANE_NAME, LANE_ICON } from './core.js';
+import { xevOn, xevOpen } from './core.js';
 import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb } from './stats.js';
 import { guildAdminHTML, GUILD_COLS, smaller, adminSet } from './guild.js';
 import { econAdminHTML } from './guildx.js';
@@ -142,7 +143,7 @@ page('admin', {
       <tbody>${st.list.map((s, i) => `<tr><td class="no mono">${i + 1}</td><td class="l nm"><span class="nmc">${LANE_ICON[s.mainLane]}${esc(s.name)}</span></td>${LANES.map((l) => `<td class="scd l-${l} ${s.mainLane === l ? 'main' : ''}" style="--v:${Math.min(100, (+s.p.scores?.[l] || 0) * 5)}%"><input id="sc-${s.id}-${l}" class="inp cell mono" type="number" min="0" max="20" step="0.5" value="${s.p.scores?.[l] ?? 0}" data-c="plScore" data-id="${s.id}" data-l="${l}" ${adm ? '' : 'disabled'}></td>`).join('')}<td class="num mono avg"><b>${s.avg.toFixed(1)}</b></td><td><select class="inp cell" data-c="plMain" data-id="${s.id}" ${adm ? '' : 'disabled'}>${LANES.map((l) => `<option value="${l}" ${s.mainLane === l ? 'selected' : ''}>${LANE_NAME[l]}</option>`).join('')}</select></td><td><select class="inp cell tk-cell" data-c="plTalk" data-id="${s.id}" title="누구나 바꿀 수 있어요" aria-label="${esc(s.name)} 소통"><option value="0">—</option>${TALK.map((t, k) => `<option value="${k + 1}" ${+s.p.talk === k + 1 ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td class="l tier">${esc(s.p.soloTier || '-')}</td><td class="num mono">${s.mmrInit}</td><td><button class="btn xs" data-a="plEdit" data-id="${s.id}">상세</button></td></tr>`).join('') || '<tr><td colspan="12" class="empty">선수가 없습니다.</td></tr>'}</tbody></table></div>
       ${gone.length ? `<p class="sm mut">숨긴 선수: ${gone.map((p) => `${esc(p.name)} <button class="btn xs ghost" data-a="plRestore" data-id="${p.id}">복구</button>`).join(' ')}</p>` : ''}</div>`,
       guild: () => guildAdminHTML() + econAdminHTML(),
-      play: () => `${luckAdminHTML(st)}${gachaAdminHTML()}`, // 가챠 설정은 안쪽이 3칸이라 반쪽 폭에서는 오히려 길어져서 위아래로 둔다
+      play: () => `${xevAdminHTML()}${luckAdminHTML(st)}${gachaAdminHTML()}`, // 가챠 설정은 안쪽이 3칸이라 반쪽 폭에서는 오히려 길어져서 위아래로 둔다
       server: () => `<div class="panel"><div class="ph"><b>${ic('bolt')}Firebase 사용량</b><small class="mut">무료 한도 대비 오늘 사용량</small><span class="grow"></span>${hookOn() && !/billing/i.test(USAGE.err) ? '<button class="btn xs" data-a="uzLoad">새로고침</button>' : ''}</div>
       <div id="uzbox">${usageHTML()}</div>
       ${hookOn() ? `<div class="ph"><b>연동</b><small class="mut">디스코드 알림 · 라이엇 솔랭 자동 갱신(매일 새벽 4시)</small></div>
@@ -477,3 +478,10 @@ act('seed', () => needAdmin(async () => {
     toast('가져오기 완료!');
   } catch (e) { toast('가져오기 실패: ' + (e.code || e.message)); }
 }));
+
+// 크리스마스 이벤트 공개 스위치(기간 12/1~12/26 동안만 보임). 오픈 버튼은 이벤트 화면 위쪽 띠에 있다(미리 본 뒤 열기)
+function xevAdminHTML() {
+  if (!xevOn()) return '';
+  const on = xevOpen();
+  return `<div class="panel"><div class="ph"><b>🎄 크리스마스 이벤트</b><span class="tag ${on ? 'good' : ''}">${on ? '공개 중' : '비공개'}</span><span class="grow"></span><a class="btn ${on ? 'ghost' : 'gold'} xs" href="#/xmas">${on ? '이벤트 화면' : '미리 보고 오픈하기'}</a></div><p class="hint">${on ? '모두에게 메뉴가 보이고 뽑기·아이템을 쓸 수 있어요. 비공개로 돌리기는 이벤트 화면 위쪽 띠에서.' : '아직 메뉴에 안 보이고 다른 사람에게는 \'준비 중\'으로 보여요. 이벤트 화면에서 미리 본 뒤 위쪽 띠의 \'이벤트 오픈\'을 누르면 열려요. 확률은 \'확률 설정\' 탭에서 먼저 정해 두세요.'}</p></div>`;
+}

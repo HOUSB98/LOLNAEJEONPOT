@@ -8,8 +8,17 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
   const A = await client(b, be, 'WORK', 'A'); A.on('dialog', (d) => d.accept());
   await A.setViewportSize({ width: 1440, height: 900 });
+  // 오픈 전: 메뉴에 없고 '준비 중', 관리자는 미리 보기 + 오픈 버튼
   await open(A, 'xmas', 1500);
-  ok(await A.evaluate(() => !!document.querySelector('#nav a[data-p=xmas]')), '메뉴 즐길 거리에 크리스마스');
+  ok(await A.evaluate(() => document.querySelector('#nav a[data-p=xmas]')?.hidden === true && !!document.querySelector('.xv-closed') && !document.querySelector('.xv-gift')), '오픈 전: 메뉴에 안 보이고 화면은 준비 중(뽑기 없음)');
+  await open(A, 'xmasbag', 600); ok(await A.evaluate(() => !!document.querySelector('.xv-closed')), '오픈 전: 내 아이템 탭도 준비 중');
+  await A.evaluate(async () => { const c = await import('/js/core.js'); c.S.admin = true; location.hash = '#/xmas'; }); await A.waitForTimeout(800);
+  ok(await A.evaluate(() => !!document.querySelector('.xv-adm [data-a=xvOpen][data-v="1"]') && !!document.querySelector('.xv-gift')), '관리자: 미리 보기 + 이벤트 오픈 버튼');
+  await A.click('.xv-adm [data-a=xvOpen]'); await A.waitForTimeout(1000);
+  ok(be.db.meta.settings.xev?.open === true && Object.values(be.db.chat).some((m) => /크리스마스 이벤트가 열렸어요/.test(m.t)), '오픈: 설정에 저장 · 채팅 알림');
+  await A.evaluate(async () => { (await import('/js/core.js')).S.admin = false; sessionStorage.clear(); });
+  await open(A, 'xmas', 1500);
+  ok(await A.evaluate(() => document.querySelector('#nav a[data-p=xmas]')?.hidden === false), '메뉴 즐길 거리에 크리스마스(오픈 뒤)');
   ok(await A.evaluate(() => [...document.querySelectorAll('.subnav a')].map((a) => a.textContent.trim()).join(',') === '크리스마스 이벤트,내 아이템,확률 설정'), '페이지 위 탭 3개(이벤트·내 아이템·확률 설정)');
   ok(await A.evaluate(() => !!document.querySelector('.xv-hero .xv-gift img') && getComputedStyle(document.querySelector('.xv-bg')).backgroundImage.includes('bg-pc.webp')), '큰 배경 칸(PC 배경 그림)과 선물 상자');
   ok(await A.evaluate(() => document.querySelectorAll('.xv-o').length === 20 && /안내/.test(document.querySelector('.xv-guide').innerText)), '확률표 20줄(아이템 19 + 꽝) · 안내 문구');
