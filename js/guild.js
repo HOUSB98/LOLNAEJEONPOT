@@ -225,7 +225,7 @@ function guildPage(g) {
     const members = live().filter((p) => p.guild === g).map((p) => p.id);
     const rl = realm(rwins(g)), tt = gTitles(g), lead = leadOf(g);
     return `<div class="gd gd-${g}">
-      <section class="gd-hero${fxOn(g, 'feast') ? ' feast' : ''}${+fxOf(g).dojo ? ` dojo${Math.min(3, +fxOf(g).dojo)}` : ''}" data-k="hero">${drift(g)}${fxOn(g, 'feast') ? '<span class="gd-lant" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : ''}${mine === g ? '<em class="gd-mine">내 문파</em>' : ''}<a class="gd-other" href="${ghref(other(g))}">${gem(other(g))}${gName(other(g))} 보기 ›</a>
+      <section class="gd-hero${fxOn(g, 'feast') ? ' feast' : ''}${+fxOf(g).dojo ? ` dojo${Math.min(3, +fxOf(g).dojo)}` : ''}" data-k="hero">${drift(g)}${fxOn(g, 'feast') ? '<span class="gd-lant" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : ''}${mine === g ? '<em class="gd-mine">내 문파</em>' : ''}<img class="gd-flag" src="img/guild/flag-${g}.webp" alt="" width="120" height="${g === 'j' ? 242 : 280}" decoding="async" aria-hidden="true"><a class="gd-other" href="${ghref(other(g))}">${gem(other(g))}${gName(other(g))} 보기 ›</a>
         <div class="gd-seal">${seal(g, rl.lv)}</div>
         <div class="gd-id"><small class="gd-en">${GUILDS[g].en}</small><h1><span class="gd-hj">${GUILDS[g].h}</span>${gName(g)}</h1>
           <p class="gd-intro">${esc(introOf(g))}</p>

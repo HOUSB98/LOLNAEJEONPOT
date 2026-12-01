@@ -2331,3 +2331,7 @@ body.lite .gwind{animation:none}
 .gift-pop h2{justify-content:center;margin:4px 0 6px;font-size:24px;font-weight:900;color:#fff;text-shadow:0 0 14px rgba(255,90,60,.7)}
 .gift-pop p{margin:0 0 14px;color:#ffe2d2;line-height:1.5}.gift-pop p b{color:#ffd25a}
 .gift-pop .row{justify-content:center;gap:8px}
+/* 문파 채팅 잠김·빈 화면의 문파 문장(img/guild/med-*.webp) */
+.gch-med{display:block;width:72px;height:auto;margin:0 auto 4px;filter:drop-shadow(0 0 16px rgba(255,190,220,.25))}
+#chat.gt-m .gch-med{filter:drop-shadow(0 0 16px rgba(170,110,240,.35))}
+.cempty .gch-med{opacity:.85}
