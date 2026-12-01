@@ -152,15 +152,18 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(M.errs.length === 0, '휴대폰 오류 없음 ' + M.errs.join(' | '));
   // ---------- 12/1 19시 자동 오픈 · 남은 시간 · 공지 창(12/1~3) ----------
   // 관리자가 손대지 않은 상태(at 없음 = 19시 전 결정)로 돌려 두고, 화면의 시계를 19시 직전으로 옮겨 본다
-  await be.write('meta', 'settings', { xev: { open: false, at: 0 } }, true, 'Z');
+  await be.write('meta', 'settings', { xev: { open: false, at: 0, openAt: 0 } }, true, 'Z'); // openAt 0: 관리자가 직접 연 적 없음(19시 자동 오픈 알림 대상)
+  const annN = () => Object.values(be.db.chat).filter((m) => /크리스마스 이벤트가 열렸어요/.test(m.t)).length, ann0 = annN();
   const shift = (sec) => `(() => { const o = Date.now.bind(Date), d = Date.parse('2026-12-01T19:00:00+09:00') - ${sec * 1000} - o(); Date.now = () => o() + d; })()`;
   const C = await client(b, be, 'WORK', 'C'); await C.addInitScript(shift(5)); // 그 기기 시계로 18:59:55
-  await open(C, 'xmas', 1200);
+  await open(C, 'xmas', 1200); await C.evaluate(async () => { const { S } = await import('/js/core.js'); S.store.serverNow = () => Date.now(); }); // 시험 기기 시계만 옮겼으므로 서버 시각 보정(실제 시각)은 끔
   const cd = await C.evaluate(() => ({ soon: !!document.querySelector('.xv-closed.soon'), t: document.querySelector('.xv-closed [data-cd]')?.textContent || '', h: document.querySelector('.xv-closed h2')?.innerText || '', clk: !!document.querySelector('.xv-clock img') }));
   ok(cd.soon && /^00:00:0\d$/.test(cd.t) && /7시/.test(cd.h) && cd.clk, `19시 전: 이벤트 화면에 시계 그림 + 남은 시간(${cd.t}) · '오늘 밤 7시 OPEN'`);
   await C.waitForTimeout(6500);
   ok(await C.evaluate(() => !document.querySelector('.xv-closed') && !!document.querySelector('.xv-gift')), '19시가 되는 순간: 새로고침 없이 이벤트가 열림(선물 상자)');
   ok(await C.evaluate(async () => (await import('/js/core.js')).xevOpen()), '19시 뒤: 관리자가 누르지 않아도 열림');
+  await C.waitForTimeout(5500);
+  ok(annN() === ann0 + 1 && !!be.db.xev?._ann?.at && !!be.db.meta.settings.xev.annAt, `19시 자동 오픈: 채팅에 '이벤트가 열렸어요' 한 번(알림 기록 xev/_ann · settings.xev.annAt)`);
   ok(await C.evaluate(async () => { const c = await import('/js/core.js'); const x = c.settings().xev; x.open = false; x.at = c.XEV.open + 60e3; const r = c.xevOpen(); x.at = 0; return r === false; }), '19시 뒤 관리자가 비공개로 돌리면 그대로 닫힘(자동으로 다시 안 열림)');
   // 공지 창: 사이트에 들어오면 뜸(다시 보지 않기 없음) · 남은 시간 → 19시에 OPEN으로 바뀜 · 버튼 → 이벤트 화면 · 같은 탭에서는 한 번
   const Q = await client(b, be, 'WORK', 'Q'); await Q.addInitScript(shift(4)); await Q.addInitScript(() => { if (!window.name.includes('xq')) { sessionStorage.removeItem('naejeon:xpop'); window.name += 'xq'; } }); // 처음 들어올 때만(같은 탭 두 번째는 기억이 남아야 함)
@@ -198,6 +201,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await F.evaluate(async () => { (await import('/js/core.js')).S.admin = false; sessionStorage.clear(); });
   await open(F, 'gacha', 1200);
   ok(await F.evaluate(() => /PIN 하나로/.test(document.querySelector('.pin-note')?.innerText || '')), "가챠 잠금 화면: 'PIN 하나로 가챠·크리스마스·문파 금고' 안내");
+  ok(annN() === ann0 + 1, `여러 화면이 19시 뒤에 들어와도 자동 오픈 알림은 한 번(${annN() - ann0}번)`);
   ok([C, Q, Q2, Q3, F].every((p) => !p.errs.length), '자동 오픈·공지 창·소식 접기 오류 없음 ' + [C, Q, Q2, Q3, F].flatMap((p) => p.errs).join(' | '));
   await b.close();
 })();
