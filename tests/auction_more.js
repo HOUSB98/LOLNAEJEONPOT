@@ -30,20 +30,20 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await C1.evaluate(() => { const b = document.querySelector('[data-a=auBid]:not([data-v=amt])'); b.click(); window.__pend = !!document.querySelector('.bidbar.pending .sending'); b.click(); });
   await C1.waitForTimeout(1200);
   ok(await C1.evaluate(() => window.__pend), '누르는 순간 "입찰 중…" 표시');
-  ok(R('m1').cur.bid === 10 && R('m1').log.filter((l) => /A팀 10P/.test(l.s)).length === 1, '빠르게 두 번 눌러도 입찰 한 번');
+  ok(R('m1').cur.bid === 10 && R('m1').log.filter((l) => /A팀 10냥/.test(l.s)).length === 1, '빠르게 두 번 눌러도 입찰 한 번');
   ok(!(await C1.$('.bidbar.pending')), '응답 뒤 입찰 중 표시 해제');
   const same = await C2.evaluate(() => ({ info: window.__info === document.querySelector('[data-k=info]'), timer: window.__timer === document.getElementById('au-timer'), q: window.__q === document.querySelector('[data-k=queue]'), bn: window.__bn !== document.querySelector('[data-k=bidnow]'), amt: document.querySelector('[data-k=bidnow] b').textContent }));
   ok(same.info && same.timer && same.q, '입찰해도 선수 정보·타이머·대기 매물 구역은 그대로(다시 그리지 않음)');
-  ok(same.bn && same.amt === '10P', '현재 입찰 구역만 새로: ' + same.amt);
+  ok(same.bn && same.amt === '10냥', '현재 입찰 구역만 새로: ' + same.amt);
   // 입찰 경쟁 기록
   await C2.click('[data-a=auBid]:not([data-v=amt])'); await C2.waitForTimeout(900);
-  ok(/A팀 10P/.test(await H.$eval('[data-k=ladder]', (e) => e.innerText)), '입찰 경쟁: 직전 입찰(A팀 10P)이 아래에 보임');
+  ok(/A팀 10냥/.test(await H.$eval('[data-k=ladder]', (e) => e.innerText)), '입찰 경쟁: 직전 입찰(A팀 10P)이 아래에 보임');
   // 패스: 최고 입찰 B팀 외 남은 팀(A)이 패스 → 바로 낙찰
   const pid = R('m1').cur.pid;
   ok(!!(await C1.$('[data-a=auPass]')) && !(await C2.$('[data-a=auPass]')), '패스 버튼: 최고 입찰 팀이 아닐 때만');
   await C1.click('[data-a=auPass]'); await C1.waitForTimeout(1200);
   ok(R('m1').teams[1].members.some((m) => m.pid === pid) && R('m1').cur?.pid !== pid, '나머지 팀이 모두 패스 → 시간 전에 바로 낙찰');
-  ok(R('m1').log.some((l) => /모두 패스 · 바로 낙찰/.test(l.s)), '기록: 모두 패스 · 바로 낙찰');
+  ok(R('m1').log.some((l) => /모두 관망 · 바로 낙찰/.test(l.s)), '기록: 모두 패스 · 바로 낙찰');
   // 다음 매물(대기 10초): 아무도 입찰 안 했는데 둘 다 패스 → 유찰
   await H.click('[data-a=auNow]'); await H.waitForTimeout(900);
   const p2 = R('m1').cur.pid;
@@ -85,9 +85,9 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await put({ ...base('m3', t, null), status: 'done', teams: [{ name: 'A팀', captain: P[0], token: 'ta', points: 600, members: [{ pid: P[2], price: 300 }, { pid: P[3], price: 20 }, { pid: P[4], price: 80 }] }, { name: 'B팀', captain: P[1], token: 'tb', points: 900, members: [{ pid: P[5], price: 100 }, { pid: P[6], price: 0 }] }] });
   await H.evaluate(() => (location.hash = '#/auction/m3/hx')); await H.waitForTimeout(1000);
   const st = await H.$eval('.au-stats', (e) => e.innerText).catch(() => '');
-  ok(/최고가/.test(st) && /300P/.test(st) && /평균 OVR/.test(st), '완료 화면 요약: 최고가 300P·팀별 평균 OVR');
+  ok(/최고가/.test(st) && /300냥/.test(st) && /평균 OVR/.test(st), '완료 화면 요약: 최고가 300P·팀별 평균 OVR');
   const txt = await H.evaluate(async () => (await import('/js/auction.js')).resultText((await import('/js/core.js')).S.store.data.auctions.m3));
-  ok(/💰 최고가: .+ 300P/.test(txt) && /평균 OVR/.test(txt), '결과 복사 글에도 최고가·가성비·평균 OVR');
+  ok(/💰 최고가: .+ 300냥/.test(txt) && /평균 OVR/.test(txt), '결과 복사 글에도 최고가·가성비·평균 OVR');
   const errs = [...H.errs, ...C1.errs, ...C2.errs].filter((e) => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch|offline/i.test(e));
   console.log('오류:', errs.join(' | ') || '없음'); ok(!errs.length, '페이지 오류 없음');
   await b.close();

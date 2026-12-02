@@ -269,3 +269,97 @@ body.lite .au-reveal.anim .au-rvc{animation:none}
 @keyframes aubgv{0%{transform:rotate(-38deg) translateY(-6px);opacity:0}60%{transform:rotate(6deg);opacity:1}100%{transform:rotate(0)}}
 @media (max-width:600px){.bidnow .bni{width:40px;left:10px}.au-h1 .h1i{width:32px}}
 @media (prefers-reduced-motion:reduce){.bidnow.lead .bni,.au-banner .bgv{animation:none}}
+/* ===================== 무림 경매장(2026-12-02) =====================
+   경매 화면(body.au-page)에서는 시즌(크리스마스) 장식을 숨기고, 붉은 나무·금빛·보라 포인트의 경매장으로 꾸민다.
+   그림: img/auction/mr-*.webp (무대·등불·벚꽃·망치·두루마리·비단 주머니·옥패·경매대·도장·보물상자·깃발). 이 화면에서만 받음 */
+body.au-page{--mr-gold:#e8b65a;--mr-gold2:#ffd98a;--mr-wood:#3a1c10;--mr-wood2:#5a2e1a;--mr-red:#9e2a1f;--mr-ink:#2a1208;--mr-pur:#7b3fa0}
+body.au-page #xlights,body.au-page #xsnow,body.au-page #xdust,body.au-page #xflyby,body.au-page .xs-scene,body.au-page #main .xcap,body.au-page #main .xholly,body.au-page #main .xhero-sp{display:none!important}
+body.au-page #main .panel{background:linear-gradient(180deg,rgba(52,24,14,.9),rgba(26,12,8,.94));border:1px solid rgba(214,160,80,.38);box-shadow:inset 0 0 0 1px rgba(255,220,150,.05),inset 0 1px 0 rgba(255,220,150,.12),0 12px 30px -14px #000}
+body.au-page #main .panel .ph b{color:var(--mr-gold2)}
+.phi,.lgi{width:26px;height:auto;margin-right:6px}
+/* --- 로비: 무대 --- */
+.mr-hero{position:relative;margin:0 0 14px;padding-top:6px;text-align:center}
+.mr-stg{display:block;width:min(100%,860px);height:auto;margin:0 auto;filter:drop-shadow(0 18px 30px rgba(0,0,0,.6))}
+.mr-hero .mr-lan{position:absolute;top:0;width:52px;height:auto;transform-origin:50% 0;animation:mrsway 4.5s ease-in-out infinite;filter:drop-shadow(0 0 14px rgba(255,190,90,.55))}
+.mr-hero .mr-lan.l{left:3%}.mr-hero .mr-lan.r{right:3%;animation-delay:-2.2s}
+.mr-hero .mr-br{position:absolute;left:0;top:28%;width:min(26%,200px);height:auto;opacity:.95;pointer-events:none}
+@keyframes mrsway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.mr-petal{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(4px 3px at 12% 10%,#ffb7d0,transparent),radial-gradient(3px 3px at 70% 4%,#ffc8da,transparent),radial-gradient(4px 3px at 88% 30%,#ffb7d0,transparent),radial-gradient(3px 2px at 35% 22%,#ffd3e2,transparent),radial-gradient(4px 3px at 55% 40%,#ffb7d0,transparent);background-size:100% 60%;animation:mrpetal 11s linear infinite;opacity:.85}
+@keyframes mrpetal{to{background-position:30px 100%,-20px 100%,10px 100%,-30px 100%,20px 100%}}
+.mr-ht{position:relative;margin:-36px auto 0;max-width:720px;padding:14px 18px 12px;border-radius:14px;border:1px solid rgba(232,182,90,.55);background:linear-gradient(180deg,rgba(58,28,16,.94),rgba(26,12,8,.96));box-shadow:0 14px 34px -14px #000,inset 0 1px 0 rgba(255,220,150,.18)}
+.mr-ht .au-h1{justify-content:center;margin:0;font:400 30px 'Black Han Sans',var(--sans);letter-spacing:.04em;color:var(--mr-gold2);text-shadow:0 2px 0 #3a1406,0 0 18px rgba(255,180,80,.45)}
+.mr-ht .hint{margin:6px 0 0;color:#e8cfa8}
+.mr-live{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:12px 16px;border-radius:14px;border:1px solid var(--mr-gold);background:linear-gradient(90deg,rgba(158,42,31,.55),rgba(58,28,16,.9));color:#fff;text-decoration:none;box-shadow:0 0 24px -8px rgba(255,170,70,.55);animation:mrlive 2.2s ease-in-out infinite}
+.mr-live span{display:flex;flex-direction:column;flex:1;min-width:0}.mr-live small{color:var(--mr-gold2);font-weight:700;font-size:12px}.mr-live b{font-size:17px;overflow-wrap:anywhere}.mr-live em{font-style:normal;font-weight:800;color:var(--mr-gold2);white-space:nowrap}
+@keyframes mrlive{0%,100%{box-shadow:0 0 18px -10px rgba(255,170,70,.5)}50%{box-shadow:0 0 30px -4px rgba(255,170,70,.75)}}
+.mr-book .kv.link{border-radius:10px;padding:10px 12px;margin:4px 0;background:linear-gradient(90deg,rgba(90,46,26,.45),rgba(40,18,10,.3));border:1px solid rgba(214,160,80,.18)}
+.mr-book .kv.link:hover{border-color:var(--mr-gold)}
+.mr-h2{display:flex;align-items:center;gap:10px;font:400 24px 'Black Han Sans',var(--sans);color:var(--mr-gold2);letter-spacing:.04em}.mr-h2i{width:34px;height:auto}
+.mr-form{position:relative;border-width:2px!important;border-color:rgba(232,182,90,.55)!important;background:radial-gradient(120% 60% at 50% 0,rgba(158,42,31,.25),transparent 60%),linear-gradient(180deg,rgba(58,28,16,.94),rgba(24,11,7,.96))!important}
+.mr-form::before,.mr-form::after{content:"";position:absolute;width:22px;height:22px;border:2px solid var(--mr-gold);pointer-events:none}
+.mr-form::before{left:8px;top:8px;border-right:0;border-bottom:0;border-radius:6px 0 0 0}.mr-form::after{right:8px;bottom:8px;border-left:0;border-top:0;border-radius:0 0 6px 0}
+.mr-form .au-mode{background:linear-gradient(180deg,rgba(90,46,26,.5),rgba(36,16,9,.6));border-color:rgba(214,160,80,.3)}
+.mr-form .au-mode.on{border-color:var(--mr-gold);box-shadow:0 0 0 1px var(--mr-gold),0 0 22px -8px rgba(255,180,80,.6);background:linear-gradient(180deg,rgba(158,42,31,.45),rgba(58,28,16,.7))}
+.au-mode .mdi{width:34px;height:34px;margin-bottom:2px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
+.mr-go{display:flex;align-items:center;justify-content:center;gap:10px;font:400 19px 'Black Han Sans',var(--sans);letter-spacing:.06em}.mr-go .goi{width:30px;height:auto}
+/* --- 경매 진행: 인재 카드 + 경매대(현재 호가 · 남은 시간) --- */
+.mr-lot{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:12px;align-items:center;margin:8px 0}
+.mr-lotc{min-width:0}.mr-lotc .item{margin:0}
+.mr-pod{position:relative;width:100%;max-width:330px;margin:0 auto;aspect-ratio:370/322}
+.mr-podi{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 12px 22px rgba(0,0,0,.55))}
+.mr-pod .bidnow{position:absolute;inset:0;margin:0;padding:0;background:none!important;border:0!important;box-shadow:none!important;border-radius:0;text-align:center}
+.mr-pod .bidnow small{position:absolute;left:50%;top:34.2%;transform:translateX(-50%);font:800 clamp(10px,2.8vw,12px) var(--sans);color:#5a2a10;white-space:nowrap}
+.mr-pod .bidnow span{position:absolute;left:50%;top:39.8%;transform:translateX(-50%);max-width:62%;display:flex;align-items:center;gap:3px;justify-content:center;font:800 clamp(10px,2.8vw,12px) var(--sans);color:#3a1406;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mr-pod .bidnow span .ic{width:12px;height:12px;color:#8a4a12}.mr-pod .bidnow.lead span .au-tn{color:color-mix(in srgb,var(--tc,#5a2a10) 55%,#3a1406)}
+.mr-pod .bidnow b{position:absolute;left:52.4%;top:54%;transform:translate(-50%,-50%);font:800 clamp(18px,6.4vw,30px) var(--mono);line-height:1;white-space:nowrap;color:#ffe3a0;background:linear-gradient(180deg,#fff6cf,#ffd25a 55%,#e8962a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 rgba(40,14,4,.9))}
+.mr-pod .bidnow.bump::after{inset:30% 22% 34% 22%;border-radius:12px}
+.mr-ptime{position:absolute;left:27%;right:6%;top:70.5%;height:11%;display:flex;align-items:center;justify-content:center}
+.mr-ptime .timer{font:800 clamp(15px,4.4vw,20px) var(--mono);color:var(--mr-gold2);text-shadow:0 0 10px rgba(255,180,80,.45);white-space:nowrap}
+.mr-ptime .timer.hot{color:#ff6a5a;text-shadow:0 0 12px rgba(255,80,60,.7)}
+.mr-pod .au-tbar{position:absolute;left:9.6%;right:22%;top:85.6%;height:5%;margin:0;border-radius:99px;background:rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(255,200,120,.25)}
+.mr-pod .au-tbar i{background:linear-gradient(90deg,#c46a1c,#ffb347,#ffe08a)}
+.mr-pod.hot .mr-podi{animation:mrhot .9s ease-in-out infinite}
+@keyframes mrhot{0%,100%{filter:drop-shadow(0 12px 22px rgba(0,0,0,.55))}50%{filter:drop-shadow(0 0 22px rgba(255,80,50,.75))}}
+/* 호가 버튼: 나무 패 · 전 재산은 붉은 옻칠 · 관망 */
+body.au-page .bids .btn.bid{background:linear-gradient(180deg,var(--mr-wood2),var(--mr-wood));border:1px solid rgba(232,182,90,.6);color:#f8deb0;box-shadow:inset 0 1px 0 rgba(255,220,150,.2),0 6px 14px -8px #000}
+body.au-page .bids .btn.bid:not(:disabled):hover{border-color:var(--mr-gold2);box-shadow:0 0 16px -4px rgba(255,180,80,.6)}
+body.au-page .bids .btn.bid small{color:#e3b878}
+body.au-page .bids .btn.bid.allin{background:linear-gradient(180deg,#8e2219,#5a120c);border-color:#e8865a}
+body.au-page .bidbar .btn.pri{font-weight:800}
+/* 팀 카드: 팀 색으로 물든 깃발 */
+.mr-tflag{display:inline-block;width:13px;height:36px;margin:-10px 6px -8px 0;vertical-align:middle;background:linear-gradient(var(--tc,#c9a46a),var(--tc,#c9a46a));-webkit-mask:url(../img/auction/mr-flag.webp) center/contain no-repeat;mask:url(../img/auction/mr-flag.webp) center/contain no-repeat;position:relative;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.mr-tflag+.au-dot{display:none}
+body.au-page .ateam{border-top:3px solid var(--tc)!important}
+/* 개장 대기 · 폐장 */
+.mr-h{display:flex;align-items:center;justify-content:center;gap:10px;font:400 24px 'Black Han Sans',var(--sans);color:var(--mr-gold2);letter-spacing:.06em}
+.mr-h .mrl{width:22px;height:auto;animation:mrflick 2.6s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(255,190,90,.7))}
+@keyframes mrflick{0%,100%{opacity:1}45%{opacity:.82}55%{opacity:1}70%{opacity:.9}}
+.mr-dh{display:flex;flex-direction:column;align-items:center;gap:2px;margin:-4px 0 8px}
+.mr-dh .mr-dhi{width:min(46%,170px);height:auto;animation:mrchest .9s cubic-bezier(.2,1.4,.4,1) both;filter:drop-shadow(0 0 22px rgba(255,190,90,.45))}
+.mr-dh h2{margin:0;font:400 24px 'Black Han Sans',var(--sans);color:var(--mr-gold2);letter-spacing:.06em}
+@keyframes mrchest{0%{transform:scale(.6) translateY(20px);opacity:0}100%{transform:none;opacity:1}}
+/* 낙찰·유찰 도장 */
+.au-banner{overflow:visible}
+.au-banner .mr-stamp{position:absolute;right:-34px;top:-38px;width:104px;height:auto;transform:rotate(-12deg);animation:mrstamp .5s .12s cubic-bezier(.2,1.7,.4,1) both;pointer-events:none}
+.au-banner.unsold .mr-stamp{width:88px;right:-26px;top:-30px}
+@keyframes mrstamp{0%{transform:rotate(-12deg) scale(2.2);opacity:0}60%{opacity:1}100%{transform:rotate(-12deg) scale(1);opacity:1}}
+/* 휴대폰: 무대 아래로 제목 · 인재 카드 위, 경매대 아래 */
+@media (max-width:720px){.mr-lot{grid-template-columns:1fr}.mr-pod{max-width:300px}}
+@media (max-width:600px){.mr-hero .mr-lan{width:34px}.mr-hero .mr-br{display:none}.mr-ht{margin-top:-14px;padding:10px 12px}.mr-ht .au-h1{font-size:24px}.mr-ht .hint{font-size:12.5px}.mr-h2{font-size:21px}
+  .au-banner .mr-stamp{width:76px;right:-14px;top:-30px}.au-banner.unsold .mr-stamp{width:64px;right:-10px}}
+body.lite .mr-hero .mr-lan,body.lite .mr-petal,body.lite .mr-live,body.lite .mr-h .mrl,body.lite .mr-pod.hot .mr-podi{animation:none}
+@media (prefers-reduced-motion:reduce){.mr-hero .mr-lan,.mr-petal,.mr-live,.mr-h .mrl,.mr-pod.hot .mr-podi,.mr-dh .mr-dhi,.au-banner .mr-stamp{animation:none}}
+@media (max-width:600px){.mr-form .au-mode{grid-template-columns:32px auto 1fr}.au-mode .mdi{width:30px;height:30px;margin:0;grid-row:span 2}}
+/* 경매대 글자 자리 다듬기: '현재 호가'는 양피지 위쪽, 최고 호가 세력은 아래 어두운 줄 왼쪽, 남은 시간은 오른쪽 */
+.mr-pod .bidnow small{top:38.6%;transform:translate(-50%,-50%);font-size:clamp(10px,2.6vw,12.5px);letter-spacing:.08em}
+.mr-pod .bidnow span{left:25.5%;top:76%;transform:translateY(-50%);max-width:44%;justify-content:flex-start;color:var(--mr-gold2);font-size:clamp(10px,2.8vw,13px);text-shadow:0 1px 2px #000}
+.mr-pod .bidnow span .ic{color:var(--mr-gold)}.mr-pod .bidnow.lead span .au-tn{color:color-mix(in srgb,var(--tc,#ffd98a) 60%,#fff)}
+.mr-ptime{left:auto;right:6.5%;width:30%;justify-content:flex-end}
+.mr-pod .bidnow span span{position:static;transform:none;max-width:none;display:inline;overflow:visible;font:inherit;text-shadow:inherit}
+/* 무림풍 글씨체: 경매 화면 전체를 송명체로(문파 화면과 같은 글씨). 숫자(.mono)·입력칸은 읽기 쉽게 그대로, 제목은 금빛 */
+body.au-page #main,body.au-page .au-banner{font-family:"Song Myung",var(--sans)}
+body.au-page #main input,body.au-page #main select,body.au-page #main textarea{font-family:var(--sans)}
+body.au-page #main .mono,body.au-page .au-banner .mono{font-family:var(--mono)}
+.mr-ht .au-h1,.mr-h2,.mr-h,.mr-dh h2,.mr-go,body.au-page .h2row .au-h1{font-family:"Song Myung",var(--sans);font-weight:400;letter-spacing:.06em}
+body.au-page .h2row .au-h1{color:var(--mr-gold2);text-shadow:0 2px 0 #3a1406,0 0 14px rgba(255,180,80,.35)}
+body.au-page #main .ph b,body.au-page #main .au-tname{letter-spacing:.03em}

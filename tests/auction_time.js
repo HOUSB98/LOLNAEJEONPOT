@@ -14,7 +14,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(JSON.stringify(e[3]) === '[3,5,8,10]', '연장 추천: 10초→3, 20초→5, 30초→8, 60초→10(최대): ' + e[3]);
   await H.evaluate(() => (location.hash = '#/auction')); await H.waitForTimeout(800);
   const est = () => H.$eval('#au-est', (x) => x.innerText.replace(/\s+/g, ' '));
-  ok(/팀장 2명 이상/.test(await est()), '아직 안 고르면 안내 문구');
+  ok(/문주 2명 이상/.test(await est()), '아직 안 고르면 안내 문구');
   const ids = await H.evaluate(async () => (await import('/js/core.js')).S.st.list.slice(0, 10).map((s) => s.id));
   for (const id of ids.slice(0, 2)) await H.click(`[data-a=auRole][data-id="${id}"][data-r="2"]`);
   for (const id of ids.slice(2, 10)) await H.click(`[data-a=auRole][data-id="${id}"][data-r="1"]`);
@@ -34,7 +34,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(/약 4분 4초/.test(await est()), '대기 5초로 바꾸면 바로 갱신: ' + await est());
   await H.click('[data-a=auCreate]'); await H.waitForTimeout(1200);
   const lob = await H.$eval('.stage .au-est', (x) => x.innerText.replace(/\s+/g, ' ')).catch(() => '');
-  ok(/약 4분 4초/.test(lob) && /대기 5초 \+ 경매 20초/.test(lob) && /마감 5초 전에 입찰하면 5초로 연장/.test(lob), '대기실에도 예상 시간·시간 규칙: ' + lob);
+  ok(/약 4분 4초/.test(lob) && /대기 5초 \+ 경매 20초/.test(lob) && /마감 5초 전에 호가하면 5초로 연장/.test(lob), '대기실에도 예상 시간·시간 규칙: ' + lob);
   const rid = await H.evaluate(() => location.hash.split('/')[2]);
   ok(be.db.auctions[rid].cfg.ext === 5, '방 설정에 연장 5초 저장');
   console.log('오류:', H.errs.join(' | ') || '없음'); ok(!H.errs.length, '페이지 오류 없음');

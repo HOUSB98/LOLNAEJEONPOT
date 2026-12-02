@@ -32,7 +32,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await H.click('[data-a=auStart]'); await H.waitForTimeout(1200); await H.click('[data-a=auNow]'); await H.waitForTimeout(1200);
   const card = await V.$eval('.au-blind', (e) => ({ t: e.innerText.replace(/\s+/g, ' '), shape: e.querySelectorAll('.au-shape span').length }));
   const keys = await V.$$eval('.au-blind .au-hk', (x) => x.map((e) => e.firstChild.textContent.trim()));
-  ok(/매물 A/.test(card.t) && card.shape === 5 && !/최근/.test(card.t) && /소통/.test(card.t), '매물 카드: 매물 A + 라인 점수(5칸)·소통, 최근 승패(최근 흐름·최근 판 승률)는 안 보임');
+  ok(/인재 A/.test(card.t) && card.shape === 5 && !/최근/.test(card.t) && /소통/.test(card.t), '매물 카드: 매물 A + 라인 점수(5칸)·소통, 최근 승패(최근 흐름·최근 판 승률)는 안 보임');
   ok(!keys.includes('주라인') && !keys.includes('챔피언 성향') && !/마법사/.test(card.t) && !(await V.$('.au-shape .main')), '주라인·챔피언 성향은 안 보임(라인 점수 칸의 주라인 강조도 없음): ' + keys.join(','));
   const lt = await V.evaluate(async (pid) => { const { S } = await import('/js/core.js'), s = S.st.P[pid], ss = ['top', 'jg', 'mid', 'adc', 'sup'].map((l) => +s.p.scores?.[l] || 0).sort((a, b) => b - a); return ss[0] - ss[1] >= 4 ? '한 라인 특화' : ss[0] - ss[4] <= 3 ? '올라운더' : ss[1] - ss[2] >= 2 ? '두 라인형' : '여러 라인 가능'; }, R().cur.pid);
   ok(keys.includes('라인 유형') && card.t.includes('라인 유형 ' + lt), '라인 유형: ' + lt);
@@ -55,12 +55,12 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await C1.click('[data-a=auBid]:not([data-v=amt]):not([data-v=all])'); await C1.waitForTimeout(900);
   await C2.click('[data-a=auPass]'); await C2.waitForTimeout(400);
   const ban = await V.waitForSelector('.au-banner', { timeout: 4000 }).then((e) => e.innerText()).catch(() => '');
-  ok(/매물 A/.test(ban) && !leak(ban).length, '낙찰 배너도 별칭: ' + ban.replace(/\s+/g, ' '));
+  ok(/인재 A/.test(ban) && !leak(ban).length, '낙찰 배너도 별칭: ' + ban.replace(/\s+/g, ' '));
   await V.waitForTimeout(900);
   const vt = await V.$eval('#main', (e) => e.innerText);
-  ok(/매물 A/.test(await V.$eval('[data-k=team0]', (e) => e.innerText)) && !leak(vt).length, '팀 카드·기록에도 별칭(이름 안 보임)');
+  ok(/인재 A/.test(await V.$eval('[data-k=team0]', (e) => e.innerText)) && !leak(vt).length, '팀 카드·기록에도 별칭(이름 안 보임)');
   ok(!(await V.$('[data-k=team0] .au-lanes')) && !(await V.$eval('[data-k=team0]', (e) => e.innerHTML)).includes('class="lic') && /자리당/.test(await V.$eval('[data-k=team0]', (e) => e.innerText)), '익명 중 팀 카드: 주라인 아이콘·라인 구성 숨김(자리당 포인트는 그대로)');
-  ok(R().log.some((l) => /매물 A → .+ 낙찰/.test(l.s)) && !R().log.some((l) => leak(l.s).length), '저장된 기록 글도 별칭');
+  ok(R().log.some((l) => /인재 A → .+ 낙찰/.test(l.s)) && !R().log.some((l) => leak(l.s).length), '저장된 기록 글도 별칭');
   // 나머지 두 매물: 바로 시작 → 둘 다 패스(유찰) … 재경매에서 C2 입찰 → 끝까지
   for (let k = 0; k < 6 && R().status !== 'done'; k++) {
     await H.click('[data-a=auNow]').catch(() => {}); await H.waitForTimeout(900);
@@ -72,7 +72,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await H.waitForTimeout(1200);
   ok(R().status === 'done', '경매 끝까지 진행: ' + R().status);
   const rv = await V.$eval('.au-reveal', (e) => ({ n: e.querySelectorAll('.au-rvc').length, t: e.innerText })).catch(() => ({ n: 0, t: '' }));
-  ok(rv.n === 3 && names.every((n) => rv.t.includes(n)) && /매물 A/.test(rv.t), '끝나면 전체 선수 공개 카드(매물 A·B·C → 이름·팀·가격)');
+  ok(rv.n === 3 && names.every((n) => rv.t.includes(n)) && /인재 A/.test(rv.t), '끝나면 전체 선수 공개 카드(매물 A·B·C → 이름·팀·가격)');
   const delays = await V.$$eval('.au-reveal .au-rvc', (x) => [...new Set(x.map((e) => getComputedStyle(e).animationDelay))]);
   ok(/전체 선수 공개/.test(rv.t) && delays.length === 1 && delays[0] === '0s', '모든 매물을 한 번에 공개(차례 없이 동시에): ' + delays.join(','));
   ok(leak(await V.$eval('[data-k=team0]', (e) => e.innerText)).length + leak(await V.$eval('[data-k=team1]', (e) => e.innerText)).length === 3, '끝나면 팀 카드에도 실제 이름');

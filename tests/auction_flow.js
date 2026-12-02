@@ -29,7 +29,7 @@ const NOTE = (m) => console.log('  · ' + m);
   await H.waitForTimeout(2500);
   await H.waitForFunction(() => document.querySelectorAll('.au-on.on').length === 2, null, { timeout: 25000 }).catch(() => {});
   ok(await H.$$eval('.au-on.on', (x) => x.length) === 2, '대기실: 팀장 2명 접속 중 표시');
-  ok(/팀장 모두 접속/.test(await H.$eval('[data-a=auStart]', (e) => e.textContent)), '시작 버튼에 팀장 모두 접속');
+  ok(/문주 모두 접속/.test(await H.$eval('[data-a=auStart]', (e) => e.textContent)), '시작 버튼에 팀장 모두 접속');
   ok(await V.$('.au-online') === null, '관전자에게는 접속 표시 없음(진행자만)');
   await H.click('[data-a=auStart]'); await H.waitForTimeout(1500);
   ok(R().status === 'running' && R().cur, '경매 시작');
@@ -114,10 +114,10 @@ const NOTE = (m) => console.log('  · ' + m);
     const now = await C1.evaluate(async () => { const { S } = await import('/js/core.js'); await S.store.syncServerClock(true); return S.store.serverNow(); });
     await H.evaluate(async (r) => { const { S } = await import('/js/core.js'); await S.store.put('auctions', r.id, r); }, { id: 'ai', name: '올인', createdAt: now, status: 'running', host: 'hx', cfg: { points: 1000, unit: 10, sec: 30, ext: 5, delay: 5, size: 5, hide: false, mode: 'live' }, teams: [{ name: 'A팀', captain: Q[0], token: 'ta', points: 357, members: [] }, { name: 'B팀', captain: Q[1], token: 'tb', points: 1000, members: [] }], pool: Q.slice(3), unsold: [], round: 1, cur: { pid: Q[2], bid: 0, team: -1, startsAt: now - 1000, endsAt: now + 30000 }, log: [], chat: [] });
     await C1.evaluate(() => (location.hash = '#/auction/ai/ta')); await C1.waitForTimeout(1200);
-    ok(/350P/.test(await C1.$eval('.bid.allin', (e) => e.textContent)), '올인 버튼: 357P → 단위로 내린 350P');
+    ok(/350냥/.test(await C1.$eval('.bid.allin', (e) => e.textContent)), '올인 버튼: 357P → 단위로 내린 350P');
     let asked = ''; C1.once('dialog', (dl) => { asked = dl.message(); dl.accept(); });
     await C1.click('.bid.allin'); await C1.waitForTimeout(1200);
-    ok(/350P를 모두 걸까요/.test(asked) && be.db.auctions.ai.cur.bid === 350 && be.db.auctions.ai.cur.team === 0, '확인 후 올인 350P 입찰');
+    ok(/350냥을 모두 걸까요/.test(asked) && be.db.auctions.ai.cur.bid === 350 && be.db.auctions.ai.cur.team === 0, '확인 후 올인 350P 입찰');
     ok(await C1.$eval('.bid.allin', (e) => e.disabled), '최고 입찰 팀이면 올인 버튼 꺼짐');
   }
   // 팀이 3개인 경매: 블루·레드로 넣을 두 팀을 골라 라인업 채우기
