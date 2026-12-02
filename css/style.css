@@ -2335,3 +2335,24 @@ body.lite .gwind{animation:none}
 .gch-med{display:block;width:72px;height:auto;margin:0 auto 4px;filter:drop-shadow(0 0 16px rgba(255,190,220,.25))}
 #chat.gt-m .gch-med{filter:drop-shadow(0 0 16px rgba(170,110,240,.35))}
 .cempty .gch-med{opacity:.85}
+/* 팀 구성하기 개선(2026-12-01): 챔피언 추천 · 오늘 판수 · 점수 근거 · 해설 접기(휴대폰) · 기운 승률 경고 · 저장 확인 */
+.cp-rec{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 4px;padding:8px;border-radius:12px;background:rgba(217,164,65,.07);border:1px solid rgba(217,164,65,.25)}
+.cp-rec>small{width:100%;font-size:11px;font-weight:700;color:var(--gold)}
+.cp-r{display:flex;align-items:center;gap:6px;min-height:40px;padding:4px 10px 4px 4px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:inherit;cursor:pointer}
+.cp-r img{width:30px;height:30px;border-radius:7px}.cp-r b{font-size:12.5px}.cp-r em{font-style:normal;font-size:11px;color:#7fe0a8}.cp-r.cur{border-color:var(--gold)}
+.pp .pp-tg,.sl-tg{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px;background:rgba(127,224,168,.12);color:#7fe0a8;margin-left:6px;white-space:nowrap}
+.sl-score[data-a=tWhy]{cursor:pointer;border-radius:8px;padding:0 4px}.sl-score[data-a=tWhy]:hover{background:rgba(255,255,255,.05)}
+.why{display:flex;flex-direction:column;gap:8px}.why>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--line2)}
+.why span{display:flex;flex-direction:column;gap:2px}.why small{color:var(--mut);font-size:11.5px}.why b{font-size:18px}.why b.up{color:#5fd39a}.why b.dn{color:#ff8a8a}
+.why .tot{border-color:rgba(217,164,65,.45);background:rgba(217,164,65,.08)}.why .tot b{color:var(--gold2);font-size:22px}.why p{margin:2px 0 0}
+#modal .sheet.why-sheet{width:min(420px,100%)}
+.talk-more{display:none}
+@media (max-width:860px){.talk{position:relative;cursor:pointer}.talk p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.talk.open p{display:block}
+  .talk-more{display:block;position:absolute;right:10px;bottom:6px;border:0;background:linear-gradient(90deg,transparent,#1a160c 30%);color:var(--gold);font-size:12px;font-weight:700;padding:2px 4px 2px 22px;cursor:pointer}.talk.open .talk-more{position:static;align-self:flex-end;background:none;padding:0}}
+.wring.warn{--wc:#ffab40}.wring.warn .wr-glow circle{stroke:#ff8a3d!important}.wring.warn::after{content:"⚠";position:absolute;right:-2px;top:-2px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#3a2108;border:1px solid #ff9a3d;color:#ffb35c;font-size:13px}
+#modal .sheet.tsv-sheet{width:min(460px,100%)}
+.tsv-h{margin:0 0 12px;text-align:center;font-size:17px}.tsv-h.blue b{color:#7fa6ff}.tsv-h.red b{color:#ff7d93}
+.tsv-t{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tsv-t ol{margin:0;padding:8px 10px;list-style:none;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.03)}
+.tsv-t ol.win{border-color:rgba(217,164,65,.55);box-shadow:0 0 18px rgba(217,164,65,.15)}.tsv-t h4{margin:0 0 6px;font-size:12px;letter-spacing:.1em}.tsv-t .blue h4{color:#7fa6ff}.tsv-t .red h4{color:#ff7d93}
+.tsv-t li{display:flex;gap:8px;font-size:13.5px;padding:2px 0}.tsv-t li small{width:30px;color:var(--mut);font-size:11px;padding-top:2px}
+.tsv-b{justify-content:flex-end;gap:8px;margin-top:14px}.tsv-b .btn{min-width:88px}

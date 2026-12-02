@@ -1,7 +1,7 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
-import { gname, gOf, gem, guildOn, pureWar, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, pct } from './core.js';
+import { gname, gOf, gem, guildOn, pureWar, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
-import { evalLineup, commentary, bestDuo, aiBalance, laneAdj } from './stats.js';
+import { evalLineup, commentary, bestDuo, aiBalance, laneAdj, todayG, adjWr } from './stats.js';
 import { notify } from './hook.js';
 import { seriesUsed, matchCard } from './app.js';
 import { sysChat } from './social.js';
@@ -187,8 +187,8 @@ page('today', {
       const ln = s.lanes[l], off = s.mainLane !== l;
       return `<div class="slot ${side}${art}" data-ds="${side}" data-di="${i}">${champ}<button class="sl-body" data-a="tSlot" data-s="${side}" data-i="${i}">
         <span class="sl-top"><b>${gname(id, s.name)}</b>${(() => { const t = talkOf(id); return t ? talkIcon(t, 'sl-talk') : ''; })()}${off ? `<i class="off" title="주라인은 ${LANE_NAME[s.mainLane]}">${LANE_ICON[s.mainLane]}오프</i>` : '<i class="main">주라인</i>'}</span>
-        <span class="sl-meta"><span>${LANE_NAME[l]} ${ln.g ? `${pct(ln.w, ln.g)}% · ${ln.g}판` : '기록 없음'}</span><span class="mono">MMR ${Math.round(s.mmr)}</span>${dots(s.recent)}</span>
-      </button><span class="sl-score mono">${(+s.p.scores?.[l] || 0).toFixed(1)}${(() => { const a = st.cfg.laneAdj === false ? 0 : laneAdj(s, l); return a ? `<small class="sl-adj ${a > 0 ? 'up' : 'dn'}" title="라인 실전 보정: ${LANE_NAME[l]} ${ln.g}판 ${pct(ln.w, ln.g)}% → 팀 점수에 ${a > 0 ? '+' : ''}${a}">${a > 0 ? '+' : ''}${a}</small>` : ''; })()}</span></div>`;
+        <span class="sl-meta"><span>${LANE_NAME[l]} ${ln.g ? `${pct(ln.w, ln.g)}% · ${ln.g}판` : '기록 없음'}</span><span class="mono">MMR ${Math.round(s.mmr)}</span>${dots(s.recent)}${todayG(s) ? `<em class="sl-tg" title="오늘 뛴 판수">오늘 ${todayG(s)}판</em>` : ''}</span>
+      </button><span class="sl-score mono" data-a="tWhy" data-s="${side}" data-i="${i}" role="button" tabindex="0" title="점수 근거 보기">${(+s.p.scores?.[l] || 0).toFixed(1)}${(() => { const a = st.cfg.laneAdj === false ? 0 : laneAdj(s, l); return a ? `<small class="sl-adj ${a > 0 ? 'up' : 'dn'}" title="라인 실전 보정: ${LANE_NAME[l]} ${ln.g}판 ${pct(ln.w, ln.g)}% → 팀 점수에 ${a > 0 ? '+' : ''}${a}">${a > 0 ? '+' : ''}${a}</small>` : ''; })()}</span></div>`;
     };
     const duo = (side) => { const b = bestDuo(d[side], st); return b ? `<span class="${side}">${gname(b.a)} + ${gname(b.b)} <b class="mono">${pct(b.w, b.g)}%</b> <small>${b.g}판</small></span>` : `<span class="mut">${side === 'blue' ? '블루' : '레드'} — 함께한 기록 부족</span>`; };
     return `<div class="h2row td-h" data-k="hd"><h1>${ic('today')}${edit ? `경기 수정 <span class="mono">#${st.MI[edit.id]?.no ?? ''}</span>` : '팀 구성하기'}</h1><span class="tag ${full ? 'ok' : ''}">${filled}/10 배치</span>${gwBadge(d)}<span class="grow"></span><span class="td-acts">
@@ -201,7 +201,7 @@ page('today', {
       ${ev.lanes.map((x, i) => { const g = x.bs - x.rs, both = x.b && x.r; return `<div class="lrow" data-k="l${i}" style="--d:${i}">${slot('blue', i)}
         <div class="lmid">${LANE_ICON[x.lane]}<small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : LANE_NAME[x.lane]}</small></div>
         ${slot('red', i)}</div>`; }).join('')}
-      <div class="talk" data-k="tk">${ic('mega')}<p>${esc(commentary(ev, st).replace('🎙️ ', ''))}</p></div>
+      <div class="talk${TK.open ? ' open' : ''}" data-k="tk" data-a="tTalk">${ic('mega')}<p>${esc(commentary(ev, st).replace('🎙️ ', ''))}</p><button class="talk-more" aria-label="해설 펼치기">${TK.open ? '접기' : '더 보기'}</button></div>
       <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}</div>
     </section>
 
@@ -225,6 +225,17 @@ page('today', {
 const RC = 2 * Math.PI * 50; // 호의 둘레(반지름 50)
 // 우세 팀 점수판 테두리를 따라 도는 빛(바깥 틀이 테두리 모양으로 자르고, 안쪽 빛 판만 회전 → 그래픽 카드가 처리)
 const FAV_RING = '<i class="sb-ring" aria-hidden="true"><i></i></i>';
+const TK = { open: false }; // 휴대폰 해설: 두 줄만 보이고 누르면 펼침(PC는 늘 다 보임, CSS)
+act('tTalk', (d, el) => { TK.open = !TK.open; el.classList.toggle('open', TK.open); const b = el.querySelector('.talk-more'); if (b) b.textContent = TK.open ? '접기' : '더 보기'; });
+// 점수 근거: 관리자 점수 + 라인 실전 보정 = 팀 점수에 쓰는 값
+act('tWhy', (d) => {
+  const id = D()[d.s][+d.i], s = S.st.P[id], l = LANES[+d.i]; if (!s) return;
+  const base = +s.p.scores?.[l] || 0, on = S.st.cfg.laneAdj !== false, a = on ? laneAdj(s, l) : 0, ln = s.lanes[l];
+  modal(`${mh(`${esc(s.name)} · ${LANE_NAME[l]} 점수`)}<div class="why"><div><span>관리자 라인 점수</span><b class="mono">${base.toFixed(1)}</b></div>
+    <div><span>라인 실전 보정 <small>${ln.g ? `${LANE_NAME[l]} ${ln.g}판 ${pct(ln.w, ln.g)}%${ln.g < 20 ? ` · 20판부터 온전히(지금 ${Math.round((ln.g / 20) * 100)}%)` : ''}` : '이 라인 기록 없음'}${on ? '' : ' · 관리 설정에서 꺼 둠'}</small></span><b class="mono ${a > 0 ? 'up' : a < 0 ? 'dn' : ''}">${a > 0 ? '+' : ''}${a.toFixed(1)}</b></div>
+    <div class="tot"><span>팀 점수에 쓰는 값</span><b class="mono">${Math.max(0, base + a).toFixed(1)}</b></div>
+    <p class="mut sm">팀 점수 합 차이로 예상 승률을 계산해요. MMR ${Math.round(s.mmr)} · 오늘 ${todayG(s)}판</p></div>`, 'why-sheet');
+});
 function winRing(pb, full, any, filled, wi = 0.6) {
   const even = pb === 50, hi = even ? '' : pb > 50 ? 'blue' : 'red', hv = even ? 50 : Math.max(pb, 100 - pb);
   const gap = any && pb > 0 && pb < 100 ? 3 : 0, bl = Math.max(0, (RC * pb) / 100 - gap), rl = Math.max(0, (RC * (100 - pb)) / 100 - gap);
@@ -232,7 +243,7 @@ function winRing(pb, full, any, filled, wi = 0.6) {
   const ticks = Array.from({ length: 40 }, (_, i) => `<line x1="60" y1="2.5" x2="60" y2="${i % 5 ? 5 : 7.5}" transform="rotate(${i * 9} 60 60)"/>`).join('');
   const glow = full && hi ? `<svg class="wr-glow" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(hi === 'blue' ? bl : rl).toFixed(2)} ${RC.toFixed(2)}" transform="rotate(-90 60 60)" style="stroke-dashoffset:${(hi === 'blue' ? -gap / 2 : -(RC * pb) / 100 - gap / 2).toFixed(2)}"/></svg>
     <i class="wr-sp s1"></i><i class="wr-sp s2"></i><i class="wr-sp s3"></i>` : '';
-  return `<div class="wring ${full ? 'full' : 'part'} ${hi}" style="--wi:${wi.toFixed(2)}" role="img" aria-label="${label} ${hv}%">${glow}
+  return `<div class="wring ${full ? 'full' : 'part'} ${hi}${full && hv >= 70 ? ' warn' : ''}" title="${full && hv >= 70 ? '한쪽으로 많이 기울었어요 · AI 추천으로 다시 나눠 보세요' : ''}" style="--wi:${wi.toFixed(2)}" role="img" aria-label="${label} ${hv}%">${glow}
     <svg viewBox="0 0 120 120" aria-hidden="true">
       <defs><linearGradient id="wr-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbeec8"/><stop offset=".5" stop-color="#d9a441"/><stop offset="1" stop-color="#7a5418"/></linearGradient>
         <radialGradient id="wr-in" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#16213a"/><stop offset="1" stop-color="#070b13"/></radialGradient></defs>
@@ -266,9 +277,18 @@ function usedNow(dr, skip) {
   });
   return used;
 }
+// 챔피언 추천(누를 때만 계산): 그 선수의 장인 챔피언 → 이 라인에서 2판 이상 한 챔피언(보정 승률 순). 읽기·쓰기 없음
+function champRec(id, lane) {
+  const s = S.st.P[id]; if (!s) return [];
+  const out = [], seen = new Set(), li = LANES.indexOf(lane), t = {};
+  (s.masters || []).forEach((m) => { if (!seen.has(m.c)) { seen.add(m.c); out.push({ n: m.c, s: `장인 ${Math.round((m.w / m.g) * 100)}%`, t: `${m.g}판 ${m.w}승` }); } });
+  for (const m of S.st.matches) { for (const sd of ['blue', 'red']) { if (m[sd][li] !== id) continue; const ch = m.champs?.[sd]?.[li]; if (!ch) continue; const v = (t[ch] ||= { g: 0, w: 0 }); v.g++; if (m.winner === sd) v.w++; } }
+  Object.entries(t).filter(([, v]) => v.g >= 2).sort((a, b) => adjWr(b[1]) - adjWr(a[1]) || b[1].g - a[1].g).forEach(([c, v]) => { if (!seen.has(c)) { seen.add(c); out.push({ n: c, s: `${LANE_NAME[lane]} ${Math.round((v.w / v.g) * 100)}%`, t: `${LANE_NAME[lane]} ${v.g}판 ${v.w}승` }); } });
+  return out.slice(0, 6);
+}
 act('tChamp', (d) => {
   const dr = D(), i = +d.i, id = dr[d.s][i];
-  pickChamp({ title: `${id ? S.st.P[id]?.name : LANE_NAME[LANES[i]]} 챔피언`, used: usedNow(dr, `c${d.s}${i}`), current: dr.champs[d.s][i], onPick(n) { D().champs[d.s][i] = n; keep(); } });
+  pickChamp({ title: `${id ? S.st.P[id]?.name : LANE_NAME[LANES[i]]} 챔피언`, used: usedNow(dr, `c${d.s}${i}`), current: dr.champs[d.s][i], rec: id ? champRec(id, LANES[i]) : [], onPick(n) { D().champs[d.s][i] = n; keep(); } });
 });
 act('tBan', (d) => {
   const dr = D(), i = +d.i;
@@ -310,6 +330,13 @@ act('tSave', async (d, btn) => {
   const dr = D(), all = [...dr.blue, ...dr.red];
   if (!all.every(Boolean) || new Set(all).size !== 10) return toast('양 팀 10명을 모두 배치해 주세요');
   if (!dr.winner) return toast('승리팀을 선택해 주세요');
+  if (!d.ok) { // 잘못 누름 방지: 이긴 팀과 명단을 한 번 더 보여 주고 저장
+    const nm = (ids) => ids.map((p, i) => `<li><small>${LANE_NAME[LANES[i]]}</small>${esc(S.st.P[p]?.name || '?')}</li>`).join('');
+    modal(`${mh(edit ? '수정 내용 저장' : '경기 결과 저장')}<div class="tsv"><p class="tsv-h ${dr.winner}"><b>${dr.winner === 'blue' ? '블루' : '레드'} 승리</b>로 저장할까요?</p><div class="tsv-t"><ol class="blue ${dr.winner === 'blue' ? 'win' : ''}"><h4>BLUE${dr.winner === 'blue' ? ' 🏆' : ''}</h4>${nm(dr.blue)}</ol><ol class="red ${dr.winner === 'red' ? 'win' : ''}"><h4>RED${dr.winner === 'red' ? ' 🏆' : ''}</h4>${nm(dr.red)}</ol></div>
+      <div class="row tsv-b"><button class="btn" data-a="close">취소</button><button class="btn pri" id="tsv-ok" data-a="tSave" data-ok="1">저장</button></div></div>`, 'tsv-sheet');
+    return;
+  }
+  if (document.getElementById('tsv-ok')) closeModal();
   const kda = {};
   for (const id of all) {
     const v = (dr.kda[id] || '').split(/[^0-9]+/).filter(Boolean).map(Number);
