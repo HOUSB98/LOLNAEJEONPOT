@@ -254,3 +254,18 @@ body.lite .au-reveal.anim .au-rvc{animation:none}
 @media (max-width:640px){.au-bh h1{font-size:22px}}
 .au-sreg{display:flex;flex-direction:column;gap:6px;margin:10px 0}
 .au-sreg .good{margin:0;font-weight:700}
+/* 경매 꾸밈 그림(2026-12-02, img/auction/): 화면 뒤 경매장 배경(PC 가로 · 세로 화면은 휴대폰용 하나만) + 망치·원보·동전·두루마리·상자 아이콘 */
+.au-bgimg{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(6,8,14,.55),rgba(6,8,14,.82) 55%,rgba(6,8,14,.94)),url(../img/auction/bg-pc.webp) center/cover no-repeat;opacity:.9}
+@media (max-aspect-ratio:4/5){.au-bgimg{background:linear-gradient(180deg,rgba(6,8,14,.5),rgba(6,8,14,.8) 50%,rgba(6,8,14,.94)),url(../img/auction/bg-m.webp) center top/cover no-repeat}}
+.aico{display:inline-block;vertical-align:middle;object-fit:contain;flex:none}
+.au-h1{display:flex;align-items:center;gap:10px}.au-h1 .h1i{width:40px;height:auto;margin:-6px 0;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6))}
+.ateam .pts{display:inline-flex;align-items:center;gap:5px}.ateam .pts .pti{width:18px;height:18px}
+.bidnow .bni{position:absolute;left:14px;top:50%;width:54px;height:auto;transform:translateY(-50%);opacity:.9;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5));pointer-events:none}
+.bidnow.lead .bni{animation:aubni 2.4s ease-in-out infinite}
+@keyframes aubni{0%,100%{transform:translateY(-50%)}50%{transform:translateY(-58%)}}
+.au-done>h2{display:flex;align-items:center;gap:10px}.au-done>h2 .dni{width:44px;height:auto}
+.ph .lgi{width:34px;height:auto;margin-right:6px}
+.au-banner .bgv{width:72px;height:auto;margin:-4px 0 2px;transform-origin:80% 80%;animation:aubgv .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes aubgv{0%{transform:rotate(-38deg) translateY(-6px);opacity:0}60%{transform:rotate(6deg);opacity:1}100%{transform:rotate(0)}}
+@media (max-width:600px){.bidnow .bni{width:40px;left:10px}.au-h1 .h1i{width:32px}}
+@media (prefers-reduced-motion:reduce){.bidnow.lead .bni,.au-banner .bgv{animation:none}}

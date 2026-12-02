@@ -175,10 +175,14 @@ const formEst = () => { const caps = Object.keys(AU.role).filter((k) => AU.role[
 const recHTML = () => { const r = recExt(AU.sec); return AU.ext === r ? `추천값(경매 시간의 1/4)` : `추천 ${r}초 <button type="button" class="lnk" data-a="auExtRec">적용</button>`; };
 // 입력 중에는 화면 전체를 다시 그리지 않고 추천·예상 시간 글자만 바꾼다(입력칸 커서 유지)
 function formLive() { const a = document.getElementById('au-rec'), b = document.getElementById('au-est'); if (a) a.innerHTML = recHTML(); if (b) b.innerHTML = estHTML(formEst()); }
+// 경매 꾸밈 그림(2026-12-02, img/auction/): 화면 뒤 배경(PC 가로 · 휴대폰 세로, p-auction.css) · 망치 · 원보 · 동전 · 두루마리 · 상자. 경매 화면에서만 받음
+const AIMG = (n) => `img/auction/${n}.webp${window.NP_V ? '?v=' + window.NP_V : ''}`;
+const aico = (n, cls = '', w = 28, h = 28) => `<img class="aico ${cls}" src="${AIMG(n)}" alt="" width="${w}" height="${h}" decoding="async" aria-hidden="true">`;
+const AU_BG = '<div class="au-bgimg" data-k="aubg" aria-hidden="true"></div>';
 function lobbyList() {
   const st = S.st, rooms = col('auctions').filter((r) => !r.deleted).sort((a, b) => b.createdAt - a.createdAt);
   const caps = Object.keys(AU.role).filter((k) => AU.role[k] === 2), parts = Object.keys(AU.role).filter((k) => AU.role[k] === 1);
-  return `<h1>${ic('auction')}팀 경매</h1>
+  return `${AU_BG}<h1 class="au-h1">${aico('gavel', 'h1i', 40, 29)}팀 경매</h1>
   <p class="hint">팀장별 포인트로 팀을 구성합니다. 실시간 경매 또는 매물별 일괄 입찰을 선택할 수 있고, 참가자는 같은 방의 진행 상황을 함께 봅니다.</p>
   ${rooms.length ? `<div class="panel"><div class="ph"><b>경매 방</b>${S.store.allLoaded?.('auctions') === false ? '<small class="mut">최근 2주</small>' : ''}</div>${rooms.map((r) => `<a class="kv link" href="#/auction/${r.id}"><span>${esc(r.name)} <small class="mut">${new Date(r.createdAt).toLocaleDateString('ko')}</small></span><b>${{ lobby: '대기 중', running: '<i class="live"></i>진행 중', paused: '일시정지', done: '완료' }[r.status]} · ${r.teams.length}팀${r.cfg?.blind ? ' · ' + ic('mask', 'ie') + '익명' : ''}</b></a>`).join('')}${S.store.allLoaded?.('auctions') === false ? `<button class="btn ghost xs block au-old" data-a="auOld" ${AU.oldBusy ? 'disabled' : ''}>${AU.oldBusy ? '불러오는 중…' : '이전 경매 보기'}</button>` : ''}</div>` : S.store.allLoaded?.('auctions') === false ? `<button class="btn ghost xs au-old" data-a="auOld" ${AU.oldBusy ? 'disabled' : ''}>${AU.oldBusy ? '불러오는 중…' : '이전 경매 보기'}</button>` : ''}
   <h2>새 경매 만들기</h2>
@@ -272,7 +276,7 @@ function banner(r, pid, ti, mine) {
     const price = ti >= 0 ? r.teams[ti].members.find((m) => m.pid === pid)?.price ?? 0 : 0;
     const el = document.createElement('div');
     el.className = `au-banner${ti < 0 ? ' unsold' : ''}${mine ? ' mine' : ''}`; el.setAttribute('aria-live', 'polite');
-    el.innerHTML = ti >= 0 ? `<small>${ic('auction', 'ie')}${mine ? '우리 팀 낙찰!' : '낙찰'}</small><b>${esc(whoT(r, pid))}</b><span>${tname(r, ti)} · <em class="mono">${price}P</em></span>`
+    el.innerHTML = ti >= 0 ? `${aico('gavel', 'bgv', 72, 53)}<small>${mine ? '우리 팀 낙찰!' : '낙찰'}</small><b>${esc(whoT(r, pid))}</b><span>${tname(r, ti)} · <em class="mono">${price}P</em></span>`
       : `<small>유찰</small><b>${esc(whoT(r, pid))}</b><span>${r.round === 2 ? '예비로' : '재경매로'}</span>`;
     if (ti >= 0) el.style.setProperty('--tc', teamColor(ti));
     document.body.appendChild(el);
@@ -377,7 +381,7 @@ function roomView(id, token) {
       </div></div></div>`;
   };
   const teams = r.teams.map((t, i) => `<div data-k="team${i}" class="panel ateam ${c && c.team === i ? 'lead' : ''} ${me.team === i ? 'mine' : ''}${AU.sold?.team === i && Date.now() < AU.sold.until ? ' au-win' : ''}" style="--tc:${teamColor(i)}${AU.sold?.team === i && Date.now() < AU.sold.until ? `;--t:-${Date.now() - AU.sold.at}ms` : ''}">
-    <div class="ph"><b class="au-tname"><i class="au-dot"></i>${esc(t.name)}</b>${me.team === i ? '<span class="tag ok">내 팀</span>' : ''}${c?.pass?.[i] ? '<span class="tag au-ps">패스</span>' : ''}<span class="grow"></span><b class="pts">${t.points}P</b></div>
+    <div class="ph"><b class="au-tname"><i class="au-dot"></i>${esc(t.name)}</b>${me.team === i ? '<span class="tag ok">내 팀</span>' : ''}${c?.pass?.[i] ? '<span class="tag au-ps">패스</span>' : ''}<span class="grow"></span><b class="pts">${aico('coin', 'pti', 18, 18)}${t.points}P</b></div>
     <div class="kv"><span>${ic('crown')}${pname(t.captain)}</span><small class="mut">팀장</small></div>
     ${t.members.map((m) => `<div class="kv${m.pid === AU.sold?.pid && Date.now() < AU.sold.until ? ` au-sold" style="--t:-${Date.now() - AU.sold.at}ms` : ''}"><span>${who(r, m.pid)}${blindOn(r) ? '' : ` <small class="mut">${LANE_ICON[st.P[m.pid]?.mainLane] || ''}</small>`}</span><b>${m.price}P</b></div>`).join('')}
     ${r.cfg.sect ? '' : Array(Math.max(0, r.cfg.size - 1 - t.members.length)).fill('<div class="kv emp"><span>빈 자리</span></div>').join('')}
@@ -392,7 +396,7 @@ function roomView(id, token) {
         ${r.teams.map((t, i) => `<div class="kv"><span><i class="au-dot" style="--tc:${teamColor(i)}"></i>${ic('crown')}${pname(t.captain)} 팀장 링크</span><span class="grow"></span><button class="btn xs" data-a="auCopy" data-u="${esc(base + '/' + t.token)}">복사</button><button class="btn xs" data-a="auSendLink" data-u="${esc(base + '/' + t.token)}" data-label="${esc(nm(t.captain) + ' 팀장 링크')}">채팅 전송</button></div>`).join('')}</div>
         <button class="btn pri block big" data-a="auStart" data-id="${r.id}">▶ 경매 시작${r.teams.every((t) => t.seen && S.store.serverNow() - t.seen < 90e3) ? ' · 팀장 모두 접속' : ''}</button>` : `<p>${me.team >= 0 ? `${ic('crown')} <b>${esc(r.teams[me.team].name)}</b> 팀장으로 접속했습니다. 진행자가 시작하면 입찰할 수 있습니다.` : `${ic('eye')} 관전 중입니다.`}</p>`}</div>`;
   } else if (r.status === 'done') {
-    stage = `<div class="panel stage"><h2>${ic('flag')}경매 완료</h2>${r.unsold.length ? `<p class="mut">예비: ${r.unsold.map(pname).join(', ')}</p>` : ''}
+    stage = `<div class="panel stage au-done"><h2>${aico('chest', 'dni', 44, 32)}경매 완료</h2>${r.unsold.length ? `<p class="mut">예비: ${r.unsold.map(pname).join(', ')}</p>` : ''}
       ${(() => { const x = resultStats(r); return `<div class="au-stats">${x.top ? `<div><small>${ic('coin', 'ie')}최고가</small><b>${pname(x.top.pid)}</b><span>${tname(r, x.top.ti)} · ${x.top.price}P</span></div>` : ''}${x.value ? `<div><small>${ic('leaf', 'ie')}가성비</small><b>${pname(x.value.pid)}</b><span>OVR ${x.value.ovr} · ${x.value.price}P</span></div>` : ''}${x.teams.map((t, i) => `<div class="au-st" style="--tc:${teamColor(i)}"><small>${esc(t.name)}</small><b>평균 OVR ${t.avg}</b><span>사용 ${t.used}P · 남은 ${t.points}P</span></div>`).join('')}</div>`; })()}
       ${r.cfg.blind ? revealHTML(r) : ''}
       ${sectReg(r)}
@@ -413,7 +417,7 @@ function roomView(id, token) {
       <div class="au-tbar"><i id="au-tbar"></i></div>
       <div class="au-off" hidden>${ic('alert')}연결이 끊겼어요 · 다시 연결될 때까지 입찰할 수 없어요</div>
       ${blindOn(r) ? blindCard(c.pid) : info(c.pid) + scout(c.pid)}
-      <div data-k="bidnow" class="bidnow${lead ? ' lead' : ''}${bidBumped(c) ? ' bump' : ''}"${lead ? ` style="--tc:${teamColor(c.team)}"` : ''}><small>현재 입찰</small><b>${c.bid}P</b><span>${lead ? `${ic('crown')}${tname(r, c.team)}` : '입찰 없음'}</span></div>
+      <div data-k="bidnow" class="bidnow${lead ? ' lead' : ''}${bidBumped(c) ? ' bump' : ''}"${lead ? ` style="--tc:${teamColor(c.team)}"` : ''}>${aico('sycee', 'bni', 54, 35)}<small>현재 입찰</small><b>${c.bid}P</b><span>${lead ? `${ic('crown')}${tname(r, c.team)}` : '입찰 없음'}</span></div>
       <div data-k="ladder" class="au-ladder">${(c.hist || []).slice(1).map((h) => `<span>${tname(r, h.t)} ${h.v}P</span>`).join('') || '<span class="mut">이 매물의 입찰 기록이 여기 쌓여요</span>'}</div>
       ${bidTeam >= 0 ? `<div data-k="bidbar" class="bidbar">
         ${me.host ? `<select class="inp" data-c="auAs">${r.teams.map((t, i) => `<option value="${i}" ${i === bidTeam ? 'selected' : ''}>${esc(t.name)} 대리 입찰</option>`).join('')}</select>` : ''}
@@ -426,11 +430,11 @@ function roomView(id, token) {
   const queueView = hideUpcoming ? `<span class="chip mut">매물 이름 비공개 · ${queue.length}명</span>` : queue.map((p) => `<span class="chip">${who(r, p)}</span>`).join('') || '<span class="chip mut">없음</span>';
   const unsoldView = hideUpcoming ? `<span class="chip mut">유찰 선수 이름 비공개 · ${r.unsold.length}명</span>` : r.unsold.map((p) => `<span class="chip mut">${who(r, p)}</span>`).join('');
   const canDelete = true; // 진행자는 바로, 그 외에는 관리자 PIN 확인 후(완료된 지난 방도)
-  return `<div class="h2row" data-k="head"><a class="btn xs" href="#/auction">← 목록</a><h1>${ic('auction')}${esc(r.name)}</h1><span class="grow"></span><button class="btn xs ghost" data-a="auMute" title="입찰 밀림·낙찰 효과음과 진동">${ic(AU.mute ? 'mute' : 'sound')}</button>${me.host ? '<span class="tag ok">진행자</span>' : ''}${canDelete ? `<button class="btn xs ghost" data-a="auDel" data-id="${r.id}">${me.host ? '방 삭제' : '관리자 삭제'}</button>` : ''}</div>
+  return `${AU_BG}<div class="h2row" data-k="head"><a class="btn xs" href="#/auction">← 목록</a><h1 class="au-h1">${aico('gavel', 'h1i', 40, 29)}${esc(r.name)}</h1><span class="grow"></span><button class="btn xs ghost" data-a="auMute" title="입찰 밀림·낙찰 효과음과 진동">${ic(AU.mute ? 'mute' : 'sound')}</button>${me.host ? '<span class="tag ok">진행자</span>' : ''}${canDelete ? `<button class="btn xs ghost" data-a="auDel" data-id="${r.id}">${me.host ? '방 삭제' : '관리자 삭제'}</button>` : ''}</div>
   <div class="agrid"><div>${stage}
     <div class="panel" data-k="queue"><div class="ph"><b>대기 매물 ${r.pool.length}</b><small class="mut">${hideUpcoming ? '다음 매물 비공개' : '경매 순서 공개'}</small></div><div class="chips">${queueView}</div>
       ${r.unsold.length ? `<div class="ph"><b>유찰 ${r.unsold.length}</b></div><div class="chips">${unsoldView}</div>` : ''}</div>
-    <div class="panel"><div class="ph"><b>${ic('chat')}채팅 · 기록</b></div>
+    <div class="panel"><div class="ph"><b>${aico('scroll', 'lgi', 34, 16)}채팅 · 기록</b></div>
       <div class="chat" id="au-chat" data-k="chat"></div>
       <form class="row" id="au-chatf" data-id="${r.id}"><input id="auChat" class="inp grow" maxlength="100" placeholder="메시지 입력" value="${esc(AU.chat)}" data-i="auChatI" autocomplete="off"><button class="btn">전송</button></form></div>
   </div><div class="ateams">${teams}</div></div>`;
