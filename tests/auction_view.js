@@ -60,7 +60,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const tf = await H.$eval('[data-k=team0] .au-tf', (e) => ({ txt: e.innerText.replace(/\s+/g, ' '), ok: e.querySelectorAll('.au-lanes .ok,.au-lanes .dup').length, no: e.querySelectorAll('.au-lanes .no').length }));
   const want = new Set([lanes[0], lanes[4]]).size;
   ok(tf.ok === want && tf.no === 5 - want, `팀 카드 라인 구성: 있는 라인 ${tf.ok}칸 · 없는 라인 ${tf.no}칸`);
-  ok(/남은 3자리 · 자리당 300P/.test(tf.txt) && /없음|다 있음/.test(tf.txt), '자리당 포인트(900P ÷ 3자리 = 300P)·없는 라인: ' + tf.txt);
+  ok(/남은 3자리 · 자리당 300냥/.test(tf.txt) && /없음|다 있음/.test(tf.txt), '자리당 포인트(900P ÷ 3자리 = 300P)·없는 라인: ' + tf.txt);
   const col = await H.evaluate(() => [...document.querySelectorAll('.ateam')].map((e) => getComputedStyle(e).borderTopColor));
   ok(col.length === 2 && col[0] !== col[1] && /91, 140, 255|0\.3568/.test(col[0]) && /240, 80, 110|0\.9411/.test(col[1]), '팀 색: 팀 카드 위쪽 띠가 팀마다 다름(블루·레드): ' + col.join(' / '));
   ok(await H.$$eval('.ateam .au-tname .au-dot', (x) => x.length) === 2, '팀 이름 앞에 팀 색 점');
@@ -99,7 +99,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await H.evaluate(async () => { const { S } = await import('/js/core.js'); const t = S.store.serverNow(); await S.store.tx('auctions', 'live1', (r) => { r.cur.endsAt = t + 300; return r; }); });
   const ban = await H.waitForSelector('.au-banner', { timeout: 5000 }).then((e) => e.innerText()).catch(() => '');
   const nm3 = await H.evaluate(async (id) => (await import('/js/core.js')).S.st.P[id].name, P[3]);
-  ok(/낙찰/.test(ban) && ban.includes(nm3) && /B팀/.test(ban) && /50P/.test(ban), '낙찰 순간 가운데 배너: ' + ban.replace(/\s+/g, ' '));
+  ok(/낙찰/.test(ban) && ban.includes(nm3) && /B팀/.test(ban) && /50냥/.test(ban), '낙찰 순간 가운데 배너: ' + ban.replace(/\s+/g, ' '));
   ok(await H.$eval('.au-banner', (e) => e.style.getPropertyValue('--tc') === '#f0506e' && !!e.querySelector('.au-tn')), '낙찰 배너: 낙찰 팀 색 띠·이름');
   ok(await H.$eval('.au-banner', (e) => getComputedStyle(e).pointerEvents) === 'none', '배너는 누르는 것을 막지 않음');
   await H.waitForTimeout(2200);
