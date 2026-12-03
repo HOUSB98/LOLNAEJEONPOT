@@ -11,15 +11,15 @@ import './players.js';
 import './finder.js';
 import './gacha.js';
 import { XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, burst, xnow } from './core.js';
-import { lazyPage, lazyCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
+import { lazyPage, lazyCss, preloadCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
 // 자주 안 쓰는 화면은 들어갈 때 받는다(그 화면 전용 스타일 css/p-*.css 도 함께). 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
 const LAZY_GET = [
   lazyPage('replay', () => Promise.all([import('./replay.js'), lazyCss('replay')]).then(([m]) => m), ['matchReplay']),
   lazyPage('auction', () => Promise.all([import('./auction.js'), lazyCss('auction')]).then(([m]) => m)),
-  lazyPage('admin', () => Promise.all([import('./admin.js'), lazyCss('admin')]).then(([m]) => m), ['slOpen']),
+  lazyPage('admin', () => Promise.all([import('./admin.js'), lazyCss('admin'), lazyCss('gacha')]).then(([m]) => m), ['slOpen']), // 관리 > 가챠 표시도 p-gacha
   lazyPage('scores', () => Promise.all([import('./scores.js'), lazyCss('scores')]).then(([m]) => m)),
   lazyPage('maker', () => Promise.all([import('./maker.js'), lazyCss('maker')]).then(([m]) => m)),
-  lazyPage('me', () => Promise.all([import('./me.js'), lazyCss('me')]).then(([m]) => m)),
+  lazyPage('me', () => Promise.all([import('./me.js'), lazyCss('me'), lazyCss('gacha')]).then(([m]) => m)), // 내 페이지의 뽑기권 표시도 p-gacha
   lazyPage('recap', () => Promise.all([import('./recap.js'), lazyCss('recap')]).then(([m]) => m)),
   lazyPage('guild', () => import('./guild.js'), ['gJoin', 'gMove', 'gNotice']),
   lazyPage('jeongpa', () => import('./guild.js')),
@@ -452,7 +452,19 @@ page('rank', {
     </table></div>
     <p class="hint">머리글을 누르면 정렬됩니다${srk ? '' : ss ? ' (<button class="lnk" data-a="lbSort" data-k="srk">시즌 순위로 되돌리기</button>)' : ''}. 행을 누르면 선수 카드가 열립니다. OVR = 내전 MMR 50% + 상위 3개 라인 점수 50%. MMR은 시즌이 바뀌어도 이어집니다. 칭호는 통산 기록 기준입니다.</p>`;
   },
-  after(entering) { if (entering) countUp(document.getElementById('main')); },
+  after(entering) {
+    if (!entering) return;
+    countUp(document.getElementById('main'));
+    // 등장 효과(줄이 차례로 서서히 나타남)는 처음 화면에 보이는 줄만: 화면 아래 줄까지 돌리면 휴대폰이 1.5초 동안 매 프레임 스타일을 다시 계산했다.
+    // 화면 밖 줄은 효과를 끈다(스크롤해서 보면 이미 나타나 있음). 첫 화면을 그린 '뒤'에 위치를 읽는다(그리기 전에 읽고 바꾸면 첫 화면이 늦어짐)
+    requestAnimationFrame(() => setTimeout(() => {
+      const tw = document.querySelector('#main .tbl.lb')?.closest('.tw'), rows = document.querySelectorAll('#main .tbl.lb tbody tr'), bottom = innerHeight + 40;
+      if (!tw) return;
+      // 표 전체가 화면 아래면(휴대폰) 줄 위치를 읽지 않는다: 표는 화면에 가까워질 때 그리도록 미뤄 두었는데(content-visibility) 줄 위치를 읽으면 지금 다 그리게 된다
+      if (tw.getBoundingClientRect().top >= bottom) { rows.forEach((r) => r.classList.add('nofx')); return; }
+      for (let i = rows.length - 1; i >= 0; i--) { if (rows[i].getBoundingClientRect().top < bottom) break; rows[i].classList.add('nofx'); }
+    }, 0));
+  },
 });
 const lbDef = () => (LB.view === 'all' ? (LB.sz === 'all' ? 'ovr' : 'srk') : LB.view === 'score' ? 'avg' : 'top');
 act('lbView', (d) => { LB.view = d.v; LB.sort = lbDef(); LB.dir = -1; refresh(); });
@@ -906,7 +918,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   maintWatch(); // 열어 둔 화면도 폐쇄(MAINT)가 켜지면 스스로 막힌다(옛 화면·저장된 옛 페이지로 들어온 경우 대비)
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
-  siteBg(); offPause();
+  siteBg(); offPause(); preloadCss(); // 선수 카드·팀 구성·가챠 전용 스타일은 첫 화면이 뜬 뒤 한가할 때 미리 받는다
   checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || noticePop(); xevAnnounceArm(); giftCheck();
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,

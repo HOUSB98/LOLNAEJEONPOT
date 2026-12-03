@@ -243,6 +243,7 @@ function mineHTML() {
     ${d.log?.length ? `<div class="panel"><div class="ph"><b>${ic('scroll')}최근 뽑기</b></div><div class="gc-log">${d.log.slice(0, 12).map((l) => `<span class="gc-lg ${l.t}" style="--c:${l.t === 'champ' ? CHAMP_COLOR : TIER[l.t]?.c || '#888'}"><i></i>${l.k === 'champ' ? '챔피언' : '스킨'} · <b>${l.t === 'miss' ? '꽝' : esc(l.n)}</b>${l.d ? ` <small>중복 +${l.d}조각</small>` : ''}${l.at ? ` <small class="gc-lt">${fmtDT(l.at)}</small>` : ''}</span>`).join('')}</div></div>` : ''}`;
 }
 page('gacha', {
+  css: ['gacha'], // 화면 전용 스타일(css/p-gacha.css)
   render() {
     if (!G.cat && !G.catBusy) setTimeout(skinCatalog, 0);
     if (G.pid && G.docFor !== G.pid && !G.loading) setTimeout(loadDoc, 0); // 이 선수 문서를 아직 한 번도 안 읽었을 때만

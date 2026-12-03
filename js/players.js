@@ -207,6 +207,7 @@ function cardView(id) {
    </div></div>`;
 }
 page('players', {
+  css: ['players', 'gacha'], // 화면 전용 스타일(css/p-players.css) + 카드에 붙는 가챠 표시·꾸미기 창(css/p-gacha.css)
   render: (id) => (id ? cardView(id) : listView()),
   after(entering) { // 홀로 카드: 등장할 때 빙글 돌며 정면으로 멈추고, 그 뒤에는 마우스 위치에 따라 기울기와 빛 반사를 바꾼다
     const w = document.querySelector('.holo-wrap'), h = w?.querySelector('.holo-tilt'); if (!h) return;

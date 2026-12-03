@@ -203,14 +203,19 @@ export const act = (name, fn) => (acts[name] = fn);
 // 자주 안 쓰는 화면은 처음 들어갈 때 코드를 받는다(첫 접속 용량 절약). 다른 화면에서 쓰는 버튼(actNames)은 누를 때 받는다.
 const LAZY = {};
 // 화면 전용 스타일(css/p-이름.css): style.css에서 그 화면에서만 쓰는 규칙을 옮겨 둔 파일. 화면(모듈)을 받을 때 함께 받고, 다 받은 뒤 화면을 그린다(스타일 없는 순간 없음)
-const CSSP = {};
+const CSSP = {}, CSSOK = {};
 export function lazyCss(name) {
   return (CSSP[name] ||= new Promise((res) => {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/p-' + name + '.css' + (window.NP_V ? '?v=' + window.NP_V : '');
-    l.onload = () => res(); l.onerror = () => { delete CSSP[name]; l.remove(); res(); }; // 못 받으면 다음에 다시(화면은 그대로 연다)
+    l.onload = () => { CSSOK[name] = 1; res(); }; l.onerror = () => { delete CSSP[name]; l.remove(); res(); }; // 못 받으면 다음에 다시(화면은 그대로 연다)
     document.head.appendChild(l);
   }));
 }
+// 늘 들어 있는 화면(선수 카드·팀 구성·가챠)의 전용 스타일: page(id, { css: ['players', …] })로 적어 두면 그 화면을 그리기 전에 받는다.
+// 첫 화면이 뜬 뒤 한가할 때 모두 미리 받아 두므로(preloadCss) 보통은 기다리지 않는다. 못 받아도 화면은 연다(lazyCss가 실패해도 끝남)
+export const PCSS = ['players', 'today', 'gacha'];
+export function preloadCss() { const go = () => PCSS.forEach((n) => lazyCss(n)); window.requestIdleCallback ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 1500); }
+const cssWait = (need) => need && need.some((n) => !CSSOK[n]);
 export function lazyPage(id, load, actNames = []) {
   const get = () => (LAZY[id] ||= load().catch((e) => { delete LAZY[id]; throw e; }));
   const stub = pages[id] = {
@@ -279,6 +284,12 @@ export function render() {
   document.querySelectorAll('#nav a, #side .side-mini a').forEach((a) => a.classList.toggle('on', navOn(a.dataset.p)));
   document.querySelectorAll('#tabbar [data-p]').forEach((a) => a.classList.toggle('on', a.dataset.cat ? MCAT() === a.dataset.cat : a.dataset.p === S.page || (a.dataset.p === 'more' && !TAB_ON.includes(MCAT() || S.page))));
   document.getElementById('league').textContent = settings().leagueName || '친구 내전 리그';
+  const need = pages[S.page].css;
+  if (cssWait(need)) { // 전용 스타일을 아직 못 받았으면 받은 뒤 그린다(스타일 없는 화면이 비치지 않게). 그동안은 '불러오는 중'
+    const pg = S.page; main.innerHTML = '<div class="panel empty lazy-wait">불러오는 중…</div>'; KR.shell = null; lastRoute = '';
+    if (render.cw !== pg) { render.cw = pg; Promise.all(need.map(lazyCss)).then(() => { need.forEach((n) => (CSSOK[n] = 1)); render.cw = null; if (S.page === pg) render(); }); } // 실패해도 한 번은 그린다(무한 대기 방지). 기다리는 동안 다시 불려도 한 번만
+    return;
+  }
   const route = S.page + '/' + S.arg.join('/'), entering = route !== lastRoute;
   lastRoute = route;
   // 화면 전환 효과: 새 화면의 요소는 새로 만들어지므로, 내용을 넣기 전에 enter 를 붙여 두면 효과가 처음부터 걸린다.
