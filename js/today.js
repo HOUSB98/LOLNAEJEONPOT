@@ -168,6 +168,7 @@ function seriesFor(d) {
 }
 
 page('today', {
+  css: ['today'], // 화면 전용 스타일(css/p-today.css)
   keyed: true, // 라인업·점수판·결과 칸마다 바뀐 구역만 다시 그림(core.js keyedRender). 라인 지원 중 누가 누를 때마다 화면 전체를 다시 그리지 않음
   render() {
     const d = D(), st = S.st, ev = evalLineup(d.blue, d.red, st);
