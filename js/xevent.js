@@ -113,7 +113,7 @@ page('xmas', {
       <section class="xv-hero" data-k="hero">
         <div class="xv-bg" aria-hidden="true"></div><div class="xv-snow" aria-hidden="true">${flakes()}</div>
         <img class="xv-garl" src="${IMG('garland')}" alt="" aria-hidden="true">
-        <div class="xv-head"><small>LOL내전팟 · CHRISTMAS EVENT</small><h1>메리 크리스마스 선물 뽑기</h1><p><span class="xv-dd">${dday()}</span>12월 1일 ~ 12월 26일 · 내전 ${EVERY}판마다 가챠권 1장</p></div>
+        <div class="xv-head"><small>LOL내전팟 · CHRISTMAS EVENT</small><h1>메리 크리스마스 선물 뽑기</h1><p><span class="xv-dd">${dday()}</span><span class="nw">12월 1일 ~ 12월 26일</span> · <span class="nw">내전 ${EVERY}판마다 가챠권 1장</span></p></div>
         <button class="xv-gift ${open ? '' : 'off'}" data-a="xvDraw" ${open ? '' : 'disabled'} aria-label="선물 상자를 눌러 뽑기">
           <span class="xv-halo" aria-hidden="true"></span><span class="xv-rays" aria-hidden="true"></span>
           <img src="${IMG('gift-g')}" alt="" width="210" height="190">

@@ -96,4 +96,5 @@
 .sv-bh .sv-sum{margin:0;flex:1;min-width:240px}
 @media (max-width:860px){.sv-tabs{display:flex;width:100%}}
 @media (max-width:860px){.sv-tabs button{flex:1;padding-left:6px;padding-right:6px}}
+@media (max-width:420px){.sv-tabs button{font-size:13px;white-space:nowrap;padding-left:4px;padding-right:4px}}
 @media (max-width:860px){.sv-bh>div:first-child b{font-size:17px}}
