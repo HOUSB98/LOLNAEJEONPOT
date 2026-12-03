@@ -50,11 +50,13 @@ const infinite = () => document.getAnimations().filter((a) => a.effect?.getCompu
   // 화면 밖 애니메이션 쉬기(app.js offPause): 홈 맨 아래로 내리면 배너·통계 카드의 반복 애니메이션이 멈추고, 다시 올리면 이어서 움직임
   const O = await client(b, be, 'WORK', 'O'); await O.addInitScript(() => localStorage.setItem('naejeon:lite', '0'));
   await O.setViewportSize({ width: 1440, height: 900 }); await open(O, 'home', 2500);
-  const loopSt = () => O.evaluate(() => { const L = document.getElementById('main').getAnimations({ subtree: true }).filter((a) => a.effect.getTiming().iterations === Infinity && a.effect.target.closest('.hero,.stats')); return { n: L.length, run: L.filter((a) => a.playState === 'running').length }; });
+  const loopSt = () => O.evaluate(() => { const L = document.getElementById('main').getAnimations({ subtree: true }).filter((a) => a.effect.getTiming().iterations === Infinity && a.effect.target.closest('.hero,.stats') && !a.effect.target.matches('.hero-bg:not(.on)')); return { n: L.length, run: L.filter((a) => a.playState === 'running').length }; }); // 번갈아 나오는 배너 그림 중 안 보이는 쪽은 원래 멈춰 있음(2026-12-03, 아래에서 따로 확인)
   const o0 = await loopSt();
   await O.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.documentElement.scrollHeight); }); await O.waitForTimeout(700); const o1 = await loopSt();
   await O.evaluate(() => scrollTo(0, 0)); await O.waitForTimeout(700); const o2 = await loopSt();
   ok(o0.n > 0 && o0.run === o0.n && o1.run === 0 && o2.run === o2.n, `화면 밖 배너·통계 카드 애니메이션 멈춤 → 다시 보이면 움직임: ${JSON.stringify([o0, o1, o2])}`);
+  const hid = await O.evaluate(() => [...document.querySelectorAll('#main .hero-bg:not(.on)')].map((e) => e.getAnimations().map((a) => a.playState).join()));
+  ok(hid.length > 0 && hid.every((x) => x === 'paused'), '안 보이는 쪽 배너 그림은 확대 애니메이션을 멈춰 둠: ' + JSON.stringify(hid));
   errs.push(...O.errs);
   console.log('오류:', errs.join(' | ') || '없음'); ok(!errs.length, '페이지 오류 없음');
   await b.close();
