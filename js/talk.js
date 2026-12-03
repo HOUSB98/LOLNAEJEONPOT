@@ -222,10 +222,10 @@ page('talk', {
             <button class="btn ghost xs" data-a="tkEdit" data-id="${p.id}" title="글 수정">${ic('edit')}</button><button class="btn ghost xs" data-a="tkDel" data-id="${p.id}" title="글 삭제">${ic('trash')}</button></header>
           ${p.title ? `<h3>${esc(p.title)}</h3>` : ''}<p class="tk-text">${esc(p.body)}</p>
           ${(() => { const c = cmBox(p); return `<div class="tk-foot">${rxBar(p)}${c.btn}</div>${c.box}`; })()}
-        </article>`).join('') || '<div class="panel empty">아직 글이 없어요. 첫 글을 남겨 보세요!</div>'}</div>
+        </article>`).join('') || (S.store.got?.('posts') === false ? '<div class="panel empty">글을 불러오는 중…</div>' : '<div class="panel empty">아직 글이 없어요. 첫 글을 남겨 보세요!</div>')}</div>
       ${more > 0 ? `<button class="btn block ghost" data-a="tkMore" ${TK.loading ? 'disabled' : ''}>${TK.loading ? '불러오는 중…' : `접힌 이전 글 ${more}개 펼치기`}</button>` : ''}`;
   },
-  after() { TK.seen = new Set(posts().map((p) => p.id)); },
+  after() { if (S.store.got?.('posts') === false) return; TK.seen = new Set(posts().map((p) => p.id)); },
 });
 act('tkOpen', () => { TK.open = true; refresh(); setTimeout(() => document.getElementById('tkb')?.focus(), 50); });
 act('tkCancel', () => { TK.open = false; refresh(); });
@@ -316,6 +316,7 @@ act('tkAdminDel', (d) => needAdmin(() => { if (confirm('관리자 권한으로 �
 // 접속 중인 사람에게 화면 위쪽에 알림 카드를 띄운다(게시판을 보고 있어도 띄운다. 내가 쓴 글, 접속 전의 글은 제외).
 let known = null;
 export function watchPosts(initial) {
+  if (S.store.got?.('posts') === false) { known = null; return; } // 첫 값이 오기 전: 도착한 글을 '새 글'로 알리지 않도록 도착 후에 기준을 잡는다
   const list = col('posts').filter((p) => !p.deleted && p.body);
   if (initial || known === null) { known = new Set(list.map((p) => p.id)); return; }
   const fresh = list.filter((p) => !known.has(p.id));

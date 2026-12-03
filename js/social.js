@@ -75,13 +75,13 @@ addEventListener('pointerdown', (e) => { if (PR.open && !e.target.closest('#pres
 addEventListener('keydown', (e) => { if (PR.open && e.key === 'Escape') prSet(false); });
 export function renderPresence() {
   const el = document.getElementById('presence'); if (!el) return;
-  const list = online(), now = new Map(list.map((p) => [p.id, p.nick]));
-  if (prevOn) {
+  const list = online(), now = new Map(list.map((p) => [p.id, p.nick])), ok = S.store.got?.('presence') !== false; // ok: 접속자 첫 값이 서버에서 왔는지(오기 전 빈 목록과 비교해 모두 '입장'으로 띄우지 않게)
+  if (prevOn && ok) {
     for (const [id, name] of now) if (id !== cid && !prevOn.has(id)) feed(name, 'join');
     for (const [id, name] of prevOn) if (id !== cid && !now.has(id)) feed(name, 'leave');
   }
   const bump = prevOn && prevOn.size !== now.size;
-  prevOn = now;
+  prevOn = ok ? now : null;
   const sig = list.map((p) => p.id + ':' + p.nick).join('|') + (S.st?.list?.length ? '#p' : '') + (xmasOn() ? '#x' : '') + (PR.open ? '#o' : '');
   if (sig === prSig && el.firstChild) return; // 목록이 그대로면 다시 그리지 않는다
   prSig = sig;
@@ -275,6 +275,7 @@ export function renderChat(force) {
   if (CT !== 'lobby' && isOpen()) return gcRender(log); // 문파 탭: 로비 대신 문파 채팅(로비 안 읽은 수는 탭을 바꿀 때 다시 셈)
   // 채팅창이 닫혀 있으면(휴대폰 기본) 목록은 그리지 않고 안 읽은 숫자만 센다. 열 때 chatToggle 이 renderChat(true)로 그린다(첫 화면이 멈칫하지 않게)
   if (!isOpen()) { for (const m of msgs()) if (m.at > UN.at && m.cid !== cid) UN.ids.add(m.id); unread = UN.base + UN.ids.size; return setBadge(); }
+  if (S.store.got?.('chat') === false && !msgs().length) { log.innerHTML = '<div class="cempty"><p class="mut">채팅을 불러오는 중…</p></div>'; return setBadge(); } // 첫 값이 오기 전(빈 목록을 '첫 메시지'로 보이거나 도착한 메시지를 모두 '새 메시지'로 띄우지 않게)
   const list = msgs(), atBottom = force || pinned || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
   const since = force ? Infinity : renderedAt, fresh = (m) => renderedAt && m.at > since;
   let prevDay = '', prevWho = '', html = '';

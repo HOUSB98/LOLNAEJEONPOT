@@ -861,6 +861,13 @@ function showFuse() {
 }
 act('fuseReload', () => location.reload());
 
+// 느린 연결 안내: 로딩창(첫 화면 즉시 로딩창)이 떠 있으면 그 아래에, 없으면(다시 들어온 경우) 본문의 '불러오는 중' 자리에 띄운다
+function slowNote() {
+  if (document.getElementById('np-slow')) return;
+  const box = document.querySelector('#splash.on .sp-boot') || (document.getElementById('main').querySelector(':scope > p.pad') && document.getElementById('main'));
+  if (!box) return;
+  box.insertAdjacentHTML('beforeend', `<p id="np-slow" class="np-slow" role="status">${navigator.onLine === false ? '인터넷 연결이 끊겨 있어요. 연결되면 바로 열려요' : '연결이 조금 느려요. 잠시만 기다려 주세요…'}</p>`);
+}
 window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 JS 파일이 문제없이 이어진 것)
 (async () => {
   // 잠깐 배포됐던 웹앱 알림용 서비스 워커가 남아 있으면 지운다(웹앱 기능은 쓰지 않기로 함)
@@ -889,7 +896,9 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
       if (!up) return;
       onStore(c);
     }, { chatOpen: chatStartsOpen() }); // 채팅창이 닫힌 채 시작하면 채팅은 최신 1개만 받는다
+    const slow = setTimeout(slowNote, 3500); // 연결이 3.5초 넘게 걸리면 로딩창에 안내(멈춘 게 아니라는 걸 알 수 있게)
     await S.store.ready;
+    clearTimeout(slow); document.getElementById('np-slow')?.remove();
   } catch (e) { document.getElementById('splash')?.remove(); main.innerHTML = `<div class="panel landing"><h1>연결 실패</h1><p>${esc(e.message || e)}</p><p class="hint">js/config.js 의 Firebase 설정과 Firestore 규칙을 확인하세요.</p></div>`; return; }
   if (MAINT && !maintPass()) { maintWatch(); return maintGate(); }
   maintWatch(); // 열어 둔 화면도 폐쇄(MAINT)가 켜지면 스스로 막힌다(옛 화면·저장된 옛 페이지로 들어온 경우 대비)

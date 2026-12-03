@@ -11,6 +11,7 @@ const PRESENCE_MS = 20 * 60e3; // 접속 표시는 17분 안에 신호가 있는
 const CHAT_LIMIT = 20; // 채팅은 문서가 계속 쌓이므로 최근 20개만 구독한다(기록 자체는 DB에 남는다). 채팅창이 닫혀 있으면 1개(chatFull)
 // meta 중 예전 기능이 남긴 문서(지금 사이트는 읽지 않음): 밴픽 대기(live)·옛 서버 시각(serverClock, 지금은 clock 컬렉션)·옛 승률 공개(reveal, 지금은 reveals 컬렉션). 지우지 않고 구독에서만 뺀다(최대 10개)
 const META_SKIP = ['live', 'serverClock', 'reveal'];
+const CORE = ['players', 'matches', 'meta']; // 첫 화면이 기다리는 컬렉션(나머지 WATCHED는 화면이 열린 뒤 채운다)
 const INC = ['matches', 'players']; // 마지막 수정 시각(upd) 이후 바뀐 문서만 받는 컬렉션(7일에 1번은 전체, 하루 1번 문서 수 확인)
 const POST_LIMIT = 5; // 익명 게시판도 최근 5개만 실시간으로 받고(나머지는 접어 두고 읽지 않음), 이전 글은 '더 보기'를 누를 때 10개씩 한 번만 읽는다
 const FUSE_MSG = '저장이 너무 잦아 이 화면의 저장을 잠시 멈췄어요. 새로고침해 주세요';
@@ -43,7 +44,7 @@ function localStore(key, onChange) {
     onChange(col);
   };
   return {
-    mode: 'local', data, ready: Promise.resolve(),
+    mode: 'local', data, ready: Promise.resolve(), got: () => true,
     serverNow: () => Date.now(),
     serverClockReady: () => true,
     serverClockErr: () => 0,
@@ -147,15 +148,18 @@ async function firebaseStore(key, onChange, opt = {}) {
   const UNSUB = {};
   const startCols = isPaused ? ['meta'] : WATCHED;
   WATCHED.forEach((c) => { if (!startCols.includes(c)) data[c] = {}; });
-  let pending = startCols.length, done;
+  // 첫 화면은 홈을 그리는 데 꼭 필요한 선수·경기·설정(CORE)만 기다린다. 채팅·게시글·접속자는 화면이 열린 뒤 도착하는 대로 채운다
+  // (예전에는 6가지 모두를 기다려, 휴대폰 연결이 느리면 가장 늦은 하나 때문에 로딩창이 4~12초 머물렀다). 늦게 온 것은 got(col)로 구분한다
+  const coreCols = startCols.filter((c) => CORE.includes(c));
+  let pending = coreCols.length, done;
   const ready = new Promise((r) => (done = r));
   const seen = {};
-  const mark = (col) => { if (!seen[col]) { seen[col] = 1; if (--pending === 0) done(); } };
+  const mark = (col) => { if (!seen[col]) { seen[col] = 1; if (CORE.includes(col) && --pending === 0) done(); } };
   // 처음 화면은 서버 확인이 끝난 값으로 그린다(캐시의 옛 값으로 시작하면 주사위·라인 지원·입장 알림이 '새로 생긴 일'로 오해할 수 있어서).
   // 그래서 캐시에서 온 첫 결과는 담아만 두고, 서버 확인 결과가 오면 준비 완료로 본다. 오프라인이면 4초 뒤 캐시 값으로 시작한다.
   const cached = {};
-  setTimeout(() => startCols.forEach((col) => cached[col] && mark(col)), 4000); // 캐시가 있으면 4초, 없으면(첫 방문·빈 컬렉션) 12초까지 서버를 기다린다
-  setTimeout(() => startCols.forEach(mark), 12000);
+  setTimeout(() => coreCols.forEach((col) => cached[col] && mark(col)), 4000); // 캐시가 있으면 4초, 없으면(첫 방문·빈 컬렉션) 9초까지 서버를 기다린다(예전 12초. 그 뒤 도착하면 바로 다시 그린다)
+  setTimeout(() => coreCols.forEach(mark), 9000);
   // 경기 기록·선수(INC): 기기에 저장된 기록(Firestore 로컬 캐시)을 먼저 쓰고, 서버에서는 마지막 수정 시각(upd) 이후에 바뀐 문서만 받는다.
   // 전체 다시 받기는 14일에 한 번(예전 하루 1번 → 사람·기기마다 하루에 경기 수만큼 읽던 것이 가장 큰 읽기였다). 대신 하루에 한 번은
   // 서버의 문서 수만 세어(내려받지 않음, 1,000개당 읽기 1번) 기기 캐시와 다르면(빠진 문서가 있으면) 바로 전체를 다시 받는다.
@@ -261,6 +265,7 @@ async function firebaseStore(key, onChange, opt = {}) {
   const stamp = (col, o) => (INC.includes(col) ? { ...o, upd: fs.serverTimestamp() } : o);
   return {
     mode: 'firebase', data, ready,
+    got: (col) => !!seen[col], // 서버(또는 오류·시간 초과)로 첫 값이 확정됐는지. 채팅·게시글·접속자는 화면이 열린 뒤에 확정될 수 있다
     serverNow,
     serverClockReady: () => !!clockSyncedAt && performance.now() - clockSyncedAt < 5 * 60e3,
     serverClockErr: () => clockErr, // 서버 시각 추정의 최대 오차(ms). 실제 서버 시각은 serverNow() ± 이 값 안에 있다
