@@ -191,7 +191,7 @@ textarea.inp{width:100%;resize:vertical}
 .tbl .art i{position:absolute;inset:0 0 0 auto;width:340px;pointer-events:none;background:var(--img) right -34px top 22%/340px auto no-repeat;opacity:.88;transition:opacity .35s,filter .35s;
   -webkit-mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.1) 16%,rgba(0,0,0,.4) 34%,rgba(0,0,0,.82) 52%,#000 66%);mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.1) 16%,rgba(0,0,0,.4) 34%,rgba(0,0,0,.82) 52%,#000 66%)}
 .ovr{color:var(--gold2);font-size:16px}
-.users{white-space:normal!important}.users span{display:inline-flex;gap:4px;align-items:center;margin-right:10px}
+.users{white-space:normal!important}@media (max-width:600px){.users{white-space:nowrap!important}}.users span{display:inline-flex;gap:4px;align-items:center;margin-right:10px}
 .tbadge{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;font:700 13px var(--mono);color:#0a0d14}
 .t1{--tc:#ff7b54}.t2{--tc:#f6c453}.t3{--tc:#7be3a8}.t4{--tc:#5b8cff}.t5{--tc:#7f8ba0}.tbadge{background:var(--tc)}
 .tbl.mx td,.tbl.mx th{padding:6px 7px;font-size:12px;min-width:44px}.tbl.mx td small{display:block;font-size:11px}.tbl.mx .self{color:#3c4759}.tbl.mx .dim{opacity:.35}
@@ -608,7 +608,7 @@ i.live::after,.pcount i::after{content:"";position:absolute;inset:0;border-radiu
 .sz-rule{grid-column:1/-1;margin:0;font-size:11.5px;color:var(--mut);line-height:1.5}.sz-rule b{color:var(--text);font-weight:700}
 .sz-rec{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.sz-rec span{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;border:1px solid var(--line2);background:rgba(255,255,255,.03);font-size:12px;color:var(--mut)}.sz-rec b{color:var(--text)}
 .sz-tog{display:none}
-@media (max-width:600px){.sz-bar{grid-template-columns:1fr;gap:6px}.sz-info{order:-1}.sz-seg{justify-self:start}
+@media (max-width:600px){.sz-bar{grid-template-columns:1fr;gap:6px}.sz-info{order:-1;flex-wrap:wrap;row-gap:2px}.sz-info small{order:3;flex-basis:100%}.sz-seg{justify-self:start}
   .sz-tog{display:inline-flex;align-items:center;gap:4px;margin-left:auto;align-self:center;flex:none;min-height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:99px;background:rgba(255,255,255,.04);color:var(--mut);font:700 12px var(--sans);cursor:pointer}
   .sz-tog i{font-style:normal;font-size:10px;transition:transform .2s}.sz-bar.more .sz-tog{color:var(--gold2);border-color:rgba(217,164,65,.45)}.sz-bar.more .sz-tog i{transform:rotate(180deg)}
   .sz-bar:not(.more) .sz-rule,.sz-bar:not(.more) .sz-rec{display:none}}
@@ -1388,7 +1388,8 @@ button.sticker.xmas:hover{background:linear-gradient(rgba(200,48,58,.22),rgba(31
 @media (max-width:860px){
   #main .btn.xs{min-height:34px;padding-inline:11px}
   #main .mhd .btn.xs{min-height:32px;padding-inline:8px}#main .mhd{gap:5px}
-  @media (max-width:360px){#main .mhd{flex-wrap:wrap;row-gap:6px}#main .mhd .grow{flex-basis:0}}
+  @media (max-width:400px){#main .mhd{gap:4px;padding-inline:10px}#main .mhd .btn.xs{padding-inline:6px}} /* 360px 폰에서도 머리 줄 한 줄(⋯ 버튼만 아래로 떨어지지 않게) */
+  @media (max-width:340px){#main .mhd{flex-wrap:wrap;row-gap:6px}#main .mhd .grow{flex-basis:0}}
   /* 아주 작은 폰(360px 이하): 머리 줄은 로고만, 라인업 칸은 챔피언 칸·점수를 줄여 이름이 보이게 */
   @media (max-width:360px){
     .brandrow .bt{display:none}

@@ -385,7 +385,7 @@ body.lite .gm-last,body.lite .gm-site.last .gm-cs{animation:none}
 .gs-shop{display:flex;flex-direction:column;gap:10px}
 .gs-cats{display:flex;gap:4px;padding:3px;border-radius:11px;border:1px solid var(--line2);background:var(--panel);overflow-x:auto;scrollbar-width:none;width:max-content;max-width:100%}.gs-cats::-webkit-scrollbar{display:none}
 .gs-cats button{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--mut);font:700 13px var(--sans);white-space:nowrap;cursor:pointer}
-.gs-cats button small{font:700 11px var(--mono);opacity:.75}.gs-cats button.on{background:linear-gradient(180deg,#e9bb5c,#c08a2b);color:#1a1204}
+.gs-cats button small{font:700 11px var(--mono);opacity:.75}.gs-cats button.on{background:linear-gradient(180deg,#e9bb5c,#c08a2b);color:#1a1204}.gs-cats button.on small{opacity:.85;color:#3d2a06}@media (max-width:600px){.gs-cats{flex-wrap:wrap;width:auto}} /* 휴대폰: 분류 5개가 옆으로 숨지 않게 두 줄 */
 .gs-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .gs-r{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px;padding:9px 12px;border-radius:12px;background:linear-gradient(90deg,rgba(217,164,65,.06),transparent 40%),var(--panel);border:1px solid var(--line2);transition:border-color .15s}
 .gs-r:hover{border-color:rgba(217,164,65,.45)}
