@@ -193,3 +193,89 @@ body.lite .gwind{animation:none}
 .sb-vs{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);z-index:2;padding:2px 11px;border-radius:6px;border:1px solid rgba(217,164,65,.7);background:linear-gradient(180deg,#1b1508,#0b0d12);font:700 11px/1.3 var(--mono);font-style:normal;letter-spacing:.22em;text-indent:.22em;color:var(--gold2);box-shadow:0 0 12px -3px rgba(217,164,65,.6)}
 @media (max-width:860px){.sb-mid::before,.sb-mid::after{display:none}.sb-vs{bottom:-7px;font-size:9.5px;padding:1px 8px}.lm-ic{width:28px;height:28px}.lm-ic::before{width:19px;height:19px;border-radius:5px}.lmid .lm-ic .lic{width:16px;height:16px}}
 @media (max-width:360px){.lm-ic{width:24px;height:24px}.lm-ic::before{width:16px;height:16px}.lmid .lm-ic .lic{width:14px;height:14px}}
+/* ===== 정마대전(today.js gwFx): 블루·레드가 각각 한 문파면 그 칸 안에서만 팀 색 변수를 문파 색으로 바꿈 ===== */
+.gw-bj{--blue:#f59ac2;--bl2:#ffc6df;--bld:#b8467f;--red:#a065e4;--rd2:#d9bdf8;--rdd:#5a2a98}
+.gw-bm{--blue:#a065e4;--bl2:#d9bdf8;--bld:#5a2a98;--red:#f59ac2;--rd2:#ffc6df;--rdd:#b8467f}
+.arena.gw{border-color:rgba(217,164,65,.42);box-shadow:inset 0 0 60px -30px rgba(217,164,65,.35)}
+.arena.gw::before{background:linear-gradient(90deg,color-mix(in srgb,var(--blue) 17%,transparent),transparent 40%,transparent 60%,color-mix(in srgb,var(--red) 17%,transparent))}
+.arena>.gwfx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.gwf{position:absolute;top:4%;bottom:4%;width:44%;background:center/contain no-repeat;opacity:.12;-webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent);mask-image:radial-gradient(closest-side,#000 55%,transparent)}
+.gwf.sl{left:-2%}.gwf.sr{right:-2%}
+.gwf.f-j{background-image:url(../img/guild/flag-j.webp)}.gwf.f-m{background-image:url(../img/guild/flag-m.webp)}
+.gw-half{position:absolute;top:0;bottom:0;width:50%}
+.gw-bj .gw-j,.gw-bm .gw-m{left:0}.gw-bj .gw-m,.gw-bm .gw-j{right:0}
+/* 매화 꽃잎: 줄(높이 = 경기장)이 위→아래로 내려가고, 꽃잎은 좌우로 흔들리며 돈다 */
+.gw-j i{position:absolute;top:0;width:12px;height:100%;animation:gwfall 9s linear infinite}
+.gw-j i::before{content:"";position:absolute;top:-14px;left:0;width:calc(11px * var(--s));height:calc(9px * var(--s));border-radius:85% 0 85% 0;background:linear-gradient(135deg,#fff0f6,#f7a9c9 55%,#d86ea3);box-shadow:0 0 6px rgba(245,154,194,.5);animation:gwsw1 var(--sp) ease-in-out infinite alternate}
+.gw-j i:nth-child(3n+2)::before{animation-name:gwsw2}.gw-j i:nth-child(3n)::before{animation-name:gwsw3}
+@keyframes gwfall{0%{transform:translate3d(0,0,0);opacity:0}8%{opacity:.95}86%{opacity:.85}100%{transform:translate3d(0,100%,0);opacity:0}}
+@keyframes gwsw1{from{transform:translate3d(-12px,0,0) rotate(-35deg)}to{transform:translate3d(12px,0,0) rotate(215deg)}}
+@keyframes gwsw2{from{transform:translate3d(18px,0,0) rotate(20deg)}to{transform:translate3d(-18px,0,0) rotate(-200deg)}}
+@keyframes gwsw3{from{transform:translate3d(-24px,0,0) rotate(60deg)}to{transform:translate3d(24px,0,0) rotate(300deg)}}
+/* 마교 마기: 보라 불티가 아래→위로 깜빡이며 오르고, 큰 안개가 천천히 피어오름 */
+.gw-m i{position:absolute;top:0;width:10px;height:100%;animation:gwrise 6s linear infinite}
+.gw-m i::before{content:"";position:absolute;bottom:-8px;left:0;width:calc(7px * var(--s));height:calc(7px * var(--s));border-radius:50%;background:radial-gradient(circle,#f6ecff 0,#b787f0 45%,rgba(160,101,228,0) 72%);box-shadow:0 0 9px 2px rgba(160,101,228,.55);animation:gwfl1 var(--sp) ease-in-out infinite alternate}
+.gw-m i:nth-child(2n)::before{animation-name:gwfl2}
+.gw-m b{position:absolute;bottom:-80px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(160,101,228,.26),rgba(90,42,152,.1) 45%,transparent 70%);animation:gwmist 11s ease-in-out infinite}
+@keyframes gwrise{0%{transform:translate3d(0,0,0);opacity:0}10%{opacity:1}80%{opacity:.8}100%{transform:translate3d(0,-100%,0);opacity:0}}
+@keyframes gwfl1{from{transform:translate3d(-8px,0,0) scale(1)}to{transform:translate3d(8px,0,0) scale(.55)}}
+@keyframes gwfl2{from{transform:translate3d(12px,0,0) scale(.7)}to{transform:translate3d(-12px,0,0) scale(1.1)}}
+@keyframes gwmist{0%{transform:translate3d(0,0,0) scale(.7);opacity:0}30%{opacity:1}100%{transform:translate3d(-24px,-340px,0) scale(1.45);opacity:0}}
+/* 점수판: 문파 이름(한자 붓글씨) + 메달 */
+.gw .sb small.gw-nm{display:flex;align-items:baseline;gap:6px;font:700 13px/1.15 var(--sans);letter-spacing:.06em;color:color-mix(in srgb,var(--tc) 70%,#fff)}
+.gw .sb.red small.gw-nm{flex-direction:row-reverse}
+.gw-nm em{font:400 23px/1 "Ma Shan Zheng","Song Myung",serif;font-style:normal;letter-spacing:.02em;color:var(--tc);text-shadow:0 0 12px color-mix(in srgb,var(--tc) 55%,transparent)}
+.gw .sb small,.gw .sb b,.gw .sb>span,.gw .sb .sb-tk{position:relative;z-index:1}
+.sb-med{position:absolute;top:50%;height:min(80%,92px);width:auto;opacity:.32;transform:translateY(-50%);pointer-events:none;filter:drop-shadow(0 0 10px var(--tc))}
+.sb.blue .sb-med{right:10px}.sb.red .sb-med{left:10px}
+.gw .sb-mid::before{background:linear-gradient(270deg,color-mix(in srgb,var(--blue) 75%,transparent),transparent)}
+.gw .sb-mid::after{background:linear-gradient(90deg,color-mix(in srgb,var(--red) 75%,transparent),transparent)}
+.gw .sb-vs{padding:1px 9px;letter-spacing:.12em;text-indent:0;border-color:#e8c06a;background:linear-gradient(180deg,#22190a,#0b0d12)}
+.sb-vs em{font:400 15px/1 "Ma Shan Zheng","Song Myung",serif;font-style:normal;letter-spacing:0;margin:0 5px 0 0;color:var(--bl2);vertical-align:-1px}
+.sb-vs em:last-child{margin:0 0 0 3px;color:var(--rd2)}
+/* 예상 승률 원·라인 줄·우세 막대 */
+.gw .wring.blue:not(.warn){--wc:var(--blue)}.gw .wring.red:not(.warn){--wc:var(--red)}
+.gw .wr-arc.b{stroke:var(--bld)}.gw .wr-arc.r{stroke:var(--rdd)}
+.gw .wring.full .wr-arc.hi.b{stroke:var(--bl2);filter:drop-shadow(0 0 2px var(--blue))}
+.gw .wring.full .wr-arc.hi.r{stroke:var(--rd2);filter:drop-shadow(0 0 2px var(--red))}
+.gw .wring.blue:not(.warn) .wr-glow circle{stroke:var(--blue)}.gw .wring.red:not(.warn) .wr-glow circle{stroke:var(--red)}
+.gw .wring.full.blue .wr-c small{color:var(--bl2)}.gw .wring.full.red .wr-c small{color:var(--rd2)}
+.gw .slot.blue:not(.emp){background:linear-gradient(90deg,color-mix(in srgb,var(--blue) 17%,transparent),rgba(11,17,28,.6) 60%)}
+.gw .slot.red:not(.emp){background:linear-gradient(270deg,color-mix(in srgb,var(--red) 17%,transparent),rgba(11,17,28,.6) 60%)}
+.gw .ladv.blue::after{background:linear-gradient(270deg,color-mix(in srgb,var(--blue) 20%,transparent),var(--blue))}
+.gw .ladv.red::after{background:linear-gradient(90deg,color-mix(in srgb,var(--red) 20%,transparent),var(--red))}
+/* 경기 결과 기록 버튼 */
+.gwp .wbtn small{font:400 17px/1 "Ma Shan Zheng","Song Myung",serif;letter-spacing:.08em}
+.gwp .wbtn.blue.on{background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 80%,#000),var(--bld));border-color:var(--bl2);text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.gwp .wbtn.red.on{background:linear-gradient(180deg,color-mix(in srgb,var(--red) 80%,#000),var(--rdd));border-color:var(--rd2);text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.gw-snd{margin-left:auto;display:grid;place-items:center;width:34px;height:34px;border-radius:9px;border:1px solid rgba(217,164,65,.45);background:rgba(20,16,8,.6);color:var(--gold2);cursor:pointer}.gw-snd:hover{border-color:var(--gold)}.gw-snd .ic{width:16px;height:16px}
+/* 성립 순간 연출(약 2.5초): 메달 돌진 → 0.54초에 충돌(섬광·충격파·꽃잎/마기 폭발) → '正魔大戰' 낙관 */
+.gw .scorebar{z-index:3}
+.gwin{position:absolute;left:50%;top:50%;width:0;height:0;z-index:6;pointer-events:none;display:none}
+.arena.gw-in .gwin{display:block}
+.gwin>*{position:absolute;left:0;top:0}
+.gwi-a,.gwi-b{width:96px;height:96px;margin:-48px 0 0 -48px;opacity:0}
+.gwi-a{animation:gwia 1.5s both}.gwi-b{animation:gwib 1.5s both}
+@keyframes gwia{0%{transform:translate3d(-46vw,0,0) rotate(-220deg) scale(.6);opacity:0;animation-timing-function:cubic-bezier(.55,0,.9,.45)}12%{opacity:1}36%{transform:translate3d(-44px,0,0) rotate(0) scale(1.12);opacity:1;animation-timing-function:cubic-bezier(.2,.8,.3,1)}56%{transform:translate3d(-80px,0,0) rotate(-14deg) scale(1);opacity:1}100%{transform:translate3d(-96px,0,0) rotate(-18deg) scale(.88);opacity:0}}
+@keyframes gwib{0%{transform:translate3d(46vw,0,0) rotate(220deg) scale(.6);opacity:0;animation-timing-function:cubic-bezier(.55,0,.9,.45)}12%{opacity:1}36%{transform:translate3d(44px,0,0) rotate(0) scale(1.12);opacity:1;animation-timing-function:cubic-bezier(.2,.8,.3,1)}56%{transform:translate3d(80px,0,0) rotate(14deg) scale(1);opacity:1}100%{transform:translate3d(96px,0,0) rotate(18deg) scale(.88);opacity:0}}
+.gwi-flash{width:240px;height:240px;margin:-120px 0 0 -120px;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,244,220,.9) 22%,rgba(233,185,79,.4) 46%,transparent 68%);opacity:0;animation:gwflash .75s ease-out .52s both}
+@keyframes gwflash{0%{transform:scale(.2);opacity:0}14%{opacity:1}100%{transform:scale(2.3);opacity:0}}
+.gwi-ring{width:160px;height:160px;margin:-80px 0 0 -80px;border-radius:50%;border:3px solid #f2d38a;box-shadow:0 0 14px rgba(242,211,138,.7);opacity:0;animation:gwring .85s cubic-bezier(.2,.7,.3,1) .54s both}
+.gwi-ring.r2{border-color:var(--red) var(--red) var(--blue) var(--blue);box-shadow:none;animation-delay:.66s;animation-duration:1s}
+@keyframes gwring{0%{transform:scale(.15);opacity:0}10%{opacity:1}100%{transform:scale(2.7);opacity:0}}
+.gwi-burst{width:0;height:0}
+.gwi-burst i{position:absolute;left:0;top:0;width:0;height:0}
+.gwi-burst i::before{content:"";position:absolute;margin:-5px 0 0 -6px;width:12px;height:10px;opacity:0;animation:gwburst .95s cubic-bezier(.1,.7,.3,1) .55s both}
+.gwi-burst i.far::before{animation-name:gwburst2;animation-duration:1.1s}
+.gwi-burst i.j::before{border-radius:85% 0 85% 0;background:linear-gradient(135deg,#fff0f6,#f7a9c9 55%,#d86ea3)}
+.gwi-burst i.m::before{width:9px;height:9px;border-radius:50%;background:radial-gradient(circle,#f6ecff,#b787f0 45%,rgba(160,101,228,0) 72%);box-shadow:0 0 10px 3px rgba(160,101,228,.6)}
+@keyframes gwburst{0%{transform:translate3d(8px,0,0) rotate(0) scale(1.2);opacity:0}6%{opacity:1}100%{transform:translate3d(105px,0,0) rotate(260deg) scale(.4);opacity:0}}
+@keyframes gwburst2{0%{transform:translate3d(8px,0,0) rotate(0) scale(1.3);opacity:0}6%{opacity:1}100%{transform:translate3d(165px,0,0) rotate(-300deg) scale(.35);opacity:0}}
+.gwi-t{display:flex;gap:10px;white-space:nowrap;font:400 66px/1 "Ma Shan Zheng","Song Myung",serif;transform:translate(-50%,-50%);opacity:0;animation:gwtxt 1.9s cubic-bezier(.2,.8,.3,1) .62s both}
+.gwi-t::before{content:"";position:absolute;inset:-18px -46px;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(6,7,12,.82),rgba(6,7,12,.5) 60%,transparent)}
+.gwi-t em{font-style:normal;background:linear-gradient(180deg,#fffaf0,#efc35e 58%,#9a6a1c);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes gwtxt{0%{opacity:0;transform:translate(-50%,-50%) scale(1.9)}12%{opacity:1;transform:translate(-50%,-50%) scale(.94)}20%{transform:translate(-50%,-50%) scale(1)}74%{opacity:1;transform:translate(-50%,-50%) scale(1.02)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.06)}}
+@media (max-width:860px){.gw-nm em{font-size:19px}.gw .sb small.gw-nm{font-size:11.5px;gap:4px}.sb-med{height:min(62%,64px);opacity:.26}.sb.blue .sb-med{right:6px}.sb.red .sb-med{left:6px}.sb-vs em{font-size:12px}.gwi-a,.gwi-b{width:72px;height:72px;margin:-36px 0 0 -36px}.gwi-t{font-size:46px;gap:6px}.gwi-flash{width:180px;height:180px;margin:-90px 0 0 -90px}.gwi-ring{width:120px;height:120px;margin:-60px 0 0 -60px}}
+@media (max-width:600px){.gw-j i:nth-child(n+9),.gw-m i:nth-child(n+8),.gw-m b:nth-of-type(3){display:none}}
+body.lite .gwfx .gw-half{display:none}
+@media (prefers-reduced-motion:reduce){.gwfx .gw-half,.gwin{display:none}}
