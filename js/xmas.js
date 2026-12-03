@@ -120,7 +120,8 @@ function decorate() {
   decoRaf = 0;
   const main = document.getElementById('main'); if (!main || !xmasOn()) return;
   main.querySelectorAll('.panel, .stat, .hero, .notice').forEach((p) => {
-    if (p.querySelector(':scope > .xcap') || p.closest('#modal') || p.offsetWidth < 120) return;
+    // 익명 게시판 글처럼 같은 칸이 줄줄이 반복되는 목록은 글마다 눈을 얹지 않는다(복잡해 보임). 글쓰기 칸 등 큰 칸은 그대로
+    if (p.classList.contains('tk-post') || p.querySelector(':scope > .xcap') || p.closest('#modal') || p.offsetWidth < 120) return;
     p.insertAdjacentHTML('beforeend', '<i class="xcap" aria-hidden="true"></i>');
     if (p.classList.contains('hero')) p.insertAdjacentHTML('beforeend', `<i class="xholly r" aria-hidden="true">${HOLLY}</i><div class="xhero-sp" aria-hidden="true">${Array.from({ length: 9 }, (_, i) => `<i style="left:${4 + ((i * 37) % 52)}%;top:${10 + ((i * 53) % 70)}%;--d:${((i * 0.47) % 3).toFixed(2)}s"></i>`).join('')}</div>`);
     else if (p.querySelector(':scope > .sec-h')) p.insertAdjacentHTML('beforeend', `<i class="xholly" aria-hidden="true">${HOLLY}</i>`);
