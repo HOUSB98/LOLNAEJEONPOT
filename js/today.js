@@ -1,7 +1,7 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
 import { gname, gOf, gem, guildOn, pureWar, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
-import { evalLineup, commentary, bestDuo, aiBalance, laneAdj, todayG, adjWr } from './stats.js';
+import { evalLineup, commentary, bestDuo, aiBalance, todayG, adjWr } from './stats.js';
 import { notify } from './hook.js';
 import { seriesUsed, matchCard } from './app.js';
 import { sysChat } from './social.js';
@@ -192,7 +192,7 @@ page('today', {
       return `<div class="slot ${side}${art}" data-ds="${side}" data-di="${i}">${champ}<button class="sl-body" data-a="tSlot" data-s="${side}" data-i="${i}">
         <span class="sl-top"><b>${gname(id, s.name)}</b>${(() => { const t = talkOf(id); return t ? talkIcon(t, 'sl-talk') : ''; })()}${off ? `<i class="off" title="주라인은 ${LANE_NAME[s.mainLane]}">${LANE_ICON[s.mainLane]}오프</i>` : '<i class="main">주라인</i>'}</span>
         <span class="sl-meta"><span>${LANE_NAME[l]} ${ln.g ? `${pct(ln.w, ln.g)}% · ${ln.g}판` : '기록 없음'}</span><span class="mono">MMR ${Math.round(s.mmr)}</span>${dots(s.recent)}${todayG(s) ? `<em class="sl-tg" title="오늘 뛴 판수">오늘 ${todayG(s)}판</em>` : ''}</span>
-      </button><span class="sl-score mono" data-a="tWhy" data-s="${side}" data-i="${i}" role="button" tabindex="0" title="점수 근거 보기">${(+s.p.scores?.[l] || 0).toFixed(1)}${(() => { const a = st.cfg.laneAdj === false ? 0 : laneAdj(s, l); return a ? `<small class="sl-adj ${a > 0 ? 'up' : 'dn'}" title="라인 실전 보정: ${LANE_NAME[l]} ${ln.g}판 ${pct(ln.w, ln.g)}% → 팀 점수에 ${a > 0 ? '+' : ''}${a}">${a > 0 ? '+' : ''}${a}</small>` : ''; })()}</span></div>`;
+      </button><span class="sl-score mono" data-a="tWhy" data-s="${side}" data-i="${i}" role="button" tabindex="0" title="점수 근거 보기">${(+s.p.scores?.[l] || 0).toFixed(1)}</span></div>`;
     };
     const duo = (side) => { const b = bestDuo(d[side], st); return b ? `<span class="${side}">${gname(b.a)} + ${gname(b.b)} <b class="mono">${pct(b.w, b.g)}%</b> <small>${b.g}판</small></span>` : `<span class="mut">${side === 'blue' ? '블루' : '레드'} — 함께한 기록 부족</span>`; };
     return `<div class="h2row td-h" data-k="hd"><h1>${ic('today')}${edit ? `경기 수정 <span class="mono">#${st.MI[edit.id]?.no ?? ''}</span>` : '팀 구성하기'}</h1><span class="tag ${full ? 'ok' : ''}">${filled}/10 배치</span>${gwBadge(d)}<span class="grow"></span><span class="td-acts">
@@ -231,13 +231,12 @@ const RC = 2 * Math.PI * 50; // 호의 둘레(반지름 50)
 const FAV_RING = '<i class="sb-ring" aria-hidden="true"><i></i></i>';
 const TK = { open: false }; // 휴대폰 해설: 두 줄만 보이고 누르면 펼침(PC는 늘 다 보임, CSS)
 act('tTalk', (d, el) => { TK.open = !TK.open; el.classList.toggle('open', TK.open); const b = el.querySelector('.talk-more'); if (b) b.textContent = TK.open ? '접기' : '더 보기'; });
-// 점수 근거: 관리자 점수 + 라인 실전 보정 = 팀 점수에 쓰는 값
+// 점수 근거: 관리자가 매긴 라인 점수 = 팀 점수에 쓰는 값(그 라인 기록은 참고로만)
 act('tWhy', (d) => {
   const id = D()[d.s][+d.i], s = S.st.P[id], l = LANES[+d.i]; if (!s) return;
-  const base = +s.p.scores?.[l] || 0, on = S.st.cfg.laneAdj !== false, a = on ? laneAdj(s, l) : 0, ln = s.lanes[l];
-  modal(`${mh(`${esc(s.name)} · ${LANE_NAME[l]} 점수`)}<div class="why"><div><span>관리자 라인 점수</span><b class="mono">${base.toFixed(1)}</b></div>
-    <div><span>라인 실전 보정 <small>${ln.g ? `${LANE_NAME[l]} ${ln.g}판 ${pct(ln.w, ln.g)}%${ln.g < 20 ? ` · 20판부터 온전히(지금 ${Math.round((ln.g / 20) * 100)}%)` : ''}` : '이 라인 기록 없음'}${on ? '' : ' · 관리 설정에서 꺼 둠'}</small></span><b class="mono ${a > 0 ? 'up' : a < 0 ? 'dn' : ''}">${a > 0 ? '+' : ''}${a.toFixed(1)}</b></div>
-    <div class="tot"><span>팀 점수에 쓰는 값</span><b class="mono">${Math.max(0, base + a).toFixed(1)}</b></div>
+  const base = +s.p.scores?.[l] || 0, ln = s.lanes[l];
+  modal(`${mh(`${esc(s.name)} · ${LANE_NAME[l]} 점수`)}<div class="why"><div class="tot"><span>팀 점수에 쓰는 라인 점수</span><b class="mono">${base.toFixed(1)}</b></div>
+    <div><span>${LANE_NAME[l]} 기록 <small>참고용 · 점수에는 안 더함</small></span><b class="mono">${ln.g ? `${ln.g}판 ${pct(ln.w, ln.g)}%` : '없음'}</b></div>
     <p class="mut sm">팀 점수 합 차이로 예상 승률을 계산해요. MMR ${Math.round(s.mmr)} · 오늘 ${todayG(s)}판</p></div>`, 'why-sheet');
 });
 function winRing(pb, full, any, filled, wi = 0.6, nm = { blue: '블루', red: '레드' }) {

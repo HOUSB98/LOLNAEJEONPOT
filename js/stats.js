@@ -182,8 +182,6 @@ export function compute(playerList, matchList, settings, opt = {}) { // opt.mmr0
   const dx3 = list.filter((s) => s.dx && s.dx.g >= 3), topOf = (k) => [...dx3].sort((a, b) => b.dx[k] - a.dx[k])[0];
   const ctx = { q15, maxG, todayTopW, top: byOvr[0], together, versus, topVis: topOf('vpm'), topTank: topOf('taken'), topScore: [...dx3].sort((a, b) => b.dx.score - a.dx.score)[0] };
   for (const s of list) s.titles = TITLES.filter((t) => { try { return t.test(s, ctx); } catch { return false; } });
-  // 라인 실전 보정 미리 계산(팀 짜기 화면이 그릴 때마다 다시 계산하지 않게, laneScore가 씀)
-  for (const s of list) s.ladj = Object.fromEntries(LANES.map((l) => [l, laneAdj(s, l)]));
   // 챔피언 장인 배지(2026-12-01): 한 챔피언으로 10판 이상 · 승률 60% 이상이면 '○○ 장인'을 칭호 맨 앞에(여럿이면 승률 → 판수 순으로 가장 좋은 하나, 나머지는 설명에)
   for (const s of list) {
     const ms = Object.entries(s.champs || {}).filter(([, v]) => v.g >= MASTER_G && v.w / v.g >= MASTER_WR).sort((a, b) => b[1].w / b[1].g - a[1].w / a[1].g || b[1].g - a[1].g);
@@ -372,11 +370,8 @@ export function duoRank(st, min, n = 15) {
 }
 
 // 라인업 평가 (오늘의 내전 보드)
-// 라인 실전 보정(2026-12-01, 관리 > 설정에서 끌 수 있음 settings.laneAdj === false): 팀 짜기·AI 추천·예상 승률에서 관리자가 매긴 라인 점수에
-// 그 라인의 실제 승률을 조금 더한다. 보정 승률 (승+2)/(판+4) − 50% 에 ×6, 20판 미만은 판수 비율만큼 줄이고 ±1.5점까지(예: 그 라인 20판 70% → +1.0)
-// 저장하지 않고 매번 계산. 지난 경기의 예상 승률·MMR(경기 때 저장한 snap)은 그대로
-export const laneAdj = (s, l) => { const v = s?.lanes?.[l]; if (!v?.g) return 0; const a = ((v.w + 2) / (v.g + 4) - 0.5) * 6 * Math.min(1, v.g / 20); return Math.round(Math.max(-1.5, Math.min(1.5, a)) * 10) / 10; };
-export const laneScore = (st, id, l) => { const s = st.P[id]; if (!s) return 0; const b = +s.p.scores?.[l] || 0; return st.cfg.laneAdj === false ? b : Math.max(0, Math.round((b + (s.ladj ? s.ladj[l] : laneAdj(s, l))) * 10) / 10); };
+// 팀 점수에 쓰는 라인 점수 = 관리자가 매긴 라인 점수 그대로(2026-12-01에 넣었던 '라인 실전 보정'은 2026-12-03에 뺌)
+export const laneScore = (st, id, l) => +st.P[id]?.p.scores?.[l] || 0;
 // 오늘(내전 날짜, 새벽 6시 기준) 뛴 판수
 export const todayG = (s) => s?.days?.[dayKey(Date.now())]?.g || 0;
 export function evalLineup(blue, red, st) {

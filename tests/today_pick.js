@@ -61,7 +61,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   // 점수 근거
   await A.evaluate(() => document.querySelector('.arena [data-a=tWhy][data-s=blue][data-i="0"]').click()); await A.waitForSelector('#modal.on .why');
   const why = await A.evaluate(async () => { const s2 = await import('/js/stats.js'), c = await import('/js/core.js'); const id = (c.S.store.data.meta.todayDraft || {}).blue[0]; const t = document.querySelector('#modal.on .why .tot b').textContent; return { t: +t, want: s2.laneScore(c.S.st, id, 'top') }; });
-  ok(Math.abs(why.t - why.want) < 0.051, `점수 근거 창: 관리자 점수 + 실전 보정 = ${why.t} (팀 점수 계산값 ${why.want})`);
+  ok(Math.abs(why.t - why.want) < 0.051 && !(await A.$('.arena .sl-adj')), `점수 근거 창: 팀 점수에 쓰는 라인 점수 ${why.t} (계산값 ${why.want}), 칸에 보정 숫자 없음`);
   await A.evaluate(() => document.querySelector('#modal.on [data-a=close]').click()); await A.waitForTimeout(300);
   // 기운 승률 경고: 예상 승률 70% 이상이면 원에 경고(warn)
   const wr = await A.evaluate(() => { const r = document.querySelector('.wring'); const v = +(r.getAttribute('aria-label').match(/(\d+)%/) || [])[1]; return { v, warn: r.classList.contains('warn') }; });

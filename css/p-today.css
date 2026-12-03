@@ -145,9 +145,6 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 .gwind .gem{width:18px;height:18px;margin:0}
 body.lite .gwind{animation:none}
 @media (max-width:430px){.gwind{padding:5px 10px;font-size:12.5px;gap:4px}.gwind .gem{width:15px;height:15px}}
-.sl-score .sl-adj{display:block;font-size:10px;line-height:1;margin-top:2px;font-weight:700}
-.sl-adj.up{color:#5fd39a}
-.sl-adj.dn{color:#ff8a8a}
 .sl-score[data-a=tWhy]{cursor:pointer;border-radius:8px;padding:0 4px}
 .sl-score[data-a=tWhy]:hover{background:rgba(255,255,255,.05)}
 #modal .sheet.why-sheet{width:min(420px,100%)}
