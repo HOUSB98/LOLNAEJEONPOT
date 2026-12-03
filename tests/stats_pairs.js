@@ -24,15 +24,12 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const t = (st) => st.list.map((s) => s.titles.filter((x) => REF[x.n]).map((x) => x.n).join('+')).join('|');
   const want2 = c2.list.map((s) => Object.keys(REF).filter((k) => REF[k](s, c2)).join('+')).join('|');
   ok(t(c2) === want2, '경기 수가 바뀐 다시 계산도 정확(묶음 재사용 없음)');
-  // 라인 실전 보정(팀 짜기·AI 추천·예상 승률): 보정 승률 (승+2)/(판+4) − 50% ×6, 20판까지 판수 비율, ±1.5점
+  // 팀 점수: 라인 점수 = 관리자가 매긴 점수 그대로(라인 실전 보정은 2026-12-03에 뺌)
   const S2 = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'stats.js')).href);
-  const la = (g, w) => S2.laneAdj({ lanes: { top: { g, w } } }, 'top');
-  ok(la(0, 0) === 0 && la(20, 14) === 1 && la(10, 10) === 1.1 && la(40, 40) === 1.5 && la(40, 0) === -1.5 && la(4, 2) === 0, `라인 실전 보정 값: 기록 없음 0 · 20판 70% +1 · 10판 전승 +1.1(판수 비율) · 최대 ±1.5 · 반반 0`);
-  const sp = a.list.find((x) => S2.laneAdj(x, 'top')), base = +sp.p.scores?.top || 0;
-  ok(S2.laneScore(a, sp.id, 'top') === Math.max(0, Math.round((base + S2.laneAdj(sp, 'top')) * 10) / 10) && S2.laneScore({ ...a, cfg: { ...a.cfg, laneAdj: false } }, sp.id, 'top') === base, '라인 점수 = 관리자 점수 + 실전 보정(설정에서 끄면 관리자 점수 그대로)');
-  const ids = a.list.slice(0, 10).map((x) => x.id), ev = S2.evalLineup(ids.slice(0, 5), ids.slice(5), a), evOff = S2.evalLineup(ids.slice(0, 5), ids.slice(5), { ...a, cfg: { ...a.cfg, laneAdj: false } });
-  const sum = (arr, st) => arr.reduce((t2, id, i) => t2 + S2.laneScore(st, id, S2.LANES[i]), 0);
-  ok(Math.abs(ev.bs - sum(ids.slice(0, 5), a)) < 1e-9 && Math.abs(evOff.bs - ids.slice(0, 5).reduce((t2, id, i) => t2 + (+a.P[id].p.scores?.[S2.LANES[i]] || 0), 0)) < 1e-9, '예상 승률·팀 점수 합에 실전 보정 반영(끄면 예전과 같음)');
+  const sp = a.list.find((x) => x.lanes.top?.g && x.lanes.top.w * 2 !== x.lanes.top.g), base = +sp.p.scores?.top || 0;
+  ok(!('laneAdj' in S2) && S2.laneScore(a, sp.id, 'top') === base, '라인 점수 = 관리자 점수 그대로(실전 보정 없음, 그 라인 승률과 상관없음)');
+  const ids = a.list.slice(0, 10).map((x) => x.id), ev = S2.evalLineup(ids.slice(0, 5), ids.slice(5), a);
+  ok(Math.abs(ev.bs - ids.slice(0, 5).reduce((t2, id, i) => t2 + (+a.P[id].p.scores?.[S2.LANES[i]] || 0), 0)) < 1e-9, '예상 승률·팀 점수 합 = 관리자 라인 점수 합');
   // 챔피언 장인: 한 챔피언 10판 이상 · 승률 60% 이상 → 칭호 맨 앞 '○○ 장인'(가장 좋은 하나)
   const big = compute(seed.players, seed.matches, cfg);
   const exp = (x) => Object.entries(x.champs).filter(([, v]) => v.g >= 10 && v.w / v.g >= 0.6).sort((p, q) => q[1].w / q[1].g - p[1].w / p[1].g || q[1].g - p[1].g);

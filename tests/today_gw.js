@@ -28,7 +28,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(await A.evaluate(() => document.querySelector('.gw-j i').getAnimations().length > 0 && document.querySelector('.gw-m i').getAnimations().length > 0), '꽃잎·마기 계속 움직임');
   await set(ids.m, ids.j); await A.waitForTimeout(300); // 진영 바뀜: 블루 = 마교
   s = await st(); ok(/gw-bm/.test(s.cls) && s.nm === '魔敎마교|正派정파' && /160, 101, 228/.test(s.blue) && s.fx === 1, '블루가 마교면 블루 쪽이 마교 색·이름');
-  await A.click('.syn .gw-snd'); await A.waitForTimeout(300);
+  await A.evaluate(() => document.querySelector('.syn .gw-snd').click()); await A.waitForTimeout(300); // 시험 창은 처음 누를 때 옆 채팅 칸이 접혀 칸 위치가 바뀌므로 버튼을 직접 누름
   ok(await A.evaluate(() => document.querySelector('.syn .gw-snd').getAttribute('aria-pressed') === 'true' && localStorage.getItem('naejeon:gwmute') === '0'), '효과음 버튼: 켜기(누르면 소리 미리 듣기)');
   await A.evaluate(() => document.body.classList.add('lite'));
   ok(await A.evaluate(() => getComputedStyle(document.querySelector('.gw-half')).display === 'none' && !!document.querySelector('.sb-med')), '가벼운 모드: 꽃잎·마기 끄고 색·메달은 그대로');
