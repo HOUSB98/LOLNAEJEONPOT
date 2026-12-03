@@ -464,11 +464,13 @@ function szBar(k, ss) {
   if (!ss) return `<div class="sz-bar">${seg}<p class="sz-rule">통산: 지금까지의 모든 경기 · 기본 정렬 OVR</p></div>`;
   const nm = (s) => esc(s.name);
   const rec = [ss.ranked[0] && `<span>🏆 ${ss.done ? '시즌 1위' : '현재 1위'} <b>${nm(ss.ranked[0])}</b> ${ss.ranked[0].wr}%</span>`, ss.mvp && ss.mvp.up > 0 && `<span>📈 MMR 상승 <b>${nm(ss.mvp.s)}</b> +${Math.round(ss.mvp.up)}</span>`, ss.most && `<span>🔥 최다 출전 <b>${nm(ss.most)}</b> ${ss.most.g}판</span>`].filter(Boolean).join('');
-  return `<div class="sz-bar">${seg}
-    <div class="sz-info"><b>${szName(k)}</b><small>${szMonths(k)}${ss.done ? ' · 종료' : ` · 남은 ${left}일`}</small></div>
+  // 휴대폰(600px 이하)에서는 순위 기준·시즌 기록을 접어 두고 '기준' 버튼으로 펼친다(순위표가 화면 아래로 밀리지 않게). PC는 늘 펼침
+  return `<div class="sz-bar${LB.more ? ' more' : ''}">${seg}
+    <div class="sz-info"><b>${szName(k)}</b><small>${szMonths(k)}${ss.done ? ' · 종료' : ` · 남은 ${left}일`}</small><button class="sz-tog" data-a="szMore" aria-expanded="${!!LB.more}">기준${rec ? '·기록' : ''}<i aria-hidden="true">▾</i></button></div>
     <p class="sz-rule">${ss.n ? `순위 기준: 이 시즌 최다 출전 ${ss.max}판의 절반인 <b>${ss.need}판 이상</b> 뛴 소환사 중 승률 순 (같으면 판수 → MMR)` : '아직 이 시즌 경기가 없어요 · 순위 기준: 이 시즌 최다 출전 판수의 2/3 이상 뛴 소환사 중 승률 순'}</p>
     ${rec ? `<div class="sz-rec">${rec}</div>` : ''}</div>`;
 }
+act('szMore', (d, el) => { LB.more = !LB.more; el.closest('.sz-bar')?.classList.toggle('more', LB.more); el.setAttribute('aria-expanded', LB.more); }); // 다시 그리지 않고 칸만 펼침/접기
 act('lbSort', (d) => { if (LB.sort === d.k) LB.dir *= -1; else { LB.sort = d.k; LB.dir = -1; } refresh(); });
 act('lbMin', (d, el) => { LB.min = +el.value || 0; refresh(); });
 act('goPlayer', (d) => go('#/players/' + d.id));
@@ -685,7 +687,7 @@ page('champs', {
     </div>
     <div class="sec-h"><h2>티어 리스트</h2><span class="mut sm">보정 승률(표본 반영) + 선택 빈도 기준 · 내전 데이터 한정</span><span class="grow"></span><span class="asof mono">기준 ${today()}</span></div>
     ${laneSeg(CH.lane, 'chLane', true)}
-    <div class="tiers">${tierRows(tl, { all: true, pctOn: true })}</div>
+    <div class="tiers">${tierRows(tl, { pctOn: true }) || `<p class="mut sm center">${CH.lane === 'all' ? '' : LANE_NAME[CH.lane] + ' '}챔피언 기록이 아직 없습니다.</p>`}</div>
     <div class="sec-h"><h2>전체 통계</h2></div>
     <div class="tw"><table class="tbl"><thead><tr>${th('tier', '티어')}<th class="l">챔피언</th>${th('g', '픽')}${th('w', '승')}${th('wr', '승률')}${th('ban', '밴')}<th class="l">주 사용자</th></tr></thead>
     <tbody id="chtb">${rows.map((c) => {
