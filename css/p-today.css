@@ -170,3 +170,26 @@ body.lite .gwind{animation:none}
 .tsv-t li small{width:30px;color:var(--mut);font-size:11px;padding-top:2px}
 .tsv-b{justify-content:flex-end;gap:8px;margin-top:14px}
 .tsv-b .btn{min-width:88px}
+/* 라인별 색(core.js LANE_COLOR): 가운데 아이콘 마름모 + 양쪽 칸의 안쪽 테두리. 팀 색 테두리(바깥쪽)는 그대로 */
+.lrow{position:relative}
+.lm-ic{display:grid;place-items:center;width:38px;height:38px;flex:none}
+.lm-ic::before{content:"";position:absolute;width:27px;height:27px;border-radius:7px;transform:rotate(45deg);border:1px solid color-mix(in srgb,var(--lc) 45%,transparent);background:radial-gradient(circle,color-mix(in srgb,var(--lc) 22%,transparent),color-mix(in srgb,var(--lc) 5%,transparent) 75%);box-shadow:0 0 14px -4px var(--lc)}
+.lm-ic{position:relative}
+.lmid .lm-ic .lic{position:relative;width:21px;height:21px;color:var(--lc);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--lc) 55%,transparent))}
+.lrow .slot.blue{border-right-color:color-mix(in srgb,var(--lc) 38%,var(--line2))}
+.lrow .slot.red{border-left-color:color-mix(in srgb,var(--lc) 38%,var(--line2))}
+/* 라인 우세 막대: 줄 바로 아래 가운데에서 유리한 쪽으로 뻗음(점수 차 12점이면 반쪽 전부) */
+.ladv{position:absolute;left:0;right:0;bottom:-4px;height:3px;pointer-events:none}
+.ladv::after{content:"";position:absolute;top:0;bottom:0;width:calc(var(--a,0) * 50%);border-radius:3px}
+.ladv.blue::after{right:50%;background:linear-gradient(270deg,rgba(91,140,255,.2),var(--blue));box-shadow:0 0 8px -1px var(--blue)}
+.ladv.red::after{left:50%;background:linear-gradient(90deg,rgba(240,80,110,.2),var(--red));box-shadow:0 0 8px -1px var(--red)}
+/* 점수판: 두 팀 칸 모두 팀 색 테두리(우세 팀은 더 진하게·빛) + 가운데 VS 패 + 원에서 양쪽으로 뻗는 선 */
+.sb.blue{--tc:var(--blue)}.sb.red{--tc:var(--red)}
+.sb:not(.fav){border-color:color-mix(in srgb,var(--tc) 24%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 6%,transparent),transparent 80%)}
+.sb-mid{position:relative;display:grid;place-items:center}
+.sb-mid::before,.sb-mid::after{content:"";position:absolute;top:50%;width:min(130px,14vw);height:1px;pointer-events:none}
+.sb-mid::before{right:100%;background:linear-gradient(270deg,rgba(91,140,255,.6),transparent)}
+.sb-mid::after{left:100%;background:linear-gradient(90deg,rgba(240,80,110,.6),transparent)}
+.sb-vs{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);z-index:2;padding:2px 11px;border-radius:6px;border:1px solid rgba(217,164,65,.7);background:linear-gradient(180deg,#1b1508,#0b0d12);font:700 11px/1.3 var(--mono);font-style:normal;letter-spacing:.22em;text-indent:.22em;color:var(--gold2);box-shadow:0 0 12px -3px rgba(217,164,65,.6)}
+@media (max-width:860px){.sb-mid::before,.sb-mid::after{display:none}.sb-vs{bottom:-7px;font-size:9.5px;padding:1px 8px}.lm-ic{width:28px;height:28px}.lm-ic::before{width:19px;height:19px;border-radius:5px}.lmid .lm-ic .lic{width:16px;height:16px}}
+@media (max-width:360px){.lm-ic{width:24px;height:24px}.lm-ic::before{width:16px;height:16px}.lmid .lm-ic .lic{width:14px;height:14px}}
