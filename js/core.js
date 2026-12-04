@@ -444,7 +444,7 @@ function initRest() {
   arm();
 }
 // ---------- 새 버전 알림 ----------
-// 사이트를 고쳐 올리면(index.html의 V가 바뀜) 열어 둔 화면은 옛 파일로 계속 돈다. 화면이 보이는 동안 10분마다, 그리고 다른 창에서
+// 사이트를 고쳐 올리면(index.html의 V가 바뀜) 열어 둔 화면은 옛 파일로 계속 돈다. 화면이 보이는 동안 2분마다, 그리고 다른 창에서
 // 돌아올 때(2분 넘게 지났으면) index.html만 새로 받아(약 3KB, DB 읽기 없음) V를 비교해, 다르면 위쪽에 '새 버전' 띠를 띄운다.
 // 저절로 새로고침하지 않는다(경매·라인 지원 중일 수 있어서). 닫으면 그 버전에 대해서는 다시 띄우지 않는다
 const VER = { at: 0, busy: false, shown: '' };
@@ -462,11 +462,12 @@ function verBar(v) {
   document.getElementById('verbar')?.remove();
   document.body.insertAdjacentHTML('beforeend', `<div id="verbar" role="status"><span>${ic('bolt')}새 버전이 나왔어요</span><button class="btn pri xs" data-a="verReload">새로고침</button><button class="vb-x" data-a="verClose" aria-label="닫기">${ic('x')}</button></div>`);
 }
-act('verReload', () => location.reload());
+// 새로고침 전에 지금 주소의 index.html을 캐시를 건너뛰고 한 번 받아 둔다(GitHub Pages는 10분 캐시라, 그냥 새로고침하면 옛 파일이 나올 수 있음). 늦으면 2초 뒤 그냥 새로고침
+act('verReload', () => { const go = () => location.reload(); Promise.race([fetch(location.href.split('#')[0], { cache: 'reload' }), new Promise((r) => setTimeout(r, 2000))]).then(go, go); });
 act('verClose', () => document.getElementById('verbar')?.remove());
 function initVer() {
   if (!window.NP_V || !window.fetch) return;
-  setInterval(verCheck, 10 * 60e3);
+  setInterval(verCheck, 2 * 60e3); // 화면이 보일 때만 확인(약 3KB, DB 읽기 없음)
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - VER.at > 2 * 60e3) verCheck(); });
 }
 // ---------- 진단 정보 복사 ----------
