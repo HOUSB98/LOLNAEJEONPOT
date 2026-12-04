@@ -1,4 +1,4 @@
-// 시작점 + 홈 / 랭킹 / 경기 기록 / 챔피언 / 피어리스 화면
+// 시작점 + 홈 / 랭킹 / 경기 기록 / 챔피언 화면
 import { FIREBASE_CONFIG, MAINT } from './config.js';
 import { createStore } from './store.js';
 import { cardChamp, prefetchChamps, isAdmin, sha } from './core.js';
@@ -750,7 +750,7 @@ document.addEventListener('focusin', (e) => { if (e.target.id === 'chq' && CH.q.
 document.addEventListener('pointerdown', (e) => { const box = document.getElementById('chq-r'); if (box && !box.hidden && !e.target.closest('.chq-w')) box.hidden = true; });
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.isComposing) return; const box = document.getElementById('chq-r'); if (box && !box.hidden) { box.hidden = true; e.stopPropagation(); } }, true);
 
-// ---------- 피어리스 현황 ----------
+// ---------- 피어리스: 시리즈에서 이미 나온 챔피언(입력 화면에서 잠금에 씀) ----------
 export function seriesUsed(seriesId, exceptMatchId) {
   const used = {};
   (S.st.series.find((s) => s.id === seriesId)?.ms || []).forEach((m) => {
@@ -759,30 +759,6 @@ export function seriesUsed(seriesId, exceptMatchId) {
   });
   return used;
 }
-const FL = { id: null, left: false };
-page('fearless', {
-  render() {
-    const st = S.st, list = [...st.series].reverse();
-    if (!list.length) return `<h1>${ic('fearless')}피어리스 현황</h1><div class="panel empty">아직 시리즈가 없습니다. 경기를 기록하면 같은 팀으로 이어서 한 판들이 한 시리즈로 묶입니다.</div>`;
-    const sr = list.find((s) => s.id === FL.id) || list[0];
-    const used = seriesUsed(sr.id), first = sr.ms[0];
-    const teams = [first.blue, first.red].map((roster, ti) => ({ roster, name: ti ? '레드로 시작한 팀' : '블루로 시작한 팀', side: ti ? 'red' : 'blue', wins: sr.ms.filter((m) => m[m.winner].includes(roster[0])).length }));
-    const cell = (id, m) => { for (const side of ['blue', 'red']) { const i = m[side].indexOf(id); if (i >= 0) return `<td>${champIcon(m.champs?.[side]?.[i])}</td>`; } return '<td></td>'; };
-    const pool = S.champs.filter((c) => !FL.left || !used[c.name]);
-    return `<div class="h2row"><h1>${ic('fearless')}피어리스 현황</h1><span class="grow"></span>
-      <select class="inp" data-c="flSel">${list.map((s) => `<option value="${s.id}" ${s.id === sr.id ? 'selected' : ''}>${fmtDay(s.day).slice(5)} · ${s.ms.map((m) => '#' + st.MI[m.id].no).join(' ')} (${s.ms.length}판)</option>`).join('')}</select></div>
-    <p class="hint">한 시리즈(같은 두 팀이 이어서 하는 판들) 동안 한 번 나온 챔피언은 양 팀 모두 다시 쓸 수 없습니다. 밴은 다음 판으로 이어지지 않습니다.</p>
-    <div class="grid2">${teams.map((t) => `<div class="panel side-${t.side}"><div class="ph"><b>${t.name}</b><span class="tag">${t.wins}승</span></div>
-      <div class="tw"><table class="tbl fl"><thead><tr><th class="l">선수</th>${sr.ms.map((m) => `<th class="mono">#${st.MI[m.id].no}</th>`).join('')}</tr></thead>
-      <tbody>${t.roster.map((id) => `<tr><td class="l nm">${gname(id)}</td>${sr.ms.map((m) => cell(id, m)).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}</div>
-    <div class="h2row"><h2>챔피언 풀</h2><span class="tag bad">사용 ${Object.keys(used).length}</span><span class="tag ok">남음 ${Math.max(0, S.champs.length - Object.keys(used).length)}</span><span class="grow"></span>
-      <label class="mini"><input type="checkbox" data-c="flLeft" ${FL.left ? 'checked' : ''}> 남은 챔피언만</label></div>
-    ${S.champs.length ? `<div class="cpgrid static">${pool.map((c) => `<div class="cp ${used[c.name] ? 'used' : ''}" title="${esc(used[c.name] || '사용 가능')}"><img src="${c.img}" loading="lazy" alt=""><span>${esc(c.name)}</span>${used[c.name] ? `<em>${esc(used[c.name].split(' · ')[0])}</em>` : ''}</div>`).join('')}</div>`
-      : `<div class="panel">사용된 챔피언: ${Object.keys(used).map(esc).join(', ') || '없음'}</div>`}`;
-  },
-});
-act('flSel', (d, el) => { FL.id = el.value; refresh(); });
-act('flLeft', (d, el) => { FL.left = el.checked; refresh(); });
 
 // ---------- 부팅 ----------
 // DB 변경 → 화면 갱신. 바뀐 내용과 지금 보고 있는 화면에 꼭 필요한 만큼만 다시 그린다.
