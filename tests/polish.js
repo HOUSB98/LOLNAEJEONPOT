@@ -10,7 +10,9 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const A = await client(b, be, 'WORK', 'A', { ctx: await device(b, be, 'WORK', 'A', { permissions: ['clipboard-read', 'clipboard-write'] }) });
   let served = null;
   await A.route(/\?vc=\d+/, async (r) => { let t = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8'); if (served) t = t.replace(/var V = '[^']+'/, `var V = '${served}'`); r.fulfill({ status: 200, body: t, headers: { 'Content-Type': 'text/html' } }); });
+  await A.addInitScript(() => { const si = window.setInterval; window.__ivs = []; window.setInterval = (f, ms, ...r) => { window.__ivs.push(ms); return si(f, ms, ...r); }; });
   await open(A, 'home', 800);
+  ok(await A.evaluate(() => window.__ivs.includes(120000)), '새 버전 확인 간격 2분(예전 10분)');
   const vis = () => A.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await vis(); await A.waitForTimeout(600);
   ok(!(await A.$('#verbar')), '버전이 같으면 띠 없음');
