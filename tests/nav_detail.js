@@ -1,5 +1,5 @@
 // 디테일: Esc로 창 닫기, 휴대폰 뒤로 가기는 창부터 닫기(창을 버튼으로 닫으면 기록 정리), 창 안 링크 이동, 뒤로 가면 보던 스크롤 위치,
-// 페이지별 탭 제목, 좁은 휴대폰(320px)에서 경기 카드·가챠 표 안 잘림
+// 페이지별 탭 제목, 좁은 휴대폰(320px)에서 경기 카드·가챠 표 안 잘림, 없앤 화면 주소는 홈으로
 const { chromium, devices } = require('playwright'); const { makeSeed, client, open, Backend, device } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -75,6 +75,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(fit, '320px: 최근 경기 카드가 화면 안');
   await M.evaluate(() => (location.hash = '#/gacha')); await M.waitForTimeout(900);
   ok(await M.evaluate(() => [...document.querySelectorAll('.gc-tbl')].every((t) => t.getBoundingClientRect().right <= innerWidth + 1)), '320px: 가챠 확률표가 화면 안');
+  await M.evaluate(() => (location.hash = '#/fearless')); await M.waitForTimeout(900);
+  ok(await M.evaluate(() => !!document.querySelector('#main .hero') && !/피어리스/.test(document.getElementById('main').innerText)), '없앤 피어리스 현황 주소(#/fearless)로 오면 홈(2026-12-04)');
   console.log('오류:', M.errs.join(' | ') || '없음'); ok(!M.errs.length, '휴대폰 페이지 오류 없음');
   await b.close();
 })();
