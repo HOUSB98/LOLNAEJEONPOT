@@ -361,6 +361,8 @@ function tabbar() {
   el.innerHTML = TABS.map((p) => p === 'rank' ? `<button data-p="rank" data-cat="stat" data-a="tabCat"><i>${ic(p)}</i><span>기록</span></button>` : `<a href="#/${p}" data-p="${p}" ${p === 'guilds' ? 'data-cat="guild"' : ''} class="${p === 'today' ? 'tb-main' : ''}"><i>${ic(p)}</i><span>${short[p] || nm[p]}</span></a>`).join('') + `<button data-p="more" data-a="tabMore"><i>${MORE_IC}</i><span>더보기</span></button>`;
   document.body.appendChild(el);
 }
+// 로그인한 선수 id(js/login.js 저장값을 읽기만. 가챠·이벤트는 그 선수면 '잠그기' 버튼을 숨긴다)
+export const loginId = () => { try { const v = JSON.parse(localStorage.getItem('naejeon:login:' + S.key) || 'null'); return v && !v.adm && v.exp > Date.now() ? v.pid : ''; } catch { return ''; } };
 export const moreHooks = []; // 더보기 창 아래쪽 버튼을 다른 모듈이 덧붙일 때 쓴다
 // 휴대폰 '기록' 탭: 아래에서 올라오는 판(3칸씩)에 기록 묶음 + 경기 기록
 act('tabCat', () => {

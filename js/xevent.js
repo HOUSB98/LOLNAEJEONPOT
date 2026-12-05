@@ -5,7 +5,7 @@
 //  · 확률은 meta/settings.xev.p(관리자, '확률 설정' 탭). 꽝 = 100 − 나머지 합
 //  · 최근 당첨은 xevlog(이벤트 화면을 보는 동안만 최근 15개 실시간)
 // 데이터: xev/{선수} = { pid, spent, recv, bonus, inv{아이템:개수}, used{아이템:개수}, log[{at,k,d|u|g}], deleted:false } (구독하지 않는 컬렉션, 이 화면에서만 한 번씩 읽음)
-import { S, page, act, go, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, burst, uid, gOf, GUILDS, GK, guildOn, guildMeta, XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, xnow, fmtDT, PIN_NOTE } from './core.js';
+import { loginId, S, page, act, go, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, burst, uid, gOf, GUILDS, GK, guildOn, guildMeta, XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, xnow, fmtDT, PIN_NOTE } from './core.js';
 import { pinHash, gmeGet, gmeSet, gachaAdd, xevTake, xevGive } from './gacha.js';
 import { sysChat, snowFx, fireFx } from './social.js';
 
@@ -274,7 +274,7 @@ page('xmasbag', {
     const owned = ITEMS.filter((x) => (+d.inv?.[x.k] || 0) > 0);
     const g = gOf(X.pid);
     return head + `<div class="xv-bag">
-      <section class="panel xv-me" data-k="me"><div class="xv-mh">${ic('user')}<b>${esc(nameOf(X.pid))}</b>${g ? `<span class="tag">${GUILDS[g].n}</span>` : '<span class="tag">무소속</span>'}<span class="grow"></span><button class="btn ghost xs" data-a="xvLock">${ic('lock')}잠그기</button></div>
+      <section class="panel xv-me" data-k="me"><div class="xv-mh">${ic('user')}<b>${esc(nameOf(X.pid))}</b>${g ? `<span class="tag">${GUILDS[g].n}</span>` : '<span class="tag">무소속</span>'}<span class="grow"></span>${X.pid === loginId() ? '' : `<button class="btn ghost xs" data-a="xvLock">${ic('lock')}잠그기</button>`}</div>
         <div class="xv-tks"><div class="xv-tkc"><small>EVENT TICKET</small><b class="mono">${t.left}</b><span>이벤트 가챠권</span></div>
           <dl class="xv-dl"><div><dt>내전 ${t.g}판 ÷ ${EVERY}</dt><dd>${t.base}장</dd></div>${t.recv ? `<div><dt>선물 받음</dt><dd>+${t.recv}장</dd></div>` : ''}${t.bonus ? `<div><dt>가챠권 +2</dt><dd>+${t.bonus}장</dd></div>` : ''}<div><dt>사용</dt><dd>−${t.spent}장</dd></div><div><dt>다음 가챠권까지</dt><dd>${t.next}판</dd></div></dl>
           <div class="xv-go">${t.ok ? '' : `<p class="bad sm">통산 ${NEED}판 이상부터 뽑을 수 있어요 (지금 ${t.all}판)</p>`}<a class="btn gold" href="#/xmas">🎁 선물 뽑으러 가기</a></div></div></section>
