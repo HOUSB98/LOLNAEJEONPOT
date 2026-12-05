@@ -34,7 +34,7 @@ export async function loginGate() {
   if (valid(s)) { begin(s); recheck(s); return; }
   write(null);
   await show();
-  history.replaceState(history.state, '', location.pathname + location.search + '#/'); // 들어오면 홈으로(어느 주소로 열었든)
+  if (!/^#\/?auction\/./.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search + '#/'); // 들어오면 홈으로(어느 주소로 열었든). 경매 방 링크(팀장·관전)만 그 화면으로
 }
 
 let armed = false;
@@ -45,7 +45,7 @@ function begin(s) {
     try {
       localStorage.setItem('naejeon:me:' + S.key, s.pid); // 내 페이지·문파 등 '나'
       const nm = S.store.data.players?.[s.pid]?.name;
-      if (nm && !localStorage.getItem('naejeon:nick')) localStorage.setItem('naejeon:nick', nm.slice(0, 12)); // 채팅 닉네임이 없으면 이름으로
+      if (nm) localStorage.setItem('naejeon:nick', nm.slice(0, 12)); // 접속자 목록·채팅 이름 = 로그인한 선수 이름(직접 바꾸지 않음)
     } catch {}
   } else { try { sessionStorage.setItem('naejeon:admin:' + S.key, s.h); } catch {} }
   if (armed) return; armed = true;
