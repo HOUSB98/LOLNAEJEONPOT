@@ -186,7 +186,7 @@ page('me', {
     <section class="me-hero" style="--img:url('${artUrl(sig)}')">
       <div class="me-id"><span class="me-lane">${LANE_ICON[s.mainLane]}</span>
         <div class="me-nm"><small>MY PAGE · 주라인 ${LANE_NAME[s.mainLane]}${sig ? ` · ${esc(sig)}` : ''}</small><h1>${gname(s.id, s.name)}</h1></div>
-        ${loginPid() && id !== loginPid() ? `<button class="btn ghost xs me-sw me-back" data-a="meSet" data-id="${loginPid()}" aria-label="내 페이지로">${ic('user')}<span>나로</span></button>` : ''}<button class="btn ghost xs me-sw" data-a="meSwitch" aria-label="선수 바꾸기">${ic('swap')}<span>선수 바꾸기</span></button></div>
+        ${loginPid() && id !== loginPid() ? `<button class="btn ghost xs me-sw me-back" data-a="meSet" data-id="${loginPid()}" aria-label="내 페이지로">${ic('user')}<span>나로</span></button>` : ''}${loginPid() && id === loginPid() ? `<button class="btn ghost xs me-sw me-pin" data-a="myPinChange" aria-label="PIN 바꾸기">${ic('lock')}<span>PIN 바꾸기</span></button>` : ''}<button class="btn ghost xs me-sw" data-a="meSwitch" aria-label="선수 바꾸기">${ic('swap')}<span>선수 바꾸기</span></button></div>
       ${acctHTML(s)}
       <div class="me-rk">
         <div class="me-rank"><small>랭킹</small>${r ? `<b class="mono">${r}<i>위</i></b><span class="mono">/ ${d.n}명</span>${rankPill(id, d)}` : '<b class="me-na">1판부터 집계</b>'}</div>
@@ -217,4 +217,4 @@ page('me', {
   after(entering) { if (entering) countUp(document.getElementById('main')); },
 });
 act('meSet', (d) => { if (loginPid()) VIEW = d.id === loginPid() ? '' : d.id; else try { localStorage.setItem(meKey(), d.id); } catch {} closeModal(); window.scrollTo(0, 0); refresh(); });
-act('meSwitch', () => { const lp = loginPid(), nm = lp && esc(S.st.P[lp]?.name || ''); modal(`${mh('누구의 페이지를 볼까요?')}<p class="mut sm">${lp ? `다른 사람을 봐도 내 페이지를 다시 열면 <b>${nm}</b>님이 먼저 보여요.` : '고른 사람은 이 기기에서 기억해요.'}</p>${picker(myId())}${lp ? `<p class="me-out"><span class="mut sm">${nm}님으로 로그인 중</span><button class="btn ghost xs" data-a="logout">로그아웃</button></p>` : ''}`, 'me-sheet'); });
+act('meSwitch', () => { const lp = loginPid(), nm = lp && esc(S.st.P[lp]?.name || ''); modal(`${mh('누구의 페이지를 볼까요?')}<p class="mut sm">${lp ? `다른 사람을 봐도 내 페이지를 다시 열면 <b>${nm}</b>님이 먼저 보여요.` : '고른 사람은 이 기기에서 기억해요.'}</p>${picker(myId())}${lp ? `<p class="me-out"><span class="mut sm">${nm}님으로 로그인 중</span><span class="row" style="margin:0"><button class="btn ghost xs" data-a="myPinChange">PIN 바꾸기</button><button class="btn ghost xs" data-a="logout">로그아웃</button></span></p>` : ''}`, 'me-sheet'); });
