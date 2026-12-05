@@ -52,6 +52,19 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(await A.evaluate(() => location.hash === '#/players' && document.getElementById('main').innerText.length > 50), '다시 로그인하면 보던 화면 그대로');
   const e1 = await A.evaluate(() => JSON.parse(localStorage.getItem('naejeon:login:test')).exp);
   ok(e1 > Date.now() + 29 * 60e3, '유지 시간은 30분(보고 있는 동안 1분마다 연장)');
+  // 5-1) 내 페이지에서 PIN 바꾸기: 지금 PIN이 틀리면 거절, 맞으면 바뀌고(가챠 PIN도 같이) 로그인 유지, 다음엔 새 PIN으로
+  await A.evaluate(() => (location.hash = '#/me')); await A.waitForSelector('.me-pin');
+  await A.click('.me-pin'); await A.waitForSelector('#pcf');
+  await A.fill('#pc-o', '0000'); await A.fill('#pc-n', '9753'); await A.fill('#pc-n2', '9753'); await A.click('#pcf .btn'); await A.waitForTimeout(500);
+  ok(!!(await A.$('#pcf')) && be.db.gacha[P1.id].pinHash === H(`gacha:${P1.id}:1357`), 'PIN 바꾸기: 지금 PIN이 틀리면 거절');
+  await A.fill('#pc-o', '1357'); await A.fill('#pc-n2', '9754'); await A.click('#pcf .btn'); await A.waitForTimeout(300);
+  ok(!!(await A.$('#pcf')), '새 PIN 두 번이 다르면 거절');
+  await A.fill('#pc-n2', '9753'); await A.click('#pcf .btn'); await A.waitForFunction(() => !document.getElementById('pcf'));
+  ok(be.db.gacha[P1.id].pinHash === H(`gacha:${P1.id}:9753`), '맞으면 새 PIN으로 저장(가챠와 같은 PIN)');
+  await A.reload(); await inside(A);
+  ok(!(await A.$('#np-login')), 'PIN을 바꿔도 이 기기는 로그인 유지');
+  await A.evaluate(() => (location.hash = '#/gacha')); await A.waitForTimeout(1500);
+  ok(!(await A.$('.gc-lock')), '가챠도 새 PIN으로 열린 상태');
   // 6) 로그아웃
   await A.evaluate(() => (window.confirm = () => true)); await A.click('.sidefoot [data-a=logout]'); await gate(A);
   ok(await A.evaluate(() => !localStorage.getItem('naejeon:login:test')), '로그아웃 → 로그인 창');

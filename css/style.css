@@ -2157,4 +2157,5 @@ b.cn.gtint{display:block}
 .lg-f{display:flex;flex-direction:column;gap:8px;width:100%;max-width:280px}.lg-f .inp{text-align:center;font-size:18px;letter-spacing:.3em;min-height:46px}.lg-f .inp::placeholder{letter-spacing:normal;font-size:15px}.lg-f .btn{min-height:44px}
 .lg-adm{width:100%;margin-top:4px;font-size:13px;color:var(--mut)}.lg-adm summary{cursor:pointer}.lg-adm form{margin-top:8px}
 body.np-locked{overflow:hidden}
+.pc-f{margin:12px auto 0}
 @media (max-width:420px){.lg-names{grid-template-columns:repeat(3,1fr)}.np-login>.panel{padding:22px 14px 18px}}

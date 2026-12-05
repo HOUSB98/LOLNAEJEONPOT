@@ -5,7 +5,7 @@
 // - 접속 유지: 화면을 보고 있는 동안은 계속 유지하고, 떠난(탭을 닫거나 숨긴) 뒤 30분이 지나면 다시 묻는다
 // - 관리자 PIN으로도 들어올 수 있다(선수가 아닌 관리자가 선수를 추가할 수 있게)
 // 이 확인은 화면 단계의 잠금이다(데이터 자체의 보안은 초대 링크 코드와 Firestore 규칙이 맡는다)
-import { S, esc, logo, toast, settings, col, sha, act, moreHooks } from './core.js';
+import { S, esc, logo, toast, settings, col, sha, act, moreHooks, modal, mh, closeModal } from './core.js';
 import { pinHash, gmeSet } from './gacha.js';
 
 const TTL = 30 * 60e3; // 떠난 뒤 이만큼 지나면 다시 로그인
@@ -143,3 +143,37 @@ async function submit(e) {
     document.getElementById('np-login').done({ pid, h });
   } catch (err) { L.busy = false; toast('실패: ' + (err.code || err.message)); }
 }
+
+// ---------- 내 PIN 바꾸기(내 페이지) ----------
+// 지금 PIN을 맞게 넣어야 바뀐다. 같은 gacha/{선수}.pinHash라 가챠·크리스마스 이벤트·문파 금고 PIN도 같이 바뀌고, 이 기기는 로그인을 그대로 유지
+// 그사이 다른 기기에서 PIN이 바뀌었으면(관리자 초기화 등) 바꾸지 않는다
+act('myPinChange', () => {
+  const pid = loginPid(); if (!pid) return toast('로그인한 선수만 바꿀 수 있어요');
+  const nm = esc(S.store.data.players?.[pid]?.name || '');
+  const el = modal(`${mh('PIN 바꾸기')}<p class="mut sm"><b>${nm}</b>님의 PIN을 바꿔요. 가챠·크리스마스 이벤트·문파 금고 PIN도 같이 바뀌어요.</p>
+    <form id="pcf" class="lg-f pc-f"><input class="inp" id="pc-o" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="지금 PIN" aria-label="지금 PIN">
+      <input class="inp" id="pc-n" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="새 PIN (4~8자리)" aria-label="새 PIN">
+      <input class="inp" id="pc-n2" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="새 PIN 한 번 더" aria-label="새 PIN 한 번 더">
+      <button class="btn pri">바꾸기</button></form><p class="hint">지금 PIN을 잊었으면 관리자에게 초기화를 부탁해 주세요.</p>`, 'pc-sheet');
+  setTimeout(() => el.querySelector('#pc-o')?.focus(), 30);
+  let busy = false;
+  el.querySelector('#pcf').addEventListener('submit', async (e) => {
+    e.preventDefault(); if (busy || blocked()) return;
+    const o = el.querySelector('#pc-o').value.trim(), n = el.querySelector('#pc-n').value.trim(), n2 = el.querySelector('#pc-n2').value.trim();
+    if (!/^\d{4,8}$/.test(o)) return toast('지금 PIN을 넣어 주세요');
+    if (!/^\d{4,8}$/.test(n)) return toast('새 PIN은 숫자 4~8자리예요');
+    if (n !== n2) return toast('새 PIN 두 번이 달라요. 다시 확인해 주세요');
+    if (n === o) return toast('지금 PIN과 다른 PIN으로 정해 주세요');
+    busy = true;
+    try {
+      const [oh, nh] = await Promise.all([pinHash(pid, o), pinHash(pid, n)]);
+      let ok = false;
+      await S.store.tx('gacha', pid, (doc) => { ok = false; if (!doc || doc.pinHash !== oh) return null; ok = true; return { ...doc, pinHash: nh, at: Date.now() }; });
+      if (!ok) { busy = false; return miss('지금 PIN이 맞지 않아요'); }
+      L.wrong = 0;
+      const s = read(); if (s) write({ ...s, h: nh, exp: Date.now() + TTL });
+      gmeSet(pid, nh); closeModal(); toast('PIN을 바꿨어요. 다음부터 새 PIN으로 들어와요');
+    } catch (err) { toast('실패: ' + (err.code || err.message)); }
+    busy = false;
+  });
+});
