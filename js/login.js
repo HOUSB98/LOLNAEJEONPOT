@@ -1,0 +1,144 @@
+// 로그인: 사이트를 열면(어느 화면 주소로 들어와도) 등록된 선수 이름을 고르고 그 선수의 본인 PIN을 넣어야 들어온다.
+// - 선수 목록에 없는 사람은 들어올 수 없다(관리자가 관리 > 선수 관리에서 추가해야 이름이 생김). 지운 선수(deleted)도 못 들어옴
+// - PIN은 가챠·크리스마스 이벤트·문파 금고와 같은 본인 PIN(gacha/{선수}.pinHash, js/gacha.js pinHash). PIN이 없는 선수는 이름을 누르면 새로 정한다
+// - 로그인하면 가챠·이벤트도 그 선수로 열린 상태(gmeSet)가 되고, 내 페이지는 그 선수가 먼저 보인다(js/me.js)
+// - 접속 유지: 화면을 보고 있는 동안은 계속 유지하고, 떠난(탭을 닫거나 숨긴) 뒤 30분이 지나면 다시 묻는다
+// - 관리자 PIN으로도 들어올 수 있다(선수가 아닌 관리자가 선수를 추가할 수 있게)
+// 이 확인은 화면 단계의 잠금이다(데이터 자체의 보안은 초대 링크 코드와 Firestore 규칙이 맡는다)
+import { S, esc, logo, toast, settings, col, sha, act } from './core.js';
+import { pinHash, gmeSet } from './gacha.js';
+
+const TTL = 30 * 60e3; // 떠난 뒤 이만큼 지나면 다시 로그인
+const K = () => 'naejeon:login:' + S.key;
+const read = () => { try { return JSON.parse(localStorage.getItem(K()) || 'null'); } catch { return null; } };
+const write = (v) => { try { v ? localStorage.setItem(K(), JSON.stringify(v)) : localStorage.removeItem(K()); } catch {} };
+// 시험용(가짜 사이트 주소에서만): 기존 시험들은 로그인 없이 바로 들어간다. 실제 사이트 주소에서는 아무 효과 없음
+const skip = () => { try { return location.origin === 'https://site.test' && localStorage.getItem('naejeon:loginskip') === '1'; } catch { return false; } };
+const players = () => col('players').filter((p) => !p.deleted && p.name).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+const alive = (p) => !!p && !p.deleted;
+
+// 지금 로그인한 선수 id(관리자 입장이나 로그인 전이면 '')
+export const loginPid = () => { const s = read(); return s && !s.adm && s.exp > Date.now() && alive(S.store?.data?.players?.[s.pid]) ? s.pid : ''; };
+
+function valid(s) {
+  if (!s || !s.h || !(s.exp > Date.now())) return false;
+  if (s.adm) return s.h === settings().pinHash;
+  return alive(S.store.data.players?.[s.pid]);
+}
+const touch = () => { const s = read(); if (s && s.exp > Date.now()) write({ ...s, exp: Date.now() + TTL }); };
+
+// 시작할 때 부른다. 이미 로그인돼 있으면 바로 끝나고, 아니면 로그인 창을 띄워 들어올 때까지 기다린다
+export async function loginGate() {
+  if (skip()) return;
+  const s = read();
+  if (valid(s)) { begin(s); recheck(s); return; }
+  write(null);
+  await show();
+  history.replaceState(history.state, '', location.pathname + location.search + '#/'); // 들어오면 홈으로(어느 주소로 열었든)
+}
+
+let armed = false;
+function begin(s) {
+  write({ ...s, exp: Date.now() + TTL });
+  if (!s.adm) {
+    gmeSet(s.pid, s.h); // 가챠·크리스마스 이벤트·문파 금고도 이 선수로 열린 상태
+    try {
+      localStorage.setItem('naejeon:me:' + S.key, s.pid); // 내 페이지·문파 등 '나'
+      const nm = S.store.data.players?.[s.pid]?.name;
+      if (nm && !localStorage.getItem('naejeon:nick')) localStorage.setItem('naejeon:nick', nm.slice(0, 12)); // 채팅 닉네임이 없으면 이름으로
+    } catch {}
+  } else { try { sessionStorage.setItem('naejeon:admin:' + S.key, s.h); } catch {} }
+  if (armed) return; armed = true;
+  // 보고 있는 동안은 1분마다 유지 시간을 늘리고, 숨겼다 돌아왔을 때 30분이 지났으면 다시 잠근다
+  setInterval(() => { if (document.visibilityState === 'visible' && !document.getElementById('np-login')) touch(); }, 60e3);
+  document.addEventListener('visibilitychange', () => {
+    if (document.getElementById('np-login')) return;
+    if (document.visibilityState === 'hidden') return touch();
+    if (!valid(read())) relock(); else touch();
+  });
+  addEventListener('pagehide', () => { if (!document.getElementById('np-login')) touch(); });
+  // 다른 탭에서 로그아웃하면 이 탭도 잠근다
+  addEventListener('storage', (e) => { if (e.key === K() && !e.newValue && !document.getElementById('np-login')) relock(); });
+}
+// 저장된 로그인이 지금도 맞는지 뒤에서 확인(관리자가 PIN을 초기화했으면 다시 로그인). 화면은 기다리지 않는다
+function recheck(s) {
+  if (s.adm) return;
+  S.store.get('gacha', s.pid).then((d) => { if (d?.pinHash !== s.h && read()?.pid === s.pid) { write(null); relock(); } }).catch(() => {});
+}
+async function relock() { const prev = read()?.pid || ''; write(null); await show(); if ((read()?.pid || '') !== prev) location.reload(); } // 다른 사람으로 들어오면 화면을 새로(내 페이지·가챠 등 '나'가 바뀜)
+
+export function logout() { write(null); try { sessionStorage.removeItem('naejeon:admin:' + S.key); } catch {} location.replace(location.pathname + location.search + '#/'); location.reload(); }
+act('logout', () => { if (confirm('로그아웃할까요?')) logout(); });
+
+// ---------- 로그인 창 ----------
+const L = { pid: '', has: false, wrong: 0, until: 0, busy: false };
+function show() {
+  document.getElementById('np-login')?.remove();
+  document.getElementById('splash')?.classList.remove('on');
+  document.body.classList.add('np-locked');
+  document.body.insertAdjacentHTML('beforeend', `<div id="np-login" class="np-closed np-login" role="dialog" aria-modal="true" aria-labelledby="lg-h"><div class="panel">${logo(true, 64)}<div class="lg-in"></div></div></div>`);
+  try { sessionStorage.setItem('naejeon:welcomed', '1'); } catch {} // 로그인 창이 인사 화면을 대신한다(들어온 뒤 인사 화면을 또 띄우지 않음)
+  const box = document.getElementById('np-login');
+  return new Promise((res) => {
+    box.done = (s) => { begin(s); box.classList.add('out'); document.body.classList.remove('np-locked'); setTimeout(() => box.remove(), 260); res(); };
+    names();
+  });
+}
+const inner = () => document.querySelector('#np-login .lg-in');
+function names() {
+  L.pid = ''; const list = players(), adm = !!settings().pinHash;
+  inner().innerHTML = `<h1 id="lg-h">누구세요?</h1><p class="mut">본인 이름을 누르고 PIN을 넣으면 들어와요.</p>
+    ${list.length ? `<div class="lg-names">${list.map((p) => `<button type="button" data-lg="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>` : '<p class="hint">등록된 선수가 없어요. 관리자에게 문의해 주세요.</p>'}
+    <p class="hint">이름이 없으면 관리자에게 선수 추가를 부탁해 주세요.</p>
+    ${adm ? `<details class="lg-adm"><summary>관리자 입장</summary><form id="lg-af" class="row"><input class="inp grow" id="lg-ap" type="password" inputmode="numeric" autocomplete="off" placeholder="관리자 PIN" aria-label="관리자 PIN"><button class="btn">입장</button></form></details>` : ''}`;
+  inner().querySelectorAll('[data-lg]').forEach((b) => (b.onclick = () => pick(b.dataset.lg)));
+  inner().querySelector('#lg-af')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (blocked()) return;
+    const h = await sha(document.getElementById('lg-ap').value.trim());
+    if (!h || h !== settings().pinHash) return miss('관리자 PIN이 맞지 않아요');
+    document.getElementById('np-login').done({ adm: 1, pid: '', h });
+  });
+}
+async function pick(pid) {
+  if (L.busy) return; L.busy = true;
+  const p = S.store.data.players?.[pid];
+  inner().innerHTML = '<p class="mut lg-wait">확인 중…</p>';
+  let doc = null;
+  try { doc = await S.store.get('gacha', pid); } catch (e) { L.busy = false; toast('불러오지 못했어요: ' + (e.code || e.message)); return names(); }
+  L.busy = false; L.pid = pid; L.has = !!doc?.pinHash;
+  inner().innerHTML = `<h1 id="lg-h">${esc(p?.name || '?')}</h1>
+    <p class="mut">${L.has ? '본인 PIN을 넣어 주세요.' : '처음이네요! 앞으로 쓸 PIN(숫자 4~8자리)을 정해 주세요.'}<br><small>가챠·크리스마스 이벤트·문파 금고와 같은 PIN이에요.</small></p>
+    <form id="lg-f" class="lg-f"><input class="inp" id="lg-p" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="${L.has ? 'PIN' : '새 PIN (4~8자리)'}" aria-label="PIN">
+      ${L.has ? '' : '<input class="inp" id="lg-p2" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN 한 번 더" aria-label="PIN 한 번 더">'}
+      <button class="btn pri">${L.has ? '들어가기' : 'PIN 정하고 들어가기'}</button></form>
+    ${L.has ? '<p class="hint">PIN을 잊었으면 관리자에게 초기화를 부탁해 주세요.</p>' : '<p class="hint">본인 이름이 맞는지 꼭 확인해 주세요. 한 번 정하면 관리자만 초기화할 수 있어요.</p>'}
+    <button type="button" class="btn ghost xs lg-back">← 다른 이름</button>`;
+  inner().querySelector('.lg-back').onclick = names;
+  setTimeout(() => document.getElementById('lg-p')?.focus(), 30);
+  inner().querySelector('#lg-f').addEventListener('submit', submit);
+}
+const blocked = () => { const w = L.until - Date.now(); if (w > 0) { toast(`잠시 후 다시 해 주세요 (${Math.ceil(w / 1000)}초)`); return true; } return false; };
+function miss(msg) { L.wrong++; if (L.wrong >= 5) { L.wrong = 0; L.until = Date.now() + 30e3; } toast(msg); }
+async function submit(e) {
+  e.preventDefault();
+  if (L.busy || blocked()) return;
+  const pid = L.pid, pin = document.getElementById('lg-p').value.trim(), p2 = document.getElementById('lg-p2');
+  if (!/^\d{4,8}$/.test(pin)) return toast('PIN은 숫자 4~8자리예요');
+  if (p2 && p2.value.trim() !== pin) return toast('두 번 넣은 PIN이 달라요. 다시 확인해 주세요');
+  L.busy = true;
+  try {
+    const h = await pinHash(pid, pin);
+    if (p2) { // 새 PIN: 그사이 다른 기기에서 먼저 정했으면 바꾸지 않는다(가챠 화면과 같은 방식)
+      await S.store.tx('gacha', pid, (doc) => {
+        const cur = doc || { pid, pinHash: '', used: { champ: 0, skin: 0 }, bought: { champ: 0, skin: 0 }, shards: 0, champs: {}, skins: {}, log: [] };
+        return cur.pinHash ? null : { ...cur, pinHash: h, at: Date.now() };
+      });
+    }
+    const doc = await S.store.get('gacha', pid);
+    if (doc?.pinHash !== h) { L.busy = false; return miss(p2 ? '이미 다른 PIN이 정해져 있어요. 다시 골라 주세요' : 'PIN이 맞지 않아요'); }
+    L.busy = false; L.wrong = 0;
+    if (p2) toast('PIN을 정했어요');
+    document.getElementById('np-login').done({ pid, h });
+  } catch (err) { L.busy = false; toast('실패: ' + (err.code || err.message)); }
+}

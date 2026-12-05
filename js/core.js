@@ -514,7 +514,7 @@ const RAIL_CAT = {};
 (() => { const g = navGroups(); RAIL.forEach((c, i) => { c.items = g[i]?.items || []; c.items.forEach(([p]) => (RAIL_CAT[p] = c.id)); }); Object.entries(PARENT).forEach(([p, r]) => (RAIL_CAT[p] = RAIL_CAT[r])); RAIL_CAT.recap = 'stat'; RAIL_CAT.recruit = 'play'; })();
 export function initShell() {
   initPerf(); initVer();
-  document.querySelector('.sidefoot')?.insertAdjacentHTML('beforeend', liteBtn() + diagBtn());
+  document.querySelector('.sidefoot')?.insertAdjacentHTML('beforeend', liteBtn() + diagBtn() + (localStorage.getItem('naejeon:login:' + S.key) ? `<button class="btn ghost xs out-btn" data-a="logout" title="이 기기에서 로그아웃(다음에 들어올 때 이름·PIN을 다시 넣음)">${ic('lock')}로그아웃</button>` : ''));
   tabbar();
   // 왼쪽 메뉴: 묶음(내전·기록·분석·즐길 거리) 제목을 누르면 접고 편다. 접은 묶음도 지금 보고 있는 메뉴 하나는 보여 준다. 접은 상태는 이 브라우저에 기억
   const fold = navFold();

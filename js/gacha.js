@@ -48,7 +48,7 @@ const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 export const pinHash = (pid, pin) => sha(`gacha:${pid}:${pin}`);
 // 크리스마스 이벤트(js/xevent.js)와 같은 본인 PIN·같은 '이 기기에서 연 선수'를 쓴다
 export const gmeGet = () => ({ pid: G.pid, h: G.h });
-export function gmeSet(pid, h) { if (G.pid !== pid) { G.doc = null; G.docFor = null; } G.pid = pid; G.h = h; saveMe(); }
+export function gmeSet(pid, h) { if (G.pid !== pid || G.h !== h) { G.doc = null; G.docFor = null; } G.pid = pid; G.h = h; saveMe(); }
 // 본인 확인: 이 기기에서 그 선수로 이미 열었으면(같은 PIN 해시) 묻지 않고, 아니면 PIN을 묻는다. PIN이 없으면 false(먼저 만들라고 안내)
 export async function confirmPin(pid, why) {
   const doc = await S.store.get('gacha', pid).catch(() => null);

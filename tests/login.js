@@ -1,0 +1,77 @@
+// 로그인 창(js/login.js): 어느 주소로 들어와도 이름 + 본인 PIN을 넣어야 들어옴, PIN 없는 선수는 새로 정함(가챠와 같은 gacha/{선수}.pinHash),
+// 들어오면 홈, 내 페이지는 로그인한 선수부터(바꿔 볼 수 있고 다시 열면 본인), 가챠도 열린 상태, 다시 열면 바로 들어감, 떠난 뒤 30분 지나면 다시 물음,
+// 지운 선수는 목록에 없음, 틀린 PIN 거절, 관리자 PIN 입장, 로그아웃, 휴대폰 가로 넘침 없음
+const { chromium } = require('playwright'); const { makeSeed, client, device, Backend } = require('./harness');
+const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
+const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).digest('hex');
+(async () => {
+  const b = await chromium.launch(); const seed = await makeSeed(b);
+  seed.meta.find((x) => x.id === 'settings').pinHash = H('4321');
+  const live = seed.players.filter((p) => !p.deleted).sort((a, c) => a.name.localeCompare(c.name, 'ko'));
+  const P1 = live[0], P2 = live[1], GONE = live[live.length - 1];
+  seed.players.find((p) => p.id === GONE.id).deleted = true;
+  seed.gacha = [{ id: P2.id, pid: P2.id, pinHash: H(`gacha:${P2.id}:2468`), used: { champ: 0, skin: 0 }, bought: { champ: 0, skin: 0 }, shards: 0, champs: {}, skins: {}, log: [] }];
+  const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
+  const dev = (n, o = {}) => device(b, be, 'WORK', n, { login: true, ...o });
+  const gate = (p) => p.waitForSelector('#np-login .lg-names', { timeout: 15000 });
+  const inside = (p) => p.waitForFunction(() => !document.getElementById('np-login') && document.querySelector('#presence .prh') && document.getElementById('main').innerText.length > 50, null, { timeout: 15000 });
+
+  // 1) 페이지 주소로 바로 들어와도 로그인 창만
+  const A = await client(b, be, 'WORK', 'A', { ctx: await dev('A') });
+  await A.goto('https://site.test/?k=test#/rank'); await gate(A); await A.waitForTimeout(500);
+  const v = await A.evaluate(() => ({ nav: document.querySelectorAll('#nav a').length, main: document.getElementById('main').innerText.replace('불러오는 중…', '').trim().length, names: [...document.querySelectorAll('.lg-names button')].map((x) => x.textContent) }));
+  ok(!v.nav && !v.main, '주소(#/rank)로 들어와도 메뉴·본문 없이 로그인 창만: ' + JSON.stringify({ nav: v.nav, main: v.main }));
+  ok(v.names.length === live.length - 1 && !v.names.includes(GONE.name), `등록된 선수만(지운 선수 제외) ${v.names.length}명`);
+  // 2) PIN 없는 선수: 이름 누르면 새 PIN 정하기(두 번), 다르면 거절
+  await A.click(`.lg-names button[data-lg="${P1.id}"]`); await A.waitForSelector('#lg-p2');
+  await A.fill('#lg-p', '1357'); await A.fill('#lg-p2', '1358'); await A.click('#lg-f .btn'); await A.waitForTimeout(400);
+  ok(!!(await A.$('#np-login')), '두 번 넣은 PIN이 다르면 거절');
+  await A.fill('#lg-p2', '1357'); await A.click('#lg-f .btn'); await inside(A);
+  ok(await A.evaluate(() => /^#\/?$/.test(location.hash) && !!document.querySelector('.hero')), '들어오면 홈(처음 연 주소와 상관없이)');
+  ok(be.db.gacha?.[P1.id]?.pinHash === H(`gacha:${P1.id}:1357`), '새 PIN은 가챠와 같은 본인 PIN으로 저장');
+  // 3) 내 페이지 = 로그인한 선수, 바꿔 볼 수 있고 다시 열면 본인
+  await A.goto('https://site.test/?k=test#/me'); await inside(A); await A.waitForSelector('.me-nm h1');
+  ok((await A.innerText('.me-nm h1')).includes(P1.name), '내 페이지에 로그인한 선수(' + P1.name + ')');
+  await A.click('[data-a=meSwitch]'); await A.click(`.me-pick [data-id="${P2.id}"]`); await A.waitForTimeout(400);
+  ok((await A.innerText('.me-nm h1')).includes(P2.name) && !!(await A.$('.me-back')), '다른 선수로 바꿔 보기 + "나로" 버튼');
+  await A.evaluate(() => (location.hash = '#/rank')); await A.waitForTimeout(400); await A.evaluate(() => (location.hash = '#/me')); await A.waitForSelector('.me-nm h1'); await A.waitForTimeout(300);
+  ok((await A.innerText('.me-nm h1')).includes(P1.name), '내 페이지를 다시 열면 로그인한 선수가 먼저');
+  // 4) 가챠도 그 선수로 열린 상태
+  await A.evaluate(() => (location.hash = '#/gacha')); await A.waitForFunction(() => document.getElementById('main').innerText.length > 50); await A.waitForTimeout(1500);
+  ok(!(await A.$('.gc-lock')), '가챠는 PIN을 다시 묻지 않음(로그인한 선수로 열림)');
+  // 5) 다시 열면 바로 들어감 / 떠난 뒤 30분 지나면 다시 물음
+  await A.goto('https://site.test/?k=test#/players'); await inside(A);
+  ok(await A.evaluate(() => location.hash === '#/players'), '로그인 유지 중엔 주소 그대로 바로 들어감');
+  await A.evaluate(() => { const k = 'naejeon:login:test', s = JSON.parse(localStorage.getItem(k)); s.exp = Date.now() - 1000; localStorage.setItem(k, JSON.stringify(s)); document.dispatchEvent(new Event('visibilitychange')); });
+  await A.waitForSelector('#np-login', { timeout: 5000 });
+  ok(true, '열어 둔 화면도 30분 넘게 떠났다 돌아오면 다시 로그인 창');
+  await A.click(`.lg-names button[data-lg="${P1.id}"]`); await A.waitForSelector('#lg-p'); await A.fill('#lg-p', '1357'); await A.click('#lg-f .btn');
+  await A.waitForFunction(() => !document.getElementById('np-login')); await A.waitForTimeout(300);
+  ok(await A.evaluate(() => location.hash === '#/players' && document.getElementById('main').innerText.length > 50), '다시 로그인하면 보던 화면 그대로');
+  const e1 = await A.evaluate(() => JSON.parse(localStorage.getItem('naejeon:login:test')).exp);
+  ok(e1 > Date.now() + 29 * 60e3, '유지 시간은 30분(보고 있는 동안 1분마다 연장)');
+  // 6) 로그아웃
+  await A.evaluate(() => (window.confirm = () => true)); await A.click('.sidefoot [data-a=logout]'); await gate(A);
+  ok(await A.evaluate(() => !localStorage.getItem('naejeon:login:test')), '로그아웃 → 로그인 창');
+  ok(!A.errs.length, 'A 오류 없음 ' + A.errs.join(' | '));
+
+  // 7) PIN 있는 선수: 틀리면 거절, 맞으면 들어감 / 관리자 PIN 입장 / 휴대폰
+  const M = await client(b, be, 'WORK', 'M', { ctx: await dev('M', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
+  await M.goto('https://site.test/?k=test#/auction'); await gate(M);
+  ok(await M.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '휴대폰 로그인 창 가로 넘침 없음');
+  await M.click(`.lg-names button[data-lg="${P2.id}"]`); await M.waitForSelector('#lg-p');
+  ok(!(await M.$('#lg-p2')), 'PIN 있는 선수는 PIN 한 칸만');
+  await M.fill('#lg-p', '1111'); await M.click('#lg-f .btn'); await M.waitForTimeout(500);
+  ok(!!(await M.$('#np-login #lg-p')), '틀린 PIN 거절');
+  await M.fill('#lg-p', '2468'); await M.click('#lg-f .btn'); await inside(M);
+  ok(await M.evaluate(() => /^#\/?$/.test(location.hash)), '맞는 PIN → 홈');
+  ok(!M.errs.length, 'M 오류 없음 ' + M.errs.join(' | '));
+  const Z = await client(b, be, 'WORK', 'Z', { ctx: await dev('Z') });
+  await Z.goto('https://site.test/?k=test#/admin'); await gate(Z);
+  await Z.click('.lg-adm summary'); await Z.fill('#lg-ap', '9999'); await Z.click('#lg-af .btn'); await Z.waitForTimeout(400);
+  ok(!!(await Z.$('#np-login')), '틀린 관리자 PIN 거절');
+  await Z.fill('#lg-ap', '4321'); await Z.click('#lg-af .btn'); await inside(Z);
+  ok(await Z.evaluate(() => sessionStorage.getItem('naejeon:admin:test') !== null), '관리자 PIN으로 입장(관리자 상태)');
+  await b.close();
+  if (!process.exitCode) console.log('  모두 통과');
+})();

@@ -8,10 +8,16 @@ import { missOf, weightOf, LUCK_MAX, boardLive } from './board.js';
 import { ticketInfo } from './gacha.js';
 import { myPostAlerts } from './talk.js';
 import { meStrip } from './guild.js';
+import { loginPid } from './login.js';
 
 const meKey = () => 'naejeon:me:' + S.key;
 // 저장한 '나'가 없으면 라인 지원·가챠에서 고른 선수를 이어받는다
+// 로그인했으면 내 페이지는 늘 로그인한 선수부터 보여 준다. '선수 바꾸기'로 고른 사람(VIEW)은 내 페이지에 있는 동안만 유지
+let VIEW = '';
+addEventListener('hashchange', () => { if (!/^#\/?me(\/|$)/.test(location.hash)) VIEW = ''; });
 function myId() {
+  const lp = loginPid();
+  if (lp) { const v = VIEW && S.st.P[VIEW] ? VIEW : lp; return S.st.P[v] ? v : ''; }
   let id = '';
   try { id = localStorage.getItem(meKey()) || localStorage.getItem('naejeon:bdme:' + S.key) || JSON.parse(localStorage.getItem('naejeon:gme:' + S.key) || 'null')?.pid || ''; } catch {}
   return S.st.P[id] ? id : '';
@@ -180,7 +186,7 @@ page('me', {
     <section class="me-hero" style="--img:url('${artUrl(sig)}')">
       <div class="me-id"><span class="me-lane">${LANE_ICON[s.mainLane]}</span>
         <div class="me-nm"><small>MY PAGE · 주라인 ${LANE_NAME[s.mainLane]}${sig ? ` · ${esc(sig)}` : ''}</small><h1>${gname(s.id, s.name)}</h1></div>
-        <button class="btn ghost xs me-sw" data-a="meSwitch" aria-label="선수 바꾸기">${ic('swap')}<span>선수 바꾸기</span></button></div>
+        ${loginPid() && id !== loginPid() ? `<button class="btn ghost xs me-sw me-back" data-a="meSet" data-id="${loginPid()}" aria-label="내 페이지로">${ic('user')}<span>나로</span></button>` : ''}<button class="btn ghost xs me-sw" data-a="meSwitch" aria-label="선수 바꾸기">${ic('swap')}<span>선수 바꾸기</span></button></div>
       ${acctHTML(s)}
       <div class="me-rk">
         <div class="me-rank"><small>랭킹</small>${r ? `<b class="mono">${r}<i>위</i></b><span class="mono">/ ${d.n}명</span>${rankPill(id, d)}` : '<b class="me-na">1판부터 집계</b>'}</div>
@@ -210,5 +216,5 @@ page('me', {
   },
   after(entering) { if (entering) countUp(document.getElementById('main')); },
 });
-act('meSet', (d) => { try { localStorage.setItem(meKey(), d.id); } catch {} closeModal(); window.scrollTo(0, 0); refresh(); });
-act('meSwitch', () => modal(`${mh('누구의 페이지를 볼까요?')}<p class="mut sm">고른 사람은 이 기기에서 기억해요.</p>${picker(myId())}`, 'me-sheet'));
+act('meSet', (d) => { if (loginPid()) VIEW = d.id === loginPid() ? '' : d.id; else try { localStorage.setItem(meKey(), d.id); } catch {} closeModal(); window.scrollTo(0, 0); refresh(); });
+act('meSwitch', () => { const lp = loginPid(), nm = lp && esc(S.st.P[lp]?.name || ''); modal(`${mh('누구의 페이지를 볼까요?')}<p class="mut sm">${lp ? `다른 사람을 봐도 내 페이지를 다시 열면 <b>${nm}</b>님이 먼저 보여요.` : '고른 사람은 이 기기에서 기억해요.'}</p>${picker(myId())}${lp ? `<p class="me-out"><span class="mut sm">${nm}님으로 로그인 중</span><button class="btn ghost xs" data-a="logout">로그아웃</button></p>` : ''}`, 'me-sheet'); });
