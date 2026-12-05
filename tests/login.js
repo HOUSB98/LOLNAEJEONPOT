@@ -28,6 +28,7 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(!!(await A.$('#np-login')), '두 번 넣은 PIN이 다르면 거절');
   await A.fill('#lg-p2', '1357'); await A.click('#lg-f .btn'); await inside(A);
   ok(await A.evaluate(() => /^#\/?$/.test(location.hash) && !!document.querySelector('.hero')), '들어오면 홈(처음 연 주소와 상관없이)');
+  await A.waitForTimeout(800); ok(await A.evaluate((n) => localStorage.getItem('naejeon:nick') === n, P1.name) && Object.values(be.db.presence || {}).some((x) => x.nick === P1.name), '접속자 이름 = 로그인한 선수 이름(원래 닉네임 A 대신)');
   ok(be.db.gacha?.[P1.id]?.pinHash === H(`gacha:${P1.id}:1357`), '새 PIN은 가챠와 같은 본인 PIN으로 저장');
   // 3) 내 페이지 = 로그인한 선수, 바꿔 볼 수 있고 다시 열면 본인
   await A.goto('https://site.test/?k=test#/me'); await inside(A); await A.waitForSelector('.me-nm h1');
@@ -65,6 +66,10 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(!!(await M.$('#np-login #lg-p')), '틀린 PIN 거절');
   await M.fill('#lg-p', '2468'); await M.click('#lg-f .btn'); await inside(M);
   ok(await M.evaluate(() => /^#\/?$/.test(location.hash)), '맞는 PIN → 홈');
+  await M.goto('https://site.test/?k=test#/auction/room1/tok'); await M.waitForTimeout(800); await M.evaluate(() => localStorage.removeItem('naejeon:login:test')); await M.reload(); await gate(M);
+  await M.click(`.lg-names button[data-lg="${P2.id}"]`); await M.waitForSelector('#lg-p'); await M.fill('#lg-p', '2468'); await M.click('#lg-f .btn');
+  await M.waitForFunction(() => !document.getElementById('np-login')); await M.waitForTimeout(500);
+  ok(await M.evaluate(() => location.hash === '#/auction/room1/tok'), '경매 방 링크로 들어오면 로그인 뒤 그 경매 화면으로');
   ok(!M.errs.length, 'M 오류 없음 ' + M.errs.join(' | '));
   const Z = await client(b, be, 'WORK', 'Z', { ctx: await dev('Z') });
   await Z.goto('https://site.test/?k=test#/admin'); await gate(Z);

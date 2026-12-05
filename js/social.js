@@ -1,4 +1,5 @@
 // 환영 인트로, 닉네임, 접속자 표시, 공용 채팅
+import { loginPid } from './login.js';
 import { gname, gTitle, gOf, guildOn, GUILDS, gem, S, act, esc, uid, col, settings, toast, modal, closeModal, mh, ic, needAdmin, swipeZone, LANE_ICON, LANE_COLOR, LANE_NAME } from './core.js';
 import { xmasOn, inSeason, SEASON } from './season.js'; // 장식 모듈(SEASON.x·n)은 시즌에만 받아진다
 import { hookOn, USAGE, loadUsage, won, kfmt } from './hook.js';
@@ -105,7 +106,7 @@ function setNick(v) {
   localStorage.setItem('naejeon:nick', v); beat(); renderPresence(); renderChat(true);
   return true;
 }
-act('nickEdit', () => { prSet(false); askNick(false); });
+act('nickEdit', () => { prSet(false); if (loginPid()) return toast('로그인한 선수 이름으로 표시돼요'); askNick(false); });
 act('presList', () => { // PC: 위로 작은 창을 열고 닫는다. 모바일: 아래에서 올라오는 창
   if (matchMedia('(min-width: 861px)').matches) return prSet(!PR.open);
   const list = online();
