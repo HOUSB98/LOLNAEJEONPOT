@@ -202,3 +202,5 @@ a.me-ch[href]:hover{background:rgba(255,255,255,.05)}
 .me-acct .btn{grid-column:2;justify-self:end;gap:5px}
 .me-acct .hint{grid-column:1/-1;margin:0;font-size:11px;color:var(--mut)}
 @media (max-width:860px){.me-acct{position:static;width:auto;margin-top:12px}}
+.me-back+.me-sw{margin-left:6px}
+.me-out{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line,rgba(255,255,255,.08))}

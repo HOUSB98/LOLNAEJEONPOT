@@ -15,7 +15,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   let s = await st(); ok(!/gw/.test(s.cls) && !s.fx && s.nm === 'BLUE TEAM|RED TEAM' && !s.med && s.win === 'BLUE블루 승리|RED레드 승리' && s.vs === 'VS' && !s.snd, '문파가 섞이면 평소 그대로(블루·레드)');
   const plain = s.blue;
   await A.evaluate(() => { document.querySelector('#main .arena').__mark = 7; }); // 경기장 칸이 그대로인지(통째로 다시 그리지 않음) 표시
-  await set(ids.j, ids.m); await A.waitForTimeout(450); // 칸 색은 0.2초 동안 부드럽게 바뀜
+  await set(ids.j, ids.m); await A.waitForFunction(() => /245, 154, 194/.test(getComputedStyle(document.querySelector('.slot.blue')).borderLeftColor), null, { timeout: 3000 }).catch(() => {}); await A.waitForTimeout(100); // 칸 색은 0.2초 동안 부드럽게 바뀜(느린 PC에서도 끝날 때까지 기다림)
   s = await st();
   ok(/\bgw\b/.test(s.cls) && /gw-bj/.test(s.cls) && s.fx === 1 && s.petals === 14 && s.embers === 12, '정마대전: 경기장에 문파 표시·꽃잎 14·마기 12');
   ok(s.nm === '正派정파|魔敎마교' && s.med === 2 && s.win === '正派정파 승리|魔敎마교 승리' && s.vs === '正VS魔' && s.snd, '팀 이름·메달·VS 패·결과 버튼이 문파로, 효과음 버튼');
@@ -28,7 +28,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(await A.evaluate(() => document.querySelector('.gw-j i').getAnimations().length > 0 && document.querySelector('.gw-m i').getAnimations().length > 0), '꽃잎·마기 계속 움직임');
   await set(ids.m, ids.j); await A.waitForTimeout(300); // 진영 바뀜: 블루 = 마교
   s = await st(); ok(/gw-bm/.test(s.cls) && s.nm === '魔敎마교|正派정파' && /160, 101, 228/.test(s.blue) && s.fx === 1, '블루가 마교면 블루 쪽이 마교 색·이름');
-  await A.click('.syn .gw-snd'); await A.waitForTimeout(300);
+  await A.$eval('.syn .gw-snd', (e) => e.scrollIntoView({ block: 'center' })); await A.click('.syn .gw-snd'); await A.waitForTimeout(300); // 화면 맨 아래면 오른쪽 아래 채팅 버튼에 가려질 수 있어 가운데로
   ok(await A.evaluate(() => document.querySelector('.syn .gw-snd').getAttribute('aria-pressed') === 'true' && localStorage.getItem('naejeon:gwmute') === '0'), '효과음 버튼: 켜기(누르면 소리 미리 듣기)');
   await A.evaluate(() => document.body.classList.add('lite'));
   ok(await A.evaluate(() => getComputedStyle(document.querySelector('.gw-half')).display === 'none' && !!document.querySelector('.sb-med')), '가벼운 모드: 꽃잎·마기 끄고 색·메달은 그대로');

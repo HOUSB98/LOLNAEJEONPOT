@@ -2145,3 +2145,16 @@ b.cn.gtint{display:block}
 @media (max-width:860px){.talk{position:relative;cursor:pointer}.talk p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.talk.open p{display:block}
   }
 
+/* 로그인 창(js/login.js): 이름 고르기 → 본인 PIN. 뒤 화면이 비치지 않게 불투명 */
+.np-login{background:#05070d;overflow-y:auto;align-items:safe center;transition:opacity .25s}.np-login.out{opacity:0;pointer-events:none}
+.np-login>.panel{max-width:520px;width:100%;gap:12px;padding:28px 20px 22px;background:radial-gradient(120% 80% at 50% 0,rgba(217,164,65,.12),transparent 60%),var(--panel,#0b111c)}
+.lg-in{width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;animation:lgIn .25s ease-out both}
+@keyframes lgIn{from{opacity:0;transform:translateY(6px)}}
+.lg-in h1{font-size:22px;margin:0}.lg-in .mut small{color:var(--mut)}
+.lg-names{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;width:100%;max-height:min(52vh,420px);overflow-y:auto;padding:2px}
+.lg-names button{min-height:44px;padding:8px 6px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.1));background:rgba(255,255,255,.04);color:inherit;font:inherit;font-weight:600;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
+.lg-names button:hover,.lg-names button:focus-visible{background:rgba(217,164,65,.14);border-color:rgba(217,164,65,.6);outline:none}.lg-names button:active{transform:scale(.97)}
+.lg-f{display:flex;flex-direction:column;gap:8px;width:100%;max-width:280px}.lg-f .inp{text-align:center;font-size:18px;letter-spacing:.3em;min-height:46px}.lg-f .inp::placeholder{letter-spacing:normal;font-size:15px}.lg-f .btn{min-height:44px}
+.lg-adm{width:100%;margin-top:4px;font-size:13px;color:var(--mut)}.lg-adm summary{cursor:pointer}.lg-adm form{margin-top:8px}
+body.np-locked{overflow:hidden}
+@media (max-width:420px){.lg-names{grid-template-columns:repeat(3,1fr)}.np-login>.panel{padding:22px 14px 18px}}
