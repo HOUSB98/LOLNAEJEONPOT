@@ -40,6 +40,7 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   // 4) 가챠도 그 선수로 열린 상태
   await A.evaluate(() => (location.hash = '#/gacha')); await A.waitForFunction(() => document.getElementById('main').innerText.length > 50); await A.waitForTimeout(1500);
   ok(!(await A.$('.gc-lock')), '가챠는 PIN을 다시 묻지 않음(로그인한 선수로 열림)');
+  ok(!(await A.$('[data-a=gcLock]')), '로그인한 본인 가챠에는 잠그기 버튼 없음');
   // 5) 다시 열면 바로 들어감 / 떠난 뒤 30분 지나면 다시 물음
   await A.goto('https://site.test/?k=test#/players'); await inside(A);
   ok(await A.evaluate(() => location.hash === '#/players'), '로그인 유지 중엔 주소 그대로 바로 들어감');
@@ -66,10 +67,15 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(!!(await M.$('#np-login #lg-p')), '틀린 PIN 거절');
   await M.fill('#lg-p', '2468'); await M.click('#lg-f .btn'); await inside(M);
   ok(await M.evaluate(() => /^#\/?$/.test(location.hash)), '맞는 PIN → 홈');
+  await M.click('#tabbar [data-p=more]'); await M.waitForTimeout(400); ok(!!(await M.$('.mm-foot [data-a=logout]')), '휴대폰 더보기 창에 로그아웃'); await M.keyboard.press('Escape'); await M.waitForTimeout(300);
   await M.goto('https://site.test/?k=test#/auction/room1/tok'); await M.waitForTimeout(800); await M.evaluate(() => localStorage.removeItem('naejeon:login:test')); await M.reload(); await gate(M);
   await M.click(`.lg-names button[data-lg="${P2.id}"]`); await M.waitForSelector('#lg-p'); await M.fill('#lg-p', '2468'); await M.click('#lg-f .btn');
   await M.waitForFunction(() => !document.getElementById('np-login')); await M.waitForTimeout(500);
   ok(await M.evaluate(() => location.hash === '#/auction/room1/tok'), '경매 방 링크로 들어오면 로그인 뒤 그 경매 화면으로');
+  await M.evaluate(() => localStorage.removeItem('naejeon:login:test')); await M.goto('https://site.test/?k=test#/recruit/join'); await M.reload(); await gate(M);
+  await M.click(`.lg-names button[data-lg="${P2.id}"]`); await M.waitForSelector('#lg-p'); await M.fill('#lg-p', '2468'); await M.click('#lg-f .btn');
+  await M.waitForFunction(() => !document.getElementById('np-login')); await M.waitForTimeout(500);
+  ok(await M.evaluate(() => location.hash.startsWith('#/recruit')), '내전 모집 링크로 들어오면 로그인 뒤 모집 화면으로: ' + await M.evaluate(() => location.hash));
   ok(!M.errs.length, 'M 오류 없음 ' + M.errs.join(' | '));
   const Z = await client(b, be, 'WORK', 'Z', { ctx: await dev('Z') });
   await Z.goto('https://site.test/?k=test#/admin'); await gate(Z);

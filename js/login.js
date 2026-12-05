@@ -5,7 +5,7 @@
 // - 접속 유지: 화면을 보고 있는 동안은 계속 유지하고, 떠난(탭을 닫거나 숨긴) 뒤 30분이 지나면 다시 묻는다
 // - 관리자 PIN으로도 들어올 수 있다(선수가 아닌 관리자가 선수를 추가할 수 있게)
 // 이 확인은 화면 단계의 잠금이다(데이터 자체의 보안은 초대 링크 코드와 Firestore 규칙이 맡는다)
-import { S, esc, logo, toast, settings, col, sha, act } from './core.js';
+import { S, esc, logo, toast, settings, col, sha, act, moreHooks } from './core.js';
 import { pinHash, gmeSet } from './gacha.js';
 
 const TTL = 30 * 60e3; // 떠난 뒤 이만큼 지나면 다시 로그인
@@ -34,7 +34,7 @@ export async function loginGate() {
   if (valid(s)) { begin(s); recheck(s); return; }
   write(null);
   await show();
-  if (!/^#\/?auction\/./.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search + '#/'); // 들어오면 홈으로(어느 주소로 열었든). 경매 방 링크(팀장·관전)만 그 화면으로
+  if (!/^#\/?(auction\/.|recruit(\/|$))/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search + '#/'); // 들어오면 홈으로(어느 주소로 열었든). 경매 방 링크(팀장·관전)·내전 모집 링크만 그 화면으로
 }
 
 let armed = false;
@@ -69,6 +69,7 @@ async function relock() { const prev = read()?.pid || ''; write(null); await sho
 
 export function logout() { write(null); try { sessionStorage.removeItem('naejeon:admin:' + S.key); } catch {} location.replace(location.pathname + location.search + '#/'); location.reload(); }
 act('logout', () => { if (confirm('로그아웃할까요?')) logout(); });
+moreHooks.push(() => (read() ? '<button class="btn" data-a="logout">로그아웃</button>' : '')); // 휴대폰: 더보기 창 아래(왼쪽 메뉴가 없어서)
 
 // ---------- 로그인 창 ----------
 const L = { pid: '', has: false, wrong: 0, until: 0, busy: false };
