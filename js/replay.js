@@ -143,7 +143,8 @@ act('matchReplay', (d) => {
   inp.click();
 });
 function attachView() {
-  const m = S.store.data.matches[AT.id], st = S.st, ids = [...m.blue, ...m.red];
+  const m = S.store.data.matches[AT.id], st = S.st; if (!m) return toast('이 경기를 찾을 수 없어요. 새로고침한 뒤 다시 해 주세요');
+  const ids = [...m.blue, ...m.red];
   const sideOf = (pid) => (m.blue.includes(pid) ? 'blue' : 'red');
   const used = AT.rows.map((r) => r.pid).filter(Boolean), dup = used.length !== new Set(used).size, miss = AT.rows.some((r) => !r.pid);
   const wrongWin = AT.rows.filter((r) => r.pid && r.win !== (m.winner === sideOf(r.pid))).length;
@@ -227,6 +228,7 @@ function candidates(rows) {
   const known = rows.filter((r) => r.pid).length, out = [];
   if (known < 5) return out;
   for (const m of S.st.matches) {
+    if (!S.store.data.matches[m.id]) continue; // 지금 받은 기록에 없는 경기(통계 계산 뒤 바뀐 경우 등)는 후보에서 뺀다
     for (const flip of [false, true]) { // flip: 리플레이 블루 = 기록 레드
       const tb = flip ? B : A, tr = flip ? A : B;
       if (!tb.every((r) => !r.pid || m.blue.includes(r.pid)) || !tr.every((r) => !r.pid || m.red.includes(r.pid))) continue;
@@ -292,7 +294,7 @@ async function loadMany(files) {
 }
 function queueView() {
   const st = S.st, k = (v) => v.toLocaleString('ko-KR');
-  const label = (c) => { const m = S.store.data.matches[c.id], mi = st.MI[c.id]; return `#${mi?.no ?? '?'} · ${fmtDT(m.at)} · 닉네임 ${c.known}/10${c.ch ? ` · 챔피언 ${c.ch}개 일치` : ''}${c.has ? ' · 리플레이 있음(교체)' : ''}`; };
+  const label = (c) => { const m = S.store.data.matches[c.id], mi = st.MI[c.id]; return `#${mi?.no ?? '?'} · ${fmtDT(m?.at ?? c.at)} · 닉네임 ${c.known}/10${c.ch ? ` · 챔피언 ${c.ch}개 일치` : ''}${c.has ? ' · 리플레이 있음(교체)' : ''}`; };
   const ready = Q.items.filter((x) => x.pick && (x.status === 'ok' || x.status === 'ambig'));
   return `<div class="panel rq"><div class="ph"><b>${ic('link')}자동 연결 결과</b><span class="tag">${Q.items.length}개</span><span class="grow"></span>
     <button class="btn ghost xs" data-a="rqClear">목록 비우기</button>${ready.length ? `<button class="btn pri" data-a="rqAll">${ic('save')}연결된 ${ready.length}개 모두 적용</button>` : ''}</div>
