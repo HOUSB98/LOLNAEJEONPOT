@@ -2159,3 +2159,4 @@ b.cn.gtint{display:block}
 body.np-locked{overflow:hidden}
 .pc-f{margin:12px auto 0}
 @media (max-width:420px){.lg-names{grid-template-columns:repeat(3,1fr)}.np-login>.panel{padding:22px 14px 18px}}
+.lg-last{width:100%;max-width:280px;min-height:46px;font-size:16px}

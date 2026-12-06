@@ -67,6 +67,7 @@ function localStore(key, onChange) {
     watchRecent(col, n, cb) { const f = () => { data[col] = load(col); cb(Object.values(data[col]).sort((a, b) => b.at - a.at).slice(0, n)); }; (recs[col] ||= new Set()).add(f); f(); return () => recs[col].delete(f); },
     bye() {},
     async get(col, id) { data[col] = load(col); return data[col][id] ? { ...data[col][id] } : null; },
+    async getFast(col, id) { return this.get(col, id); },
     async older(col, before, n) { return Object.values(data[col] || {}).filter((d) => d.at < before).sort((a, b) => b.at - a.at).slice(0, n); },
     async count(col, field, value) { return Object.values(data[col] || {}).filter((d) => d[field] === value).length; },
     async byField(col, field, value, after, n) { return Object.entries(load(col)).map(([id, d]) => ({ ...d, id })).filter((d) => d[field] === value && !d.deleted && (!after || d.id > after)).sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, n); },
@@ -313,7 +314,15 @@ async function firebaseStore(key, onChange, opt = {}) {
         fetch(u, { method: 'PATCH', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { [field]: { integerValue: String(value) } } }) }).catch(() => {});
       } catch {}
     },
-    get: async (col, id) => { const d = await fs.getDoc(ref(col, id)); return d.exists() ? { ...d.data(), id } : null; }, // 구독하지 않는 문서(가챠 등)를 필요할 때 한 번 읽는다
+    get: async (col, id) => { const d = await fs.getDoc(ref(col, id)); return d.exists() ? { ...d.data(), id } : null; },
+    // 빨리 읽기(로그인 창): 서버 답이 ms 안에 안 오면 이 기기에 저장해 둔 값(있으면, cached:true)을 먼저 돌려준다. 없으면 서버 답을 끝까지 기다린다
+    getFast: async (col, id, ms = 1500) => {
+      const srv = fs.getDoc(ref(col, id)).then((d) => (d.exists() ? { ...d.data(), id } : null));
+      const v = await Promise.race([srv, new Promise((r) => setTimeout(() => r(SLOW), ms))]);
+      if (v !== SLOW) return v;
+      try { const d = await fs.getDocFromCache(ref(col, id)); if (d.exists()) { srv.catch(() => {}); return { ...d.data(), id, cached: true }; } } catch {}
+      return srv;
+    }, // 구독하지 않는 문서(가챠 등)를 필요할 때 한 번 읽는다
     // at 이 before 보다 오래된 문서 n개를 한 번 읽는다(게시판 '더 보기'). 읽은 문서 수만큼만 읽기로 계산된다
     older: async (col, before, n) => (await fs.getDocs(fs.query(fs.collection(db, 'leagues', key, col), fs.orderBy('at', 'desc'), fs.startAfter(before), fs.limit(n)))).docs.map((d) => ({ ...d.data(), id: d.id })),
     // field == value 이고 지우지 않은 문서를 문서 id 순서로 n개(after 다음부터) 한 번 읽는다(게시판 댓글). 단일 필드 색인만으로 되는 질의
@@ -334,3 +343,4 @@ async function firebaseStore(key, onChange, opt = {}) {
     }); },
   };
 }
+const SLOW = Symbol('slow'); // getFast 시간 초과 표시

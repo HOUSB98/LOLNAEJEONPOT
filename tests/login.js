@@ -90,6 +90,18 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   await M.waitForFunction(() => !document.getElementById('np-login')); await M.waitForTimeout(500);
   ok(await M.evaluate(() => location.hash.startsWith('#/recruit')), '내전 모집 링크로 들어오면 로그인 뒤 모집 화면으로: ' + await M.evaluate(() => location.hash));
   ok(!M.errs.length, 'M 오류 없음 ' + M.errs.join(' | '));
+  // 8) 서버가 느릴 때(아침 휴대폰 등): 지난번 선수 버튼이 맨 위, 이 기기에 저장된 PIN 정보로 몇 초 안에 들어감(서버 답 20초 지연)
+  const W = await client(b, be, 'WORK', 'W', { ctx: await dev('W', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
+  await W.addInitScript(() => { if (localStorage.getItem('__slow')) window.__fsSlowGet = 20000; });
+  await W.goto('https://site.test/?k=test#/home'); await gate(W);
+  await W.click(`.lg-names button[data-lg="${P2.id}"]`); await W.waitForSelector('#lg-p'); await W.fill('#lg-p', '2468'); await W.click('#lg-f .btn'); await inside(W);
+  await W.evaluate(() => { localStorage.removeItem('naejeon:login:test'); localStorage.setItem('__slow', '1'); }); await W.reload(); await gate(W);
+  ok((await W.innerText('.lg-last').catch(() => '')).includes(P2.name), '지난번 선수 버튼이 맨 위(' + P2.name + ')');
+  let t0 = Date.now(); await W.click('.lg-last'); await W.waitForSelector('#lg-p', { timeout: 10000 }); const tPick = Date.now() - t0;
+  await W.fill('#lg-p', '2468'); t0 = Date.now(); await W.click('#lg-f .btn'); await W.waitForFunction(() => !document.getElementById('np-login'), null, { timeout: 10000 }); const tIn = Date.now() - t0;
+  ok(tPick < 4000 && tIn < 1500, `서버가 20초 늦어도 이름 → PIN 칸 ${tPick}ms, 들어가기 ${tIn}ms`);
+  await W.evaluate(() => localStorage.removeItem('__slow'));
+  ok(!W.errs.length, 'W 오류 없음 ' + W.errs.join(' | '));
   const Z = await client(b, be, 'WORK', 'Z', { ctx: await dev('Z') });
   await Z.goto('https://site.test/?k=test#/admin'); await gate(Z);
   await Z.click('.lg-adm summary'); await Z.fill('#lg-ap', '9999'); await Z.click('#lg-af .btn'); await Z.waitForTimeout(400);
