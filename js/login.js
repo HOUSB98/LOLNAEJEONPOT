@@ -10,6 +10,7 @@ import { pinHash, gmeSet } from './gacha.js';
 
 const TTL = 30 * 60e3; // 떠난 뒤 이만큼 지나면 다시 로그인
 const K = () => 'naejeon:login:' + S.key;
+const LAST = () => 'naejeon:lastpid:' + S.key;
 const read = () => { try { return JSON.parse(localStorage.getItem(K()) || 'null'); } catch { return null; } };
 const write = (v) => { try { v ? localStorage.setItem(K(), JSON.stringify(v)) : localStorage.removeItem(K()); } catch {} };
 // 시험용(가짜 사이트 주소에서만): 기존 시험들은 로그인 없이 바로 들어간다. 실제 사이트 주소에서는 아무 효과 없음
@@ -42,6 +43,7 @@ function begin(s) {
   write({ ...s, exp: Date.now() + TTL });
   if (!s.adm) {
     gmeSet(s.pid, s.h); // 가챠·크리스마스 이벤트·문파 금고도 이 선수로 열린 상태
+    try { localStorage.setItem(LAST(), s.pid); } catch {} // 다음 로그인 창에서 맨 위에 보여 줄 '지난번 선수'
     try {
       localStorage.setItem('naejeon:me:' + S.key, s.pid); // 내 페이지·문파 등 '나'
       const nm = S.store.data.players?.[s.pid]?.name;
@@ -72,7 +74,7 @@ act('logout', () => { if (confirm('로그아웃할까요?')) logout(); });
 moreHooks.push(() => (read() ? '<button class="btn" data-a="logout">로그아웃</button>' : '')); // 휴대폰: 더보기 창 아래(왼쪽 메뉴가 없어서)
 
 // ---------- 로그인 창 ----------
-const L = { pid: '', has: false, wrong: 0, until: 0, busy: false };
+const L = { pre: null, doc: null, pid: '', has: false, wrong: 0, until: 0, busy: false };
 function show() {
   document.getElementById('np-login')?.remove();
   document.getElementById('splash')?.classList.remove('on');
@@ -88,7 +90,11 @@ function show() {
 const inner = () => document.querySelector('#np-login .lg-in');
 function names() {
   L.pid = ''; const list = players(), adm = !!settings().pinHash;
+  let last = ''; try { last = localStorage.getItem(LAST()) || ''; } catch {}
+  const lp = list.find((p) => p.id === last);
+  if (lp && L.pre?.pid !== lp.id) { L.pre = { pid: lp.id, p: S.store.getFast('gacha', lp.id) }; L.pre.p.catch(() => {}); } // 지난번 선수의 PIN 정보는 창이 뜨자마자 미리 받아 둔다(누르면 바로 PIN 칸)
   inner().innerHTML = `<h1 id="lg-h">누구세요?</h1><p class="mut">본인 이름을 누르고 PIN을 넣으면 들어와요.</p>
+    ${lp ? `<button type="button" class="btn pri lg-last" data-lg="${esc(lp.id)}">${esc(lp.name)}(으)로 들어가기</button>` : ''}
     ${list.length ? `<div class="lg-names">${list.map((p) => `<button type="button" data-lg="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>` : '<p class="hint">등록된 선수가 없어요. 관리자에게 문의해 주세요.</p>'}
     <p class="hint">이름이 없으면 관리자에게 선수 추가를 부탁해 주세요.</p>
     ${adm ? `<details class="lg-adm"><summary>관리자 입장</summary><form id="lg-af" class="row"><input class="inp grow" id="lg-ap" type="password" inputmode="numeric" autocomplete="off" placeholder="관리자 PIN" aria-label="관리자 PIN"><button class="btn">입장</button></form></details>` : ''}`;
@@ -106,8 +112,12 @@ async function pick(pid) {
   const p = S.store.data.players?.[pid];
   inner().innerHTML = '<p class="mut lg-wait">확인 중…</p>';
   let doc = null;
-  try { doc = await S.store.get('gacha', pid); } catch (e) { L.busy = false; toast('불러오지 못했어요: ' + (e.code || e.message)); return names(); }
-  L.busy = false; L.pid = pid; L.has = !!doc?.pinHash;
+  const slow = setTimeout(() => { const w = inner()?.querySelector('.lg-wait'); if (w) w.textContent = '연결이 느려요. 잠시만 기다려 주세요…'; }, 3000);
+  // 서버 답이 늦으면(아침 휴대폰 연결 등) 이 기기에 저장된 PIN 정보로 먼저 진행하고, 서버 확인은 들어온 뒤 뒤에서 한다(recheck)
+  try { doc = await (L.pre?.pid === pid ? L.pre.p : S.store.getFast('gacha', pid)); L.pre = null; } catch (e) { clearTimeout(slow); L.busy = false; toast('불러오지 못했어요: ' + (e.code || e.message)); return names(); }
+  clearTimeout(slow);
+  if (doc?.cached && !doc.pinHash) { try { doc = await S.store.get('gacha', pid); } catch {} } // 저장된 값에 PIN이 없으면 새로 정하기 전에 서버로 꼭 확인
+  L.busy = false; L.pid = pid; L.doc = doc; L.has = !!doc?.pinHash;
   inner().innerHTML = `<h1 id="lg-h">${esc(p?.name || '?')}</h1>
     <p class="mut">${L.has ? '본인 PIN을 넣어 주세요.' : '처음이네요! 앞으로 쓸 PIN(숫자 4~8자리)을 정해 주세요.'}<br><small>가챠·크리스마스 이벤트·문파 금고와 같은 PIN이에요.</small></p>
     <form id="lg-f" class="lg-f"><input class="inp" id="lg-p" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="${L.has ? 'PIN' : '새 PIN (4~8자리)'}" aria-label="PIN">
@@ -128,20 +138,34 @@ async function submit(e) {
   if (!/^\d{4,8}$/.test(pin)) return toast('PIN은 숫자 4~8자리예요');
   if (p2 && p2.value.trim() !== pin) return toast('두 번 넣은 PIN이 달라요. 다시 확인해 주세요');
   L.busy = true;
+  const btn = document.querySelector('#lg-f .btn'), txt = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
+  const undo = () => { if (btn?.isConnected) { btn.disabled = false; btn.textContent = txt; } };
   try {
     const h = await pinHash(pid, pin);
-    if (p2) { // 새 PIN: 그사이 다른 기기에서 먼저 정했으면 바꾸지 않는다(가챠 화면과 같은 방식)
-      await S.store.tx('gacha', pid, (doc) => {
-        const cur = doc || { pid, pinHash: '', used: { champ: 0, skin: 0 }, bought: { champ: 0, skin: 0 }, shards: 0, champs: {}, skins: {}, log: [] };
-        return cur.pinHash ? null : { ...cur, pinHash: h, at: Date.now() };
-      });
+    if (!p2) { // 이미 PIN이 있는 선수: 받아 둔 PIN 정보와 바로 비교(서버를 다시 기다리지 않음). 저장된 옛값이라 안 맞으면 서버로 한 번 더 확인
+      let d = L.doc;
+      if (d?.pinHash !== h && d?.cached) { try { d = await S.store.get('gacha', pid); L.doc = d; } catch {} }
+      L.busy = false; undo();
+      if (d?.pinHash !== h) return miss('PIN이 맞지 않아요');
+      L.wrong = 0;
+      document.getElementById('np-login').done({ pid, h });
+      if (d.cached) recheck({ pid, h }); // 저장된 값으로 들어왔으면 서버와 맞는지 뒤에서 확인(다르면 다시 로그인 창)
+      return;
     }
-    const doc = await S.store.get('gacha', pid);
-    if (doc?.pinHash !== h) { L.busy = false; return miss(p2 ? '이미 다른 PIN이 정해져 있어요. 다시 골라 주세요' : 'PIN이 맞지 않아요'); }
-    L.busy = false; L.wrong = 0;
+    // 새 PIN: 그사이 다른 기기에서 먼저 정했으면 바꾸지 않는다(가챠 화면과 같은 방식). 저장 결과는 거래 안에서 바로 알 수 있어 다시 읽지 않는다
+    let seen = '';
+    await S.store.tx('gacha', pid, (doc) => {
+      const cur = doc || { pid, pinHash: '', used: { champ: 0, skin: 0 }, bought: { champ: 0, skin: 0 }, shards: 0, champs: {}, skins: {}, log: [] };
+      seen = cur.pinHash || h;
+      return cur.pinHash ? null : { ...cur, pinHash: h, at: Date.now() };
+    });
+    L.busy = false; undo();
+    if (seen !== h) return miss('이미 다른 PIN이 정해져 있어요. 다시 골라 주세요');
+    L.wrong = 0;
     if (p2) toast('PIN을 정했어요');
     document.getElementById('np-login').done({ pid, h });
-  } catch (err) { L.busy = false; toast('실패: ' + (err.code || err.message)); }
+  } catch (err) { L.busy = false; undo(); toast('실패: ' + (err.code || err.message)); }
 }
 
 // ---------- 내 PIN 바꾸기(내 페이지) ----------

@@ -31,7 +31,10 @@ export function onSnapshot(ref, a, b, c) {
   return () => { delete L[lid]; call('unlisten', { lid }); };
 }
 export const setDoc = (ref, d, o) => call('set', { ref, d: enc(d), merge: !!(o && o.merge) });
-export const getDoc = async (ref) => { const r = await call('get', { ref }); return docSnap(ref.id, r); };
+// 문서 한 건 읽기. 읽은 값은 진짜 SDK처럼 이 기기 저장소(localStorage)에 남겨 getDocFromCache로 다시 꺼낸다.
+// window.__fsSlowGet(ms): 서버 답을 늦추는 시험용(휴대폰 연결이 느린 상황, login.js 시험)
+export const getDoc = async (ref) => { if (window.__fsSlowGet) await new Promise((r) => setTimeout(r, window.__fsSlowGet)); const r = await call('get', { ref }); try { localStorage.setItem('__fsdc:' + ref.col + '/' + ref.id, JSON.stringify(r ?? null)); } catch {} return docSnap(ref.id, r); };
+export const getDocFromCache = async (ref) => { const v = localStorage.getItem('__fsdc:' + ref.col + '/' + ref.id); if (v == null) throw new Error('not in cache'); return docSnap(ref.id, JSON.parse(v)); };
 export const getDocFromServer = getDoc;
 export const getDocs = async (q) => { const r = await call('getDocs', { ref: q }); return qSnap(r, []); };
 export const getDocsFromCache = async (q) => { const r = await call('getDocsFromCache', { ref: q }); return qSnap(r, [], true); };
