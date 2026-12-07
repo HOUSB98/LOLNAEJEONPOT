@@ -13,6 +13,7 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   seed.gacha = [P1, P2, P3].map((p, i) => ({ id: p.id, pid: p.id, pinHash: H(`gacha:${p.id}:${1111 * (i + 1)}`), used: { champ: 0, skin: 0 }, bought: { champ: 0, skin: 0 }, shards: 0, champs: {}, skins: {}, log: [] }));
   const now = Date.now();
   seed.votes = [{ id: 'oldv', at: now - 25 * 3600e3, by: P3.id, title: '어제 만든 투표', desc: '', opts: [{ k: 'o0', t: '가' }, { k: 'o1', t: '나' }], multi: false, end: now + 864e5, closed: false, voters: {}, deleted: false }];
+  const until = async (f, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (f()) return true; } catch {} await new Promise((r) => setTimeout(r, 150)); } return false; };
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
   const as = async (name, pl, i, o = {}) => {
     const p = await client(b, be, 'WORK', name, { unread: true, ...o });
@@ -46,13 +47,19 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   await A.click('[data-a=vtOAdd]'); await A.fill('#vto2', '일요일');
   await A.click('[data-a=vtDur][data-ms="21600000"]');
   await A.click('[data-a=vtMake]'); await A.waitForSelector('#vtpin');
-  await A.fill('#vtpin', '9999'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(600);
+  await A.fill('#vtpin', '9999'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(600); await A.waitForFunction(() => document.getElementById('vtpin')?.value === '', null, { timeout: 8000 });
   ok(!Object.values(be.db.votes).some((v) => v.title === '이번 주 내전 날짜'), '틀린 PIN이면 안 올라감');
-  await A.fill('#vtpin', '1111'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(1200);
+  await A.fill('#vtpin', '1111'); await A.press('#vtpin', 'Enter'); await until(() => Object.values(be.db.votes).some((v) => v.title === '이번 주 내전 날짜')); await A.waitForTimeout(600);
   const V = Object.values(be.db.votes).find((v) => v.title === '이번 주 내전 날짜');
   ok(V && V.by === P1.id && V.opts.length === 3 && !V.multi && Math.abs(V.end - V.at - 6 * 3600e3) < 1000 && !V.deleted, '투표 저장(만든 사람·선택지 3개·6시간 마감)');
   ok(await A.$(`#vt-${V.id}.live`) && /0명 참여/.test(await A.$eval(`#vt-${V.id}`, (e) => e.innerText)), '진행 중 카드로 보임(0명 참여)');
 
+  // 3-1) 진행 중인 투표 바로가기: PC 왼쪽 메뉴 위(내전 시작 줄 아래), 넘침 없음
+  await B.waitForSelector('#vtside .vsc', { timeout: 8000 }).catch(() => {});
+  const vs = await B.evaluate(() => { const e = document.querySelector('#vtside .vsc'), cta = document.querySelector('#side .side-cta'), nav = document.getElementById('nav'), t = e?.querySelector('.vsc-t'); return e && { after: cta.compareDocumentPosition(e) & 4, before: !!(e.compareDocumentPosition(nav) & 4), txt: e.innerText, href: e.getAttribute('href'), clip: t.scrollWidth > t.clientWidth ? getComputedStyle(t).textOverflow : 'fit', inside: e.getBoundingClientRect().right <= document.getElementById('side').getBoundingClientRect().right }; });
+  ok(vs && vs.after && vs.before && /참여 전/.test(vs.txt) && /어제 만든 투표|이번 주 내전 날짜/.test(vs.txt) && vs.href === '#/vote' && (vs.clip === 'fit' || vs.clip === 'ellipsis') && vs.inside, '왼쪽 메뉴 위 투표 바로가기(진행 중 2개 → 투표 화면, 참여 전, 글자 넘침 없음): ' + JSON.stringify(vs && { href: vs.href, clip: vs.clip }));
+  const kk = await B.$eval('#side .kk-side', (e) => getComputedStyle(e).backgroundImage.includes('rgb(27, 24, 9)') && !!e.querySelector('.kk-ic'));
+  ok(kk, '왼쪽 위 내전 모집(카톡) 버튼: 짙은 바탕 + 노란 말풍선 칩');
   // 4) 다른 접속자: 실시간 알림 카드 + 메뉴 점 → 바로 이동
   ok(await B.waitForSelector('#vtpop', { timeout: 8000 }).then(() => true).catch(() => false), '접속 중인 다른 사람에게 새 투표 알림 카드');
   ok(/이번 주 내전 날짜/.test(await B.$eval('#vtpop', (e) => e.innerText)), '카드에 투표 제목');
@@ -63,10 +70,10 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(await B.$eval('#vt-' + V.id + ' [data-a=vtCast]', (e) => e.disabled), '고르기 전에는 투표 버튼 잠김');
 
   // 5) 투표: 참여자만 남고 고른 것은 이름 없는 투표 용지로
-  await B.click(`#vt-${V.id} [data-a=vtPick][data-k=o1]`); await B.click(`#vt-${V.id} [data-a=vtCast]`); await B.waitForTimeout(1500);
+  await B.click(`#vt-${V.id} [data-a=vtPick][data-k=o1]`); await B.click(`#vt-${V.id} [data-a=vtCast]`); await until(() => Object.values(be.db.ballots || {}).length === 1); await B.waitForTimeout(800);
   const v1 = be.db.votes[V.id], bal = Object.values(be.db.ballots || {});
   ok(v1.voters?.[P2.id] === 1 && Object.keys(v1.voters).length === 1, '투표 문서에는 참여자만(값 1, 시각 없음)');
-  ok(!('res' in v1) && JSON.stringify({ ...v1, opts: 0 }).indexOf('o1') < 0, '투표 문서에 선택 기록 없음');
+  ok(!('res' in v1) && JSON.stringify({ ...v1, opts: 0, id: 0 }).indexOf('"o1"') < 0, '투표 문서에 선택 기록 없음');
   ok(bal.length === 1 && bal[0].vid === V.id && JSON.stringify(bal[0].o) === '["o1"]' && !JSON.stringify(bal[0]).includes(P2.id) && !('at' in bal[0]) && /^[0-9a-f]{24}$/.test(bal[0].id), '투표 용지: 투표 id·선택만(선수·시각 없음)');
   ok(/투표 완료/.test(await B.$eval(`#vt-${V.id}`, (e) => e.innerText)) && !(await B.$(`#vt-${V.id} [data-a=vtPick]`)) && await B.$(`#vt-${V.id} .vt-o.mine`), '투표 뒤: 완료 표시, 내 선택 표시, 다시 고를 수 없음');
   await A.waitForTimeout(600);
@@ -81,15 +88,16 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(await M.$eval('#tabbar [data-p=more]', (e) => e.classList.contains('has-new')), '휴대폰 더보기 탭에 점');
   await M.tap('#tabbar [data-p=more]'); await M.waitForTimeout(500);
   ok(await M.$eval('#modal .mm-it[href="#/vote"]', (e) => e.classList.contains('has-new')), '메뉴 창의 투표 칸에 점');
+  ok(/투표 진행 중/.test(await M.$eval('#modal .vsc-m', (e) => e.innerText).catch(() => '')) && !(await M.$('#vtside .vsc:not([hidden])').then((e) => e && e.isVisible())), '휴대폰: 메뉴 창 맨 위에 투표 바로가기(위쪽 막대에는 없음)');
   await M.tap('#modal .mm-it[href="#/vote"]'); await M.waitForTimeout(900);
-  await M.tap(`#vt-${V.id} [data-a=vtPick][data-k=o2]`); await M.tap(`#vt-${V.id} [data-a=vtCast]`); await M.waitForTimeout(1500);
+  await M.tap(`#vt-${V.id} [data-a=vtPick][data-k=o2]`); await M.tap(`#vt-${V.id} [data-a=vtCast]`); await until(() => Object.values(be.db.ballots || {}).length === 2); await M.waitForTimeout(800);
   ok(Object.keys(be.db.votes[V.id].voters).length === 2 && Object.values(be.db.ballots).length === 2, '휴대폰에서 투표(참여 2명, 투표 용지 2장)');
   ok(await M.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '휴대폰 투표 화면 가로 넘침 없음');
   await M.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/vote-m.png' : '/dev/null' }).catch(() => {});
 
   // 7) 만든 사람: 지금 마감(틀린 PIN 거절) → 결과 공개
   await A.click(`#vt-${V.id} [data-a=dd]`); await A.click(`#vt-${V.id} [data-a=vtClose]`); await A.waitForSelector('#vtpin');
-  await A.fill('#vtpin', '2222'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(600);
+  await A.fill('#vtpin', '2222'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(600); await A.waitForFunction(() => document.getElementById('vtpin')?.value === '', null, { timeout: 8000 });
   ok(!be.db.votes[V.id].closed, '다른 사람 PIN으로는 마감 안 됨');
   await A.fill('#vtpin', '1111'); await A.press('#vtpin', 'Enter');
   await A.waitForFunction((id) => document.querySelectorAll(`#vt-${id} .vt-o.r`).length === 3, V.id, { timeout: 15000 }).catch(() => {});
@@ -102,28 +110,29 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
 
   // 8) 고치기·삭제(본인 PIN), 다른 사람은 고치기 메뉴 없음
   await A.click('[data-a=vtOpen]'); await A.fill('#vtt', '두 번째'); await A.fill('#vto0', 'A'); await A.fill('#vto1', 'B');
-  await A.click('[data-a=vtMake]'); await A.waitForSelector('#vtpin'); await A.fill('#vtpin', '1111'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(1200);
+  await A.click('[data-a=vtMake]'); await A.waitForSelector('#vtpin'); await A.fill('#vtpin', '1111'); await A.press('#vtpin', 'Enter'); await until(() => Object.values(be.db.votes).some((v) => v.title === '두 번째')); await A.waitForTimeout(600);
   const V2 = Object.values(be.db.votes).find((v) => v.title === '두 번째');
   ok(!!V2, '두 번째 투표');
   await B.waitForTimeout(800);
   ok(!(await B.$(`#vt-${V2.id} [data-a=vtEdit]`)) && await B.$(`#vt-${V2.id} [data-a=vtAdminDel]`), '다른 사람에게는 고치기 없음(관리자 삭제만)');
   await A.click(`#vt-${V2.id} [data-a=dd]`); await A.click(`#vt-${V2.id} [data-a=vtEdit]`); await A.waitForSelector('#vte-t');
-  await A.fill('#vte-t', '두 번째(수정)'); await A.fill('#vte-o', 'A\nB\nC'); await A.fill('#vtpin', '1111'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(1000);
+  await A.fill('#vte-t', '두 번째(수정)'); await A.fill('#vte-o', 'A\nB\nC'); await A.fill('#vtpin', '1111'); await A.press('#vtpin', 'Enter'); await until(() => be.db.votes[V2.id].title === '두 번째(수정)'); await A.waitForTimeout(500);
   ok(be.db.votes[V2.id].title === '두 번째(수정)' && be.db.votes[V2.id].opts.map((o) => o.t).join() === 'A,B,C' && be.db.votes[V2.id].opts[0].k === 'o0', '본인 PIN으로 고치기(제목·선택지, 기존 키 유지)');
   await A.click(`#vt-${V2.id} [data-a=dd]`); await A.click(`#vt-${V2.id} [data-a=vtDel]`); await A.waitForSelector('#vtpin');
-  await A.fill('#vtpin', '1111'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(1000);
+  await A.fill('#vtpin', '1111'); await A.press('#vtpin', 'Enter'); await until(() => be.db.votes[V2.id].deleted); await A.waitForTimeout(600);
   ok(be.db.votes[V2.id].deleted === true && be.db.votes[V2.id].deletedBy === 'author' && !(await A.$(`#vt-${V2.id}`)), '본인 PIN으로 삭제(문서는 남기고 deleted 표시)');
 
   // 9) 관리자: 투표 모두 지우기
   ok(!(await A.$('[data-a=vtAdminAll]')), '관리자가 아니면 모두 지우기 버튼 없음');
   await A.click(`#vt-oldv [data-a=dd]`); await A.click(`#vt-oldv [data-a=vtAdminDel]`); await A.waitForSelector('#pin');
-  await A.fill('#pin', '4321'); await A.press('#pin', 'Enter'); await A.waitForTimeout(1000);
+  await A.fill('#pin', '4321'); await A.press('#pin', 'Enter'); await until(() => be.db.votes.oldv.deleted); await A.waitForTimeout(500);
   ok(be.db.votes.oldv.deleted && be.db.votes.oldv.deletedBy === 'admin', '관리자 PIN으로 다른 사람 투표 삭제');
   await A.reload(); await A.waitForTimeout(2500);
   ok(!!(await A.$('[data-a=vtAdminAll]')), '관리자 모드에서는 모두 지우기 버튼');
-  await A.click('[data-a=vtAdminAll]'); await A.waitForTimeout(1500);
+  await A.click('[data-a=vtAdminAll]'); await until(() => Object.values(be.db.votes).every((v) => v.deleted)); await A.waitForTimeout(800);
   ok(Object.values(be.db.votes).every((v) => v.deleted) && Object.keys(be.db.votes).length === 3, '관리자: 투표 모두 지우기(문서는 남김)');
   ok(/진행 중인 투표가 없어요/.test(await A.$eval('#main', (e) => e.innerText)), '모두 지운 뒤 빈 화면 안내');
+  ok(!(await A.$('#vtside')), '진행 중인 투표가 없으면 왼쪽 바로가기도 사라짐');
 
   for (const p of [A, B, M]) ok(!p.errs.length, `${p.name} 오류 없음` + (p.errs.length ? ': ' + p.errs.join(' | ') : ''));
   await b.close();
