@@ -5,6 +5,13 @@ import { S, page, act, esc, uid, col, refresh, toast, modal, closeModal, mh, ic,
 import { sysChat } from './social.js';
 import { notify as hookNotify } from './hook.js';
 
+// 동물 가면(익명 그대로): 글·댓글 id로만 정해져 같은 사람이 쓴 다른 글과 이어지지 않는다
+const MASKS = ['🦊', '🐯', '🐼', '🐰', '🐻', '🐸', '🐱', '🐶', '🦁', '🐨', '🐵', '🐧', '🦉', '🐲', '🐹', '🐺'];
+function mask(id, cls) {
+  let h = 2166136261; for (const c of String(id || '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = (h ^ (h >>> 13)) >>> 0;
+  return `<i class="${cls} mask" style="--mh:${(h >>> 4) % 360}" aria-hidden="true">${MASKS[h % MASKS.length]}</i>`;
+}
 const MAX_TITLE = 60, MAX_BODY = 2000, COOLDOWN = 20e3;
 const TK = { title: '', body: '', pw: '', open: false, loading: false, busy: false, seen: null, mine: new Set() };
 const lastKey = () => 'naejeon:talklast:' + S.key;
@@ -113,7 +120,7 @@ function cmBox(p) {
   const btn = `<button class="tk-cb ${c.open ? 'on' : ''}" data-a="cmToggle" data-id="${p.id}" aria-expanded="${c.open}">${ic('talk')}<span>댓글</span>${n ? `<b class="mono">${n}</b>` : ''}</button>`;
   if (!c.open) return { btn, box: '' };
   const box = `<div class="tk-cm">
-      ${shown.map((x) => `<div class="tk-c"><i class="tk-cav">${ic('user')}</i><div class="tk-cb2"><div class="tk-ch"><b>익명</b><small class="mut" title="${new Date(x.at).toLocaleString('ko')}">${ago(x.at)}${x.edited ? ' · 수정됨' : ''}</small><span class="grow"></span><button class="btn ghost xs" data-a="cmEdit" data-pid="${p.id}" data-id="${x.id}" title="댓글 수정">${ic('edit')}</button><button class="btn ghost xs" data-a="cmDel" data-pid="${p.id}" data-id="${x.id}" title="댓글 삭제">${ic('trash')}</button></div><p>${esc(x.body)}</p></div></div>`).join('')}
+      ${shown.map((x) => `<div class="tk-c">${mask(x.id, 'tk-cav')}<div class="tk-cb2"><div class="tk-ch"><b>익명</b><small class="mut" title="${new Date(x.at).toLocaleString('ko')}">${ago(x.at)}${x.edited ? ' · 수정됨' : ''}</small><span class="grow"></span><button class="btn ghost xs" data-a="cmEdit" data-pid="${p.id}" data-id="${x.id}" title="댓글 수정">${ic('edit')}</button><button class="btn ghost xs" data-a="cmDel" data-pid="${p.id}" data-id="${x.id}" title="댓글 삭제">${ic('trash')}</button></div><p>${esc(x.body)}</p></div></div>`).join('')}
       ${c.loading ? '<p class="mut sm tk-cl">불러오는 중…</p>' : !c.done && left > 0 ? `<button class="btn ghost xs block tk-cmore" data-a="cmMore" data-id="${p.id}">댓글 더 보기 (${left}개)</button>` : ''}
       ${!shown.length && c.done ? '<p class="mut sm tk-cl">첫 댓글을 남겨 보세요.</p>' : ''}
       <form class="tk-cf" data-pid="${p.id}" onsubmit="return false">
@@ -218,7 +225,7 @@ page('talk', {
       <p class="hint">누가 썼는지 아무도 모릅니다. 글쓴이 정보는 저장되지 않고 모두 <b>익명</b>으로 보입니다.</p>
       ${form}
       <div class="tk-list">${shown.map((p) => `<article class="panel tk-post ${fresh(p) ? 'new' : ''}">
-          <header><i class="tk-av">${ic('user')}</i><b>익명</b><small class="mut" title="${new Date(p.at).toLocaleString('ko')}">${ago(p.at)}${p.edited ? ' · 수정됨' : ''}</small><span class="grow"></span>
+          <header>${mask(p.id, 'tk-av')}<b>익명</b><small class="mut" title="${new Date(p.at).toLocaleString('ko')}">${ago(p.at)}${p.edited ? ' · 수정됨' : ''}</small><span class="grow"></span>
             <button class="btn ghost xs" data-a="tkEdit" data-id="${p.id}" title="글 수정">${ic('edit')}</button><button class="btn ghost xs" data-a="tkDel" data-id="${p.id}" title="글 삭제">${ic('trash')}</button></header>
           ${p.title ? `<h3>${esc(p.title)}</h3>` : ''}<p class="tk-text">${esc(p.body)}</p>
           ${(() => { const c = cmBox(p); return `<div class="tk-foot">${rxBar(p)}${c.btn}</div>${c.box}`; })()}

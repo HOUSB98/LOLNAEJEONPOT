@@ -36,7 +36,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(JSON.stringify(rp(back)) === JSON.stringify(rp(b0)), '한 번 더 누르면 원래 기록과 완전히 같음(저장 시각 제외)');
   // ---- 게시판 수정
   await A.evaluate(() => (location.hash = '#/talk')); await A.waitForTimeout(600);
-  await A.click('[data-a=tkOpen]'); await A.fill('#tkt', '원래 제목'); await A.fill('#tkb', '원래 내용'); await A.fill('#tkp', '1234'); await A.click('[data-a=tkPost]'); await A.waitForTimeout(800);
+  await A.click('[data-a=tkOpen]'); await A.fill('#tkt', '원래 제목'); await A.fill('#tkb', '원래 내용'); await A.fill('#tkp', '1234'); await A.click('[data-a=tkPost]'); await A.waitForFunction(() => document.querySelector('.tk-post h3')?.innerText === '원래 제목', null, { polling: 100, timeout: 8000 }).catch(() => {}); await A.waitForTimeout(200);
   await A.click('[data-a=tkEdit]'); await A.fill('#tket', '고친 제목'); await A.fill('#tkeb', '고친 내용'); await A.fill('#tkep', '9999'); await A.click('#tkef button'); await A.waitForTimeout(400);
   const tst = () => A.evaluate(() => [...document.querySelectorAll('.toast,#toast')].map((e) => e.innerText).join('|'));
   ok(/비밀번호가 맞지 않아요/.test(await tst()), '글 수정: 틀린 비밀번호 거절');
