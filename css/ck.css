@@ -248,7 +248,11 @@ html.ck .hero::before{content:"";position:absolute;right:18px;bottom:34px;z-inde
   background:url(../img/ck/c1.webp) left bottom/auto 100% no-repeat,url(../img/ck/c2.webp) center bottom/auto 100% no-repeat,url(../img/ck/c4.webp) right bottom/auto 100% no-repeat;
   filter:drop-shadow(0 3px 0 rgba(255,255,255,.6));animation:ckbreath 3.2s ease-in-out infinite;transform-origin:50% 100%}
 @keyframes ckbreath{50%{transform:scale(1.03,.97)}}
-@media (max-width:860px){html.ck .hero::before{top:52px;bottom:auto;right:14px;width:132px;height:44px}}
+/* 휴대폰: 배너 안(챔피언 얼굴 쪽)에 두지 않고, 아래 숫자 카드 위 왼쪽에 걸터앉게 */
+@media (max-width:860px){html.ck .hero::before{display:none}
+  html.ck .hero+.stats{position:relative}
+  html.ck .hero+.stats::before{content:"";position:absolute;left:12px;top:-36px;z-index:2;width:120px;height:40px;pointer-events:none;
+    background:url(../img/ck/c1.webp) left bottom/auto 100% no-repeat,url(../img/ck/c2.webp) center bottom/auto 100% no-repeat,url(../img/ck/c4.webp) right bottom/auto 100% no-repeat;filter:drop-shadow(0 2px 0 rgba(255,255,255,.6))}}
 /* 페이지 제목 옆: 하트 치이카와 */
 html.ck #main .h2row>h1::after,html.ck #main>h1::after{content:"";flex:none;width:1.25em;height:1.25em;background:url(../img/ck/c3.webp) center/contain no-repeat}
 /* 비어 있는 화면: 치이카와가 기다림 */
