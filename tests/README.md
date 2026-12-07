@@ -10,10 +10,14 @@ npx playwright install chromium
 
 ## 실행
 ```
-node tests/run-all.js            # 전체(10~20분)
+node tests/run-all.js            # 전체(동시에 3개씩)
+node tests/run-all.js -j 1       # 하나씩(느린 PC·부하로 실패가 잦을 때)
+node tests/run-all.js --changed  # main과 비교해 바뀐 파일에 해당하는 시험만(고친 직후 빠른 확인용)
 node tests/run-all.js reads      # 이름이 reads 로 시작하는 시험만
 node tests/reads.js              # 하나를 직접 실행(✓/✗ 줄을 그대로 보여 줌)
 ```
+- `--changed`는 `run-all.js`의 `MAP`(파일 → 시험)으로 고른다. MAP에 없는 js/css·`index.html`이 바뀌면 공통 묶음(`CORE`), 시험 파일이 바뀌면 그 시험, `harness/backend/seed/fake-sdk`가 바뀌면 공통 묶음. 새 화면 파일을 만들면 MAP에 한 줄 추가. 배포 전에는 전체를 한 번 돌린다.
+- 동시에 돌리다 실패한 시험은 끝에 혼자 한 번 더 돌린다. 새 시험 파일은 `run-all.js`의 `ALL`에 꼭 추가(빠지면 전체 실행에서 안 돎).
 
 ## 어떻게 돌아가나
 - `harness.js`: 이 저장소의 파일을 가짜 주소(`https://site.test/?k=test`)로 띄우고, 실제 Firebase 대신 `backend.js`(가짜 Firestore, 읽기·쓰기 횟수도 셈)에 붙인다. 진짜 DB·연동 서버(Worker)·외부 사이트로는 아무것도 보내지 않는다.
@@ -82,7 +86,7 @@ node tests/reads.js              # 하나를 직접 실행(✓/✗ 줄을 그대
 | `multi_device.js` | 여러 기기 동시 접속: 경매 구독, 백업, 서버 시각, 채팅 순서, 접속 표시, 주사위 |
 
 ## 알아 둘 점
-- 가짜 Firestore 특성상 **가끔 타이밍 때문에 실패**할 수 있다(첫 데이터가 늦게 오는 경우). `run-all.js` 는 실패한 시험을 한 번 더 돌리고 "처음엔 실패, 다시 돌려서 통과"로 표시한다. 두 번 모두 실패하면 진짜 문제로 본다.
+- 가짜 Firestore 특성상 **가끔 타이밍 때문에 실패**할 수 있다(첫 데이터가 늦게 오는 경우). `run-all.js` 는 실패한 시험을 끝에 혼자 한 번 더 돌리고 "처음엔 실패, 혼자 다시 돌려 통과"로 표시한다. 두 번 모두 실패하면 진짜 문제로 본다.
 - 시험이 일부러 다시 시도한 경우(예: "백업 다운로드가 안 와서 다시 누름")는 결과에 그대로 찍힌다.
 - 2026-12-03부터 첫 화면은 선수·경기·설정만 기다린다. 채팅·게시글·접속자는 화면이 열린 뒤 도착할 수 있으므로, 이 셋을 바로 확인하는 시험은 도착을 기다린 뒤 본다(`S.store.got(col)`).
 - 2026-12-03부터 선수 카드·팀 구성·가챠 화면은 전용 스타일(`css/p-players.css`·`p-today.css`·`p-gacha.css`)을 받은 뒤 그린다. 시험이 그 화면을 바로 열면 잠깐 '불러오는 중'이 보일 수 있으니, 화면 내용을 기다린 뒤 확인한다.
