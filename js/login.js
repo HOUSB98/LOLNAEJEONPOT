@@ -35,7 +35,7 @@ export async function loginGate() {
   if (valid(s)) { begin(s); recheck(s); return; }
   write(null);
   await show();
-  if (!/^#\/?(auction\/.|recruit(\/|$))/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search + '#/'); // 들어오면 홈으로(어느 주소로 열었든). 경매 방 링크(팀장·관전)·내전 모집 링크만 그 화면으로
+  if (!/^#\/?(auction\/.|recruit(\/|$)|vote(\/|$))/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search + '#/'); // 들어오면 홈으로(어느 주소로 열었든). 경매 방 링크(팀장·관전)·내전 모집·투표 링크만 그 화면으로
 }
 
 let armed = false;

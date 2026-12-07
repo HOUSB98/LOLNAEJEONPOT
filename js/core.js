@@ -151,6 +151,7 @@ const I = {
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>',
   mute: '<path d="M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5"/>',
   talk: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.500h5"/>',
+  vote: '<path d="M4 13h16v8H4zM8 13V4h8v9"/><path d="m10 8.500 1.500 1.500L14.500 7"/>',
   gacha: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><circle cx="12" cy="12" r="2.600"/><path d="M9.500 6.500a6 6 0 0 1 3-.900" opacity=".5"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4.500 21c.8-4.200 3.800-7 7.500-7s6.700 2.800 7.500 7"/>',
   me: '<circle cx="12" cy="8" r="4"/><path d="M4.500 21c.8-4.200 3.800-7 7.500-7s6.700 2.800 7.500 7"/>',
@@ -237,7 +238,7 @@ export const NAV = [
   ['', '내전'], ['today', '팀 구성하기'], ['matches', '경기 기록'], ['auction', '팀 경매'],
   ['', '기록'], ['rank', '랭킹'], ['players', '선수 카드'], ['champs', '챔피언'],
   ['', '문파'], ['guilds', '문파'],
-  ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['talk', '익명 게시판'],
+  ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['talk', '익명 게시판'], ['vote', '투표'],
 ];
 // 합친 화면: 메뉴에는 대표 한 칸만, 들어가면 위쪽 탭으로 오간다(주소는 예전 그대로 열림). 연말 결산은 홈 띠로
 export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']] };
@@ -301,6 +302,7 @@ export function render() {
   offscreen(main);
   liveMarks(main, entering);
   pages[S.page].after?.(entering);
+  navDots();
   if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { el.setSelectionRange(sel, sel); } catch {} } }
 }
 // 바뀐 구역만 다시 그리기(keyed: true인 화면 — 경매·오늘의 내전). data-k가 붙은 구역마다 지난번 그림과 글자 그대로 비교해
@@ -363,6 +365,14 @@ function tabbar() {
 }
 // 로그인한 선수 id(js/login.js 저장값을 읽기만. 가챠·이벤트는 그 선수면 '잠그기' 버튼을 숨긴다)
 export const loginId = () => { try { const v = JSON.parse(localStorage.getItem('naejeon:login:' + S.key) || 'null'); return v && !v.adm && v.exp > Date.now() ? v.pid : ''; } catch { return ''; } };
+// 메뉴 '새 글' 점: 화면마다 DOTS[화면] = () => 안 읽은 게 있는지. 왼쪽 메뉴·휴대폰 메뉴 창·더보기 탭에 작은 점을 붙인다(이 기기에서 읽으면 사라짐)
+export const DOTS = {};
+export function navDots() {
+  const on = Object.fromEntries(Object.keys(DOTS).map((p) => [p, !!DOTS[p]?.()]));
+  document.querySelectorAll('#nav a[data-p], #modal .mm-it').forEach((a) => { const p = a.dataset.p || a.getAttribute('href')?.slice(2); if (p in on) a.classList.toggle('has-new', on[p] && p !== S.page); });
+  document.querySelectorAll('#nav .nav-h').forEach((h) => h.classList.toggle('has-new', !!h.nextElementSibling?.querySelector('a.has-new')));
+  document.querySelector('#tabbar [data-p="more"]')?.classList.toggle('has-new', Object.entries(on).some(([p, v]) => v && p !== S.page));
+}
 export const moreHooks = []; // 더보기 창 아래쪽 버튼을 다른 모듈이 덧붙일 때 쓴다
 // 휴대폰 '기록' 탭: 아래에서 올라오는 판(3칸씩)에 기록 묶음 + 경기 기록
 act('tabCat', () => {
@@ -373,6 +383,7 @@ act('tabMore', () => {
   const it = ([p, t]) => `<a class="mm-it ${p === S.page ? 'on' : ''}" href="#/${p}" data-a="close">${navIc(p)}<span>${t}</span></a>`;
   const body = [...navGroups(), { t: '설정·정보', items: NAV_MINI, mini: true }].map((g) => `${g.t ? `<h6>${g.t}</h6>` : ''}<div class="mm-g${g.mini ? ' mm-mini' : ''}">${g.items.map(it).join('')}</div>`).join('');
   modal(`${mh('메뉴')}<div class="mm">${body}</div><div class="row mm-foot">${liteBtn()}${diagBtn()}${moreHooks.map((f) => f()).join('')}<button class="btn" data-a="copyLink">초대 링크 복사</button></div>`, 'more-sheet');
+  navDots();
 });
 // ---------- 가벼운 모드 (PC방·저사양·게임과 같이 켜 둘 때) ----------
 // 장식용 반복 애니메이션·흐림 효과·배경 캔버스를 끈다. 저장된 선택이 없으면 기기 사양과 처음 몇 초의 프레임으로 자동 결정한다.

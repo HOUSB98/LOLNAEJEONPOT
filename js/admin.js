@@ -31,7 +31,7 @@ function calHTML(st, cfg) {
     <p class="hint">스케일은 '누가 유리한가'는 바꾸지 않고 '몇 % 유리한가'만 바꿔요. 그래서 적중률은 그대로이고, 예상 60%인 경기에서 실제로 10판 중 6판쯤 이기도록 맞춰져요(표의 실제 승률이 예상 평균에 가까울수록 정확, 판수를 감안해 우연한 차이 안이면 초록·벗어나면 빨강). 적용하면 오늘의 내전 예상승률과 앞으로 저장하는 경기에 쓰여요. 이미 저장된 경기는 기록 당시 예상승률을 그대로 쓰고${c.noSnap ? `, 기록 당시 값이 없는 옛 경기 ${c.noSnap}판만 새 값으로 다시 계산돼 업셋 수가 조금 바뀔 수 있어요` : ''}. 언제든 위 설정에서 되돌릴 수 있어요.</p></div>`;
 }
 // ---------- 초대 링크 새로 만들기: 모든 기록을 새 코드로 복사하고 옛 코드는 닫는다(meta/closed, 문서는 지우지 않음) ----------
-const ROT_COLS = ['players', 'matches', 'meta', 'chat', 'posts', 'comments', 'auctions', 'history', 'reveals', 'gacha', 'ops', ...GUILD_COLS, 'gshop', 'glotto']; // presence(접속 표시)는 옮기지 않음
+const ROT_COLS = ['players', 'matches', 'meta', 'chat', 'posts', 'comments', 'votes', 'ballots', 'auctions', 'history', 'reveals', 'gacha', 'ops', ...GUILD_COLS, 'gshop', 'glotto']; // presence(접속 표시)는 옮기지 않음
 const newKey = () => { const a = crypto.getRandomValues(new Uint8Array(20)); return [...a].map((b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join(''); };
 const rotHTML = () => `<div class="panel rot"><div class="ph"><b>${ic('lock')}초대 링크 새로 만들기</b><small class="mut">링크가 밖으로 퍼졌을 때</small></div>
   <p class="sm">모든 기록(선수·경기·설정·채팅·게시판·경매·가챠)을 새 초대 코드로 옮기고, 지금 링크로 들어오는 사람에게는 "이 초대 링크는 더 이상 쓰지 않아요" 안내만 보여 줘요. 옛 기록은 지우지 않아요.</p>

@@ -37,6 +37,8 @@ async function client(browser, be, tree, name, opts = {}) {
   p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) p.errs.push('console: ' + m.text().slice(0, 160)); });
   if (opts.clock) await p.clock.install(opts.clock === true ? {} : opts.clock);
   await p.addInitScript((n) => { if (location.origin !== 'https://site.test') return; localStorage.setItem('naejeon:nick', n); localStorage.setItem('naejeon:lite', '1'); sessionStorage.setItem('naejeon:welcomed', '1'); localStorage.setItem('naejeon:welcomed', '1'); localStorage.setItem('naejeon:chatclosed', '1'); sessionStorage.setItem('naejeon:xpop', '1'); if (localStorage.getItem('naejeon:hbf') === null) localStorage.setItem('naejeon:hbf', '1'); }, name); // 크리스마스 공지 창(12/1~3)은 안 띄우고, 홈 '소식'은 펼친 채로(각각 xmas_event.js에서 따로 시험)
+  // 접속할 때 뜨는 '안 읽은 게시판 글' 카드(js/talk.js)가 다른 시험의 화면 위쪽 버튼을 가리지 않게 기본은 읽은 것으로(vote.js 시험만 unread:true)
+  if (!opts.unread) await p.addInitScript(() => { if (location.origin === 'https://site.test') localStorage.setItem('naejeon:talkread:test:', String(Date.now() + 864e7)); });
   p.ctx = ctx; p.name = name;
   return p;
 }
