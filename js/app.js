@@ -32,6 +32,7 @@ const LAZY_GET = [
 ];
 setTimeout(() => (window.requestIdleCallback || setTimeout)(() => LAZY_GET.forEach((g) => g().catch(() => {}))), 6000);
 import { watchPosts, postsChanged } from './talk.js';
+import { votesChanged, votePop } from './vote.js';
 import { xmasOn, SEASON } from './season.js';
 import { kakaoBtn } from './kakao.js'; // 카카오톡 공유 버튼(경기 상세)
 import { mountRecruit, onRecruit, recruitHomeBar } from './recruit.js'; // 오늘 내전 모집(시간·참가 인원·카톡) // 크리스마스·새해 장식 코드는 시즌에만 받는다
@@ -796,6 +797,7 @@ function onStore(c) {
     return;
   }
   if (c === 'posts') { watchPosts(); postsChanged(); if (S.page === 'talk') refresh(); return; }
+  if (c === 'votes') return votesChanged();
   if (c === 'matches') noteMatches();
   if (c === 'players') { S.pv = (S.pv || 0) + 1; giftCheck(); return refresh(playersSig()); } // 문파 배정처럼 통계와 상관없는 변경이면 통계를 다시 계산하지 않음
   if (c === 'matches') refresh(true);
@@ -897,7 +899,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
   siteBg(); offPause(); preloadCss(); // 선수 카드·팀 구성·가챠 전용 스타일은 첫 화면이 뜬 뒤 한가할 때 미리 받는다
-  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || noticePop(); xevAnnounceArm(); giftCheck();
+  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || noticePop(); xevAnnounceArm(); giftCheck(); votePop();
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,
 // 다시 보이면 이어서 움직인다. 한 번만 도는 등장·숫자 애니메이션은 건드리지 않는다(끝을 기다리는 코드가 있을 수 있어서).

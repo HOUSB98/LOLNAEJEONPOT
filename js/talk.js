@@ -1,7 +1,7 @@
 // 익명 게시판: 글쓴이는 누구든 '익명'으로만 보인다(이름·닉네임·기기 정보를 아예 저장하지 않는다).
 // 글마다 비밀번호를 정하고, 그 비밀번호로 본인이 고치거나 지운다(글·댓글 모두). 비밀번호는 원문이 아니라 해시만 저장한다.
 // 지운 글은 문서를 없애지 않고 deleted:true 로 표시한다(사이트 공통 규칙).
-import { S, page, act, esc, uid, col, refresh, toast, modal, closeModal, mh, ic, sha, needAdmin } from './core.js';
+import { S, page, act, esc, uid, col, refresh, toast, modal, closeModal, mh, ic, sha, needAdmin, DOTS, navDots, loginId } from './core.js';
 import { sysChat } from './social.js';
 import { notify as hookNotify } from './hook.js';
 
@@ -225,7 +225,7 @@ page('talk', {
         </article>`).join('') || (S.store.got?.('posts') === false ? '<div class="panel empty">글을 불러오는 중…</div>' : '<div class="panel empty">아직 글이 없어요. 첫 글을 남겨 보세요!</div>')}</div>
       ${more > 0 ? `<button class="btn block ghost" data-a="tkMore" ${TK.loading ? 'disabled' : ''}>${TK.loading ? '불러오는 중…' : `접힌 이전 글 ${more}개 펼치기`}</button>` : ''}`;
   },
-  after() { if (S.store.got?.('posts') === false) return; TK.seen = new Set(posts().map((p) => p.id)); },
+  after() { if (S.store.got?.('posts') === false) return; TK.seen = new Set(posts().map((p) => p.id)); markRead(); },
 });
 act('tkOpen', () => { TK.open = true; refresh(); setTimeout(() => document.getElementById('tkb')?.focus(), 50); });
 act('tkCancel', () => { TK.open = false; refresh(); });
@@ -315,26 +315,57 @@ act('tkAdminDel', (d) => needAdmin(() => { if (confirm('관리자 권한으로 �
 // ---------- 새 글 알림 ----------
 // 접속 중인 사람에게 화면 위쪽에 알림 카드를 띄운다(게시판을 보고 있어도 띄운다. 내가 쓴 글, 접속 전의 글은 제외).
 let known = null;
+// ---------- 안 읽은 글(이 기기·로그인한 선수별) ----------
+// 게시판 화면을 열면 '여기까지 읽음'(가장 최근 글 시각)을 이 브라우저에 적는다. 그보다 새 글(최근 3일, 내가 쓴 글 제외)이 있으면
+// 왼쪽 메뉴에 점을 붙이고, 접속했을 때 한 번 '읽지 않은 새 글' 알림 카드를 띄운다. 서버에는 아무것도 적지 않는다(읽기·쓰기 0)
+const readKey = () => `naejeon:talkread:${S.key}:${loginId()}`;
+const UNREAD_MS = 3 * 864e5;
+const readAt = () => { try { return +localStorage.getItem(readKey()) || 0; } catch { return Infinity; } };
+export function unreadPosts() {
+  if (S.store?.got?.('posts') === false) return [];
+  const r = readAt(), mine = myPosts(), now = S.store.serverNow?.() || Date.now();
+  return col('posts').filter((p) => !p.deleted && p.body && +p.at > r && now - +p.at < UNREAD_MS && !TK.mine.has(p.id) && !(p.id in mine));
+}
+function markRead() {
+  const top = Math.max(0, ...col('posts').map((p) => +p.at || 0));
+  if (top > readAt()) { try { localStorage.setItem(readKey(), String(top)); } catch {} }
+  document.querySelectorAll('#postfeed .pf.unread').forEach((el) => el.remove());
+  navDots();
+}
+DOTS.talk = () => unreadPosts().length > 0;
+// 접속했을 때(첫 글 목록이 도착한 뒤) 읽지 않은 글이 있으면 알림 카드 한 번. 시작 화면·로그인 창이 걷힌 뒤에 띄운다
+function unreadPop() {
+  let n = 0;
+  const t = setInterval(() => {
+    if (++n > 120) return clearInterval(t);
+    if (document.getElementById('splash') || document.body.classList.contains('np-locked') || document.getElementById('np-closed')) return;
+    clearInterval(t);
+    const list = unreadPosts().sort((a, b) => b.at - a.at);
+    if (!list.length || S.page === 'talk') return;
+    notify(list[0], list.length);
+  }, 500);
+}
 export function watchPosts(initial) {
   if (S.store.got?.('posts') === false) { known = null; return; } // 첫 값이 오기 전: 도착한 글을 '새 글'로 알리지 않도록 도착 후에 기준을 잡는다
   const list = col('posts').filter((p) => !p.deleted && p.body);
-  if (initial || known === null) { known = new Set(list.map((p) => p.id)); return; }
+  if (initial || known === null) { known = new Set(list.map((p) => p.id)); unreadPop(); navDots(); return; }
   const fresh = list.filter((p) => !known.has(p.id));
   fresh.forEach((p) => known.add(p.id));
   const now = S.store.serverNow?.() || Date.now();
-  fresh.filter((p) => !TK.mine.has(p.id) && now - (+p.at || 0) < 10 * 60e3).slice(-3).forEach(notify);
+  fresh.filter((p) => !TK.mine.has(p.id) && now - (+p.at || 0) < 10 * 60e3).slice(-3).forEach((p) => notify(p));
+  if (S.page === 'talk') markRead(); else navDots();
 }
-function notify(p) {
+function notify(p, unread = 0) {
   let box = document.getElementById('postfeed');
   if (!box) { box = document.createElement('div'); box.id = 'postfeed'; document.body.appendChild(box); }
   const el = document.createElement('a');
-  el.className = 'pf'; el.href = '#/talk';
+  el.className = 'pf' + (unread ? ' unread' : ''); el.href = '#/talk';
   const text = (p.title || p.body).replace(/\s+/g, ' ').slice(0, 60);
-  el.innerHTML = `<i class="pf-ic">${ic('talk')}</i><span><b>익명 게시판에 새 글이 올라왔어요</b><small>${esc(text)}${(p.title || p.body).length > 60 ? '…' : ''}</small></span><em>보기</em>`;
+  el.innerHTML = `<i class="pf-ic">${ic('talk')}</i><span><b>${unread > 1 ? `익명 게시판에 읽지 않은 새 글 ${unread}개` : unread ? '익명 게시판에 읽지 않은 새 글이 있어요' : '익명 게시판에 새 글이 올라왔어요'}</b><small>${esc(text)}${(p.title || p.body).length > 60 ? '…' : ''}</small></span><em>보기</em>`;
   const bye = () => { el.classList.add('bye'); setTimeout(() => el.remove(), 400); };
   el.addEventListener('click', bye);
   box.appendChild(el);
   while (box.children.length > 3) box.firstElementChild.remove();
-  setTimeout(bye, 9000);
+  setTimeout(bye, unread ? 15000 : 9000);
   try { navigator.vibrate?.(30); } catch {}
 }
