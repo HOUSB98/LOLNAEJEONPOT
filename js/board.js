@@ -618,7 +618,14 @@ function confirmPick(row, id, fresh) {
   c.classList.remove('hl'); c.classList.add('won');
   if (!fresh) return;
   sfx('lock');
-  const r = c.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 60);
+  // 확정 연출(보이는 것만, 시각표와 상관없음): 칸에 빛기둥·충격파·금빛 훑기, 라인 줄 번쩍, 금빛 불꽃 두 번
+  c.classList.add('fresh'); row.classList.add('flash');
+  const fx = document.createElement('i'); fx.className = 'ld-fx'; fx.setAttribute('aria-hidden', 'true'); fx.innerHTML = '<b></b><em></em>'; c.appendChild(fx);
+  const cap = row.closest('.lp')?.querySelector('.lp-cap'); if (cap) { cap.classList.remove('hit'); void cap.offsetWidth; cap.classList.add('hit'); }
+  setTimeout(() => { fx.remove(); c.classList.remove('fresh'); row.classList.remove('flash'); }, 1600);
+  const r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const GOLD = ['#fff3c9', '#f1cf7c', '#d9a441', '#ffffff', '#3fd0e0', '#b8862e'];
+  burst(x, y, 90, GOLD); setTimeout(() => burst(x, y - 10, 60, GOLD), 180);
 }
 async function pickOne(sc, s, id, late, alive) {
   const row = sc.querySelector(`.ld-row[data-lane="${s.lane}"]`);
