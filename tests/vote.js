@@ -46,13 +46,19 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   await A.click('[data-a=vtOAdd]'); await A.fill('#vto2', '일요일');
   await A.click('[data-a=vtDur][data-ms="21600000"]');
   await A.click('[data-a=vtMake]'); await A.waitForSelector('#vtpin');
-  await A.fill('#vtpin', '9999'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(600);
+  await A.fill('#vtpin', '9999'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(600); await A.waitForFunction(() => document.getElementById('vtpin')?.value === '', null, { timeout: 8000 });
   ok(!Object.values(be.db.votes).some((v) => v.title === '이번 주 내전 날짜'), '틀린 PIN이면 안 올라감');
   await A.fill('#vtpin', '1111'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(1200);
   const V = Object.values(be.db.votes).find((v) => v.title === '이번 주 내전 날짜');
   ok(V && V.by === P1.id && V.opts.length === 3 && !V.multi && Math.abs(V.end - V.at - 6 * 3600e3) < 1000 && !V.deleted, '투표 저장(만든 사람·선택지 3개·6시간 마감)');
   ok(await A.$(`#vt-${V.id}.live`) && /0명 참여/.test(await A.$eval(`#vt-${V.id}`, (e) => e.innerText)), '진행 중 카드로 보임(0명 참여)');
 
+  // 3-1) 진행 중인 투표 바로가기: PC 왼쪽 메뉴 위(내전 시작 줄 아래), 넘침 없음
+  await B.waitForSelector('#vtside .vsc', { timeout: 8000 }).catch(() => {});
+  const vs = await B.evaluate(() => { const e = document.querySelector('#vtside .vsc'), cta = document.querySelector('#side .side-cta'), nav = document.getElementById('nav'), t = e?.querySelector('.vsc-t'); return e && { after: cta.compareDocumentPosition(e) & 4, before: !!(e.compareDocumentPosition(nav) & 4), txt: e.innerText, href: e.getAttribute('href'), clip: t.scrollWidth > t.clientWidth ? getComputedStyle(t).textOverflow : 'fit', inside: e.getBoundingClientRect().right <= document.getElementById('side').getBoundingClientRect().right }; });
+  ok(vs && vs.after && vs.before && /참여 전/.test(vs.txt) && /어제 만든 투표|이번 주 내전 날짜/.test(vs.txt) && vs.href === '#/vote' && (vs.clip === 'fit' || vs.clip === 'ellipsis') && vs.inside, '왼쪽 메뉴 위 투표 바로가기(진행 중 2개 → 투표 화면, 참여 전, 글자 넘침 없음): ' + JSON.stringify(vs && { href: vs.href, clip: vs.clip }));
+  const kk = await B.$eval('#side .kk-side', (e) => getComputedStyle(e).backgroundImage.includes('rgb(27, 24, 9)') && !!e.querySelector('.kk-ic'));
+  ok(kk, '왼쪽 위 내전 모집(카톡) 버튼: 짙은 바탕 + 노란 말풍선 칩');
   // 4) 다른 접속자: 실시간 알림 카드 + 메뉴 점 → 바로 이동
   ok(await B.waitForSelector('#vtpop', { timeout: 8000 }).then(() => true).catch(() => false), '접속 중인 다른 사람에게 새 투표 알림 카드');
   ok(/이번 주 내전 날짜/.test(await B.$eval('#vtpop', (e) => e.innerText)), '카드에 투표 제목');
@@ -81,6 +87,7 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(await M.$eval('#tabbar [data-p=more]', (e) => e.classList.contains('has-new')), '휴대폰 더보기 탭에 점');
   await M.tap('#tabbar [data-p=more]'); await M.waitForTimeout(500);
   ok(await M.$eval('#modal .mm-it[href="#/vote"]', (e) => e.classList.contains('has-new')), '메뉴 창의 투표 칸에 점');
+  ok(/투표 진행 중/.test(await M.$eval('#modal .vsc-m', (e) => e.innerText).catch(() => '')) && !(await M.$('#vtside .vsc:not([hidden])').then((e) => e && e.isVisible())), '휴대폰: 메뉴 창 맨 위에 투표 바로가기(위쪽 막대에는 없음)');
   await M.tap('#modal .mm-it[href="#/vote"]'); await M.waitForTimeout(900);
   await M.tap(`#vt-${V.id} [data-a=vtPick][data-k=o2]`); await M.tap(`#vt-${V.id} [data-a=vtCast]`); await M.waitForTimeout(1500);
   ok(Object.keys(be.db.votes[V.id].voters).length === 2 && Object.values(be.db.ballots).length === 2, '휴대폰에서 투표(참여 2명, 투표 용지 2장)');
@@ -89,7 +96,7 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
 
   // 7) 만든 사람: 지금 마감(틀린 PIN 거절) → 결과 공개
   await A.click(`#vt-${V.id} [data-a=dd]`); await A.click(`#vt-${V.id} [data-a=vtClose]`); await A.waitForSelector('#vtpin');
-  await A.fill('#vtpin', '2222'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(600);
+  await A.fill('#vtpin', '2222'); await A.press('#vtpin', 'Enter'); await A.waitForTimeout(600); await A.waitForFunction(() => document.getElementById('vtpin')?.value === '', null, { timeout: 8000 });
   ok(!be.db.votes[V.id].closed, '다른 사람 PIN으로는 마감 안 됨');
   await A.fill('#vtpin', '1111'); await A.press('#vtpin', 'Enter');
   await A.waitForFunction((id) => document.querySelectorAll(`#vt-${id} .vt-o.r`).length === 3, V.id, { timeout: 15000 }).catch(() => {});
@@ -124,6 +131,7 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   await A.click('[data-a=vtAdminAll]'); await A.waitForTimeout(1500);
   ok(Object.values(be.db.votes).every((v) => v.deleted) && Object.keys(be.db.votes).length === 3, '관리자: 투표 모두 지우기(문서는 남김)');
   ok(/진행 중인 투표가 없어요/.test(await A.$eval('#main', (e) => e.innerText)), '모두 지운 뒤 빈 화면 안내');
+  ok(!(await A.$('#vtside')), '진행 중인 투표가 없으면 왼쪽 바로가기도 사라짐');
 
   for (const p of [A, B, M]) ok(!p.errs.length, `${p.name} 오류 없음` + (p.errs.length ? ': ' + p.errs.join(' | ') : ''));
   await b.close();

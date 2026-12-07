@@ -4,7 +4,7 @@
 // 마감 뒤에 처음 본 사람이 한 번 세어 결과(res{키: 표 수}, resN)를 투표 문서에 적는다 → 진행 중에는 결과도, 누가 어디에 찍었는지도 안 보인다.
 // 만든 사람은 본인 PIN(로그인·가챠와 같은 PIN)을 넣어 고치기·마감·삭제를 한다. 관리자는 어떤 투표든(모두 한꺼번에도) 지울 수 있다.
 // 지우기는 문서를 없애지 않고 deleted:true. 새 투표는 만든 뒤 24시간 동안, 아직 참여하지 않은 접속자에게 알림 카드를 띄운다.
-import { S, page, act, esc, col, refresh, toast, modal, closeModal, mh, ic, needAdmin, isAdmin, DOTS, navDots, loginId, go, ddMenu, pname } from './core.js';
+import { S, page, act, esc, col, refresh, toast, modal, closeModal, mh, ic, needAdmin, isAdmin, DOTS, navDots, loginId, go, ddMenu, pname, moreTop } from './core.js';
 import { pinHash } from './gacha.js';
 import { sysChat } from './social.js';
 
@@ -46,7 +46,28 @@ function markRead() {
 }
 const popList = () => { const me = loginId(), x = POPX.get(); return votes().filter((v) => !ended(v) && now() - +v.at < POP_MS && v.by !== me && !(me && v.voters?.[me]) && !x[v.id]); };
 let popT = 0;
+// ---------- 진행 중인 투표 바로가기: PC 왼쪽 메뉴 위('내전 시작' 줄 아래) · 휴대폰 메뉴(더보기) 창 맨 위 ----------
+// 아직 안 한 투표 → 마감이 가까운 순으로 하나를 크게 보여 주고, 여러 개면 개수 + 누르면 투표 화면. 받은 투표 목록으로만 그린다(읽기 없음)
+const leftShort = (v) => { const ms = +v.end - now(); return ms >= 864e5 ? `${Math.floor(ms / 864e5)}일 남음` : ms >= 3600e3 ? `${Math.floor(ms / 3600e3)}시간 남음` : `${Math.max(1, Math.ceil(ms / 60e3))}분 남음`; };
+function shortcut(m) {
+  const me = loginId(), list = votes().filter((v) => !ended(v)).sort((a, b) => (!!(me && a.voters?.[me]) - !!(me && b.voters?.[me])) || +a.end - +b.end);
+  if (!list.length) return '';
+  const v = list[0], done = !!(me && v.voters?.[me]), soon = +v.end - now() < 3600e3;
+  return `<a class="vsc ${m ? 'vsc-m' : ''} ${!m && S.page === 'vote' ? 'on' : ''}" href="${list.length > 1 ? '#/vote' : '#/vote/' + v.id}" ${m ? 'data-a="close"' : ''} title="진행 중인 투표: ${esc(v.title)}">
+    <span class="vsc-h"><i class="vsc-dot" aria-hidden="true"></i><b>투표 진행 중</b>${list.length > 1 ? `<em>${list.length}</em>` : ''}<span class="vsc-left ${soon ? 'soon' : ''}">${ic('clock')}${leftShort(v)}</span></span>
+    <span class="vsc-r"><span class="vsc-t">${esc(v.title)}</span>${done ? '<i class="vsc-b ok">✓ 참여</i>' : me ? '<i class="vsc-b go">참여 전</i>' : ''}</span></a>`;
+}
+function sideDraw() {
+  const cta = document.querySelector('#side .side-cta'); if (!cta) return;
+  let el = document.getElementById('vtside');
+  const html = shortcut(false);
+  if (!html) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'vtside'; cta.after(el); }
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+}
+moreTop.push(() => shortcut(true));
 export function votePop() {
+  sideDraw();
   if (popT) return;
   let n = 0;
   popT = setInterval(() => {
@@ -71,10 +92,11 @@ act('vtPopX', () => popHide(popList().map((v) => v.id)));
 // app.js onStore('votes'): 실시간으로 바뀌면(새 투표·참여) 화면·점·알림 카드를 다시
 export function votesChanged() {
   if (S.page === 'vote') { refresh(); markRead(); } else navDots();
+  sideDraw();
   if (document.getElementById('vtpop')) popDraw(); else votePop();
 }
-addEventListener('hashchange', () => { if (/^#\/vote/.test(location.hash)) document.getElementById('vtpop')?.remove(); });
-setInterval(() => { if (document.hidden || !S.store) return; if (S.page === 'vote') refresh(); if (document.getElementById('vtpop')) popDraw(); }, 30e3); // 남은 시간·마감 전환
+addEventListener('hashchange', () => { if (/^#\/vote/.test(location.hash)) document.getElementById('vtpop')?.remove(); setTimeout(sideDraw, 0); });
+setInterval(() => { if (document.hidden || !S.store) return; if (S.page === 'vote') refresh(); if (document.getElementById('vtpop')) popDraw(); sideDraw(); }, 30e3); // 남은 시간·마감 전환
 
 // ---------- 본인 확인(만든 사람의 PIN, 매번 묻는다) ----------
 async function pinOk(pid, pin) {

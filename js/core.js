@@ -373,7 +373,8 @@ export function navDots() {
   document.querySelectorAll('#nav .nav-h').forEach((h) => h.classList.toggle('has-new', !!h.nextElementSibling?.querySelector('a.has-new')));
   document.querySelector('#tabbar [data-p="more"]')?.classList.toggle('has-new', Object.entries(on).some(([p, v]) => v && p !== S.page));
 }
-export const moreHooks = []; // 더보기 창 아래쪽 버튼을 다른 모듈이 덧붙일 때 쓴다
+export const moreHooks = [];
+export const moreTop = []; // 더보기 창 맨 위(메뉴 묶음 위)에 덧붙일 칸(진행 중인 투표 바로가기) // 더보기 창 아래쪽 버튼을 다른 모듈이 덧붙일 때 쓴다
 // 휴대폰 '기록' 탭: 아래에서 올라오는 판(3칸씩)에 기록 묶음 + 경기 기록
 act('tabCat', () => {
   const items = [...RAIL[2].items, ['matches', '경기 기록']];
@@ -382,7 +383,7 @@ act('tabCat', () => {
 act('tabMore', () => {
   const it = ([p, t]) => `<a class="mm-it ${p === S.page ? 'on' : ''}" href="#/${p}" data-a="close">${navIc(p)}<span>${t}</span></a>`;
   const body = [...navGroups(), { t: '설정·정보', items: NAV_MINI, mini: true }].map((g) => `${g.t ? `<h6>${g.t}</h6>` : ''}<div class="mm-g${g.mini ? ' mm-mini' : ''}">${g.items.map(it).join('')}</div>`).join('');
-  modal(`${mh('메뉴')}<div class="mm">${body}</div><div class="row mm-foot">${liteBtn()}${diagBtn()}${moreHooks.map((f) => f()).join('')}<button class="btn" data-a="copyLink">초대 링크 복사</button></div>`, 'more-sheet');
+  modal(`${mh('메뉴')}${moreTop.map((f) => f()).join('')}<div class="mm">${body}</div><div class="row mm-foot">${liteBtn()}${diagBtn()}${moreHooks.map((f) => f()).join('')}<button class="btn" data-a="copyLink">초대 링크 복사</button></div>`, 'more-sheet');
   navDots();
 });
 // ---------- 가벼운 모드 (PC방·저사양·게임과 같이 켜 둘 때) ----------
