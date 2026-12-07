@@ -6,7 +6,7 @@
 // 선수 카드 적용: players/{id}.champ + skin{champ,num,name,tier}
 // 데이터: gacha/{선수id} = { starter(처음 고른 기본 챔피언 id), daily{day,champ,skin}(오늘 쓴 출석권), pinHash, used{champ,skin}, bought{champ,skin}, shards, champs{챔피언id:개수}, skins{스킨id:{n,c,num,name,tier}}, log[] }
 //         (구독하지 않는 컬렉션이라 접속자 화면에 퍼지지 않는다. 가챠 화면에서만 한 번씩 읽는다)
-import { loginId, S, page, act, go, esc, refresh, toast, sha, needAdmin, ic, burst, settings, modal, closeModal, mh, pickChamp, sigChamp, canPickChamp, DEFAULT_CHAMP, tileUrl, presetCard, fmtDT, PIN_NOTE } from './core.js';
+import { loginId, S, page, act, go, esc, refresh, toast, sha, needAdmin, ic, burst, settings, modal, closeModal, mh, pickChamp, sigChamp, canPickChamp, DEFAULT_CHAMP, SPECIAL_ART, specialFor, specialBase, tileUrl, presetCard, fmtDT, PIN_NOTE } from './core.js';
 import { notify } from './hook.js';
 import { sysChat } from './social.js';
 // 이 등급 이상 스킨을 뽑으면 사이트 채팅과 디스코드에 알린다
@@ -207,15 +207,15 @@ function itemTile(src, name, sub, color, on, attrs) {
 }
 // 보관함(챔피언·스킨 탭): 누르면 내 선수 카드에 적용. 가챠 페이지와 선수 카드의 "카드 꾸미기" 창에서 같이 쓴다
 function colHTML() {
-  const d = G.doc, by = champById(), p = S.st.P[G.pid]?.p || {}, curNum = p.skin?.champ === p.champ ? +p.skin?.num || 0 : 0;
+  const d = G.doc, by = champById(), p = S.st.P[G.pid]?.p || {}, art = p.skin?.art || '', curNum = art ? -1 : p.skin?.champ === p.champ ? +p.skin?.num || 0 : 0; // 특별 그림을 쓰는 중이면 챔피언·스킨 칸은 '적용 중' 아님
   const sid0 = starterId(d), pre = presetCard(S.st.P[G.pid]);
   const champs = Object.entries({ ...(sid0 ? { [sid0]: 0 } : {}), ...(d.champs || {}) }).map(([id, n]) => ({ id, n, c: by[id], st: id === sid0 })).filter((x) => x.c).sort((a, b) => b.st - a.st || a.c.name.localeCompare(b.c.name, 'ko'));
   const skins = [...(pre && +pre.num ? [['preset', { c: pre.id, num: pre.num, name: pre.name, tier: 'preset', n: 1 }]] : []), ...Object.entries(d.skins || {})].map(([sid, x]) => ({ sid, ...x, ok: owns(d, x.c) })).sort((a, b) => b.ok - a.ok || TIER_META.findIndex((q) => q.k === b.tier) - TIER_META.findIndex((q) => q.k === a.tier) || a.name.localeCompare(b.name, 'ko'));
-  return `<div class="ph"><b>${ic('star')}내 보관함</b><span class="grow"></span><div class="seg"><button class="${G.tab === 'champ' ? 'on' : ''}" data-a="gcTab" data-t="champ">챔피언 ${champs.length}</button><button class="${G.tab === 'skin' ? 'on' : ''}" data-a="gcTab" data-t="skin">스킨 ${skins.length}</button></div></div>
+  return `<div class="ph"><b>${ic('star')}내 보관함</b><span class="grow"></span><div class="seg"><button class="${G.tab === 'champ' ? 'on' : ''}" data-a="gcTab" data-t="champ">챔피언 ${champs.length}</button><button class="${G.tab === 'skin' ? 'on' : ''}" data-a="gcTab" data-t="skin">스킨 ${skins.length + specialFor(S.st.P[G.pid]).length}</button></div></div>
       <p class="hint">누르면 내 선수 카드에 적용돼요(랭킹·홈 등 모든 화면, 모두에게 보여요). 챔피언은 기본 스킨으로, 스킨은 그 스킨으로 바뀌어요. 스킨은 그 챔피언을 가지고 있어야 쓸 수 있어요.${G.tab === 'skin' && skins.some((x) => !x.ok) ? ' <b>잠긴 스킨은 그 챔피언을 뽑으면 바로 쓸 수 있어요.</b>' : ''}</p>
       <div class="gc-grid">${G.tab === 'champ'
-        ? champs.map((x) => itemTile(tileOf(x.id), x.c.name, [x.st ? '기본 챔피언' : '', x.n > 1 ? `×${x.n}` : ''].filter(Boolean).join(' · '), CHAMP_COLOR, p.champ === x.c.name && !curNum, `data-a="gcEquip" data-t="champ" data-id="${x.id}"`)).join('') || '<p class="mut sm gc-empty">아직 뽑은 챔피언이 없어요.</p>'
-        : skins.map((x) => { const ok = x.ok; return itemTile(tileOf(x.c, x.num), x.name, `${x.tier === 'preset' ? '처음부터 보유' : TIER[x.tier]?.name || ''}${x.n > 1 ? ` · ×${x.n}` : ''}${ok ? '' : ` · ${by[x.c]?.name || ''} 챔피언 필요`}`, TIER[x.tier]?.c || '#aaa', ok && p.champ === by[x.c]?.name && curNum === +x.num, ok ? `data-a="gcEquip" data-t="skin" data-id="${x.sid}"` : 'disabled'); }).join('') || '<p class="mut sm gc-empty">아직 뽑은 스킨이 없어요.</p>'}</div>`;
+        ? champs.map((x) => itemTile(tileOf(x.id), x.c.name, [x.st ? '기본 챔피언' : '', x.n > 1 ? `×${x.n}` : ''].filter(Boolean).join(' · '), CHAMP_COLOR, p.champ === x.c.name && curNum === 0, `data-a="gcEquip" data-t="champ" data-id="${x.id}"`)).join('') || '<p class="mut sm gc-empty">아직 뽑은 챔피언이 없어요.</p>'
+        : specialFor(S.st.P[G.pid]).map(([k, a]) => itemTile(a.tile, a.name, '특별 카드 그림', '#ff8fb3', art === k, `data-a="gcEquip" data-t="skin" data-id="sp:${k}"`)).join('') + skins.map((x) => { const ok = x.ok; return itemTile(tileOf(x.c, x.num), x.name, `${x.tier === 'preset' ? '처음부터 보유' : TIER[x.tier]?.name || ''}${x.n > 1 ? ` · ×${x.n}` : ''}${ok ? '' : ` · ${by[x.c]?.name || ''} 챔피언 필요`}`, TIER[x.tier]?.c || '#aaa', ok && p.champ === by[x.c]?.name && curNum === +x.num, ok ? `data-a="gcEquip" data-t="skin" data-id="${x.sid}"` : 'disabled'); }).join('') || '<p class="mut sm gc-empty">아직 뽑은 스킨이 없어요.</p>'}</div>`;
 }
 const mainRow = (s) => {
   const main = sigChamp(s), st = champById()[starterId(G.doc)];
@@ -420,7 +420,7 @@ act('gcMain', () => {
       const ok = await S.store.tx('gacha', pid, (doc) => (doc && doc.pinHash === G.h && !doc.starter ? { ...doc, starter: c.id } : null));
       await loadDoc();
       if (G.doc?.starter !== c.id) return toast(ok === false ? '이미 기본 챔피언을 정했어요' : '저장하지 못했어요');
-      await S.store.patch('players', pid, { champ: name, skin: { champ: name, num: 0, name: '' } });
+      await S.store.patch('players', pid, { champ: name, skin: { champ: name, num: 0, name: '', art: '' } });
       toast(`기본 챔피언을 ${name}(으)로 정했어요`);
     } catch (e) { toast('저장 실패: ' + (e.code || e.message)); }
     refresh();
@@ -433,9 +433,12 @@ act('gcEquip', async (d, el) => {
   if (d.new) await loadDoc();
   const by = champById(); let champ, num = 0, name = '', tier = '';
   if (d.t === 'champ') { const c = by[d.id]; if (!c || !owns(G.doc, d.id)) return; champ = c.name; }
+  else if (d.id.startsWith('sp:')) { const k = d.id.slice(3), a = SPECIAL_ART[k], s = S.st.P[pid]; if (!a || !specialFor(s).some(([x]) => x === k)) return; champ = specialBase(s); name = a.name; tier = 'special';
+    try { await S.store.patch('players', pid, { champ, skin: { champ, num: 0, name, tier, art: k } }); delete CNT[pid]; toast(`내 선수 카드에 ${name}을(를) 적용했어요`); } catch (e) { return toast('실패: ' + (e.code || e.message)); }
+    refresh(); if (document.querySelector('#modal.on .deco-in')) setTimeout(renderDeco, 60); return; }
   else if (d.id === 'preset') { const pre = presetCard(S.st.P[pid]); if (!pre) return; champ = pre.champ; num = +pre.num; name = pre.name; }
   else { const x = G.doc.skins?.[d.id], c = x && by[x.c]; if (!c) return; if (!owns(G.doc, x.c)) return toast(`${c.name} 챔피언이 있어야 이 스킨을 쓸 수 있어요`); champ = c.name; num = +x.num; name = x.name; tier = x.tier || ''; }
-  try { await S.store.patch('players', pid, { champ, skin: { champ, num, name, tier } }); delete CNT[pid]; toast(`내 선수 카드에 ${name || champ}을(를) 적용했어요`); }
+  try { await S.store.patch('players', pid, { champ, skin: { champ, num, name, tier, art: '' } }); delete CNT[pid]; toast(`내 선수 카드에 ${name || champ}을(를) 적용했어요`); }
   catch (e) { return toast('실패: ' + (e.code || e.message)); }
   if (el?.classList.contains('gx-eq')) { el.disabled = true; el.textContent = '적용됨 ✓'; }
   refresh(); if (document.querySelector('#modal.on .deco-in')) setTimeout(renderDeco, 60); // 통계가 다시 계산된 뒤 창을 새로 그린다

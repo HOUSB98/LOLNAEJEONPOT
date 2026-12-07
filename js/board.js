@@ -1,7 +1,7 @@
 // 라인 지원: 참가자가 원하는 라인(탑~서폿·상관없음)을 직접 고르고 '선택 완료'를 누른다. 모두 완료하면 자동으로 추첨이 시작되고,
 // 2명 넘게 몰린 라인은 무작위로 2명을 뽑아 라인업에 넣는다. 연 사람·관리자는 취소하거나 강제 마감할 수 있다.
 // meta/board 문서 하나로 모든 접속자가 같은 지원 현황과 같은 추첨 장면을 같은 시각에 본다(시작 시각은 서버 시계 기준).
-import { gname, S, act, go, isAdmin, esc, modal, closeModal, mh, toast, burst, refresh, ic, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, xevOpen } from './core.js';
+import { ckOn, gname, S, act, go, isAdmin, esc, modal, closeModal, mh, toast, burst, refresh, ic, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, xevOpen } from './core.js';
 import { confirmPin, xevTake, xevGive } from './gacha.js';
 import { recruitIds } from './recruit.js'; // 오늘 내전 모집 참가자(라인 지원 참가자로 미리 골라 둠)
 import { setDraftTeams, placedIds } from './today.js';
@@ -597,7 +597,7 @@ const now = () => S.store.serverNow();
 const wait = (ms) => new Promise((res) => BD.timers.push(setTimeout(res, Math.max(0, ms))));
 function clearTimers() { BD.timers.forEach(clearTimeout); BD.timers = []; }
 function drawHTML(steps) {
-  return `<div class="lp-h"><div><small><i class="live"></i>LIVE · 추첨 중<em class="ld-proto" aria-hidden="true">天命抽籤 · DRAW PROTOCOL</em></small><h2>${ic('dice')}라인 추첨</h2></div><span class="grow"></span>
+  return `<div class="lp-h"><div><small><i class="live"></i>LIVE · 추첨 중<em class="ld-proto" aria-hidden="true">${ckOn() ? '두근두근 추첨 타임' : '天命抽籤 · DRAW PROTOCOL'}</em></small><h2>${ic('dice')}라인 추첨</h2></div><span class="grow"></span>
       <button class="btn ghost xs" data-a="bdMute" title="효과음">${ic(BD.muted ? 'mute' : 'sound')}</button><button class="btn xs" data-a="bdSkip">건너뛰기 ▸▸</button></div>
     <p class="lp-cap">지망 순서대로, 자리보다 지원자가 많은 라인만 추첨합니다 · 라인 순서는 무작위 · 이름 옆 숫자는 뽑힐 확률(1지망은 보정 반영)</p>
     <div class="ld">${steps.map((s) => `<div class="ld-row" data-lane="${s.lane}" style="--lc:${COLOR[s.lane]}">
@@ -624,8 +624,12 @@ function confirmPick(row, id, fresh) {
   const cap = row.closest('.lp')?.querySelector('.lp-cap'); if (cap) { cap.classList.remove('hit'); void cap.offsetWidth; cap.classList.add('hit'); }
   setTimeout(() => { fx.remove(); c.classList.remove('fresh'); row.classList.remove('flash'); }, 1600);
   const r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const GOLD = ['#fff3c9', '#f1cf7c', '#d9a441', '#ffffff', '#3fd0e0', '#b8862e'];
-  burst(x, y, 90, GOLD); setTimeout(() => burst(x, y - 10, 60, GOLD), 180);
+  if (ckOn()) { // 협업 테마 기간: 하트·별이 칸 위로 톡 튀어 올랐다 사라짐(img/ck), 파스텔 불꽃
+    const pop = document.createElement('i'); pop.className = 'ld-pop'; pop.setAttribute('aria-hidden', 'true'); pop.style.setProperty('--re', `url(${new URL(`img/ck/${Math.random() < 0.5 ? 'heart' : 'star'}.webp`, location.href).href})`); c.appendChild(pop);
+    setTimeout(() => pop.remove(), 1700);
+  }
+  const COLS = ckOn() ? ['#ffb3cf', '#ffd76e', '#9fd3ff', '#ffffff', '#c9b6ff', '#a8e6b8'] : ['#fff3c9', '#f1cf7c', '#d9a441', '#ffffff', '#3fd0e0', '#b8862e'];
+  burst(x, y, 90, COLS); setTimeout(() => burst(x, y - 10, 60, COLS), 180);
 }
 async function pickOne(sc, s, id, late, alive) {
   const row = sc.querySelector(`.ld-row[data-lane="${s.lane}"]`);

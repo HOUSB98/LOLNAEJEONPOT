@@ -46,7 +46,7 @@
 </script>
 <script>
 (function () {
-  var V = '20261207h'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
+  var V = '20261207i'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
   var JS = ['app', 'core', 'stats', 'store', 'config', 'social', 'season', 'today', 'board', 'dice', 'talk', 'vote', 'players', 'hook', 'gacha', 'login', 'finder', 'kakao', 'recruit', 'me', 'admin', 'auction', 'replay', 'maker', 'scores', 'xmas', 'newyear', 'recap', 'guild', 'guildart', 'gchat', 'guildx', 'guildq', 'gmap', 'xevent'];
   var ok = !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'));
   var q = ok ? '?v=' + V : '', map = {};
@@ -54,13 +54,19 @@
   // 처음 화면에 필요한 모듈은 한꺼번에 미리 받는다(연쇄 다운로드 지연 방지). 시즌 장식 코드는 시즌에만
   var d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate(), pre = JS.slice(0, 19);
   if (md >= 1116 && md <= 1226) pre.push('xmas'); else if (md <= 115) pre.push('newyear');
+  // 협업 테마(css/ck.css·img/ck): 아래 기간에만 켠다. [시작일, 끝나는 날(이 날부터 꺼짐)]. 다시 켜려면 날짜만 바꾸면 된다
+  var CK = [20261207, 20261214], ymd = d.getFullYear() * 10000 + md, ck = ymd >= CK[0] && ymd < CK[1];
+  try { var f = localStorage.getItem('naejeon:ck'); if (f === '0' || f === '1') ck = f === '1'; } catch (e) {} // 시험·점검용 강제 켜기/끄기
+  window.NP_CK = ck; if (ck) document.documentElement.classList.add('ck');
   var season = (md >= 1116 && md <= 1226) || md <= 115; // 시즌 장식 스타일(css/season.css)은 시즌 기간에만 받는다(js/season.js 날짜와 같게)
   document.write((ok ? '<script type="importmap">' + JSON.stringify({ imports: map }) + '<\/script>' : '')
     + pre.map(function (n) { return '<link rel="modulepreload" href="js/' + n + '.js' + q + '">'; }).join('')
     + '<link rel="stylesheet" href="css/style.css?v=' + V + '">'
-    + (season ? '<link rel="stylesheet" href="css/season.css?v=' + V + '">' : ''));
+    + (season ? '<link rel="stylesheet" href="css/season.css?v=' + V + '">' : '')
+    + (ck ? '<link rel="stylesheet" href="css/ck.css?v=' + V + '">' : ''));
+  if (ck) [].forEach.call(document.querySelectorAll('link[rel~=icon],link[rel=apple-touch-icon]'), function (l) { l.href = l.getAttribute('href').replace('img/', 'img/ck/'); });
   // 그래도 파일이 섞여 시작이 안 되면 한 번만: 이 사이트 파일을 서버에서 새로 받아 캐시를 바꾼 뒤 다시 연다(js/core.js의 lazyPage도 씀)
-  var files = JS.map(function (n) { return 'js/' + n + '.js' + q; }).concat('css/style.css?v=' + V, 'css/season.css?v=' + V, 'css/guild.css?v=' + V, ['auction', 'admin', 'recap', 'me', 'scores', 'maker', 'replay', 'xevent', 'players', 'today', 'gacha'].map(function (n) { return 'css/p-' + n + '.css?v=' + V; }), location.href); // p-*: 화면 전용 스타일(core.js lazyCss)
+  var files = JS.map(function (n) { return 'js/' + n + '.js' + q; }).concat('css/style.css?v=' + V, 'css/season.css?v=' + V, 'css/ck.css?v=' + V, 'css/guild.css?v=' + V, ['auction', 'admin', 'recap', 'me', 'scores', 'maker', 'replay', 'xevent', 'players', 'today', 'gacha'].map(function (n) { return 'css/p-' + n + '.css?v=' + V; }), location.href); // p-*: 화면 전용 스타일(core.js lazyCss)
   window.NP_HEAL = function () {
     try { if (sessionStorage.getItem('np:heal')) return false; sessionStorage.setItem('np:heal', '1'); } catch (e) { return false; }
     Promise.all(files.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); })).then(function () { location.reload(); });
@@ -79,7 +85,7 @@
   if ((sessionStorage.getItem('naejeon:welcomed') && n) || !(/[?&](k|demo)\b/.test(qs))) return;
   var e = document.getElementById('splash'), d = new Date(), m = d.getMonth() + 1, md = m * 100 + d.getDate();
   e.className = 'on boot' + (md >= 1116 && md <= 1226 && localStorage.getItem('naejeon:xmas') !== '0' ? ' xs' : '');
-  e.innerHTML = '<div class="sp-boot"><img src="img/logo.webp" alt="NAEJEONPOT" width="960" height="339" fetchpriority="high"><span></span></div>'; // 로고 그림을 여기서 먼저 받아 두면 본 로딩창에서 바로 보인다
+  e.innerHTML = '<div class="sp-boot">' + (window.NP_CK ? '<img class="sp-ck" src="img/ck/logo.webp" alt="" width="560" height="170"><i class="sp-x">×</i>' : '') + '<img src="img/logo.webp" alt="NAEJEONPOT" width="960" height="339" fetchpriority="high"><span></span></div>'; // 로고 그림을 여기서 먼저 받아 두면 본 로딩창에서 바로 보인다
 } catch (x) {} })();
 </script>
 <aside id="side">
