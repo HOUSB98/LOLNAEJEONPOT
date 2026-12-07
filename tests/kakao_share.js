@@ -11,8 +11,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   // 1) 왼쪽 위 '내전 시작' 옆 '내전 모집'(반씩), 랭킹에는 공유 버튼 없음
   await open(A, 'rank', 800);
   ok(!(await A.$('#main [data-a=kkShare]')), '랭킹 화면에는 카톡 공유 버튼 없음');
-  const side = await A.evaluate(() => { const g = document.querySelector('#side .side-cta>a.btn.gold'), k = document.querySelector('#side .side-cta .kk-side'); if (!g || !k) return null; const a = g.getBoundingClientRect(), c = k.getBoundingClientRect(); return { gw: a.width, kw: c.width, same: Math.abs(a.top - c.top) < 2, bg: getComputedStyle(k).backgroundColor, t: k.innerText.trim(), g: g.innerText.trim() }; });
-  ok(side && side.same && Math.abs(side.gw - side.kw) < 4 && side.bg === 'rgb(254, 229, 0)' && side.t === '내전 모집' && side.g === '내전 시작', '왼쪽 위: 내전 시작 · 내전 모집(노란 카톡)이 한 줄에 반씩: ' + JSON.stringify(side));
+  const side = await A.evaluate(() => { const g = document.querySelector('#side .side-cta>a.btn.gold'), k = document.querySelector('#side .side-cta .kk-side'); if (!g || !k) return null; const a = g.getBoundingClientRect(), c = k.getBoundingClientRect(); return { gw: a.width, kw: c.width, same: Math.abs(a.top - c.top) < 2, bg: getComputedStyle(k.querySelector('.kk-ic')).backgroundImage.includes('rgb(254, 229, 0)') && getComputedStyle(k).borderTopColor, t: k.innerText.trim(), g: g.innerText.trim() }; });
+  ok(side && side.same && Math.abs(side.gw - side.kw) < 4 && /254, 229, 0/.test(side.bg) && side.t === '내전 모집' && side.g === '내전 시작', '왼쪽 위: 내전 시작 · 내전 모집(짙은 바탕 + 노란 카톡 칩·테두리)이 한 줄에 반씩: ' + JSON.stringify(side));
   ok(!(await A.evaluate(() => [...document.scripts].some((x) => /kakao_js_sdk/.test(x.src)))), '버튼만 있을 때는 카카오 프로그램을 받지 않음');
   // 내전 모집 → 시간 정하기 창 → 저장하고 카톡으로 보내기
   await A.click('#side .kk-side'); await A.waitForTimeout(600);
