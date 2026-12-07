@@ -450,7 +450,7 @@ page('rank', {
     ${top.length >= (srk ? 1 : 3) ? `<div class="spots${top.length < 3 ? ' few' : ''}">${spot}</div>` : ''}
     <div class="tw lbw"><table class="tbl lb">
       <thead><tr><th>#</th><th class="l">소환사</th>${cols.map((c) => `<th data-a="lbSort" data-k="${c[0]}" class="s ${!srk && sortCol[0] === c[0] ? 'on' : ''}">${c[1]}${!srk && sortCol[0] === c[0] ? (LB.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('')}${LB.view === 'all' ? '<th class="l">칭호</th>' : ''}<th class="art"></th></tr></thead>
-      <tbody>${rows.map((s, i) => `<tr class="${topCls(s, i)}" data-a="goPlayer" data-id="${s.id}" style="--d:${Math.min(i, 14)}"><td class="rk mono">${rk(s, i)}</td><td class="l nm gtint">${gname(s.id, s.name)}</td>${cols.map((c) => num(c[3](s))).join('')}${LB.view === 'all' ? `<td class="l chips">${titleChips({ titles: T(s) }, 1)}</td>` : ''}<td class="art"><u class="rowfx"></u><i data-art="${artUrl(sig(s))}" title="${esc(sig(s))}"></i></td></tr>`).join('') || `<tr><td colspan="20" class="empty">${ss && !ss.n ? '이 시즌 경기가 아직 없어요. 첫 내전을 기록하면 순위가 생겨요.' : '조건에 맞는 선수가 없습니다.'}</td></tr>`}</tbody>
+      <tbody>${rows.map((s, i) => `<tr class="${topCls(s, i)}" data-a="goPlayer" data-id="${s.id}" style="--d:${Math.min(i, 14)}${topCls(s, i).startsWith('top') && artUrl(sig(s)) ? `;--img:url('${artUrl(sig(s))}')` : ''}"><td class="rk mono">${rk(s, i)}</td><td class="l nm gtint">${gname(s.id, s.name)}</td>${cols.map((c) => num(c[3](s))).join('')}${LB.view === 'all' ? `<td class="l chips">${titleChips({ titles: T(s) }, 1)}</td>` : ''}<td class="art"><u class="rowfx"></u><i data-art="${artUrl(sig(s))}" title="${esc(sig(s))}"></i></td></tr>`).join('') || `<tr><td colspan="20" class="empty">${ss && !ss.n ? '이 시즌 경기가 아직 없어요. 첫 내전을 기록하면 순위가 생겨요.' : '조건에 맞는 선수가 없습니다.'}</td></tr>`}</tbody>
     </table></div>
     <p class="hint">머리글을 누르면 정렬됩니다${srk ? '' : ss ? ' (<button class="lnk" data-a="lbSort" data-k="srk">시즌 순위로 되돌리기</button>)' : ''}. 행을 누르면 선수 카드가 열립니다. OVR = 내전 MMR 50% + 상위 3개 라인 점수 50%. MMR은 시즌이 바뀌어도 이어집니다. 칭호는 통산 기록 기준입니다.</p>`;
   },
@@ -544,6 +544,13 @@ function matchHit(m) {
   }
   return true;
 }
+// 날짜 줄의 '그날 최다승'(2026-12-07): 그날 가장 많이 이긴 사람(같으면 판수 적은 쪽 → 이름순). 2승 이상일 때만
+function dayMvp(list) {
+  const w = {}, g = {};
+  for (const m of list) for (const side of ['blue', 'red']) for (const id of m[side]) { if (!id) continue; g[id] = (g[id] || 0) + 1; if (m.winner === side) w[id] = (w[id] || 0) + 1; }
+  const best = Object.keys(w).sort((a, b) => w[b] - w[a] || g[a] - g[b] || pname(a).localeCompare(pname(b), 'ko'))[0];
+  return best && w[best] >= 2 ? `<em class="mf-mvp" title="그날 가장 많이 이긴 사람">${ic('crown', 'ie')}${esc(pname(best))}<b class="mono">${w[best]}승</b></em>` : '';
+}
 page('matches', {
   render() {
     const st = S.st, days = [...st.days].reverse();
@@ -573,7 +580,7 @@ page('matches', {
       dleft--;
       if (open) { left -= cut.length; if (cut.length < list.length) { rest += list.length - cut.length; stop = true; } }
       const bw = list.filter((m) => m.winner === 'blue').length;
-      parts.push(`<h3 class="day mf-day ${open ? 'open' : ''}" data-a="mfDay" data-d="${d}"><span class="mono">${fmtDay(d)}</span><small>${list.length}경기 · 블루 ${bw}승 / 레드 ${list.length - bw}승</small><span class="grow"></span>${filtering ? '' : `<i class="mf-tg">${open ? '접기' : '펼치기'}${ic('down')}</i>`}</h3>
+      parts.push(`<h3 class="day mf-day ${open ? 'open' : ''}" data-a="mfDay" data-d="${d}"><span class="mono">${fmtDay(d)}</span><small>${list.length}경기 · 블루 ${bw}승 / 레드 ${list.length - bw}승</small>${dayMvp(list)}<span class="grow"></span>${filtering ? '' : `<i class="mf-tg">${open ? '접기' : '펼치기'}${ic('down')}</i>`}</h3>
         ${open ? `<div class="mlist">${cut.map((m) => matchCard(m)).join('')}</div>` : ''}`);
     }
     const body = parts.join('') + (rest > 0 ? `<button class="btn block mf-lim" data-a="mfMore">더 보기 · 남은 ${rest}경기</button>` : '');
