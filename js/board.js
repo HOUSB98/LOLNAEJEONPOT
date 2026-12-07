@@ -597,7 +597,7 @@ const now = () => S.store.serverNow();
 const wait = (ms) => new Promise((res) => BD.timers.push(setTimeout(res, Math.max(0, ms))));
 function clearTimers() { BD.timers.forEach(clearTimeout); BD.timers = []; }
 function drawHTML(steps) {
-  return `<div class="lp-h"><div><small><i class="live"></i>LIVE · 추첨 중<em class="ld-proto" aria-hidden="true">두근두근 추첨 타임</em></small><h2>${ic('dice')}라인 추첨</h2></div><span class="grow"></span>
+  return `<div class="lp-h"><div><small><i class="live"></i>LIVE · 추첨 중<em class="ld-proto" aria-hidden="true">天命抽籤 · DRAW PROTOCOL</em></small><h2>${ic('dice')}라인 추첨</h2></div><span class="grow"></span>
       <button class="btn ghost xs" data-a="bdMute" title="효과음">${ic(BD.muted ? 'mute' : 'sound')}</button><button class="btn xs" data-a="bdSkip">건너뛰기 ▸▸</button></div>
     <p class="lp-cap">지망 순서대로, 자리보다 지원자가 많은 라인만 추첨합니다 · 라인 순서는 무작위 · 이름 옆 숫자는 뽑힐 확률(1지망은 보정 반영)</p>
     <div class="ld">${steps.map((s) => `<div class="ld-row" data-lane="${s.lane}" style="--lc:${COLOR[s.lane]}">
@@ -624,11 +624,8 @@ function confirmPick(row, id, fresh) {
   const cap = row.closest('.lp')?.querySelector('.lp-cap'); if (cap) { cap.classList.remove('hit'); void cap.offsetWidth; cap.classList.add('hit'); }
   setTimeout(() => { fx.remove(); c.classList.remove('fresh'); row.classList.remove('flash'); }, 1600);
   const r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  // 하트·별이 칸 위로 톡 튀어 올랐다 사라짐(img/ck)
-  const pop = document.createElement('i'); pop.className = 'ld-pop'; pop.setAttribute('aria-hidden', 'true'); pop.style.setProperty('--re', `url(img/ck/${Math.random() < 0.5 ? 'heart' : 'star'}.webp)`); c.appendChild(pop);
-  setTimeout(() => pop.remove(), 1700);
-  const PASTEL = ['#ffb3cf', '#ffd76e', '#9fd3ff', '#ffffff', '#c9b6ff', '#a8e6b8'];
-  burst(x, y, 90, PASTEL); setTimeout(() => burst(x, y - 10, 60, PASTEL), 180);
+  const GOLD = ['#fff3c9', '#f1cf7c', '#d9a441', '#ffffff', '#3fd0e0', '#b8862e'];
+  burst(x, y, 90, GOLD); setTimeout(() => burst(x, y - 10, 60, GOLD), 180);
 }
 async function pickOne(sc, s, id, late, alive) {
   const row = sc.querySelector(`.ld-row[data-lane="${s.lane}"]`);
