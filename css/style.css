@@ -71,15 +71,15 @@ code{background:var(--panel2);padding:1px 6px;border-radius:5px;font-family:var(
 .brandrow .invite{flex:none;padding:4px 7px;font-size:11px;line-height:1.2;text-align:center;color:var(--mut)}.brandrow .invite:hover{color:var(--gold2);border-color:#6b5320}
 #side>a.btn.gold.block,.side-cta>a.btn.gold.block{padding:7px 10px}
 #nav,.nav-g{gap:0}
-#nav h6{margin:7px 10px 2px}
+#nav h6{margin:6px 10px 1px}
 .nav-chev{margin-top:3px}
-#nav a{padding:6px 12px}
+#nav a{padding:5px 12px}
 #nav a.on::before{height:18px}
 #presence{padding:7px 9px}.prf{margin-top:6px}
 .sidefoot{flex-wrap:wrap;gap:4px}.sidefoot:not(:has(*)){display:none}#mode:empty{display:none}
 .sidefoot .btn.xs{padding:3px 7px;font-size:11px;gap:3px;min-height:0}.sidefoot .btn.xs u{font-size:9px;padding:0 4px;margin-left:2px}
-@media (max-height:820px){#nav a{padding:5px 12px}#nav h6{margin:5px 10px 1px}}
-@media (max-height:740px){#nav a{padding:4px 12px}#nav h6{margin:3px 10px 0}.brand .logo{width:34px;height:34px}}
+@media (max-height:820px){#nav a{padding:4px 12px}#nav h6{margin:4px 10px 0}}
+@media (max-height:740px){#nav a{padding:3px 12px}#nav h6{margin:3px 10px 0}.brand .logo{width:34px;height:34px}}
 i.live{position:relative;display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px}
 #main{margin-left:var(--sw);margin-right:var(--cw);padding:24px 28px 90px;min-height:100vh}
 body.bare #side,body.bare #chat,body.bare #chatfab{display:none}body.bare #main{margin:0}
