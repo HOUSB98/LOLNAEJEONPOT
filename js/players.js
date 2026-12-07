@@ -284,7 +284,7 @@ function skinModal(s, name, tries) {
 }
 async function saveCard(id, champ, num, nm) {
   if (!isAdmin()) return toast('관리자만 바꿀 수 있어요');
-  try { await S.store.patch('players', id, { champ, skin: { champ, num: +num || 0, name: +num ? nm : '' } }); closeModal(); toast(champ ? '선수 카드를 바꿨어요' : '선수 카드를 기본으로 되돌렸어요'); refresh(); }
+  try { await S.store.patch('players', id, { champ, skin: { champ, num: +num || 0, name: +num ? nm : '', art: '' } }); closeModal(); toast(champ ? '선수 카드를 바꿨어요' : '선수 카드를 기본으로 되돌렸어요'); refresh(); }
   catch (e) { toast('저장 실패: ' + (e.code || e.message)); }
 }
 act('cardSkin', (d) => saveCard(d.id, d.c, d.n, d.nm));
