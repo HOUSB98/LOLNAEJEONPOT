@@ -300,3 +300,13 @@ body.lite .gwfx .gw-half{display:none}
 .slot.emp:hover .sl-ghost{opacity:.14}
 .slot.emp .sl-body{position:relative;z-index:1}
 @media (max-width:860px){.sl-ghost{width:46px;height:46px}}
+/* 시장 라이벌권: 지목한 라이벌이 상대 팀에 있으면(today.js RV) */
+.slot.rival{border-color:rgba(255,120,60,.7);box-shadow:0 0 0 1px rgba(255,120,60,.3) inset,0 0 18px -6px rgba(255,100,40,.8)}
+.sl-rv{position:absolute;top:2px;font-style:normal;font-size:12px;line-height:1;color:#ffb27a;text-shadow:0 0 6px rgba(255,100,40,.9);z-index:2;pointer-events:none}
+.slot.blue .sl-rv{right:6px}.slot.red .sl-rv{left:6px}
+.rvb{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:8px 0;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,120,60,.5);background:linear-gradient(90deg,rgba(91,140,255,.12),rgba(255,100,40,.16),rgba(240,80,110,.12));font-weight:800;animation:rvIn .6s cubic-bezier(.2,.9,.3,1.2)}
+.rvb small{letter-spacing:.24em;color:#ffb27a;font:800 11px var(--mono)}
+.rvb em{font-style:normal;color:#ff8a4d;margin:0 4px;font-family:var(--mono)}
+.rvb-x{font-style:normal;font-size:18px;filter:drop-shadow(0 0 6px rgba(255,100,40,.8))}
+@keyframes rvIn{from{opacity:0;transform:scale(.92)}}
+body.lite .rvb{animation:none}

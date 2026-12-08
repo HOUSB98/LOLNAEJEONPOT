@@ -1,5 +1,5 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
-import { gname, gOf, gem, guildOn, pureWar, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
+import { gname, gOf, gem, guildOn, pureWar, mkRival, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
 import { evalLineup, commentary, bestDuo, aiBalance, todayG, adjWr } from './stats.js';
 import { notify } from './hook.js';
@@ -183,13 +183,16 @@ page('today', {
     const fav = full && pb !== 50 ? (pb > 50 ? 'blue' : 'red') : '', wi = Math.min(1, Math.max(0.35, (Math.max(pb, 100 - pb) - 50) / 30));
     // 팀 합 소통(보여 주기만, 팀 짜기에는 안 씀): 고른 사람들의 합 · 몇 명이 골랐는지. 아무도 안 골랐으면 표시 안 함
     const tkSum = (ids) => { const v = ids.filter(Boolean).map((id) => talkOf(id)).filter(Boolean); return v.length ? `<em class="sb-tk" title="소통 합(과묵 1 · 조용 2 · 수다 3 · 샷콜러 4) · ${v.length}명이 고름">${ic('mic', 'ie')}<span class="sb-tl">소통</span><b class="mono">${v.reduce((a, b) => a + b, 0)}</b><span class="sb-tn">· ${v.length}명</span></em>` : ''; };
+    // 시장 라이벌권: 지목한 라이벌이 상대 팀에 있으면 두 자리에 라이벌 표시 + 위쪽 띠(지목한 쪽 기준, 서로 지목해도 한 줄)
+    const RV = {}, rvPairs = [];
+    for (const [a, b] of [['blue', 'red'], ['red', 'blue']]) d[a].filter(Boolean).forEach((id) => { const r = mkRival(id); if (r && d[b].includes(r)) { RV[id] = r; RV[r] ||= id; if (!rvPairs.some((x) => x[0] === r && x[1] === id)) rvPairs.push([id, r]); } });
     const slot = (side, i) => {
       const id = d[side][i], l = LANES[i], s = st.P[id];
       const ch = d.champs[side][i], art = ch && artUrl(ch) ? ` art" style="--img:url('${artUrl(ch)}')` : '';
       const champ = `<button class="sl-champ" data-a="tChamp" data-s="${side}" data-i="${i}" title="챔피언 선택 (선택 사항)">${ch ? champIcon(ch) : `<span class="ci plus">${ic('plus')}</span>`}</button>`;
       if (!s) return `<div class="slot ${side} emp${art}" data-ds="${side}" data-di="${i}">${champ}<button class="sl-body" data-a="tSlot" data-s="${side}" data-i="${i}"><span>${ic('plus')}${LANE_NAME[l]}<em class="m-hide"> 선수 선택</em></span></button><i class="sl-ghost" aria-hidden="true">${LANE_ICON[l]}</i></div>`;
       const ln = s.lanes[l], off = s.mainLane !== l;
-      return `<div class="slot ${side}${art}" data-ds="${side}" data-di="${i}">${champ}<button class="sl-body" data-a="tSlot" data-s="${side}" data-i="${i}">
+      return `<div class="slot ${side}${art}${RV[id] ? ' rival' : ''}" data-ds="${side}" data-di="${i}">${RV[id] ? `<i class="sl-rv" title="라이벌 · ${esc(pname(RV[id]))}" aria-label="라이벌">⚔</i>` : ''}${champ}<button class="sl-body" data-a="tSlot" data-s="${side}" data-i="${i}">
         <span class="sl-top"><b>${gname(id, s.name)}</b>${(() => { const t = talkOf(id); return t ? talkIcon(t, 'sl-talk') : ''; })()}${off ? `<i class="off" title="주라인은 ${LANE_NAME[s.mainLane]}">${LANE_ICON[s.mainLane]}오프</i>` : '<i class="main">주라인</i>'}</span>
         <span class="sl-meta"><span>${LANE_NAME[l]} ${ln.g ? `${pct(ln.w, ln.g)}% · ${ln.g}판` : '기록 없음'}</span><span class="mono">MMR ${Math.round(s.mmr)}</span>${dots(s.recent)}${todayG(s) ? `<em class="sl-tg" title="오늘 뛴 판수">오늘 ${todayG(s)}판</em>` : ''}</span>
       </button><span class="sl-score mono" data-a="tWhy" data-s="${side}" data-i="${i}" role="button" tabindex="0" title="점수 근거 보기">${(+s.p.scores?.[l] || 0).toFixed(1)}</span></div>`;
@@ -202,6 +205,7 @@ page('today', {
         <div class="sb-mid">${winRing(pb, full, any, filled, wi, NM)}${pw ? gwIn(pw) : ''}<i class="sb-vs" aria-hidden="true">${pw ? `<em>${GWC[pw.blue]}</em>VS<em>${GWC[pw.red]}</em>` : 'VS'}</i></div>
         <div class="sb red${fav === 'red' ? ' fav' : ''}">${fav === 'red' ? FAV_RING : ''}${pw ? `<small class="gw-nm"><em>${GWH[pw.red]}</em>${NM.red}</small>${gwMed(pw.red)}` : '<small>RED TEAM</small>'}<b class="mono" data-live="rs">${ev.rs.toFixed(1)}</b><span>평균 MMR ${ev.mmrR ? Math.round(ev.mmrR) : '—'}</span>${tkSum(d.red)}</div></div>
       <div class="prob" data-k="pb"><i style="width:${pb}%"></i></div>
+      ${rvPairs.length ? `<div class="rvb" data-k="rv"><i class="rvb-x" aria-hidden="true">⚔</i><small>RIVAL MATCH</small>${rvPairs.map(([a, b]) => `<span>${gname(a)} <em>VS</em> ${gname(b)}</span>`).join('')}</div>` : ''}
       ${ev.lanes.map((x, i) => { const g = x.bs - x.rs, both = x.b && x.r, adv = both && g ? (g > 0 ? 'blue' : 'red') : ''; return `<div class="lrow" data-k="l${i}" style="--d:${i};--lc:${LANE_COLOR[x.lane]}">${slot('blue', i)}
         <div class="lmid"><span class="lm-ic">${LANE_ICON[x.lane]}</span><small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : LANE_NAME[x.lane]}</small></div>
         ${slot('red', i)}${adv ? `<i class="ladv ${adv}" style="--a:${Math.min(1, Math.abs(g) / 12).toFixed(2)}" aria-hidden="true"></i>` : ''}</div>`; }).join('')}
