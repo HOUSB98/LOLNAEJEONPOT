@@ -357,3 +357,14 @@
   .mk-luxl{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion:reduce){.mkp-coin,.mk-left.soon,.mk-tape>div,.mk-vault i,.mk-bcard::after,.mk-lux::after{animation:none}}
+/* 한정 1개(사이트에 단 하나) */
+.mk-one{position:absolute;top:10px;left:10px;font:800 9px var(--mono);font-style:normal;letter-spacing:.08em;padding:2px 7px;border-radius:5px;color:#2b1c03;background:linear-gradient(90deg,#fff1c2,#e6b450,#fff1c2);background-size:200% 100%;animation:mkOne 3s linear infinite;box-shadow:0 0 10px rgba(230,180,80,.35)}
+@keyframes mkOne{to{background-position:-200% 0}}
+.mk-sc.only .mk-art{margin-top:12px}
+.mk-sc.sold .mk-one{background:#3a2430;color:#ff9db0;box-shadow:none;animation:none}
+.mk-sc.sold:not(.have) .mk-art{filter:grayscale(.75) brightness(.8)}
+.mk-sc.sold:not(.have){border-color:var(--line2);opacity:.92}
+.mk-own{display:inline-flex;align-items:center;gap:4px;color:var(--gold2);font-weight:700}.mk-own svg{width:12px;height:12px}
+.mk-left1{color:#ffd98a;font-weight:700}
+.mk-soldp{opacity:.45;text-decoration:line-through}
+@media (prefers-reduced-motion:reduce){.mk-one{animation:none}}

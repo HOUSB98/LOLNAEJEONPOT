@@ -202,18 +202,34 @@ const attDone = (pid) => +wal(pid)?.att?.d === dayNo();
 // ---------- 상점 ----------
 const owned = (pid, k) => (+wal(pid)?.inv?.[k] || 0) > 0;
 const mkOf = (pid) => S.store.data.players?.[pid]?.mk || {};
+// 한정판(2026-12-08): 꾸미기(이름 아이콘·브랜드 아이콘·관리자 아이콘·이름 색·카드 테두리)는 사이트에 단 1개.
+// 상점은 한 번만 판다 — mkt/uniq.sold{아이템: 산 선수}(거래로 정함, 동시에 눌러도 한 명만). 그 뒤로는 경매장에서만 사고판다.
+// 이 규칙 전에 이미 팔린 것(누군가 보관함·달고 있음·경매에 올림)도 판매 완료로 본다
+const uniq = (k) => perm(k);
+const uniqDoc = () => S.store.data.mkt?.uniq?.sold || {};
+function holderOf(k) {
+  for (const [pid, w] of Object.entries(W())) if (w && !w.deleted && (+w.inv?.[k] || 0) > 0) return pid;
+  for (const [pid, p] of Object.entries(S.store.data.players || {})) if (p && !p.deleted && mkOf(pid)[slotOf(k)] === k.slice(3)) return pid;
+  const l = LST().find((x) => x.it.k === 'item' && x.it.id === k && x.st !== 'cancel' && !x.fin); if (l) return lstate(l).k === 'sold' ? lstate(l).p : l.by;
+  return uniqDoc()[k] || '';
+}
+const soldOut = (k) => uniq(k) && (!!uniqDoc()[k] || !!holderOf(k));
 const equipped = (pid, k) => perm(k) && mkOf(pid)[slotOf(k)] === k.slice(3);
 act('mkBuy', (d) => spend(async (pid) => {
   const x = shopBy(d.k); if (!x || x.off) throw new Error('지금은 팔지 않는 물건이에요');
   if (perm(x.k) && (owned(pid, x.k) || equipped(pid, x.k))) throw new Error('이미 가지고 있어요');
+  if (soldOut(x.k)) throw new Error('사이트에 단 하나뿐인 한정판이라 이미 팔렸어요. 경매장에 올라오면 살 수 있어요');
   const p = priceOf(x);
   if (money(pid).avail < p) throw new Error(`돈이 모자라요 (${gtxt(p)} 필요)`);
   if (x.cap && capLeft(x) < 1) throw new Error('오늘 판매 수량이 모두 팔렸어요. 내일(한국 자정) 다시 들어와요');
   if (!confirm(`'${x.n}'을(를) ${gtxt(p)}에 살까요?\n(지금 시세 지수 ${idx().toFixed(2)})${x.cap ? `\n오늘 남은 수량 ${capLeft(x)}/${x.cap} (모두 합쳐)` : ''}`)) return;
   if (x.cap) await capTake(x.k, x.cap);
+  if (uniq(x.k)) await S.store.tx('mkt', 'uniq', (r) => { if (r?.sold?.[x.k] || holderOf(x.k)) throw new Error('방금 다른 사람이 샀어요. 사이트에 단 하나뿐인 한정판이에요'); return { ...(r || {}), sold: { ...(r?.sold || {}), [x.k]: pid } }; });
+  const uBack = () => (uniq(x.k) ? S.store.tx('mkt', 'uniq', (r) => (r?.sold?.[x.k] === pid ? (() => { const sold = { ...r.sold }; delete sold[x.k]; return { ...r, sold }; })() : null)).catch(() => {}) : null);
   let ok = false;
-  try { ok = await wtx(pid, (w, can) => { if (!can(p)) throw new Error('돈이 모자라요'); if (perm(x.k) && (+w.inv?.[x.k] || 0) > 0) throw new Error('이미 가지고 있어요'); const inv = { ...w.inv, [x.k]: (+w.inv?.[x.k] || 0) + 1 }; return { ...w, adj: (+w.adj || 0) - p, inv, log: logPush(w, { k: 'buy', v: -p, n: x.n }) }; }); } catch (e) { if (x.cap) await capBack(x.k); throw e; }
-  if (!ok && x.cap) await capBack(x.k);
+  try { ok = await wtx(pid, (w, can) => { if (!can(p)) throw new Error('돈이 모자라요'); if (perm(x.k) && (+w.inv?.[x.k] || 0) > 0) throw new Error('이미 가지고 있어요'); const inv = { ...w.inv, [x.k]: (+w.inv?.[x.k] || 0) + 1 }; return { ...w, adj: (+w.adj || 0) - p, inv, log: logPush(w, { k: 'buy', v: -p, n: x.n }) }; }); } catch (e) { if (x.cap) await capBack(x.k); await uBack(); throw e; }
+  if (!ok) { if (x.cap) await capBack(x.k); await uBack(); }
+  if (ok && uniq(x.k)) sysChat(`💎 ${nameOf(pid)}님이 사이트에 단 하나뿐인 '${x.n}'을(를) 손에 넣었어요!`);
   if (ok) { toast(`'${x.n}' 구매 완료!${perm(x.k) ? ' 내 지갑 > 보관함에서 달아 보세요' : ' 내 지갑 > 보관함에서 써요'}`); burst(innerWidth / 2, innerHeight / 3, 50, ['#f6e3a8', '#d9a441', '#fff']); }
 }));
 // 꾸미기 달기·떼기(영구 아이템): players/{선수}.mk 에 적는다(모두에게 보임)
@@ -545,7 +561,9 @@ function arm() {
   TMR = setInterval(() => { if (!onMk()) { clearInterval(TMR); TMR = 0; return; } if (document.hidden) return; settle(); stockTick(); refresh(); }, 30e3);
 }
 const closedFor = () => !mkOpen() && !isAdmin();
-const closedHTML = () => `<div class="panel empty mk-closed" data-k="c"><span class="mk-cl-ic">${ic('coin')}</span><small class="mk-k">NAEJEONPOT MARKET</small><h2>시장 준비 중</h2><p class="mut">상점 · 경매장 · 은행 · 주식이 곧 열려요.<br>내전에서 이기고 출석해서 모은 돈으로 꾸미기와 특별한 아이템을 살 수 있어요.</p><button class="btn ghost xs" data-a="mkOpen" data-v="1">${ic('shield')}관리자 열기</button></div>`;
+const closedHTML = () => `<div class="panel empty mk-closed" data-k="c"><span class="mk-cl-ic">${ic('coin')}</span><small class="mk-k">NAEJEONPOT MARKET</small><h2>시장 준비 중</h2><p class="mut">상점 · 경매장 · 은행 · 주식이 곧 열려요.<br>내전에서 이기고 출석해서 모은 돈으로 꾸미기와 특별한 아이템을 살 수 있어요.</p><div class="row" style="justify-content:center;gap:6px"><button class="btn gold xs" data-a="mkPeek">${ic('lock')}관리자 번호로 미리 보기</button><button class="btn ghost xs" data-a="mkOpen" data-v="1">${ic('shield')}관리자 열기</button></div></div>`;
+// 관리자 PIN을 넣으면 열기 전에도 시장 전체를 미리 본다(다른 사람에겐 계속 '준비 중')
+act('mkPeek', () => needAdmin(() => { toast('관리자 미리 보기 · 다른 사람에겐 아직 준비 중이에요'); refresh(); }));
 const adminBar = () => mkOpen()
   ? (isAdmin() ? `<div class="mk-adm on" data-k="adm">${ic('shield')}<span><b>시장 공개 중</b> · ${cfg().openAt ? `${fmtDT(+cfg().openAt)}부터 수입 계산` : ''}</span><span class="grow"></span><button class="btn ghost xs" data-a="mkOpen" data-v="0">비공개로 돌리기</button></div>` : '')
   : `<div class="mk-adm" data-k="adm">${ic('shield')}<span><b>아직 비공개</b> · 관리자만 미리 보고 있어요(다른 사람에겐 '준비 중'). 열기 전에는 돈이 생기거나 쓰이지 않아요</span><span class="grow"></span><button class="btn gold xs" data-a="mkOpen" data-v="1">시장 열기</button></div>`;
@@ -631,11 +649,14 @@ const demoOf = (x, pid) => {
 };
 function shopCard(x, k, pid) {
   const p = priceOf(x, k), have = pid && perm(x.k) && (owned(pid, x.k) || equipped(pid, x.k)), n = !perm(x.k) && pid ? +wal(pid)?.inv?.[x.k] || 0 : 0, t = tierOf(x), own = ownersOf(x.k);
-  const short = pid ? Math.max(0, p - money(pid).avail) : 0;
-  return `<div class="mk-sc t-${t} c-${x.cat}${have ? ' have' : ''}"><em class="mk-tier">${TIER_LB[t]}</em>${artItem(x, 'lg')}<b>${esc(x.n)}</b><p>${esc(x.d)}</p>${demoOf(x, pid)}
-    <div class="mk-scm">${own ? `<span>${ic('users')}${own}명 보유</span>` : '<span class="mut">아직 아무도 없어요</span>'}${n ? `<span class="mk-hv">내 보관함 ${n}개</span>` : ''}${x.cap ? `<span class="mk-cap ${capLeft(x) ? '' : 'out'}">오늘 남은 ${capLeft(x)}/${x.cap}</span>` : ''}</div>
-    <div class="mk-pr">${G(p)}${have ? '<span class="tag ok">보유 중</span>' : x.cap && !capLeft(x) ? '<button class="btn xs" disabled>오늘 품절</button>' : `<button class="btn gold xs" data-a="mkBuy" data-k="${x.k}" ${short ? `title="${short.toLocaleString()} G 모자라요"` : ''}>${short ? `${ic('lock')}구매` : '구매'}</button>`}</div></div>`;
+  const short = pid ? Math.max(0, p - money(pid).avail) : 0, u = uniq(x.k), so = u && soldOut(x.k), hd = so ? holderOf(x.k) : '';
+  const meta = u ? (so ? `<span class="mk-own">${ic('crown')}소유 ${hd ? gname(hd) : '—'}</span>` : '<span class="mk-left1">단 1개 · 아직 주인 없음</span>') : own ? `<span>${ic('users')}${own}명 보유</span>` : '<span class="mut">아직 아무도 없어요</span>';
+  const btn = have ? '<span class="tag ok">보유 중</span>' : so ? `<button class="btn ghost xs" data-a="mkFindAuc" data-q="${esc(x.n)}">${ic('auction')}경매장</button>` : x.cap && !capLeft(x) ? '<button class="btn xs" disabled>오늘 품절</button>' : `<button class="btn gold xs" data-a="mkBuy" data-k="${x.k}" ${short ? `title="${short.toLocaleString()} G 모자라요"` : ''}>${short ? `${ic('lock')}구매` : '구매'}</button>`;
+  return `<div class="mk-sc t-${t} c-${x.cat}${have ? ' have' : ''}${u ? ' only' : ''}${so ? ' sold' : ''}"><em class="mk-tier">${TIER_LB[t]}</em>${u ? `<em class="mk-one">${so ? 'SOLD OUT' : 'ONLY 1'}</em>` : ''}${artItem(x, 'lg')}<b>${esc(x.n)}</b><p>${esc(x.d)}</p>${demoOf(x, pid)}
+    <div class="mk-scm">${meta}${n ? `<span class="mk-hv">내 보관함 ${n}개</span>` : ''}${x.cap ? `<span class="mk-cap ${capLeft(x) ? '' : 'out'}">오늘 남은 ${capLeft(x)}/${x.cap}</span>` : ''}</div>
+    <div class="mk-pr">${so && !have ? `<span class="mk-soldp">${G(p)}</span>` : G(p)}${btn}</div></div>`;
 }
+act('mkFindAuc', (d) => { AU.tab = 'all'; AU.kind = 'all'; AU.q = (d.q || '').replace(/ 아이콘$/, ''); location.hash = '#/mauc'; });
 page('mshop', {
   keyed: true, title: '시장 · 상점',
   after: (en) => { after(en); const q = document.getElementById('mksh-q'); if (q && !q.value && SH.q) q.value = SH.q; const so = document.getElementById('mksh-sort'); if (so) so.value = SH.sort; },
@@ -645,7 +666,7 @@ page('mshop', {
     const k = idx(), pid = me(), all = allShop().filter((x) => !x.off), q = SH.q.trim().toLowerCase();
     const inCat = (x) => (SH.g === 'all' || GRP_OF[x.cat] === SH.g) && (!SH.c || x.cat === SH.c);
     let items = all.filter((x) => inCat(x) && (!q || (x.n + x.d).toLowerCase().includes(q)) && (!SH.mine || !(pid && perm(x.k) && (owned(pid, x.k) || equipped(pid, x.k)))));
-    const so = { rec: (a, b) => (b.lux ? 1 : 0) - (a.lux ? 1 : 0) || b.p - a.p, low: (a, b) => a.p - b.p, high: (a, b) => b.p - a.p, pop: (a, b) => ownersOf(b.k) - ownersOf(a.k) }[SH.sort];
+    const so = { rec: (a, b) => (soldOut(a.k) ? 1 : 0) - (soldOut(b.k) ? 1 : 0) || (b.lux ? 1 : 0) - (a.lux ? 1 : 0) || b.p - a.p, low: (a, b) => a.p - b.p, high: (a, b) => b.p - a.p, pop: (a, b) => ownersOf(b.k) - ownersOf(a.k) }[SH.sort];
     if (so) items = [...items].sort(so);
     const lux = all.filter((x) => x.lux).sort((a, b) => b.p - a.p), showLux = SH.g === 'all' && !SH.c && !q && lux.length > 0; // 명품관
     const cnt = (g, c) => all.filter((x) => (g === 'all' || GRP_OF[x.cat] === g) && (!c || x.cat === c)).length;
