@@ -191,7 +191,7 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   await A.evaluate((id) => document.querySelector(`#modal [data-a=bdMe][data-id="${id}"]`)?.click(), P); await A.waitForTimeout(1500);
   await A.waitForTimeout(1500);
   ok(await A.evaluate(() => { const t = document.querySelector('#modal .lp-lbrow.tog'); return !!t && /쓸 수 있는 돈 [\d,]+ G/.test(t.innerText) && !document.querySelector('#modal [data-a=bdBet]'); }), '돈 걸기 줄: 처음엔 한 줄로 접힘(쓸 수 있는 돈만)');
-  const tix = await A.evaluate(() => (document.querySelector('#modal .lp-xbuy') || document.querySelector('#modal .lp-xpri'))?.innerText || '').replace(/\s+/g, ' ');
+  const tix = (await A.evaluate(() => (document.querySelector('#modal .lp-xbuy') || document.querySelector('#modal .lp-xpri'))?.innerText || '')).replace(/\s+/g, ' ');
   ok(+be.db.wallet[P]?.inv?.lane > 0 ? /우선 고정권 \d+장/.test(tix) : /우선 고정권 0장 · 상점 [\d,]+ G/.test(tix) && await A.evaluate(() => document.querySelector('#modal .lp-xbuy')?.getAttribute('href') === '#/mshop'), `라인 지원 창에 우선 고정권 장 수·상점 값 → ${tix}`);
   await A.click('#modal [data-a=bdBetTog]').catch(() => {}); await A.waitForTimeout(400);
   const betBtn = await A.evaluate(() => !!document.querySelector('#modal [data-a=bdBet][data-v="6400"]') && !!document.querySelector('#modal #bd-betv'));
