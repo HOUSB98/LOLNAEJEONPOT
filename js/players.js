@@ -1,10 +1,11 @@
 // 선수 카드(홀로 카드) / 솔랭 분석 (케미 화면은 2026-11-30 없앰)
 import { S, page, act, esc, pname, go, refresh, fmtDT, wrClass, wrBar, dots, streak, titleChips, champIcon, splashUrl, tileUrl, artUrl, sigChamp, baseChamp, skinList, skinBad, pickChamp, needAdmin, isAdmin, modal, closeModal, mh, toast, ic, logo, countUp, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
 import { chem, playerLine } from './stats.js';
-import { cardChamp, canPickChamp, gname, gOf, GUILDS, szStats, gTitle } from './core.js';
+import { cardChamp, canPickChamp, gname, gOf, GUILDS, szStats, gTitle, mkTitle } from './core.js';
 import { szList, szCur, szShort, szName } from './stats.js';
 // 크리스마스 이벤트 아이템 '카드 크리스마스 테두리'(players.xmf = 끝나는 시각)
 const xmf = (s) => (+s.p?.xmf > Date.now() ? ' xmf' : '');
+const mkf = (s) => { const f = s.p?.mk?.fr; return f && /^[a-z]+$/.test(f) ? ` mkf mkf-${f}` : ''; }; // 시장 카드 테두리
 import { gcBadge } from './gacha.js';
 
 const PV = { view: 'card', dl: 'all', gr: 'mmr' };
@@ -25,7 +26,7 @@ function listView() {
       ${o.most ? `<div class="sm">모스트 3 · ${esc(o.most)}</div>` : ''}${o.comment ? `<p>${esc(o.comment)}</p>` : '<p class="mut">솔랭 분석 정보가 없습니다.</p>'}</div>`; }).join('')}</div>`;
   }
   // 주라인별로 묶고, 묶음 안에서는 오버롤 높은 순
-  const card = (s, i) => { const r = rarity(s, n); return `<a class="pcard ${r[2]} ${skinTier(s)}${gOf(s.id) ? ' gcard g-' + gOf(s.id) : ''}${xmf(s)}" href="#/players/${s.id}" style="--tc:${LANE_COLOR[s.mainLane]};--img:url('${tileUrl(cardChamp(s))}');--d:${Math.min(i, 16)}">${xmf(s) ? '<i class="pc-snow" aria-hidden="true"></i>' : ''}
+  const card = (s, i) => { const r = rarity(s, n); return `<a class="pcard ${r[2]} ${skinTier(s)}${gOf(s.id) ? ' gcard g-' + gOf(s.id) : ''}${xmf(s)}${mkf(s)}" href="#/players/${s.id}" style="--tc:${LANE_COLOR[s.mainLane]};--img:url('${tileUrl(cardChamp(s))}');--d:${Math.min(i, 16)}">${xmf(s) ? '<i class="pc-snow" aria-hidden="true"></i>' : ''}
     <div class="pc-art"></div><i class="pc-no mono">${i + 1}</i>
     <div class="pc-top"><span class="pc-type">${LANE_ICON[s.mainLane]}</span><b>${gname(s.id, s.name)}</b><span class="pc-ovr mono"><small>OVR</small>${s.ovr}</span></div>
     <div class="pc-bot"><span class="mono">${s.g ? `${s.rg ? s.wr + '%' : '—'} · ${s.g}판` : '출전 없음'}</span><span class="pc-rar">${r[0]}</span></div>
@@ -43,10 +44,10 @@ function holo(s, n) {
   const p = s.p, r = rarity(s, n), sc = LANES.map((l) => [l, +p.scores?.[l] || 0]).sort((a, b) => b[1] - a[1]);
   const weak = sc[4][0], sig = cardChamp(s), line = playerLine(s, S.st).split('. ')[0].replace(/\.$/, '') + '.';
   const move = ([l, v]) => `<div class="hc-move"><span class="en">${LANE_ICON[l].repeat(v >= 15 ? 3 : v >= 9 ? 2 : 1)}</span><div><b>${MOVE[l]}</b><small>${LANE_NAME[l]} 승률 ${s.lanes[l].g ? `${pct(s.lanes[l].w, s.lanes[l].g)}% (${s.lanes[l].g}판)` : '기록 없음'}</small></div><em class="mono">${Math.round(v * 10)}</em></div>`;
-  return `<div class="holo-wrap ${r[2]} ${skinTier(s)}${gOf(s.id) ? ' gcard g-' + gOf(s.id) : ''}${xmf(s)}" style="--tc:${LANE_COLOR[s.mainLane]}">
+  return `<div class="holo-wrap ${r[2]} ${skinTier(s)}${gOf(s.id) ? ' gcard g-' + gOf(s.id) : ''}${xmf(s)}${mkf(s)}" style="--tc:${LANE_COLOR[s.mainLane]}">
     <div class="holo-tilt"><div class="holo ${r[2]}">
     <div class="hc-in">
-      <div class="hc-head"><span class="hc-stage">${r[1]}</span><b>${gname(s.id, s.name)}</b><span class="hc-hp mono"><small>OVR</small>${s.ovr}</span><span class="hc-type">${LANE_ICON[s.mainLane]}</span></div>
+      <div class="hc-head"><span class="hc-stage">${r[1]}</span><b>${gname(s.id, s.name)}${mkTitle(s.id)}</b><span class="hc-hp mono"><small>OVR</small>${s.ovr}</span><span class="hc-type">${LANE_ICON[s.mainLane]}</span></div>
       <div class="hc-art" style="--img:url('${artUrl(sig)}')">${sig ? `<span>SIGNATURE · ${esc(sig)}</span>` : `<i>${LANE_ICON[s.mainLane]}</i>`}</div>
       <div class="hc-strip">No.${String(s.ovrRank).padStart(3, '0')} · ${LANE_NAME[s.mainLane]} 타입${gOf(s.id) ? ` · ${GUILDS[gOf(s.id)].n}` : ''} · ${s.g ? `${s.g}전 ${s.w}승 ${s.g - s.w}패` : '미데뷔'} · MMR ${Math.round(s.mmr)}</div>
       ${move(sc[0])}${move(sc[1])}

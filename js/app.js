@@ -17,7 +17,7 @@ import { lazyPage, lazyCss, preloadCss, szReset, swipeZone, swiping, recapSeason
 const LAZY_GET = [
   lazyPage('replay', () => Promise.all([import('./replay.js'), lazyCss('replay')]).then(([m]) => m), ['matchReplay']),
   lazyPage('auction', () => Promise.all([import('./auction.js'), lazyCss('auction')]).then(([m]) => m)),
-  lazyPage('admin', () => Promise.all([import('./admin.js'), lazyCss('admin'), lazyCss('gacha')]).then(([m]) => m), ['slOpen']), // 관리 > 가챠 표시도 p-gacha
+  lazyPage('admin', () => Promise.all([import('./admin.js'), lazyCss('admin'), lazyCss('gacha'), lazyCss('market')]).then(([m]) => m), ['slOpen']), // 관리 > 가챠 표시도 p-gacha
   lazyPage('scores', () => Promise.all([import('./scores.js'), lazyCss('scores')]).then(([m]) => m)),
   lazyPage('maker', () => Promise.all([import('./maker.js'), lazyCss('maker')]).then(([m]) => m)),
   lazyPage('me', () => Promise.all([import('./me.js'), lazyCss('me'), lazyCss('gacha')]).then(([m]) => m)), // 내 페이지의 뽑기권 표시도 p-gacha
@@ -28,6 +28,7 @@ const LAZY_GET = [
   lazyPage('guilds', () => import('./guildx.js')),
   lazyPage('gshop', () => import('./guildx.js')),
   lazyPage('gterr', () => import('./guildx.js')),
+  ...['market', 'mshop', 'mauc', 'mbank', 'mstock'].map((p) => lazyPage(p, () => Promise.all([import('./market.js'), lazyCss('market')]).then(([m]) => m))),
   ...['xmas', 'xmasbag', 'xmasset'].map((p) => lazyPage(p, () => Promise.all([import('./xevent.js'), lazyCss('xevent')]).then(([m]) => m))),
 ];
 setTimeout(() => (window.requestIdleCallback || setTimeout)(() => LAZY_GET.forEach((g) => g().catch(() => {}))), 6000);
@@ -789,6 +790,7 @@ function onStore(c) {
   if (c === 'chat') return renderChat();
   if (c === 'presence') return renderPresence();
   if (c === 'auctions') { if (S.page === 'auction') refresh(); return; }
+  if (c === 'wallet' || c === 'mlist' || c === 'mkt') { if (['market', 'mshop', 'mauc', 'mbank', 'mstock', 'admin'].includes(S.page)) refresh(); return; } // 시장 데이터는 시장·관리 화면만
   if (c === 'meta') {
     if (closedCheck()) return;
     const ch = metaDiff();
@@ -800,6 +802,7 @@ function onStore(c) {
     if (ch.scorelog && (S.page === 'home' || S.page === 'scores')) refresh();
     if (ch.pause) checkPause();
     if (ch.recruit) onRecruit();
+    if (ch.mkicons) refresh(); // 시장 관리자 아이콘(이름 옆 그림)
     if (ch.guild) refresh(); // 문파 창설·공지·문파장: 이름 옆 엠블럼과 문파 화면(통계 재계산은 필요 없음)
     return;
   }
@@ -906,7 +909,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
   siteBg(); offPause(); preloadCss(); // 선수 카드·팀 구성·가챠 전용 스타일은 첫 화면이 뜬 뒤 한가할 때 미리 받는다
-  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || noticePop(); xevAnnounceArm(); giftCheck(); votePop();
+  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || mkPop() || noticePop(); xevAnnounceArm(); giftCheck(); votePop();
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,
 // 다시 보이면 이어서 움직인다. 한 번만 도는 등장·숫자 애니메이션은 건드리지 않는다(끝을 기다리는 코드가 있을 수 있어서).
@@ -1064,6 +1067,36 @@ function xmasPop() {
   }, 500);
   return true;
 }
+// 시장 공지: 관리자가 시장을 연(다시 연) 때부터 2일 동안, 탭마다 한 번. '다시 보지 않기'는 그 오픈(popAt)에 대해서만
+const MKPOP_DAYS = 2;
+function mkPop() {
+  const m = settings().market || {}, at = +m.popAt || +m.openAt || 0, k = 'naejeon:mkpop:' + at;
+  if (!m.open || !at || Date.now() > at + MKPOP_DAYS * 864e5) return false;
+  try { if (localStorage.getItem(k) || sessionStorage.getItem(k)) return false; } catch { return false; }
+  let n = 0;
+  const t = setInterval(() => {
+    if (++n > 120) return clearInterval(t);
+    if (document.getElementById('splash') || document.getElementById('modal').classList.contains('on') || document.getElementById('np-closed') || ['market', 'mshop', 'mauc', 'mbank', 'mstock'].includes(S.page)) return;
+    clearInterval(t);
+    try { sessionStorage.setItem(k, '1'); } catch {}
+    const el = modal(`<div class="np-pop mk-pop"><div class="mkp-top"><span class="mkp-coin">G</span></div><small class="npp-k">NOTICE · 시장 개장</small>
+      <h2>NAEJEONPOT 시장이 열렸습니다</h2>
+      <p>이제 내전에서 <b>돈(G)</b>을 모아 꾸미기와 특별한 아이템을 살 수 있어요. 모두 <b>0 G</b>에서 시작해요.</p>
+      <ul><li><b>버는 법</b> · 내전 승리 100 G · 패배 30 G · 매일 출석 20 G(7일 연속이면 +50 G)</li>
+        <li><b>상점</b> · 이름 아이콘 · 이름 색 · 카드 테두리 · 칭호권 · 라이벌권 · 승률 초기화권 · 확성기. 가격은 모두의 재산에 따라 오르내려요</li>
+        <li><b>경매장</b> · 아이템 · 챔피언 · 스킨 · 가챠 조각을 서로 사고팔아요. 팔리면 채팅에 알려요(수수료 5%)</li>
+        <li><b>은행</b> · 맡기면 하루 0.1%씩 이자가 붙어요</li>
+        <li><b>주식</b> · 사람마다 'ㅇㅇ코인'이 있고 한 시간마다 값이 바뀌어요(상·하한 ±30%)</li>
+        <li>돈을 쓸 때는 <b>가챠 PIN</b>을 넣어 지갑을 열어요(10분 동안 열림)</li></ul>
+      <label class="mini"><input type="checkbox" id="mkp-no"> 다시 보지 않기</label>
+      <div class="row npp-b"><button class="btn" data-a="mkpClose">닫기</button><button class="btn pri" data-a="mkpGo">시장 가 보기</button></div></div>`, 'np-popw');
+    el.dataset.k = k; el.querySelector('.btn.pri')?.focus({ preventScroll: true });
+  }, 500);
+  return true;
+}
+const mkpDone = () => { try { const m = settings().market || {}; if (document.getElementById('mkp-no')?.checked) localStorage.setItem('naejeon:mkpop:' + (+m.popAt || +m.openAt || 0), '1'); } catch {} };
+act('mkpClose', () => { mkpDone(); closeModal(); });
+act('mkpGo', () => { mkpDone(); closeModal(); go('#/market'); });
 function noticePop() {
   const gm = S.store.data.meta?.guild, k = 'naejeon:pop:' + POP.id;
   if (!guildOn() || !gm?.at || Date.now() > +gm.at + POP.days * 864e5) return;
