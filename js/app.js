@@ -12,6 +12,7 @@ import './finder.js';
 import './gacha.js';
 import { loginGate } from './login.js';
 import { XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, burst, xnow } from './core.js';
+import { MKGUIDE_V, loginId } from './core.js';
 import { lazyPage, lazyCss, preloadCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
 // 자주 안 쓰는 화면은 들어갈 때 받는다(그 화면 전용 스타일 css/p-*.css 도 함께). 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
 const LAZY_GET = [
@@ -1067,36 +1068,28 @@ function xmasPop() {
   }, 500);
   return true;
 }
-// 시장 공지: 관리자가 시장을 연(다시 연) 때부터 2일 동안, 탭마다 한 번. '다시 보지 않기'는 그 오픈(popAt)에 대해서만
-const MKPOP_DAYS = 2;
+// 시장 안내 창(2026-12-09): 시장이 열려 있으면 접속할 때마다(탭마다 한 번) 띄운다. 맨 아래 '모두 확인했어요' 체크 뒤에만 닫히고(바깥·Esc·뒤로 가기로 안 닫힘 — .lock),
+// 체크한 사람(이 기기 localStorage + 로그인했으면 players.mkg)에게는 다시 안 뜬다. 내용·숫자는 market.js guideHTML(시장 코드는 이때만 받음)
 function mkPop() {
-  const m = settings().market || {}, at = +m.popAt || +m.openAt || 0, k = 'naejeon:mkpop:' + at;
-  if (!m.open || !at || Date.now() > at + MKPOP_DAYS * 864e5) return false;
-  try { if (localStorage.getItem(k) || sessionStorage.getItem(k)) return false; } catch { return false; }
+  const m = settings().market || {};
+  if (!m.open || !+m.openAt) return false;
+  try { if (+localStorage.getItem('naejeon:mkguide') >= MKGUIDE_V) return false; } catch {}
+  if (+S.store.data.players?.[loginId()]?.mkg >= MKGUIDE_V) return false; // 확인한 사람은 시장 코드도 받지 않는다
   let n = 0;
-  const t = setInterval(() => {
+  const t = setInterval(async () => {
     if (++n > 120) return clearInterval(t);
-    if (document.getElementById('splash') || document.getElementById('modal').classList.contains('on') || document.getElementById('np-closed') || ['market', 'mshop', 'mauc', 'mbank', 'mstock'].includes(S.page)) return;
+    if (document.getElementById('splash') || document.getElementById('modal').classList.contains('on') || document.getElementById('np-closed')) return;
     clearInterval(t);
-    try { sessionStorage.setItem(k, '1'); } catch {}
-    const el = modal(`<div class="np-pop mk-pop"><div class="mkp-top"><span class="mkp-coin">G</span></div><small class="npp-k">NOTICE · 시장 개장</small>
-      <h2>NAEJEONPOT 시장이 열렸습니다</h2>
-      <p>이제 내전에서 <b>돈(G)</b>을 모아 꾸미기와 특별한 아이템을 살 수 있어요. 모두 <b>0 G</b>에서 시작해요.</p>
-      <ul><li><b>버는 법</b> · 내전 승리 100 G · 패배 30 G · 매일 출석 20 G(7일 연속이면 +50 G)</li>
-        <li><b>상점</b> · 이름 아이콘 · 이름 색 · 카드 테두리 · 칭호권 · 라이벌권 · 승률 초기화권 · 확성기. 가격은 모두의 재산에 따라 오르내려요</li>
-        <li><b>경매장</b> · 아이템 · 챔피언 · 스킨 · 가챠 조각을 서로 사고팔아요. 팔리면 채팅에 알려요(수수료 5%)</li>
-        <li><b>은행</b> · 맡기면 하루 0.1%씩 이자가 붙어요</li>
-        <li><b>주식</b> · 사람마다 'ㅇㅇ코인'이 있고 한 시간마다 값이 바뀌어요(상·하한 ±30%)</li>
-        <li>돈을 쓸 때는 <b>가챠 PIN</b>을 넣어 지갑을 열어요(10분 동안 열림)</li></ul>
-      <label class="mini"><input type="checkbox" id="mkp-no"> 다시 보지 않기</label>
-      <div class="row npp-b"><button class="btn" data-a="mkpClose">닫기</button><button class="btn pri" data-a="mkpGo">시장 가 보기</button></div></div>`, 'np-popw');
-    el.dataset.k = k; el.querySelector('.btn.pri')?.focus({ preventScroll: true });
+    const [mk] = await Promise.all([import('./market.js').catch(() => null), lazyCss('market')]);
+    if (!mk || mk.guideSeen() || document.getElementById('modal').classList.contains('on')) return;
+    const el = modal(mk.guideHTML(), 'np-popw mk-guidew');
+    el.querySelector('#mkg-ck')?.addEventListener('change', (e) => el.querySelectorAll('[data-a=mkgClose],[data-a=mkgGo]').forEach((b) => (b.disabled = !e.target.checked)));
   }, 500);
   return true;
 }
-const mkpDone = () => { try { const m = settings().market || {}; if (document.getElementById('mkp-no')?.checked) localStorage.setItem('naejeon:mkpop:' + (+m.popAt || +m.openAt || 0), '1'); } catch {} };
-act('mkpClose', () => { mkpDone(); closeModal(); });
-act('mkpGo', () => { mkpDone(); closeModal(); go('#/market'); });
+const mkgDone = async () => { if (!document.getElementById('mkg-ck')?.checked) return false; (await import('./market.js')).guideDone(); return true; };
+act('mkgClose', async () => { if (await mkgDone()) closeModal(); });
+act('mkgGo', async () => { if (await mkgDone()) { closeModal(); go('#/market'); } });
 function noticePop() {
   const gm = S.store.data.meta?.guild, k = 'naejeon:pop:' + POP.id;
   if (!guildOn() || !gm?.at || Date.now() > +gm.at + POP.days * 864e5) return;

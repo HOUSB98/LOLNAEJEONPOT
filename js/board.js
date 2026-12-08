@@ -10,6 +10,12 @@ import { notify } from './hook.js';
 import { sysChat, nick, cid } from './social.js';
 import { betW, LBET } from './core.js';
 const MKT = () => import('./market.js'); // 돈 거래는 시장 코드(필요할 때만 받음)
+let MKM = null, MKW = 0, MKN = 0; // 받은 시장 코드 · 쓸 수 있는 돈을 다시 그릴 때 쓰는 시각
+function myAvail(pid) { // 라인 지원 창의 '쓸 수 있는 돈'(지갑 데이터가 오면 한 번 다시 그림)
+  if (!MKM) { MKT().then((m) => { MKM = m; draw(); }).catch(() => {}); return null; }
+  const v = MKM.availOf(pid); if (v === null && Date.now() - MKW > 1500 && MKN++ < 10) { MKW = Date.now(); setTimeout(() => { if (view()) draw(); }, 1200); }
+  return v;
+}
 const laneBet = (...a) => MKT().then((m) => m.laneBet(...a)), laneBetBack = (...a) => MKT().then((m) => m.laneBetBack(...a)), laneBetSpend = (...a) => MKT().then((m) => m.laneBetSpend(...a)), lanePay = (...a) => MKT().then((m) => m.lanePay(...a));
 // 강제 마감·취소·AI 추천은 게시자(연 사람의 브라우저)와 관리자만 할 수 있다.
 // owner가 없는 예전 게시물은 연 사람 닉네임으로 비교한다(닉네임도 없으면 누구나).
@@ -158,8 +164,9 @@ function boostRow(d) {
   if (v) return `<div class="lp-lbrow on">🎲 <b>${v.toLocaleString()} G 걸음 · 가중치 ${wx(betW(v))}</b><small>몰려서 추첨할 때만 쓰여요 · 모두에게 보여요</small><button class="btn ghost xs" data-a="bdBetOff">거두기</button></div>`;
   if (d.boost?.[me]) return `<div class="lp-lbrow on">🎲 <b>추첨 가산권 사용 중</b><small>몰려서 추첨할 때 가중치 ×${LB_W} · 모두에게 보여요</small><button class="btn ghost xs" data-a="bdBoostOff">거두기</button></div>`;
   if (!mkLaneOn()) return '';
-  return `<div class="lp-lbrow bet"><span class="lp-bt">🎲 <b>돈 걸고 추첨 확률 올리기</b><small>지망 라인이 몰려 추첨할 때만 · 모두에게 금액이 보여요</small></span>
-    <div class="lp-bets">${LBET.PRE.map((x) => `<button class="btn xs" data-a="bdBet" data-v="${x}">${x.toLocaleString()} G <em>${wx(betW(x))}</em></button>`).join('')}<span class="lp-betin"><input id="bd-betv" type="number" inputmode="numeric" min="${LBET.MIN}" max="${LBET.MAX}" step="100" placeholder="직접 ${LBET.MIN}~${LBET.MAX.toLocaleString()}" aria-label="걸 돈"><button class="btn gold xs" data-a="bdBet">걸기</button></span></div>
+  const av = myAvail(me);
+  return `<div class="lp-lbrow bet"><span class="lp-bt">🎲 <b>돈 걸고 추첨 확률 올리기</b><small>지망 라인이 몰려 추첨할 때만 · 모두에게 금액이 보여요</small><span class="lp-av">쓸 수 있는 돈 <b class="mono">${av === null ? '…' : av.toLocaleString()}</b> G</span></span>
+    <div class="lp-bets">${LBET.PRE.map((x) => `<button class="btn xs" data-a="bdBet" data-v="${x}" ${av !== null && av < x ? 'disabled title="쓸 수 있는 돈이 모자라요"' : ''}>${x.toLocaleString()} G <em>${wx(betW(x))}</em></button>`).join('')}<span class="lp-betin"><input id="bd-betv" type="number" inputmode="numeric" min="${LBET.MIN}" max="${LBET.MAX}" step="100" placeholder="직접 ${LBET.MIN}~${LBET.MAX.toLocaleString()}" aria-label="걸 돈"><button class="btn gold xs" data-a="bdBet">걸기</button></span></div>
     <small class="lp-betx">2명이 한 자리를 두고 뽑을 때 그냥 50% → ${LBET.PRE.map((x) => `${x.toLocaleString()} G ${p2(betW(x))}`).join(' · ')}. 추첨이 없으면 돌려받고, 뽑히면 그 추첨에서 떨어진 사람들에게 나눠 주고, 떨어지면 사라져요.</small></div>`;
 }
 act('bdBet', async (x) => {
