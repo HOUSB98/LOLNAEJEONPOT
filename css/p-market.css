@@ -429,3 +429,28 @@
 .mk-salectl{align-items:flex-end;gap:8px}
 .mk-ovd summary{cursor:pointer;font-weight:700;padding:6px 0}.mk-ovt input.sm{width:96px;padding:4px 6px}.mk-ovt tr.off td{opacity:.55}
 .mk-ovd .tw{max-height:420px;overflow:auto}
+/* 추첨 확률 상승권 뽑기(상점 위) · 뽑기 결과 창 · 지급 공지 · 출석 바로가기(2026-12-09) */
+.mk-lbx{display:grid;gap:10px;margin:0 0 12px;padding:14px 16px;border-color:rgba(155,140,255,.4);background:radial-gradient(120% 140% at 0 0,rgba(155,140,255,.16),transparent 60%),var(--panel)}
+.mk-lbxh{display:flex;align-items:center;gap:12px;min-width:0}.mk-lbxi{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;font-size:24px;background:rgba(155,140,255,.18);border:1px solid rgba(155,140,255,.45)}
+.mk-lbxh>div{display:grid;gap:2px;min-width:0}.mk-lbxh b{font-size:16px;color:#e4dcff}.mk-lbxh small{color:var(--mut);font-size:12.5px;line-height:1.45}
+.mk-lbxt{display:flex;flex-wrap:wrap;gap:6px}.mk-lbxt>span{display:inline-flex;align-items:baseline;gap:5px;padding:4px 10px;border-radius:99px;border:1px solid color-mix(in srgb,var(--c,#666) 60%,transparent);background:color-mix(in srgb,var(--c,#666) 12%,transparent);font-size:12.5px;white-space:nowrap}
+.mk-lbxt>span b{color:var(--c)}.mk-lbxt em{font:700 11.5px var(--mono);font-style:normal;color:var(--mut)}.mk-lbxt .miss{--c:#6b7280}.mk-lbxt .miss b{color:#aab}
+.mk-lbxb{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.mk-lbxb .btn{gap:6px}.mk-lbxb small{flex-basis:100%}
+.sheet.mk-lbw{max-width:520px}
+.mk-lbr{display:grid;grid-template-columns:1fr;justify-items:center;gap:8px;margin:6px 0 12px}.mk-lbr.ten{grid-template-columns:repeat(5,minmax(0,1fr))}
+.mk-lbc{display:grid;place-items:center;align-content:center;gap:2px;width:100%;max-width:160px;aspect-ratio:3/4;border-radius:12px;border:1px solid color-mix(in srgb,var(--c) 70%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 18%,#0b111c),#0b111c);animation:mklbc .45s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i) * 70ms)}
+.mk-lbc b{font-size:20px;color:var(--c)}.mk-lbc small{font:700 12px var(--mono);color:#e8e8f0}.mk-lbc:not(.hit) b{font-size:15px;color:#7d8696}
+.mk-lbc.hit{box-shadow:0 0 18px -4px var(--c)}
+.mk-lbr:not(.ten) .mk-lbc{max-width:150px}.mk-lbr:not(.ten) .mk-lbc b{font-size:30px}
+@keyframes mklbc{from{opacity:0;transform:translateY(10px) scale(.9)}to{opacity:1;transform:none}}
+@media (max-width:420px){.mk-lbr.ten{gap:6px}.mk-lbc b{font-size:16px}.mk-lbc small{font-size:11px}}
+@media (prefers-reduced-motion:reduce){.mk-lbc{animation:none}}
+.sheet.mk-giftw,.sheet.mk-attw{max-width:480px}
+.mk-gift h2,.mk-attp h2{text-align:center;margin:0;font-size:20px}.mk-gift h2 b,.mk-attp h2 b{color:#f6e3a8}
+.mk-gift .mkp-top,.mk-attp .mkp-top{margin:0}.mk-gift .mkp-coin,.mk-attp .mkp-coin{width:58px;height:58px;font-size:28px}
+.mkgf-lead{text-align:center;font-size:13.5px;color:#d7dce6;margin:0}
+.mkgf-list{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:6px}
+.mkgf-list li{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:start;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03)}
+.mkgf-list li>span{font-size:18px;line-height:1.3;text-align:center}.mkgf-list li div{display:grid;gap:1px;min-width:0}.mkgf-list b{font-size:13.5px}.mkgf-list small{font-size:12px;color:var(--mut);line-height:1.45}
+.mk-gift .npp-b .btn,.mk-attp .npp-b .btn{min-width:120px}.mk-gift .npp-b,.mk-attp .npp-b{justify-content:center}
+@media (max-width:560px){.mk-gift,.mk-attp{padding:18px 14px 14px}.mk-gift h2,.mk-attp h2{font-size:17px}}

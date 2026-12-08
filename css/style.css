@@ -2068,6 +2068,7 @@ b.cn.gtint{display:block}
 .subnav{display:flex;gap:4px;margin:0 0 14px;padding:3px;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none;border:1px solid var(--line2);border-radius:11px;background:var(--panel)}.subnav::-webkit-scrollbar{display:none}
 .subnav a{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;border-radius:8px;color:var(--mut);font:700 13px var(--sans);text-decoration:none;white-space:nowrap}
 .subnav a .ic,.subnav a .gem{width:15px;height:15px;margin:0}.subnav a:hover{color:#fff}.subnav a.on{background:linear-gradient(180deg,#e9bb5c,#c08a2b);color:#1a1204}.subnav a.on .ic{color:#1a1204}
+.subnav a.has-new::after{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--red)}
 /* 휴대폰 '기록' 판 */
 .cat-sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 2px 6px}
 .cat-sheet a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px 12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line2);color:var(--text);text-decoration:none;font:700 12.5px var(--sans);text-align:center}
@@ -2535,3 +2536,6 @@ body.lite .mkn.nc-aurora,body.lite .mkf-blaze,body.lite .mkf-blaze .holo{animati
 .mkg-ok input{width:18px;height:18px;accent-color:#d9a441}
 .mk-guide .npp-b .btn:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:560px){.sheet.mk-guidew{max-height:94vh}.mk-guide{padding:16px 14px 14px}.mk-guide h2{font-size:17px}}
+/* 라인 지원 창: 추첨 상승권 쓰기 버튼(2026-12-09) */
+.lp-lbt{border-color:color-mix(in srgb,var(--c) 60%,transparent)!important;color:#eef}.lp-lbt b{color:var(--c)}.lp-lbt em{font-style:normal;font:700 11px var(--mono);color:#cfd3ff}.lp-lbt small{color:var(--mut);font-size:11px}
+.lp-lbrow.none{flex-direction:row;align-items:center;flex-wrap:wrap}.lp-lbrow.none small{flex:1 1 160px}

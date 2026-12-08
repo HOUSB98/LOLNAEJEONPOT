@@ -8,15 +8,15 @@ import { setDraftTeams, placedIds } from './today.js';
 import { aiBalance } from './stats.js';
 import { notify } from './hook.js';
 import { sysChat, nick, cid } from './social.js';
-import { betW, LBET } from './core.js';
+import { betW, LBT, LBX, lbtOf, lbtName } from './core.js';
 const MKT = () => import('./market.js'); // 돈 거래는 시장 코드(필요할 때만 받음)
 let MKM = null, MKW = 0, MKN = 0; // 받은 시장 코드 · 쓸 수 있는 돈을 다시 그릴 때 쓰는 시각
-function myAvail(pid) { // 라인 지원 창의 '쓸 수 있는 돈'(지갑 데이터가 오면 한 번 다시 그림)
+function myAvail(pid) { // 시장 코드·지갑 데이터를 받기 시작하고, 아직이면 잠시 뒤 다시 그림(우선 고정권 값 표시용)
   if (!MKM) { MKT().then((m) => { MKM = m; draw(); }).catch(() => {}); return null; }
   const v = MKM.availOf(pid); if (v === null && Date.now() - MKW > 1500 && MKN++ < 10) { MKW = Date.now(); setTimeout(() => { if (view()) draw(); }, 1200); }
   return v;
 }
-const laneBet = (...a) => MKT().then((m) => m.laneBet(...a)), laneBetBack = (...a) => MKT().then((m) => m.laneBetBack(...a)), laneBetSpend = (...a) => MKT().then((m) => m.laneBetSpend(...a)), lanePay = (...a) => MKT().then((m) => m.lanePay(...a));
+const laneBetBack = (...a) => MKT().then((m) => m.laneBetBack(...a)), laneBetSpend = (...a) => MKT().then((m) => m.laneBetSpend(...a)), lanePay = (...a) => MKT().then((m) => m.lanePay(...a));
 // 강제 마감·취소·AI 추천은 게시자(연 사람의 브라우저)와 관리자만 할 수 있다.
 // owner가 없는 예전 게시물은 연 사람 닉네임으로 비교한다(닉네임도 없으면 누구나).
 const isOwner = (d) => !d || isAdmin() || (d.owner ? d.owner === cid : !d.by || d.by === '익명' || d.by === nick());
@@ -82,7 +82,7 @@ function laneTix(pid) {
   if (!c || (!c.busy && Date.now() - c.at > 60e3)) {
     XT[pid] = { busy: true, at: Date.now(), n: c?.n || 0, x: c?.x || 0, m: c?.m || 0 };
     Promise.all([xevOpen() ? S.store.get('xev', pid).catch(() => null) : null, mkLaneOn() ? S.store.get('wallet', pid).catch(() => null) : null]).then(([d, w]) => {
-      const x = +d?.inv?.lane || 0, m = +w?.inv?.lane || 0; XT[pid] = { at: Date.now(), n: x + m, x, m, lb: +w?.inv?.lb || 0, lbh: w?.lbh || '' };
+      const x = +d?.inv?.lane || 0, m = +w?.inv?.lane || 0; XT[pid] = { at: Date.now(), n: x + m, x, m, lbs: Object.fromEntries(LBT.map((t) => [t.k, +w?.inv?.[t.k] || 0])), lbh: w?.lbh || '' };
       if (w?.lbh && (cur()?.rid !== w.lbh || cur()?.status === 'closed')) (+w.lbv ? laneBetBack(pid, w.lbh) : lbBack(pid, w.lbh, true)).then(() => { XT[pid] = null; }); // 추첨 없이 닫힌 판에 건 돈·가산권은 돌려준다
       if (document.querySelector('#modal.on .lp-h') && BD.me === pid) draw();
     });
@@ -97,22 +97,23 @@ async function laneTake(pid) {
   await S.store.tx('wallet', pid, (w) => { if (!w || (+w.inv?.lane || 0) < 1) return null; ok = true; return { ...w, inv: { ...w.inv, lane: +w.inv.lane - 1 }, log: [{ at: Date.now(), k: 'use', n: '라인 우선 고정권' }, ...(w.log || [])].slice(0, 40) }; }).catch(() => {});
   return ok ? 'm' : '';
 }
-// ---------- 라인 추첨 가산권(시장 상점, 2026-12-08) ----------
-// boost[선수] = true: 이번 판 추첨(1~3지망, 몰려서 뽑을 때)에서 가중치 ×1.5(1지망 보정과 곱함). 모두에게 🎲로 보인다.
-// 쓸 때 wallet.inv.lb 1장을 꺼내 wallet.lbh = 판 id로 맡겨 둔다. 추첨이 끝나면(finishRun 한 사람이) 실제로 추첨(roll)에 들어간 사람은 소모,
-// 경쟁이 없어 안 쓰인 사람은 돌려준다. 추첨 없이 닫힌 판은 다음에 라인 지원 창을 열 때 돌려준다. 하루 판매는 접속자 통틀어 3장(market.js)
+// ---------- 추첨 확률 상승권(시장 뽑기·경매장, 2026-12-09) ----------
+// boost[선수] = 상승권 키(lb1·lb·lb2·lb3, core.js LBT): 이번 판 추첨(1~3지망, 몰려서 뽑을 때)에서 가중치 ×w(1지망 보정과 곱함). 모두에게 🎲로 보인다.
+// 쓸 때 wallet.inv[키] 1장을 꺼내 wallet.lbh = 판 id · lbk = 키로 맡겨 둔다. 추첨이 끝나면(finishRun 한 사람이) 실제로 추첨(roll)에 들어간 사람은 소모,
+// 경쟁이 없어 안 쓰인 사람은 돌려준다. 추첨 없이 닫힌 판은 다음에 라인 지원·시장 창을 열 때 돌려준다. 선택 완료를 누른 뒤에는 쓰거나 거둘 수 없다
+// 옛 boost = true(가산권 ×1.5)와 2026-12-09 하루 있었던 돈 걸기 bid[선수] = G(가중치 betW)도 그대로 읽는다(걸려 있던 판 정산용)
 export const LB_W = 1.5;
-// 2026-12-09부터는 가산권 대신 돈을 직접 건다: bid[선수] = G, 가중치 betW(G) = 1 + √(G ÷ 6,400)(최대 ×3, core.js). 옛 boost(×1.5)도 그대로 읽는다
-const boostW = (d, id) => (!d.ids.includes(id) || fixOf(d, id) ? 1 : +d.bid?.[id] ? betW(+d.bid[id]) : d.boost?.[id] ? LB_W : 1);
+const boostW = (d, id) => (!d.ids.includes(id) || fixOf(d, id) ? 1 : +d.bid?.[id] ? betW(+d.bid[id]) : d.boost?.[id] ? lbtOf(d.boost[id])?.w || LB_W : 1);
+const boostTxt = (d, id) => (+d.bid?.[id] ? `${(+d.bid[id]).toLocaleString()} G` : lbtOf(d.boost?.[id]) ? `상승권 ${lbtOf(d.boost[id]).g}` : '가산권');
 const boostOf = (d, id) => boostW(d, id) > 1;
 const wx = (w) => `×${(Math.round(w * 100) / 100).toString()}`;
 const p2 = (w) => `${Math.round((w / (w + 1)) * 100)}%`; // 2명이 한 자리를 두고 뽑을 때 내 확률
-async function lbTake(pid, rid) {
-  let ok = false;
-  await S.store.tx('wallet', pid, (w) => { if (!w || (+w.inv?.lb || 0) < 1 || w.lbh) return null; ok = true; return { ...w, inv: { ...w.inv, lb: +w.inv.lb - 1 }, lbh: rid, log: [{ at: Date.now(), k: 'use', n: '라인 추첨 가산권' }, ...(w.log || [])].slice(0, 40) }; }).catch(() => {});
+async function lbTake(pid, rid, k) {
+  let ok = false; const t = lbtOf(k); if (!t) return false;
+  await S.store.tx('wallet', pid, (w) => { if (!w || (+w.inv?.[k] || 0) < 1 || w.lbh) return null; ok = true; return { ...w, inv: { ...w.inv, [k]: +w.inv[k] - 1 }, lbh: rid, lbk: k, log: [{ at: Date.now(), k: 'use', n: lbtName(t) }, ...(w.log || [])].slice(0, 40) }; }).catch(() => {});
   return ok;
 }
-const lbBack = (pid, rid, refund) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, lbh: '', ...(refund ? { inv: { ...w.inv, lb: (+w.inv?.lb || 0) + 1 }, log: [{ at: Date.now(), k: 'refund', n: '라인 추첨 가산권' }, ...(w.log || [])].slice(0, 40) } : {}) } : null)).catch(() => {});
+const lbBack = (pid, rid, refund) => S.store.tx('wallet', pid, (w) => { if (!w || w.lbh !== rid) return null; const k = lbtOf(w.lbk) ? w.lbk : 'lb'; return { ...w, lbh: '', lbk: '', ...(refund ? { inv: { ...w.inv, [k]: (+w.inv?.[k] || 0) + 1 }, log: [{ at: Date.now(), k: 'refund', n: lbtName(lbtOf(k)) }, ...(w.log || [])].slice(0, 40) } : {}) }; }).catch(() => {});
 export const usedBoost = (d, id) => (d.steps || []).some((s) => s.kind === 'roll' && s.cands.includes(id));
 const settleBoost = (d) => Promise.all(Object.keys(d.boost || {}).map((id) => lbBack(id, d.rid, !usedBoost(d, id))));
 // 건 돈 결과(정산·최종 라인업 표시가 같은 규칙을 쓴다): 추첨(roll)에 안 들어감 → back(돌려줌) · 뽑힌 추첨이 있으면 → won(그 추첨에서 떨어진 사람들에게 똑같이, 나머지는 사라짐) · 다 떨어짐 → lost(사라짐)
@@ -146,44 +147,50 @@ function betResult(d) {
   const txt = (o) => (o.kind === 'back' ? '<em class="bk">추첨 없음 · 돌려받음</em>' : o.kind === 'lost' ? `<em class="ls">${LANE_NAME[o.lane]} 추첨에서 떨어짐 · 사라짐</em>` : `<em class="wn">${LANE_NAME[o.lane]} 당첨</em>${o.losers.length ? `<span class="lfb-to">→ ${o.losers.map((x) => `<b>${esc(nm(x))}</b>`).join(' · ')} <b class="mono">+${o.each.toLocaleString()}</b> G${o.losers.length > 1 ? '씩' : ''}</span>` : ''}`);
   return `<div class="lf-bets"><div class="lfb-h">🎲 <b>건 돈 결과</b></div>${rows.map((o) => `<div class="lfb-r"><span class="lfb-n"><b>${esc(nm(o.id))}</b><span class="mono">${o.v.toLocaleString()} G</span></span><span class="lfb-o">${txt(o)}</span></div>`).join('')}</div>`;
 }
-const boostList = (d) => { const ids = d.ids.filter((id) => boostOf(d, id)); return ids.length ? `<p class="lp-lbl">🎲 돈 건 사람: ${ids.map((id) => `<b>${esc(nm(id))}</b> ${+d.bid?.[id] ? `${(+d.bid[id]).toLocaleString()} G ` : '가산권 '}<small>(${wx(boostW(d, id))})</small>`).join(' · ')} <small>몰려서 추첨할 때 가중치</small></p>` : ''; };
+const boostList = (d) => { const ids = d.ids.filter((id) => boostOf(d, id)); return ids.length ? `<p class="lp-lbl">🎲 상승권 쓴 사람: ${ids.map((id) => `<b>${esc(nm(id))}</b> ${boostTxt(d, id)} <small>(${wx(boostW(d, id))})</small>`).join(' · ')} <small>몰려서 추첨할 때 가중치</small></p>` : ''; };
 function boostRow(d) {
   const me = BD.me, v = +d.bid?.[me] || 0, done = isDone(d, me);
   const lockTxt = '<small class="lp-lk">🔒 선택 완료해서 잠겼어요 · 바꾸려면 아래 \'다시 고르기\'</small>';
-  if (v) return `<div class="lp-lbrow on${done ? ' lock' : ''}">🎲 <b>${v.toLocaleString()} G 걸음 · 가중치 ${wx(betW(v))}</b><small>몰려서 추첨할 때만 쓰여요 · 모두에게 보여요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdBetOff">거두기</button>'}</div>`;
-  if (d.boost?.[me]) return `<div class="lp-lbrow on${done ? ' lock' : ''}">🎲 <b>추첨 가산권 사용 중</b><small>몰려서 추첨할 때 가중치 ×${LB_W} · 모두에게 보여요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdBoostOff">거두기</button>'}</div>`;
+  if (v) return `<div class="lp-lbrow on${done ? ' lock' : ''}">🎲 <b>${v.toLocaleString()} G 걸음 · 가중치 ${wx(betW(v))}</b><small>돈 걸기는 끝났어요 · 이번 판만 그대로 쓰여요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdBetOff">거두기</button>'}</div>`;
+  if (d.boost?.[me]) { const t = lbtOf(d.boost[me]); return `<div class="lp-lbrow on${done ? ' lock' : ''}">🎲 <b>${t ? lbtName(t) : '추첨 가산권'} 사용 중</b><small>몰려서 추첨할 때 가중치 ${wx(boostW(d, me))} · 추첨이 없으면 돌려받아요 · 모두에게 보여요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdLbOff">거두기</button>'}</div>`; }
   if (!mkLaneOn()) return '';
-  if (done) return `<div class="lp-lbrow lock">🎲 <b>돈 걸기</b>${lockTxt}</div>`;
-  const av = myAvail(me), avT = `<span class="lp-av">쓸 수 있는 돈 <b class="mono">${av === null ? '…' : av.toLocaleString()}</b> G</span>`;
-  if (!BD.betOpen) return `<button class="lp-lbrow tog" data-a="bdBetTog" aria-expanded="false"><span class="lp-tg">🎲 <b>돈 걸고 추첨 확률 올리기</b></span>${avT}<i class="lp-car" aria-hidden="true">▾</i></button>`;
-  return `<div class="lp-lbrow bet"><span class="lp-bt"><span class="lp-tg">🎲 <b>돈 걸고 추첨 확률 올리기</b><button class="btn ghost xs lp-fold" data-a="bdBetTog" aria-expanded="true">접기 ▴</button></span><small>지망 라인이 몰려 추첨할 때만 · 모두에게 금액이 보여요 · 선택 완료를 누르면 더 걸거나 거둘 수 없어요</small>${avT}</span>
-    <div class="lp-bets">${LBET.PRE.map((x) => `<button class="btn xs" data-a="bdBet" data-v="${x}" ${av !== null && av < x ? 'disabled title="쓸 수 있는 돈이 모자라요"' : ''}>${x.toLocaleString()} G <em>${wx(betW(x))}</em></button>`).join('')}<span class="lp-betin"><input id="bd-betv" type="number" inputmode="numeric" min="${LBET.MIN}" max="${LBET.MAX}" step="100" placeholder="직접 ${LBET.MIN}~${LBET.MAX.toLocaleString()}" aria-label="걸 돈"><button class="btn gold xs" data-a="bdBet">걸기</button></span></div>
-    <small class="lp-betx">2명이 한 자리를 두고 뽑을 때 그냥 50% → ${LBET.PRE.map((x) => `${x.toLocaleString()} G ${p2(betW(x))}`).join(' · ')}. 추첨이 없으면 돌려받고, 뽑히면 그 추첨에서 떨어진 사람들에게 나눠 주고, 떨어지면 사라져요.</small></div>`;
+  laneTix(me); const c = XT[me]?.lbs || {}, own = LBT.filter((t) => c[t.k] > 0);
+  if (done) return own.length ? `<div class="lp-lbrow lock">🎲 <b>추첨 상승권</b>${lockTxt}</div>` : '';
+  if (!own.length) return `<div class="lp-lbrow bet none"><span class="lp-tg">🎲 <b>추첨 상승권</b></span><small>없어요 · 시장 상점 뽑기(${LBX.P.toLocaleString()} G)나 경매장에서 구해요</small><a class="btn ghost xs" href="#/mshop">뽑기 하러 가기</a></div>`;
+  return `<div class="lp-lbrow bet"><span class="lp-bt"><span class="lp-tg">🎲 <b>추첨 상승권 쓰기</b></span><small>지망 라인이 몰려 추첨할 때만 쓰여요 · 추첨이 없으면 돌려받아요 · 선택 완료를 누르면 바꿀 수 없어요</small></span>
+    <div class="lp-bets">${own.map((t) => `<button class="btn xs lp-lbt" data-a="bdLb" data-k="${t.k}" style="--c:${t.c}"><b>${t.g}</b> <em>×${t.w}</em> <small>${c[t.k]}장</small></button>`).join('')}</div>
+    <small class="lp-betx">2명이 한 자리를 두고 뽑을 때 그냥 50% → ${own.map((t) => `${t.g} ${p2(t.w)}`).join(' · ')}</small></div>`;
 }
-act('bdBetTog', () => { BD.betOpen = !BD.betOpen; draw(); });
-const lockMsg = () => toast('선택 완료한 뒤에는 걸거나 거둘 수 없어요 · 아래 \'다시 고르기\'를 누르면 바꿀 수 있어요');
-act('bdBet', async (x) => {
+const lockMsg = () => toast('선택 완료한 뒤에는 쓰거나 거둘 수 없어요 · 아래 \'다시 고르기\'를 누르면 바꿀 수 있어요');
+act('bdLb', async (x) => {
   const d = cur(); if (!d || d.status !== 'open' || BD.lbBusy) return;
-  const me = BD.me; if (!d.ids.includes(me)) return toast('위쪽 참가자 목록에서 본인 이름을 먼저 눌러 주세요');
+  const me = BD.me, t = lbtOf(x?.k); if (!t) return;
+  if (!d.ids.includes(me)) return toast('위쪽 참가자 목록에서 본인 이름을 먼저 눌러 주세요');
   if (isDone(d, me)) return lockMsg();
-  if (fixOf(d, me)) return toast('라인을 고정한 사람은 추첨이 없어 걸 필요가 없어요');
-  if (d.bid?.[me] || d.boost?.[me]) return toast('이미 걸었어요(거둔 뒤 다시 걸 수 있어요)');
-  const v = Math.floor(+(x?.v || document.getElementById('bd-betv')?.value || 0));
-  if (!(v >= LBET.MIN && v <= LBET.MAX)) return toast(`${LBET.MIN}~${LBET.MAX.toLocaleString()} G 사이로 넣어 주세요`);
-  const w = betW(v);
-  if (!confirm(`${v.toLocaleString()} G를 걸까요?\n지망 라인이 몰려 추첨할 때 가중치 ${wx(w)} (2명이 한 자리면 50% → ${p2(w)}).\n추첨이 없으면 돌려받아요. 뽑히면 그 추첨에서 떨어진 사람들에게 나눠 주고, 떨어지면 사라져요.\n모두에게 금액이 보여요.`)) return;
-  const pinOk = await confirmPin(me, '돈은 본인만 걸 수 있어요.');
+  if (fixOf(d, me)) return toast('라인을 고정한 사람은 추첨이 없어 쓸 필요가 없어요');
+  if (d.bid?.[me] || d.boost?.[me]) return toast('이미 쓰고 있어요(거둔 뒤 다시 쓸 수 있어요)');
+  if (!confirm(`'${lbtName(t)}' 1장을 쓸까요?\n지망 라인이 몰려 추첨할 때 가중치 ×${t.w} (2명이 한 자리면 50% → ${p2(t.w)}).\n추첨에 들어가면 사라지고, 추첨이 없으면 돌려받아요. 모두에게 🎲로 보여요.`)) return;
+  const pinOk = await confirmPin(me, '상승권은 본인만 쓸 수 있어요.');
   if (!view() && cur()) openBoard(); // PIN 창이 라인 지원 창을 덮었으므로 다시 연다
   if (!pinOk) return;
   BD.lbBusy = true;
   try {
-    try { await laneBet(me, d.rid, v); } catch (e) { return toast(e?.message || '걸지 못했어요'); }
+    if (!(await lbTake(me, d.rid, t.k))) return toast('상승권이 없거나 이미 다른 판에 쓰고 있어요');
     let res = null;
-    try { res = await S.store.tx('meta', 'board', (r) => (r && r.rid === d.rid && r.status === 'open' && r.ids.includes(me) && !isDone(r, me) && !fixOf(r, me) && !r.bid?.[me] && !r.boost?.[me] ? { ...r, bid: { ...(r.bid || {}), [me]: v }, upd: S.store.serverNow() } : null)); } catch { res = null; }
+    try { res = await S.store.tx('meta', 'board', (r) => (r && r.rid === d.rid && r.status === 'open' && r.ids.includes(me) && !isDone(r, me) && !fixOf(r, me) && !r.bid?.[me] && !r.boost?.[me] ? { ...r, boost: { ...(r.boost || {}), [me]: t.k }, upd: S.store.serverNow() } : null)); } catch { res = null; }
     XT[me] = null;
-    if (!res) { await laneBetBack(me, d.rid); return toast('걸지 못해 돈을 돌려드렸어요'); }
-    sfx('lock'); toast(`🎲 ${v.toLocaleString()} G를 걸었어요 (가중치 ${wx(w)})`); draw();
+    if (!res) { await lbBack(me, d.rid, true); return toast('쓰지 못해 상승권을 돌려드렸어요'); }
+    sfx('lock'); toast(`🎲 ${lbtName(t)}을(를) 썼어요`); draw();
   } finally { BD.lbBusy = false; }
+});
+act('bdLbOff', async () => {
+  const d = cur(); if (!d || d.status !== 'open') return;
+  const me = BD.me; if (!d.boost?.[me]) return;
+  if (isDone(d, me)) return lockMsg();
+  let res = null;
+  try { res = await S.store.tx('meta', 'board', (r) => { if (!r || r.rid !== d.rid || r.status !== 'open' || !r.boost?.[me] || isDone(r, me)) return null; const boost = { ...r.boost }; delete boost[me]; return { ...r, boost, upd: S.store.serverNow() }; }); } catch { res = null; }
+  if (!res) return;
+  await lbBack(me, d.rid, true); XT[me] = null; toast('상승권을 거두고 돌려받았어요'); draw();
 });
 act('bdBetOff', async () => {
   const d = cur(); if (!d || d.status !== 'open') return;
@@ -300,7 +307,7 @@ function myLane(o) {
 // 내 1지망 보정(나에게만): 확률·경쟁 인원은 라인별 지원 인원을 알려 주게 되므로 보여 주지 않고 보정 단계·가중치만
 function chanceHTML(d, id) {
   const m = missOf(id), w = weightOf(m), b = boostW(d, id);
-  if (b > 1) return `<span class="lp-chance"><b>내 1지망 가중치 ${wx(w * b)}</b><small>${m ? `1지망 보정 ${xw(w)} × ` : ''}건 돈 ${wx(b)}${m ? '' : ' (1지망 보정 없음)'} · 2·3지망 추첨은 ${wx(b)}</small></span>`;
+  if (b > 1) return `<span class="lp-chance"><b>내 1지망 가중치 ${wx(w * b)}</b><small>${m ? `1지망 보정 ${xw(w)} × ` : ''}${+d.bid?.[id] ? '건 돈' : '상승권'} ${wx(b)}${m ? '' : ' (1지망 보정 없음)'} · 2·3지망 추첨은 ${wx(b)}</small></span>`;
   return `<span class="lp-chance"><b>${m ? `1지망 보정 ${m}단계 · 가중치 ${xw(w)}` : '1지망 보정 없음'}</b><small>${m ? '1지망이 몰려 추첨할 때 그만큼 더 잘 뽑혀요' : '1지망 추첨에서 떨어지면 다음에 가중치가 올라가요'}</small></span>`;
 }
 // 보정 현황(모두에게 보인다): 누가 어느 라인을 골랐는지는 없고 떨어진 횟수와 가중치만
@@ -317,7 +324,8 @@ function tixBtn() {
   if (!mkLaneOn()) return '';
   if (!MKM) { myAvail(BD.me); return ''; }
   const p = MKM.lanePrice?.();
-  return p === null || p === undefined ? '' : `<a class="btn ghost xs lp-xbuy" href="#/mshop" title="그 라인에 이미 2명이 고정했어도 추첨 없이 들어가는 아이템 · 시장 상점에서 사요">📌 우선 고정권 0장 · 상점 <b class="mono">${p.toLocaleString()}</b> G</a>`;
+  if (p === null || p === undefined) { myAvail(BD.me); return ''; } // 지갑 데이터가 오면 다시 그림
+  return `<a class="btn ghost xs lp-xbuy" href="#/mshop" title="그 라인에 이미 2명이 고정했어도 추첨 없이 들어가는 아이템 · 시장 상점에서 사요">📌 우선 고정권 0장 · 상점 <b class="mono">${p.toLocaleString()}</b> G</a>`;
 }
 function openHTML(d) {
   const doneN = d.ids.filter((id) => isDone(d, id)).length, isMe = d.ids.includes(BD.me), mine = isMe ? myPrefs(d) : [], meDone = isMe && isDone(d, BD.me), own = isOwner(d);
@@ -687,7 +695,7 @@ function plan(d) {
       const c = left.filter((id) => P[id][r] === l); if (!c.length) continue;
       const pre = [...slots[l]];
       // 1지망 라운드만 보정 가중치를 쓴다. 쓴 가중치는 단계 기록(w)에 남겨 추첨 장면에서 그대로 보여 준다
-      // 건 돈(bid)·옛 가산권(boost)은 모든 지망 라운드에서 가중치로 곱한다(1지망 보정과 곱함)
+      // 상승권(boost)·하루 있었던 건 돈(bid)은 모든 지망 라운드에서 가중치로 곱한다(1지망 보정과 곱함)
       const ws = c.map((id) => (r === 0 ? weightOf(missOf(id, L)) : 1) * boostW(d, id)), wt = r === 0 || ws.some((w) => w !== 1);
       const got = c.length <= free ? c : wt ? weightedPick(c, ws, free) : shuffle(c).slice(0, free);
       steps.push({ round: r + 1, lane: l, kind: c.length > free ? 'roll' : 'direct', cands: c, pick: got, pre, ...(wt ? { w: ws } : {}) });

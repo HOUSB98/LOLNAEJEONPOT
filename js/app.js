@@ -12,7 +12,7 @@ import './finder.js';
 import './gacha.js';
 import { loginGate } from './login.js';
 import { XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, burst, xnow } from './core.js';
-import { MKGUIDE_V, loginId } from './core.js';
+import { MKGUIDE_V, MKGIFT, loginId } from './core.js';
 import { lazyPage, lazyCss, preloadCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
 // 자주 안 쓰는 화면은 들어갈 때 받는다(그 화면 전용 스타일 css/p-*.css 도 함께). 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
 const LAZY_GET = [
@@ -910,7 +910,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
   siteBg(); offPause(); preloadCss(); // 선수 카드·팀 구성·가챠 전용 스타일은 첫 화면이 뜬 뒤 한가할 때 미리 받는다
-  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || mkPop() || noticePop(); xevAnnounceArm(); giftCheck(); votePop();
+  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || mkPops() || noticePop(); xevAnnounceArm(); giftCheck(); votePop();
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,
 // 다시 보이면 이어서 움직인다. 한 번만 도는 등장·숫자 애니메이션은 건드리지 않는다(끝을 기다리는 코드가 있을 수 있어서).
@@ -1070,23 +1070,39 @@ function xmasPop() {
 }
 // 시장 안내 창(2026-12-09): 시장이 열려 있으면 접속할 때마다(탭마다 한 번) 띄운다. 맨 아래 '모두 확인했어요' 체크 뒤에만 닫히고(바깥·Esc·뒤로 가기로 안 닫힘 — .lock),
 // 체크한 사람(이 기기 localStorage + 로그인했으면 players.mkg)에게는 다시 안 뜬다. 내용·숫자는 market.js guideHTML(시장 코드는 이때만 받음)
-function mkPop() {
+// 시장이 열려 있으면 접속할 때 차례로: ① 1,000 G 지급 공지(확인 눌러야 닫힘) ② 시장 안내(체크해야 닫힘) ③ 오늘 출석 안 했으면 출석 바로가기
+// 앞 창이 닫혀야 다음 창이 뜬다(PQ). 각 창은 이미 본 사람에게는 시장 코드도 받지 않고 건너뛴다
+const PQ = { q: [], t: 0, busy: false };
+function popQ(fn) { PQ.q.push(fn); if (!PQ.t) PQ.t = setInterval(pqTick, 500); }
+async function pqTick() {
+  if (PQ.busy || document.getElementById('splash') || document.getElementById('modal').classList.contains('on') || document.getElementById('np-closed')) return;
+  const fn = PQ.q.shift(); if (!fn) { clearInterval(PQ.t); PQ.t = 0; return; }
+  PQ.busy = true; try { await fn(); } catch {} finally { PQ.busy = false; }
+}
+const mkMod = () => Promise.all([import('./market.js').catch(() => null), lazyCss('market')]).then(([m]) => m);
+function mkPops() {
   const m = settings().market || {};
   if (!m.open || !+m.openAt) return false;
-  try { if (+localStorage.getItem('naejeon:mkguide') >= MKGUIDE_V) return false; } catch {}
-  if (+S.store.data.players?.[loginId()]?.mkg >= MKGUIDE_V) return false; // 확인한 사람은 시장 코드도 받지 않는다
-  let n = 0;
-  const t = setInterval(async () => {
-    if (++n > 120) return clearInterval(t);
-    if (document.getElementById('splash') || document.getElementById('modal').classList.contains('on') || document.getElementById('np-closed')) return;
-    clearInterval(t);
-    const [mk] = await Promise.all([import('./market.js').catch(() => null), lazyCss('market')]);
-    if (!mk || mk.guideSeen() || document.getElementById('modal').classList.contains('on')) return;
+  const pid = loginId(), P = S.store.data.players?.[pid];
+  let gseen = false; try { gseen = !!localStorage.getItem('naejeon:gift:' + MKGIFT[MKGIFT.length - 1].id) || P?.gft === MKGIFT[MKGIFT.length - 1].id; } catch {}
+  let mseen = false; try { mseen = +localStorage.getItem('naejeon:mkguide') >= MKGUIDE_V || +P?.mkg >= MKGUIDE_V; } catch {}
+  let aseen = !pid; try { aseen = aseen || sessionStorage.getItem('naejeon:attpop') === String(Math.floor((Date.now() + 9 * 3600e3) / 864e5)); } catch {}
+  if (gseen && mseen && aseen) return false;
+  if (!gseen) popQ(async () => { const mk = await mkMod(); if (!mk || mk.giftSeen() || document.getElementById('modal').classList.contains('on')) return; modal(mk.giftHTML(), 'np-popw mk-giftw'); });
+  if (!mseen) popQ(async () => {
+    const mk = await mkMod(); if (!mk || mk.guideSeen() || document.getElementById('modal').classList.contains('on')) return;
     const el = modal(mk.guideHTML(), 'np-popw mk-guidew');
     el.querySelector('#mkg-ck')?.addEventListener('change', (e) => el.querySelectorAll('[data-a=mkgClose],[data-a=mkgGo]').forEach((b) => (b.disabled = !e.target.checked)));
-  }, 500);
+  });
+  if (!aseen) popQ(async () => {
+    const mk = await mkMod(); const o = mk && (await mk.attPending(loginId())); if (!o || document.getElementById('modal').classList.contains('on')) return;
+    try { sessionStorage.setItem('naejeon:attpop', String(Math.floor((Date.now() + 9 * 3600e3) / 864e5))); } catch {} // '나중에'를 누르면 오늘은 이 탭에서 다시 안 띄움
+    modal(mk.attHTML(o), 'np-popw mk-attw');
+  });
   return true;
 }
+act('giftOk', async () => { (await import('./market.js')).giftDone(); closeModal(); });
+act('attPopGo', async (d, b) => { if (b) b.disabled = true; const ok = await (await import('./market.js')).attend(); closeModal(); if (ok && S.page === 'market') refresh(); });
 const mkgDone = async () => { if (!document.getElementById('mkg-ck')?.checked) return false; (await import('./market.js')).guideDone(); return true; };
 act('mkgClose', async () => { if (await mkgDone()) closeModal(); });
 act('mkgGo', async () => { if (await mkgDone()) { closeModal(); go('#/market'); } });

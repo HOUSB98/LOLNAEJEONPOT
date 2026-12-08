@@ -20,17 +20,19 @@
 //  mkh/stock = { h, hist{선수:[최근 168시간]}, vol{선수:{시번호:주}}, tr[최근 체결 30{id,t:b|s,q,p,at,by}] } — 차트용(주식 화면에서만 구독, 2026-12-08 mkt/stock에서 나눔)
 //  mkt/uniq = { sold{아이템: 산 선수} } · mkt/shop = { d, sold{} } · wallet.fd{id:{a,at,days,r}}(정기예금) · wallet.wish(목표 상품) · players.mk.bd[](수집 배지)
 //  meta/settings.market.ov{아이템:{p(바꾼 기준가), off}} · .sale(''=자동 · 분류 · 'off')
-//  라인 추첨에 돈 걸기(board.js): meta/board.bid{선수: G} · wallet.lbh(판 id)·lbv(맡긴 G) · wallet.lpd{판 id: 날}(떨어진 사람 몫 받음)
+//  라인 추첨에 돈 걸기(board.js, 2026-12-09 끝 — 걸려 있던 판의 정산·환불만 남음): meta/board.bid{선수: G} · wallet.lbh(판 id)·lbv(맡긴 G) · wallet.lpd{판 id: 날}
+//  추첨 상승권(core.js LBT): wallet.inv.{lb1,lb,lb2,lb3} · 뽑기 mkLbx(LBX.P G, 꽝 90%) · 쓰면 meta/board.boost{선수: 키} + wallet.lbh(판)·lbk(키)
+//  1,000 G 지급(core.js MKGIFT): 저장하지 않고 money()에서 더함 · 공지 확인은 localStorage naejeon:gift:id · players.gft
 //  meta/mkicons = { list[{id, n, img(64px PNG data URL), p, off, at}] } — 관리자가 올린 이름 아이콘(사이트 어디서나 이름 옆에 보여서 meta에 둔다)
 //  players/{선수}.mk = { ic(이름 아이콘), nc(이름 색), fr(카드 테두리), t·tu(칭호·끝), rv·ru(라이벌·끝) } — 모두에게 보이는 꾸미기
 //  meta/settings.market = { open, at, openAt(처음 연 시각 = 수입 계산 시작), by }
-import { loginId, S, page, act, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, uid, fmtDT, xnow, loadChamps, pickPlayer, gname, burst, MKBD, LBET, betW, MKGUIDE_V } from './core.js';
+import { loginId, S, page, act, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, uid, fmtDT, xnow, loadChamps, pickPlayer, gname, burst, MKBD, MKGUIDE_V, LBT, LBX, lbtOf, lbtName, MKGIFT } from './core.js';
 import { pinHash } from './gacha.js';
 import { sysChat } from './social.js';
 
 // ---------- 규칙(숫자) ----------
 export const MK = {
-  WIN: 50, LOSS: 15, ATT: 10, STREAK: 7, STREAK_BONUS: 25, // 승 50 · 패 15 · 출석 10(7일 연속마다 +25) — 2026-12-08 절반으로
+  WIN: 50, LOSS: 15, ATT: 100, STREAK: 7, STREAK_BONUS: 25, // 승 50 · 패 15 · 출석 100(7일 연속마다 +25) — 2026-12-09 출석 10 → 100
   REF: 1500, IDX_MIN: 0.9, IDX_MAX: 1.8, // 시세 지수 = 0.9 + 0.1 × (평균 총재산 ÷ 1,500), 0.9~1.8
   FEE: 0.05, LIST_MAX: 5, DURS: [12, 24, 48], SNIPE: 2 * 60e3, MIN_START: 10, // 경매: 판매 수수료 5% · 동시에 5개 · 마감 2분 안 입찰은 2분 연장
   BANK_R: 0.002, BANK_CAP: 20000, // 은행: 하루 0.2%(복리), 이자는 2만 G까지만
@@ -72,7 +74,7 @@ export const SHOP = [
   ...COLORS.map(([k, n]) => ({ k: 'nc:' + k, cat: 'color', n: `이름 색 · ${n}`, e: '🖋️', p: 4500, d: `사이트 곳곳의 내 이름이 ${n} 색으로 보여요(영구 · 바꿔 달기)` })),
   ...FRAMES.map(([k, n, d]) => ({ k: 'fr:' + k, cat: 'frame', n: `카드 테두리 · ${n}`, e: '🖼️', p: 5000, d: `내 선수 카드에 ${d}(영구 · 바꿔 달기)` })),
   { k: 'lane', cat: 'battle', n: '라인 우선 고정권', e: '📌', p: 40000, d: "라인 지원 창의 '📌 우선 고정권'으로 써요. 그 라인에 이미 2명이 고정했어도 추첨 없이 들어가요(1장 소모 · 되돌릴 수 없음)" },
-  { k: 'lb', cat: 'battle', off: true, n: '라인 추첨 가산권', e: '🎲', p: 2500, cap: 3, d: "(2026-12-09 판매 끝 — 라인 지원 창에서 돈을 직접 걸어요. 가진 권은 시장 화면을 열면 지금 값으로 돌려받아요) 라인 지원 창에서 써요. 지망 라인이 몰려 추첨할 때 뽑힐 가중치 ×1.5(확정 아님 · 모두에게 🎲로 보임). 추첨이 없으면 돌려받아요. 하루 판매는 모두 합쳐 3장" },
+  ...LBT.map((t) => ({ k: t.k, cat: 'battle', off: true, gx: true, n: lbtName(t), e: '🎲', p: Math.round(LBX.P / t.r / 100) * 100, d: `상점 '추첨 상승권 뽑기'에서만 나와요(경매장에서 사고팔 수 있음). 라인 지원 창에서 쓰면 지망 라인이 몰려 추첨할 때 뽑힐 가중치 ×${t.w}(1지망 보정과 곱함 · 모두에게 🎲로 보임). 추첨이 없으면 돌려받아요` })),
   { k: 'rival', cat: 'battle', n: '라이벌권', e: '⚔️', p: 4000, d: '라이벌 한 명을 14일 동안 지정해요. 상대 팀으로 만나면 팀 구성 화면에 라이벌 매치 연출이 나와요' },
   { k: 'wr', cat: 'battle', n: '승률 초기화권', e: '♻️', p: 6000, d: '내 승률만 0판부터 다시 계산해요(경기 기록·판수·MMR·라인 점수는 그대로)' },
   { k: 'title', cat: 'chat', n: '칭호권', e: '🏷️', p: 4000, d: '원하는 칭호(8자까지)를 30일 동안 선수 카드와 채팅 이름 옆에 달아요' },
@@ -116,6 +118,7 @@ const onSale = (x) => !!saleCat() && x.cat === saleCat();
 const priceOf = (x, k = idx(), sale = true) => Math.max(10, Math.round((baseP(x) * (perm(x.k) ? MK.UNIQ_X : 1) * (sale && onSale(x) ? MK.SALE : 1) * k) / 10) * 10);
 
 // ---------- 돈 계산 ----------
+export const giftSum = () => (live() ? MKGIFT.reduce((a, g) => a + (xnow() >= g.at ? g.v : 0), 0) : 0); // 모두에게 준 돈(저장 안 함)
 let INC = { st: null, at: 0, m: {} };
 export function income(pid) {
   const at = +cfg().openAt || 0;
@@ -148,8 +151,8 @@ export function money(pid) {
     if (s.k === 'open') { if (l.bid?.p === pid) hold += +l.bid.v; continue; }
     if (s.k === 'sold' && !done[l.id]) { if (l.by === pid) pend += s.v - feeOf(l, s.v); if (s.p === pid) pend -= s.v; }
   }
-  const inc = income(pid).v, cash = inc + (+w.adj || 0) + pend;
-  return { inc, adj: +w.adj || 0, pend, hold, cash, avail: cash - hold };
+  const inc = income(pid).v, gift = giftSum(), cash = inc + gift + (+w.adj || 0) + pend;
+  return { inc, gift, adj: +w.adj || 0, pend, hold, cash, avail: cash - hold };
 }
 export function bankVal(b, d = dayNo()) {
   let a = +b?.a || 0; if (a <= 0) return 0;
@@ -216,7 +219,7 @@ async function wtx(pid, fn) {
 }
 
 // ---------- 출석 ----------
-act('mkAtt', async () => {
+export async function attend() {
   if (!live()) return toast('시장이 열린 뒤에 할 수 있어요');
   const pid = me(); if (!pid) return toast('로그인한 선수만 출석할 수 있어요');
   let got = 0, s = 0, back = 0, away = 0;
@@ -232,8 +235,10 @@ act('mkAtt', async () => {
   } catch (e) { return toast('실패: ' + (e.code || e.message)); }
   if (!got) return toast('오늘은 이미 출석했어요');
   toast(back ? `${away}일 만이에요! 출석 +${got} G · 복귀 보상 +${back} G` : `출석 +${got} G · ${s}일 연속${s % MK.STREAK === 0 ? ' (연속 보너스!)' : ''}`);
-  const b = document.querySelector('[data-a=mkAtt]')?.getBoundingClientRect(); if (b) burst(b.left + b.width / 2, b.top, 40, ['#f6e3a8', '#d9a441', '#fff']);
-});
+  const b = document.querySelector('[data-a=mkAtt],[data-a=attPopGo]')?.getBoundingClientRect(); if (b) burst(b.left + b.width / 2, b.top, 40, ['#f6e3a8', '#d9a441', '#fff']);
+  return true;
+}
+act('mkAtt', attend);
 const attDone = (pid) => +wal(pid)?.att?.d === dayNo();
 // 복귀 보상: 마지막 출석(한 번도 안 했으면 시장을 처음 연 날) 뒤 BACK[0]일 이상 지났으면 지난 날 × BACK[1] G, 최대 BACK[2] G
 export function backOf(a, open = +cfg().openAt || xnow()) { const d = dayNo(), away = d - Math.max(+a?.d || 0, dayNo(open)); return { away, back: away >= MK.BACK[0] ? Math.min(MK.BACK[2], away * MK.BACK[1]) : 0 }; }
@@ -277,6 +282,32 @@ act('mkBuy', (d) => spend(async (pid) => {
   if (ok && uniq(x.k)) sysChat(`💎 ${nameOf(pid)}님이 사이트에 단 하나뿐인 '${x.n}'을(를) 손에 넣었어요!`);
   if (ok) { toast(`'${x.n}' 구매 완료!${perm(x.k) ? ' 내 지갑 > 보관함에서 달아 보세요' : ' 내 지갑 > 보관함에서 써요'}`); burst(innerWidth / 2, innerHeight / 3, 50, ['#f6e3a8', '#d9a441', '#fff']); }
 }));
+// ---------- 추첨 확률 상승권 뽑기(2026-12-09) ----------
+// 한 번 LBX.P G(시세 지수·할인 없음), 꽝 90% · 하 6% · 중 2.8% · 상 1% · 극 0.2%(core.js LBT). 결과는 이 기기에서 뽑아 지갑 거래 한 번에 돈·물건을 함께 바꾼다
+export function lbRoll(rnd = Math.random) { let x = rnd(); for (const t of [...LBT].reverse()) { if (x < t.r) return t.k; x -= t.r; } return ''; }
+act('mkLbx', (d) => spend(async (pid) => {
+  const n = +d.n === 10 ? 10 : 1, cost = LBX.P * n;
+  if (money(pid).avail < cost) throw new Error(`돈이 모자라요 (${gtxt(cost)} 필요)`);
+  if (!confirm(`추첨 상승권 뽑기 ${n}번 · ${gtxt(cost)}\n꽝 ${Math.round(LBX.MISS * 100)}% · ${LBT.map((t) => `${t.g}(×${t.w}) ${+(t.r * 100).toFixed(1)}%`).join(' · ')}\n뽑을까요?`)) return;
+  const got = Array.from({ length: n }, () => lbRoll());
+  const ok = await wtx(pid, (w, can) => {
+    if (!can(cost)) throw new Error('돈이 모자라요');
+    const inv = { ...w.inv }; for (const k of got) if (k) inv[k] = (+inv[k] || 0) + 1;
+    const hit = got.filter(Boolean).length;
+    return { ...w, adj: (+w.adj || 0) - cost, inv, log: logPush(w, { k: 'lbx', v: -cost, n: `추첨 상승권 뽑기 ×${n}${hit ? ` · ${hit}장` : ' · 꽝'}` }) };
+  });
+  if (!ok) return;
+  const best = LBT.filter((t) => got.includes(t.k)).pop();
+  if (best && best.w >= 2) sysChat(`🎲 ${nameOf(pid)}님이 '${lbtName(best)}'을(를) 뽑았어요! 경매장에 올라올까요?`);
+  if (best) burst(innerWidth / 2, innerHeight / 3, best.w >= 2 ? 70 : 36, [best.c, '#f6e3a8', '#fff']);
+  modal(`${mh('🎲 뽑기 결과')}<div class="mk-lbr ${n > 1 ? 'ten' : ''}">${got.map((k, i) => { const t = lbtOf(k); return `<div class="mk-lbc ${t ? 'hit' : ''}" style="--c:${t?.c || '#4a5568'};--i:${i}">${t ? `<b>${t.g}</b><small>×${t.w}</small>` : '<b>꽝</b>'}</div>`; }).join('')}</div>
+    <p class="mut sm center">${best ? '내 지갑 > 보관함에 들어갔어요 · 라인 지원 창에서 쓰거나 경매장에 올릴 수 있어요' : '이번엔 모두 꽝이에요'}</p>
+    <div class="row" style="justify-content:center;gap:8px"><button class="btn ghost" data-a="close">닫기</button>${best ? '<a class="btn gold" href="#/mauc">경매장 가기</a>' : ''}</div>`, 'mk-lbw');
+}));
+const lbxHTML = (pid) => { const own = pid ? LBT.map((t) => [t, +wal(pid)?.inv?.[t.k] || 0]).filter(([, c]) => c > 0) : [];
+  return `<section class="panel mk-lbx" data-k="lbx"><div class="mk-lbxh"><span class="mk-lbxi">🎲</span><div><b>추첨 확률 상승권 뽑기</b><small>라인 지원에서 지망 라인이 몰려 추첨할 때 내 가중치를 올려요 · 상점에선 안 팔고 <b>뽑기·경매장</b>으로만 구해요</small></div></div>
+    <div class="mk-lbxt">${LBT.map((t) => `<span style="--c:${t.c}"><b>${t.g}</b> ×${t.w}<em>${+(t.r * 100).toFixed(1)}%</em></span>`).join('')}<span class="miss"><b>꽝</b><em>${Math.round(LBX.MISS * 100)}%</em></span></div>
+    <div class="mk-lbxb"><button class="btn gold" data-a="mkLbx" data-n="1">1번 뽑기 · ${G(LBX.P)}</button><button class="btn" data-a="mkLbx" data-n="10">10번 뽑기 · ${G(LBX.P * 10)}</button>${own.length ? `<small class="mut">내 상승권: ${own.map(([t, c]) => `${t.g} ${c}장`).join(' · ')}</small>` : ''}</div></section>`; };
 // 한정판 구매 확인 창: 그림·이름 옆 미리 보기·가격·산 뒤 남는 돈. 확인을 눌러야 산다
 function askBuy(x, p, pid) {
   return new Promise((res) => {
@@ -537,28 +568,9 @@ async function dlClaim(pid) {
 // ---------- 라인 추첨에 돈 걸기(2026-12-09, 라인 지원 창 board.js) ----------
 // 가중치 = 1 + √(건 돈 ÷ 6,400), 최대 ×3 (1,600 G ×1.5 · 6,400 G ×2 · 25,600 G ×3) — 많이 걸수록 1%p당 값이 비싸진다(고정권 40,000 G가 상한)
 // 걸면 지갑에서 빠져 wallet.lbh(판)·lbv(G)로 맡김. 추첨이 끝나면: 몰려서 추첨(roll)에 안 들어감 → 돌려받음 · 추첨에서 뽑힘 → 그 추첨에서 떨어진 사람들에게 똑같이 나눔 · 추첨에서 떨어짐 → 사라짐
-export { LBET, betW }; // 숫자·계산은 core.js(라인 지원 창이 시장 코드를 받지 않고도 쓰게)
-async function walletReady() { S.store.need('wallet'); S.store.need('mlist'); for (let i = 0; i < 50 && (!S.store.loaded('wallet') || !S.store.loaded('mlist')); i++) await new Promise((r) => setTimeout(r, 100)); }
-export async function laneBet(pid, rid, v) {
-  v = Math.floor(+v || 0); if (v < LBET.MIN || v > LBET.MAX) throw new Error(`${LBET.MIN}~${LBET.MAX.toLocaleString()} G 사이로 걸 수 있어요`);
-  if (!live()) throw new Error('시장이 열린 뒤에 쓸 수 있어요');
-  await walletReady();
-  await wtx(pid, (w, can) => {
-    if (w.lbh) throw new Error('이미 걸어 둔 돈이 있어요(거둔 뒤 다시 걸어 주세요)');
-    if (!can(v)) throw new Error('쓸 수 있는 돈이 모자라요');
-    return { ...w, adj: r2((+w.adj || 0) - v), lbh: rid, lbv: v, log: logPush(w, { k: 'lbet', v: -v }) };
-  });
-}
 export const laneBetBack = (pid, rid) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, adj: r2((+w.adj || 0) + (+w.lbv || 0)), lbh: '', lbv: 0, ...(+w.lbv ? { log: logPush(w, { k: 'lback', v: +w.lbv }) } : {}) } : null)).catch(() => {});
 export const laneBetSpend = (pid, rid, n) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, lbh: '', lbv: 0, log: logPush(w, { k: 'lspent', v: 0, n }) } : null)).catch(() => {});
 export const lanePay = (pid, rid, v, n) => S.store.tx('wallet', pid, (w0) => { const w = { ...blankW(pid), ...(w0 || {}) }; if (w.lpd?.[rid] || !(v > 0)) return null; return { ...w, adj: r2((+w.adj || 0) + v), lpd: { ...prune(w.lpd, 30), [rid]: dayNo() }, log: logPush(w, { k: 'lpay', v, n }) }; }).catch(() => {});
-// 판매를 끝낸 옛 '라인 추첨 가산권'(wallet.inv.lb)은 지금 값(할인 없이)으로 돌려준다(쓰는 중인 권은 끝난 뒤에)
-async function lbConv(pid) {
-  const w = wal(pid), x = shopBy('lb'); if (!x || !(+w?.inv?.lb > 0) || w.lbh) return;
-  const each = priceOf(x, idx(), false); let n = 0;
-  await S.store.tx('wallet', pid, (w0) => { n = +w0?.inv?.lb || 0; if (!n || w0.lbh) return null; return { ...w0, adj: r2((+w0.adj || 0) + n * each), inv: { ...w0.inv, lb: 0 }, log: logPush(w0, { k: 'lconv', v: n * each, n: `라인 추첨 가산권 ${n}장` }) }; }).catch(() => { n = 0; });
-  if (n) toast(`라인 추첨 가산권 ${n}장을 ${gtxt(n * each)}로 돌려드렸어요(이제 라인 지원 창에서 돈을 직접 걸어요)`);
-}
 act('mkStk', (d) => spend(async (pid) => {
   await stockTick();
   const id = d.id, buy = d.t === 'buy', q = Math.floor(+document.getElementById('mkstk-q')?.value || 0), H = hrNo(), sd = stockDoc();
@@ -755,8 +767,7 @@ export async function settle() {
       }).catch(() => {});
       await gEscCheck(pid, ids);
       await dlClaim(pid);
-      await lbConv(pid);
-      { const bw = wal(pid), bd = S.store.data.meta?.board; if (bw?.lbh && +bw.lbv && bd && (bd.rid !== bw.lbh || bd.status === 'closed')) await laneBetBack(pid, bw.lbh); } // 추첨 없이 닫힌 판에 건 돈
+      { const bw = wal(pid), bd = S.store.data.meta?.board; if (bw?.lbh && bd && (bd.rid !== bw.lbh || bd.status === 'closed')) { if (+bw.lbv) await laneBetBack(pid, bw.lbh); else await S.store.tx('wallet', pid, (w) => { if (!w || w.lbh !== bw.lbh) return null; const k = lbtOf(w.lbk) ? w.lbk : 'lb'; return { ...w, lbh: '', lbk: '', inv: { ...w.inv, [k]: (+w.inv?.[k] || 0) + 1 }, log: logPush(w, { k: 'refund', n: lbtName(lbtOf(k)) }) }; }).catch(() => {}); } } // 추첨 없이 닫힌 판에 건 돈·쓴 상승권은 돌려준다
       await divClaim(pid);
       for (const x of fdList(wal(pid))) if (xnow() >= fdDue(x)) { await fdOut(pid, x.id, false).catch(() => {}); toast(`정기예금 만기 · ${gtxt(fdVal(x))}가 들어왔어요`); }
     }
@@ -824,7 +835,7 @@ function walletBar() {
 const shell = (body, tool = '') => { needData(); arm(); return closedFor() ? closedHTML() : adminBar() + walletBar() + tool + body + '<div class="mk-fabpad" data-k="fp" aria-hidden="true"></div>'; }; // 맨 아래 여백: 떠 있는 채팅 버튼이 마지막 줄 버튼을 가리지 않게
 const after = (entering) => { if (closedFor()) return; settle(); stockTick(); bdSync(me()); if (entering) loadChamps().then(() => onMk() && refresh()).catch(() => {}); };
 const loading = () => !S.store.loaded('wallet') || !S.store.loaded('mlist') || !S.store.loaded('mkt');
-const LOG_N = { lbet: '라인 추첨에 걸기', lback: '라인 추첨 돌려받음', lspent: '라인 추첨에 씀', lpay: '라인 추첨 보상', lconv: '가산권 환불', sdl: '상장폐지', back: '복귀 보상', div: '주식 배당', fd: '정기예금 가입', fdout: '정기예금 만기', fdcut: '정기예금 해지', att: '출석', buy: '상점 구매', use: '아이템 사용', refund: '아이템 돌려받음', bank: '은행 맡김', bankout: '은행 찾음', sbuy: '주식 매수', ssell: '주식 매도', asell: '경매 판매', abuy: '경매 낙찰', adm: '관리자 조정' };
+const LOG_N = { lbx: '상승권 뽑기', lbet: '라인 추첨에 걸기', lback: '라인 추첨 돌려받음', lspent: '라인 추첨에 씀', lpay: '라인 추첨 보상', lconv: '가산권 환불', sdl: '상장폐지', back: '복귀 보상', div: '주식 배당', fd: '정기예금 가입', fdout: '정기예금 만기', fdcut: '정기예금 해지', att: '출석', buy: '상점 구매', use: '아이템 사용', refund: '아이템 돌려받음', bank: '은행 맡김', bankout: '은행 찾음', sbuy: '주식 매수', ssell: '주식 매도', asell: '경매 판매', abuy: '경매 낙찰', adm: '관리자 조정' };
 
 // ---------- 내 지갑 ----------
 page('market', {
@@ -843,7 +854,7 @@ page('market', {
           <div class="mk-big"><small>보유 현금</small>${G(w.cash)}</div>
           <div><small>쓸 수 있는 돈</small>${G(w.avail)}</div><div><small>은행</small>${G(w.bank)}</div><div><small>주식 평가</small>${G(w.stock)}</div>${w.fd ? `<div><small>정기예금</small>${G(w.fd)}</div>` : ''}<div class="tot"><small>총재산</small>${G(w.total)}</div>
         </div>
-        <ul class="mk-inc"><li><span>승리 ${inc.w}판 × ${MK.WIN}</span>${G(inc.w * MK.WIN)}</li><li><span>패배 ${inc.l}판 × ${MK.LOSS}</span>${G(inc.l * MK.LOSS)}</li><li><span>출석 ${+at.n || 0}일 · ${+at.d >= dayNo() - 1 ? +at.s || 0 : 0}일 연속</span><small class="mut">7일 연속마다 +${MK.STREAK_BONUS}</small></li>${w.pend ? `<li><span>경매 정산 대기</span>${G(w.pend)}</li>` : ''}${w.hold ? `<li><span>입찰로 묶인 돈</span>${G(-w.hold)}</li>` : ''}</ul>
+        <ul class="mk-inc"><li><span>승리 ${inc.w}판 × ${MK.WIN}</span>${G(inc.w * MK.WIN)}</li><li><span>패배 ${inc.l}판 × ${MK.LOSS}</span>${G(inc.l * MK.LOSS)}</li>${w.gift ? `<li><span>운영 지급(12월 8일)</span>${G(w.gift)}</li>` : ''}<li><span>출석 ${+at.n || 0}일 · ${+at.d >= dayNo() - 1 ? +at.s || 0 : 0}일 연속</span><small class="mut">7일 연속마다 +${MK.STREAK_BONUS}</small></li>${w.pend ? `<li><span>경매 정산 대기</span>${G(w.pend)}</li>` : ''}${w.hold ? `<li><span>입찰로 묶인 돈</span>${G(-w.hold)}</li>` : ''}</ul>
       </section>
       <section class="panel mk-deco" data-k="deco"><div class="ph"><b>${ic('star')}내 꾸미기</b><small class="mut">모두에게 보여요</small></div>
         <div class="mk-prev">${gname(pid)}${mk.t && +mk.tu > Date.now() ? `<em class="mk-ttl">${esc(mk.t)}</em>` : ''}</div>
@@ -852,7 +863,7 @@ page('market', {
           <li><small>라이벌</small><span>${mk.rv && +mk.ru > Date.now() ? `${gname(mk.rv)} <small class="mut">~${fmtDT(+mk.ru)}</small>` : '<span class="mut">없음</span>'}</span></li></ul>
       </section>
       <section class="panel mk-inv" data-k="inv"><div class="ph"><b>${ic('gacha')}보관함</b><span class="tag">${inv.length}종</span><span class="grow"></span><a class="btn xs" href="#/mshop">상점 가기</a></div>
-        ${inv.length ? `<div class="mk-items">${[...permI, ...useI].map(([k, n]) => { const x = shopBy(k), eq = equipped(pid, k); return `<div class="mk-it">${artItem(x)}<div><b>${esc(x.n)}${perm(k) ? '' : ` <em class="mono">×${n}</em>`}</b><p>${esc(x.d)}</p></div>${perm(k) ? (eq ? '<span class="tag ok">달고 있음</span>' : `<button class="btn gold xs" data-a="mkEquip" data-k="${k}">달기</button>`) : k === 'lane' || k === 'lb' ? '<span class="tag">라인 지원 창에서 써요</span>' : `<button class="btn gold xs" data-a="mkUse" data-k="${k}">쓰기</button>`}</div>`; }).join('')}</div>` : '<p class="mut sm">아직 산 물건이 없어요.</p>'}
+        ${inv.length ? `<div class="mk-items">${[...permI, ...useI].map(([k, n]) => { const x = shopBy(k), eq = equipped(pid, k); return `<div class="mk-it">${artItem(x)}<div><b>${esc(x.n)}${perm(k) ? '' : ` <em class="mono">×${n}</em>`}</b><p>${esc(x.d)}</p></div>${perm(k) ? (eq ? '<span class="tag ok">달고 있음</span>' : `<button class="btn gold xs" data-a="mkEquip" data-k="${k}">달기</button>`) : k === 'lane' || lbtOf(k) ? '<span class="tag">라인 지원 창에서 써요</span>' : `<button class="btn gold xs" data-a="mkUse" data-k="${k}">쓰기</button>`}</div>`; }).join('')}</div>` : '<p class="mut sm">아직 산 물건이 없어요.</p>'}
       </section>
       <section class="panel mk-log" data-k="log"><div class="ph"><b>${ic('scroll')}최근 기록</b><small class="mut">최근 40개 · 경기 수입은 위 표에서</small></div>
         ${(wl.log || []).length ? `<ul class="mk-lg">${wl.log.map((l) => `<li><small>${fmtDT(l.at)}</small><span>${LOG_N[l.k] || l.k}${l.n ? ` · ${esc(l.n)}` : ''}${l.s ? ` · ${l.s}일 연속` : ''}${l.why ? ` · ${esc(l.why)}` : ''}${l.k === 'sdl' ? ` · 산 돈 ${Math.round(+l.c || 0).toLocaleString()} G 잃음` : ''}</span>${l.v ? `<b class="mono ${l.v > 0 ? 'up' : 'dn'}">${l.v > 0 ? '+' : ''}${Math.round(l.v).toLocaleString()}</b>` : ''}</li>`).join('')}</ul>` : '<p class="mut sm">아직 기록이 없어요. 오늘 출석부터 해 보세요!</p>'}
@@ -919,6 +930,7 @@ page('mshop', {
       </aside>
       <div class="mk-shopr">
         ${(() => { const sub = TREE.find((t) => t[0] === SH.g)?.[2] || []; return sub.length > 1 ? `<div class="mk-tsm">${sub.map(([c, cn]) => `<button class="${SH.c === c ? 'on' : ''}" data-a="mkCat" data-g="${SH.g}" data-c="${c}">${cn}<em>${cnt(SH.g, c)}</em></button>`).join('')}</div>` : ''; })()}
+        ${(SH.g === 'all' && !SH.c && !q) || SH.g === GRP_OF.battle ? lbxHTML(pid) : ''}
         ${saleCat() ? `<button class="mk-sale" data-a="mkCat" data-g="${GRP_OF[saleCat()]}" data-c="${saleCat()}"><b>이번 주 할인</b><span>${esc(CAT_N[saleCat()] || '')} 전부 <em>20%</em></span><small>${saleLeft()}일 남음 · 월요일 0시에 다음 분류로 바뀌어요</small></button>` : ''}
         ${showLux ? `<section class="mk-lux"><div class="mk-luxh"><small>NAEJEONPOT</small><b>명품관</b><span>사이트 어디서나 이름 옆에 붙는 한정 브랜드 아이콘</span></div><div class="mk-luxl">${lux.map((x) => `<button class="mk-luxi" data-a="mkCat" data-g="brand" data-c="b_lux"><img src="${esc(x.img)}" alt="" width="56" height="56" loading="lazy"><b>${esc(x.n.replace(' 아이콘', ''))}</b>${G(priceOf(x, k))}</button>`).join('')}</div></section>` : ''}
         <section class="panel mk-shop"><div class="ph"><b>${SH.g === 'all' ? '전체 상품' : esc(SH.c ? CAT_N[SH.c] : TREE.find((t) => t[0] === SH.g)?.[1] || '')}</b><span class="tag">${items.length}</span><span class="grow"></span><small class="mut">시세 지수 <b class="mono ${k > 1 ? 'up' : ''}">×${k.toFixed(2)}</b></small></div>
@@ -1330,7 +1342,7 @@ act('mkIcOff', (d) => needAdmin(async () => {
 
 // ---------- 시장 안내 창(2026-12-09) ----------
 // 시장이 열려 있으면 접속할 때 띄운다. 맨 아래 '모두 확인했어요'에 체크해야 닫히고, 체크한 사람(이 기기 + 로그인했으면 players.mkg)에게는 다시 안 뜬다.
-// 내용(규칙)을 크게 바꾸면 GUIDE_V 를 올려 모두에게 다시 보여 준다. 숫자는 MK·LBET 에서 바로 읽는다
+// 내용(규칙)을 크게 바꾸면 GUIDE_V 를 올려 모두에게 다시 보여 준다. 숫자는 MK·LBT·LBX 에서 바로 읽는다
 export const GUIDE_V = MKGUIDE_V; // core.js(app.js 가 시장 코드 없이 확인)
 const GKEY = 'naejeon:mkguide';
 export function guideSeen() {
@@ -1375,17 +1387,49 @@ export function guideHTML() {
         <li><b>배당</b>: 선수가 이길 때마다 1주당 값의 ${pc(MK.DIV_R)} · <b>내 종목은 살 수 없어요</b>(가진 건 팔 수 있음)</li>
         <li><b>상장폐지</b>: ${g(MK.DL)} 아래로 떨어지면 <b>가진 주식이 모두 사라져요</b>(종목은 ${g(MK.BASE)}로 새로 시작)</li>
         <li>수수료 살 때 ${pc(MK.BUY_FEE)} · 팔 때 ${pc(MK.SELL_FEE)} · 같은 종목은 한 시간에 한 번 · 산 금액 합 ${g(MK.STK_CAP)}까지</li></ul>
-      <h3>🎲 라인 지원 · 돈 걸기</h3><ul>
-        <li>라인 지원 창에서 <b>${g(LBET.MIN)}~${g(LBET.MAX)}</b>를 걸면 지망 라인이 몰려 추첨할 때 <b>내 추첨 가중치</b>가 올라가요(최대 ×${LBET.WMAX})</li>
-        <li>${LBET.PRE.map((v) => `${g(v)} ×${+betW(v).toFixed(2)}`).join(' · ')} — 2명이 한 자리를 두고 뽑으면 50% → ${LBET.PRE.map((v) => `${Math.round((betW(v) / (betW(v) + 1)) * 100)}%`).join(' · ')}</li>
-        <li>추첨이 없으면 <b>돌려받아요</b> · 뽑히면 그 추첨에서 <b>떨어진 사람들에게 나눠 줘요</b> · 떨어지면 <b>사라져요</b> · 누가 얼마 걸었는지 모두에게 보여요</li>
-        <li><b>1지망 보정</b>: 1지망 추첨에서 떨어질 때마다 다음 1지망 가중치 +50%(최대 ×2.5), 건 돈과 곱해져요</li>
+      <h3>🎲 라인 지원 · 추첨 확률 상승권</h3><ul>
+        <li>상점의 <b>추첨 상승권 뽑기</b>: 한 번 ${g(LBX.P)} · 꽝 ${Math.round(LBX.MISS * 100)}% · ${LBT.map((t) => `${t.g}(×${t.w}) ${+(t.r * 100).toFixed(1)}%`).join(' · ')}</li>
+        <li>상승권은 상점에서 팔지 않아요 — <b>뽑기로 얻거나 경매장에서 사고팔아요</b></li>
+        <li>라인 지원 창에서 한 장 쓰면 지망 라인이 몰려 추첨할 때 <b>내 추첨 가중치 ×(등급)</b> — 2명이 한 자리면 50% → ${LBT.map((t) => `${Math.round((t.w / (t.w + 1)) * 100)}%`).join(' · ')}. 추첨이 없으면 돌려받아요 · 모두에게 🎲로 보여요</li>
+        <li><b>1지망 보정</b>: 1지망 추첨에서 떨어질 때마다 다음 1지망 가중치 +50%(최대 ×2.5), 상승권과 곱해져요</li>
         <li><b>라인 우선 고정권</b>(상점, 지금 ${lane ? g(priceOf(lane, k)) : '—'}): 추첨 없이 그 라인에 바로 들어가요(1장 소모)</li></ul>
       <h3>📅 시즌</h3><ul><li>시즌이 바뀌어도 돈·물건·은행·예금·주식은 <b>그대로 이어져요</b>(초기화 없음)</li></ul>
     </div>
     <label class="mkg-ok"><input type="checkbox" id="mkg-ck"> <span>위 내용을 <b>모두 확인했어요</b></span></label>
     <div class="row npp-b"><button class="btn" data-a="mkgClose" disabled>닫기</button><button class="btn pri" data-a="mkgGo" disabled>시장 가 보기</button></div></div>`;
 }
+// ---------- 접속할 때 뜨는 창(app.js): 1,000 G 지급 공지 · 출석 바로가기 ----------
+const GIFT = MKGIFT[MKGIFT.length - 1];
+export function giftSeen() {
+  try { if (localStorage.getItem('naejeon:gift:' + GIFT.id)) return true; } catch {}
+  const pid = me(); return !!pid && S.store.data.players?.[pid]?.gft === GIFT.id;
+}
+export function giftDone() {
+  try { localStorage.setItem('naejeon:gift:' + GIFT.id, '1'); } catch {}
+  const pid = me(); if (pid) S.store.patch('players', pid, { gft: GIFT.id }).catch(() => {});
+}
+export const giftHTML = () => `<div class="np-pop mk-pop mk-gift lock"><div class="mkp-top"><span class="mkp-coin">G</span></div><small class="npp-k">NOTICE · 운영 공지</small>
+  <h2>개인 돈 <b class="mono">${GIFT.v.toLocaleString()} G</b> 지급</h2>
+  <p class="mkgf-lead">모든 선수에게 <b>${GIFT.v.toLocaleString()} G</b>를 드렸어요. 시장 <b>내 지갑</b>의 보유 현금에 이미 들어가 있어요.</p>
+  <ul class="mkgf-list">
+    <li><span>📅</span><div><b>출석 보상 ${MK.ATT} G</b><small>하루 한 번 · ${MK.STREAK}일 연속마다 +${MK.STREAK_BONUS} G</small></div></li>
+    <li><span>🎲</span><div><b>추첨 확률 상승권 뽑기</b><small>시장 상점 · 한 번 ${LBX.P.toLocaleString()} G · 꽝 ${Math.round(LBX.MISS * 100)}% · 하·중·상·극 4등급</small></div></li>
+    <li><span>🔨</span><div><b>상승권은 경매장에서 사고팔아요</b><small>상점에선 안 팔아요 · 라인 지원 창에서 한 장 쓰면 몰려서 추첨할 때 가중치가 올라가요</small></div></li>
+    <li><span>✋</span><div><b>라인 지원 '돈 걸기'는 끝났어요</b><small>이미 걸어 둔 돈은 그 판에만 쓰이고, 추첨이 없으면 돌려받아요</small></div></li>
+  </ul>
+  <div class="row npp-b"><button class="btn pri" data-a="giftOk">확인</button></div></div>`;
+// 오늘 아직 출석 안 했으면 { s(이어지는 연속 일수) } · 했거나 알 수 없으면 null(지갑 문서 한 번만 읽음)
+export async function attPending(pid) {
+  if (!live() || !pid) return null;
+  const w = await S.store.get('wallet', pid).catch(() => undefined); if (w === undefined) return null;
+  const a = w?.att || {}, d = dayNo(); if (+a.d === d) return null;
+  return { s: +a.d === d - 1 ? (+a.s || 0) + 1 : 1, back: backOf(a).back };
+}
+export const attHTML = (o) => { const got = MK.ATT + (o.s % MK.STREAK === 0 ? MK.STREAK_BONUS : 0);
+  return `<div class="np-pop mk-pop mk-attp"><div class="mkp-top"><span class="mkp-coin">✓</span></div><small class="npp-k">DAILY · 출석 체크</small>
+  <h2>오늘 출석하고 <b class="mono">${got.toLocaleString()} G</b> 받기</h2>
+  <p class="mkgf-lead">${o.s > 1 ? `<b>${o.s}일 연속</b> 출석이에요. ` : ''}${MK.STREAK}일 연속마다 +${MK.STREAK_BONUS} G${o.back ? ` · 오랜만이라 <b>복귀 보상 +${o.back} G</b>` : ''}</p>
+  <div class="row npp-b"><button class="btn ghost" data-a="close">나중에</button><button class="btn pri" data-a="attPopGo">✓ 출석하기</button></div></div>`; };
 // 라인 지원 창에 보여 줄 우선 고정권 지금 값(상점에서 팔 때만, 아직 데이터가 없으면 null)
 export function lanePrice() {
   const x = shopBy('lane'); if (!live() || !x || x.off) return null;
