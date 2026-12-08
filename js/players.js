@@ -1,7 +1,7 @@
 // 선수 카드(홀로 카드) / 솔랭 분석 (케미 화면은 2026-11-30 없앰)
 import { S, page, act, esc, pname, go, refresh, fmtDT, wrClass, wrBar, dots, streak, titleChips, champIcon, splashUrl, tileUrl, artUrl, sigChamp, baseChamp, skinList, skinBad, pickChamp, needAdmin, isAdmin, modal, closeModal, mh, toast, ic, logo, countUp, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
 import { chem, playerLine } from './stats.js';
-import { cardChamp, canPickChamp, gname, gOf, GUILDS, szStats, gTitle, mkTitle } from './core.js';
+import { cardChamp, canPickChamp, gname, gOf, GUILDS, szStats, gTitle, mkTitle, mkBadges } from './core.js';
 import { szList, szCur, szShort, szName } from './stats.js';
 // 크리스마스 이벤트 아이템 '카드 크리스마스 테두리'(players.xmf = 끝나는 시각)
 const xmf = (s) => (+s.p?.xmf > Date.now() ? ' xmf' : '');
@@ -49,7 +49,7 @@ function holo(s, n) {
     <div class="hc-in">
       <div class="hc-head"><span class="hc-stage">${r[1]}</span><b>${gname(s.id, s.name)}${mkTitle(s.id)}</b><span class="hc-hp mono"><small>OVR</small>${s.ovr}</span><span class="hc-type">${LANE_ICON[s.mainLane]}</span></div>
       <div class="hc-art" style="--img:url('${artUrl(sig)}')">${sig ? `<span>SIGNATURE · ${esc(sig)}</span>` : `<i>${LANE_ICON[s.mainLane]}</i>`}</div>
-      <div class="hc-strip">No.${String(s.ovrRank).padStart(3, '0')} · ${LANE_NAME[s.mainLane]} 타입${gOf(s.id) ? ` · ${GUILDS[gOf(s.id)].n}` : ''} · ${s.g ? `${s.g}전 ${s.w}승 ${s.g - s.w}패` : '미데뷔'} · MMR ${Math.round(s.mmr)}</div>
+      <div class="hc-strip">No.${String(s.ovrRank).padStart(3, '0')} · ${LANE_NAME[s.mainLane]} 타입${gOf(s.id) ? ` · ${GUILDS[gOf(s.id)].n}` : ''} · ${s.g ? `${s.g}전 ${s.w}승 ${s.g - s.w}패` : '미데뷔'} · MMR ${Math.round(s.mmr)}${mkBadges(s.id)}</div>
       ${move(sc[0])}${move(sc[1])}
       <div class="hc-foot"><div><small>약점</small>${LANE_ICON[weak]}<b class="mono">${sc[4][1]}</b></div><div><small>폼</small><b>${{ '⬆️': '최상', '↗️': '좋음', '➡️': '보통', '↘️': '주춤', '⬇️': '부진', '➖': '—' }[s.cond]}</b></div><div><small>통산 승률</small><b class="mono">${s.g ? s.wr + '%' : '—'}</b></div></div>
       <p class="hc-flavor">${esc(line)}</p>

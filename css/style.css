@@ -2499,3 +2499,4 @@ i.mki{width:auto;height:auto;font-style:normal;font-size:.92em;line-height:1;ver
 @keyframes mkBlaze{50%{box-shadow:0 0 0 1px #7a2310,0 0 34px rgba(255,120,40,.75)}}
 body.lite .mkn.nc-aurora,body.lite .mkf-blaze,body.lite .mkf-blaze .holo{animation:none!important}
 @media (prefers-reduced-motion:reduce){.mkn.nc-aurora,.mkf-blaze,.mkf-blaze .holo{animation:none}}
+.mkbd{display:inline-flex;gap:2px;margin-left:6px;vertical-align:-1px}.mkbd i{font-style:normal;font-size:13px;line-height:1;cursor:default}
