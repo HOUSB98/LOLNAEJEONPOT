@@ -18,7 +18,6 @@
 <meta property="og:image:alt" content="NAEJEONPOT 롤 내전 기록실">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
@@ -47,7 +46,7 @@
 </script>
 <script>
 (function () {
-  var V = '20261208b'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
+  var V = '20261208c'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
   var JS = ['app', 'core', 'stats', 'store', 'config', 'social', 'season', 'today', 'board', 'dice', 'talk', 'vote', 'players', 'hook', 'gacha', 'login', 'finder', 'kakao', 'recruit', 'me', 'admin', 'auction', 'replay', 'maker', 'scores', 'xmas', 'newyear', 'recap', 'guild', 'guildart', 'gchat', 'guildx', 'guildq', 'gmap', 'xevent'];
   var ok = !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'));
   var q = ok ? '?v=' + V : '', map = {};
@@ -77,24 +76,15 @@
 // 로딩창(먹물): 검은 화면에 먹 한 방울 → 번짐 → 붓으로 문양을 긋고 글자가 먹에서 스며 나옴. 그림 파일 없이 벡터(SVG)·CSS로만(css/style.css '먹물 로딩창').
 // 번지는 먹 모양은 한 번만 그려 두고 크기·투명도만 움직인다(휴대폰에서도 부드럽게). js/social.js splash()도 이 함수를 쓴다
 window.NP_INK = function () {
-  var em = '<g transform="translate(26 22)" fill="none" stroke-linecap="round" stroke-linejoin="round">'
-    + '<path class="e-ring" pathLength="1" d="M178 22C103 15 40 65 27 132c-15 75 27 146 96 174 77 32 163-2 196-72 28-59 8-130-41-169" stroke="#2b2d32" stroke-width="19" filter="url(#ikr)"/>'
-    + '<path class="e-a1" pathLength="1" d="M183 24C110 13 47 59 31 126" stroke="url(#ikg)" stroke-width="5"/><path class="e-a2" pathLength="1" d="M41 204c29 68 109 105 179 78 31-12 56-35 71-64" stroke="url(#ikg)" stroke-width="4"/>'
-    + '<path class="e-sw" pathLength="1" d="M228 35L94 248" stroke="url(#ikb)" stroke-width="16"/><path class="e-hd" d="M233 28l21-16 24 15-14 27-24-4z" fill="url(#ikg)" stroke="#f4f2ed" stroke-width="2"/>'
-    + '<path class="e-tip" d="M95 248l-11 23 26-11z" fill="#f4f2ed"/><path class="e-un" pathLength="1" d="M78 283c47 29 105 26 148-2" stroke="#f4f2ed" stroke-width="2" opacity=".7"/>'
-    + '<path class="e-x" pathLength="1" d="M178 122v80m-40-40h80" stroke="#f4f2ed" stroke-width="2" opacity=".65"/></g>';
-  var svg = '<svg class="ik-svg" viewBox="12 4.5 1056 325.5" role="img" aria-label="NAEJEONPOT"><defs>'
-    + '<linearGradient id="ikg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a7a9ad"/><stop offset=".48" stop-color="#f4f2ed"/><stop offset="1" stop-color="#a7a9ad"/></linearGradient>'
-    + '<linearGradient id="ikb" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a7a9ad"/><stop offset="1" stop-color="#f4f2ed"/></linearGradient>'
-    + '<linearGradient id="ikw"><stop offset="0" stop-color="#fff"/><stop offset=".82" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+  var IMG = 'img/logo-ink.webp', WH = ' width="1100" height="241"';
+  var svg = '<svg class="ik-svg" viewBox="0 0 1100 241" role="img" aria-label="NAEJEONPOT"><defs>'
+    + '<linearGradient id="ikw"><stop offset="0" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
     + '<linearGradient id="iks"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
-    + '<filter id="ikr" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter>'
-    + '<clipPath id="ikc"><rect x="360" y="110" width="720" height="118"/></clipPath>'
-    + '<mask id="ikm" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="360"><rect class="ik-wipe" x="330" y="100" width="1000" height="140" fill="url(#ikw)"/></mask>'
-    + '<mask id="ikt" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="360"><image href="img/logo-ink.webp" x="12" y="4.5" width="1056" height="325.5" clip-path="url(#ikc)"/></mask></defs>'
-    + em + '<g mask="url(#ikm)"><image class="ik-txt" href="img/logo-ink.webp" x="12" y="4.5" width="1056" height="325.5" clip-path="url(#ikc)"/></g>'
-    + '<g mask="url(#ikt)"><rect class="ik-sh" x="250" y="110" width="150" height="118" fill="url(#iks)"/></g>'
-    + '<path class="l1" pathLength="1" d="M378 242h680" stroke="#f4f2ed" stroke-width="2" opacity=".52"/><path class="l2" pathLength="1" d="M378 255h116" stroke="#f4f2ed" stroke-width="1" opacity=".8"/></svg>';
+    + '<filter id="ikr" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".018 .05" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="90" xChannelSelector="R" yChannelSelector="G"/></filter>'
+    + '<mask id="ikm" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1300" height="441"><rect class="ik-wipe" x="-300" y="-60" width="1500" height="361" fill="url(#ikw)" filter="url(#ikr)"/></mask>'
+    + '<mask id="ikt" maskUnits="userSpaceOnUse" x="0" y="0"' + WH + '><image href="' + IMG + '"' + WH + '/></mask></defs>'
+    + '<g mask="url(#ikm)"><image class="ik-txt" href="' + IMG + '"' + WH + '/></g>'
+    + '<g mask="url(#ikt)"><rect class="ik-sh" x="-220" y="0" width="220" height="241" fill="url(#iks)"/></g></svg>';
   var sp = ''; for (var i = 1; i <= 7; i++) sp += '<i class="ik-sp" style="--a:' + (i * 51 - 20) + 'deg;--r:' + (40 + (i * 37) % 70) + 'px;--s:' + (4 + (i * 5) % 8) + 'px"></i>';
   return '<div class="ik-bg" aria-hidden="true"></div><div class="sp-box"><div class="ik-logo"><div class="ik-pool" aria-hidden="true"><i class="ik-rim"></i><i class="ik-b b1"></i><i class="ik-b b2"></i><i class="ik-b b3"></i><i class="ik-wave"></i>' + sp + '</div><i class="ik-drop" aria-hidden="true"></i>' + svg + '</div><div class="ik-rest"></div></div>';
 };
@@ -108,7 +98,7 @@ window.NP_INK = function () {
 } catch (x) {} })();
 </script>
 <aside id="side">
-  <div class="brandrow"><a class="brand" href="#/home"><img class="brand-img" src="img/logo.webp" alt="NAEJEONPOT" width="1408" height="434" decoding="async"><span class="bt"><small id="league">친구 내전 리그</small></span></a><button class="btn ghost xs invite" data-a="copyLink" title="초대 링크 복사">초대<br>링크</button></div>
+  <div class="brandrow"><a class="brand" href="#/home"><img class="brand-img" src="img/logo.webp" alt="NAEJEONPOT" width="900" height="228" decoding="async"><span class="bt"><small id="league">친구 내전 리그</small></span></a><button class="btn ghost xs invite" data-a="copyLink" title="초대 링크 복사">초대<br>링크</button></div>
   <div class="side-cta"><a class="btn gold block" href="#/today">내전 시작</a></div>
   <nav id="nav"></nav>
   <div id="presence"></div>

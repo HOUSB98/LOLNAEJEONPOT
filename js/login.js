@@ -82,7 +82,7 @@ async function show() {
   document.getElementById('np-login')?.remove();
   sp?.classList.remove('on');
   document.body.classList.add('np-locked');
-  document.body.insertAdjacentHTML('beforeend', `<div id="np-login" class="np-closed np-login${boot ? ' from-ink' : ''}" role="dialog" aria-modal="true" aria-labelledby="lg-h"><div class="panel"><img class="lg-logo" src="img/logo-ink.webp" alt="NAEJEONPOT" width="1408" height="434" decoding="async"><div class="lg-in"></div></div></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="np-login" class="np-closed np-login${boot ? ' from-ink' : ''}" role="dialog" aria-modal="true" aria-labelledby="lg-h"><div class="panel"><img class="lg-logo" src="img/logo-ink.webp" alt="NAEJEONPOT" width="1100" height="241" decoding="async"><div class="lg-in"></div></div></div>`);
   try { sessionStorage.setItem('naejeon:welcomed', '1'); } catch {} // 로그인 창이 인사 화면을 대신한다(들어온 뒤 인사 화면을 또 띄우지 않음)
   const box = document.getElementById('np-login');
   return new Promise((res) => {
