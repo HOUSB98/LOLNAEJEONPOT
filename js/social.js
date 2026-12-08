@@ -1,6 +1,6 @@
 // 환영 인트로, 닉네임, 접속자 표시, 공용 채팅
-import { loginPid, CK_ROW } from './login.js';
-import { ckOn, gname, gTitle, gOf, guildOn, GUILDS, gem, S, act, esc, uid, col, settings, toast, modal, closeModal, mh, ic, needAdmin, swipeZone, LANE_ICON, LANE_COLOR, LANE_NAME } from './core.js';
+import { loginPid } from './login.js';
+import { gname, gTitle, gOf, guildOn, GUILDS, gem, S, act, esc, uid, col, settings, toast, modal, closeModal, mh, ic, needAdmin, swipeZone, LANE_ICON, LANE_COLOR, LANE_NAME } from './core.js';
 import { xmasOn, inSeason, SEASON } from './season.js'; // 장식 모듈(SEASON.x·n)은 시즌에만 받아진다
 import { hookOn, USAGE, loadUsage, won, kfmt } from './hook.js';
 import { KAKAO_JS_KEY } from './config.js';
@@ -352,42 +352,25 @@ act('chatDel', (d) => {
 });
 
 // ---------- 환영 인트로 ----------
-function embers(canvas) {
-  const g = canvas.getContext('2d'); let run = true;
-  const fit = () => { canvas.width = innerWidth; canvas.height = innerHeight; }; fit();
-  const ps = Array.from({ length: 90 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 0.6 + Math.random() * 2.200, v: 0.3 + Math.random() * 1.200, d: Math.random() * 6, c: Math.random() < 0.25 ? '63,208,224' : '246,227,168' }));
-  (function loop(t) {
-    if (!run) return;
-    g.clearRect(0, 0, canvas.width, canvas.height);
-    ps.forEach((p) => { p.y -= p.v; p.x += Math.sin(t / 900 + p.d) * 0.4; if (p.y < -10) { p.y = canvas.height + 10; p.x = Math.random() * canvas.width; } g.beginPath(); g.fillStyle = `rgba(${p.c},${0.25 + 0.5 * Math.abs(Math.sin(t / 700 + p.d))})`; g.shadowColor = `rgba(${p.c},.9)`; g.shadowBlur = 8; g.arc(p.x, p.y, p.r, 0, 7); g.fill(); });
-    requestAnimationFrame(loop);
-  })(0);
-  return () => { run = false; };
-}
 // 로딩창 아래 작은 표시: 카카오톡 공유 기능이 들어 있다는 뜻(공식 제휴처럼 보이지 않게 'Works with')
 const SP_KK = '<div class="sp-collab" role="note" aria-label="Works with KakaoTalk"><span class="sp-kk" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 4.200c-4.900 0-8.800 3.100-8.800 6.900 0 2.400 1.600 4.600 4 5.800l-.8 3c-.1.300.2.500.5.300l3.500-2.300c.5.100 1 .1 1.600.1 4.900 0 8.800-3.100 8.800-6.900S16.900 4.200 12 4.200z"/></svg></span><small>WORKS WITH</small><i class="sp-cd"></i><b>KakaoTalk</b></div>';
 function splash() {
   const el = document.getElementById('splash');
   if (sessionStorage.getItem('naejeon:welcomed') && nick()) { el.remove(); return; }
-  const first = !nick(), name = settings().leagueName || '친구 내전 리그', ck = ckOn();
-  el.innerHTML = `<canvas></canvas><div class="sp-rays"></div>
-    <div class="sp-box">${ck ? '<div class="sp-ckx" aria-hidden="true"><img src="img/ck/logo.webp" alt="" width="560" height="170" decoding="async"><b>×</b></div>' : ''}<div class="sp-logo"><i class="sp-glow"></i><img src="img/logo.webp" alt="NAEJEONPOT" width="960" height="339" decoding="async" fetchpriority="high" onerror="this.parentNode.classList.add('noimg')"><i class="sp-shine"></i>
-      <div class="sp-word" aria-hidden="true">${[...'NAEJEON'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}${[...'POT'].map((c, i) => `<i style="--i:${i + 7}">${c}</i>`).join('')}</div></div>
-      <p class="sp-sub">${first ? '소환사의 협곡에 오신 것을 환영합니다' : `${esc(nick())} 님, 다시 오셨군요`}</p>
+  const first = !nick(), name = settings().leagueName || '친구 내전 리그';
+  // 먹물 로딩창(index.html NP_INK): 처음 화면에서 이미 연출이 시작됐으면 그대로 두고 아래 인사·진행 막대만 채운다(연출이 처음부터 다시 돌지 않게)
+  if (!el.querySelector('.ik-logo')) el.innerHTML = globalThis.NP_INK ? globalThis.NP_INK() : '<div class="sp-box"><div class="ik-rest"></div></div>';
+  el.querySelector('.ik-rest').innerHTML = `<p class="sp-sub">${first ? '소환사의 협곡에 오신 것을 환영합니다' : `${esc(nick())} 님, 다시 오셨군요`}</p>
       <p class="sp-league">${esc(name)}</p>
-      ${first ? `<form id="spf"><input id="spn" class="inp" maxlength="12" placeholder="닉네임을 입력하세요" autocomplete="off"><button class="btn pri">입장</button></form>` : '<div class="sp-bar"><i></i></div>'}
-    </div>${ck ? CK_ROW('sp-chars') : ''}${KAKAO_JS_KEY ? SP_KK : ''}<small class="sp-skip">${first ? '닉네임은 접속자 목록과 채팅에 표시됩니다' : '화면을 누르면 바로 입장합니다'}</small>`;
-  el.classList.add('on'); el.classList.remove('boot');
-  SEASON.x?.splashScene(el); // 크리스마스 장식 기간이면 배경 그림 위로 반짝이는 산타 썰매·루돌프
-  SEASON.n?.nySplash(el); // 새해(1/1~1/15)면 배경 그림 위로 불꽃놀이·풍등
-  // 기본 불씨 캔버스는 시즌 장식(크리스마스 썰매·새해 불꽃)과 함께 돌리지 않는다(동시에 움직이는 것을 줄여 인트로가 끊기지 않게)
-  const season = el.classList.contains('xs') || el.classList.contains('ny');
-  const stop = season || ck ? () => {} : embers(el.querySelector('canvas')); // 협업 테마(밝은 하늘 배경)에서도 안 돌린다
-  const close = () => { if (el.dataset.done) return; el.dataset.done = 1; sessionStorage.setItem('naejeon:welcomed', '1'); el.classList.add('out'); setTimeout(() => { stop(); el.remove(); }, 850); };
+      ${first ? `<form id="spf"><input id="spn" class="inp" maxlength="12" placeholder="닉네임을 입력하세요" autocomplete="off"><button class="btn pri">입장</button></form>` : '<div class="sp-bar"><i></i></div>'}`;
+  el.querySelectorAll('.sp-collab,.sp-skip').forEach((x) => x.remove());
+  el.insertAdjacentHTML('beforeend', `${KAKAO_JS_KEY ? SP_KK : ''}<small class="sp-skip">${first ? '닉네임은 접속자 목록과 채팅에 표시됩니다' : '화면을 누르면 바로 입장합니다'}</small>`);
+  el.classList.add('on', 'ink'); el.classList.remove('boot');
+  const close = () => { if (el.dataset.done) return; el.dataset.done = 1; sessionStorage.setItem('naejeon:welcomed', '1'); el.classList.add('out'); setTimeout(() => el.remove(), 900); };
   if (first) {
     setTimeout(() => el.querySelector('#spn')?.focus(), 1200);
     el.querySelector('#spf').onsubmit = (e) => { e.preventDefault(); if (setNick(el.querySelector('#spn').value)) close(); };
-  } else { setTimeout(close, season ? 3200 : 2600); el.addEventListener('click', close); } // 로딩창은 데이터가 준비된 뒤에 뜨므로 로고·인사·진행 막대만 보여 주고 바로 닫는다(예전 3.6초·시즌 5.6초 → 2.6초·시즌 3.2초)
+  } else { const left = Math.max(1400, 3000 - (Date.now() - (globalThis.NP_BOOT || Date.now()))); setTimeout(close, left); el.addEventListener('click', close); } // 먹물 연출(약 2.4초)이 끝난 뒤 닫는다. 처음 화면부터 돌았으면 남은 만큼만
 }
 
 export function initSocial() {

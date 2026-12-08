@@ -3,7 +3,6 @@ import { compute, seasonCompute, szCur, LANES, LANE_NAME, pct, todayG } from './
 
 export const S = { store: null, key: 'local', st: null, dirty: true, page: 'home', arg: [], admin: false, champs: [], champBy: {}, ver: '' };
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const ckOn = () => !!globalThis.NP_CK; // 협업 테마 기간(index.html CK)
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const col = (name) => Object.values(S.store.data[name] || {});
 export const settings = () => S.store.data.meta?.settings || {};
@@ -705,11 +704,11 @@ export const cardChamp = (s) => sigChamp(s); // 예전 이름 호환
 const chosenSkin = (s, name) => { const k = s.p?.skin; return k && k.champ === name && +k.num && !isBad(name, +k.num) ? skinAlias(name, +k.num, k.name) : name; };
 // 특별 카드 그림(챔피언 일러스트가 아닌 그림): players/{id}.skin.art 로 적용(가챠 보관함 스킨 탭), 다른 챔피언·스킨을 적용하면 해제.
 // 정해진 선수만 쓸 수 있다. 통계·챔피언 기준은 그대로 바탕 챔피언(base)을 따른다
-export const SPECIAL_ART = { usagi: { name: '우사기', player: '혜나', tile: 'img/ck/card-usagi-t.webp', art: 'img/ck/card-usagi-c.webp' } };
-export const specialFor = (s) => (ckOn() ? Object.entries(SPECIAL_ART).filter(([, a]) => !!s?.name?.includes(a.player)) : []);
+export const SPECIAL_ART = {}; // 예: { 키: { name, player, tile, art } }. 지금은 없음(예전 적용 기록 skin.art는 무시되고 원래 챔피언 그림)
+export const specialFor = (s) => Object.entries(SPECIAL_ART).filter(([, a]) => !!s?.name?.includes(a.player));
 export const specialBase = (s) => (S.champBy[s?.p?.champ] ? s.p.champ : presetCard(s)?.champ || DEFAULT_CHAMP);
 function specialAlias(s) {
-  const k = s?.p?.skin?.art, a = k && SPECIAL_ART[k]; if (!a || !ckOn() || !s.name?.includes(a.player)) return '';
+  const k = s?.p?.skin?.art, a = k && SPECIAL_ART[k]; if (!a || !s.name?.includes(a.player)) return '';
   const base = specialBase(s), c = S.champBy[base]; // 챔피언 목록을 아직 못 받았어도 그림은 보인다(그림 주소가 이 사이트 파일)
   if (S.champBy[a.name] && !S.champBy[a.name].id && c) S.champBy[a.name].id = c.id;
   const abs = (u) => new URL(u, location.href).href; // CSS 변수(--img)로 쓰이면 스타일 파일 기준으로 풀리므로 전체 주소로
@@ -764,7 +763,7 @@ export function burst(x = innerWidth / 2, y = innerHeight / 2, n = 140, cols = n
   if (calm()) return;
   const c = document.createElement('canvas');
   c.className = 'fx'; c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);
-  const g = c.getContext('2d'), colors = cols || (ckOn() ? ['#ffb3cf', '#ffd76e', '#9fd3ff', '#ffffff', '#c9b6ff', '#a8e6b8'] : document.body.classList.contains('xmas') ? ['#ffffff', '#e2463c', '#2fa35f', '#f2cf7a', '#dfe9ff', '#ffffff'] : document.body.classList.contains('newyear') ? ['#ffd36a', '#fff3c4', '#ff8fb0', '#f7c9a6', '#c8a8ff', '#ffffff'] : ['#f6e3a8', '#d9a441', '#3fd0e0', '#ffffff', '#5b8cff', '#ff6b81']);
+  const g = c.getContext('2d'), colors = cols || (document.body.classList.contains('xmas') ? ['#ffffff', '#e2463c', '#2fa35f', '#f2cf7a', '#dfe9ff', '#ffffff'] : document.body.classList.contains('newyear') ? ['#ffd36a', '#fff3c4', '#ff8fb0', '#f7c9a6', '#c8a8ff', '#ffffff'] : ['#f6e3a8', '#d9a441', '#3fd0e0', '#ffffff', '#5b8cff', '#ff6b81']);
   const ps = Array.from({ length: n }, () => { const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 11; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, r: 2 + Math.random() * 4, c: colors[(Math.random() * colors.length) | 0], rot: Math.random() * 6, life: 1 }; });
   const t0 = performance.now();
   (function loop(t) {

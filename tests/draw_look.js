@@ -6,7 +6,6 @@ const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now()
   const b = await chromium.launch(); const seed = await makeSeed(b);
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
   const A = await client(b, be, 'WORK', 'A'); await A.setViewportSize({ width: 1440, height: 900 });
-  await A.addInitScript(() => localStorage.setItem('naejeon:ck', '0')); // 기본 모양 확인(협업 테마 기간이어도 끔)
   // 익명 가면: 같은 글은 늘 같은 가면, 이름은 그대로 '익명'
   await open(A, 'talk', 1000);
   const masks = () => A.$$eval('.tk-post .tk-av.mask', (x) => x.map((e) => e.textContent).join(''));

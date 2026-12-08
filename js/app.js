@@ -330,7 +330,7 @@ page('home', {
     <section class="hero">
       <div class="hero-bg on" style="--img:url('${hero?.url || ''}')"></div><div class="hero-bg alt"></div>
       <div class="hero-in">
-        <div class="hero-logo"><img class="hero-lg" src="img/logo.webp" alt="NAEJEONPOT" width="960" height="339" decoding="async"><div><p>${esc(settings().leagueName || '친구 내전 리그')} · IN-HOUSE LEAGUE</p></div></div>
+        <div class="hero-logo"><img class="hero-lg" src="img/logo.webp" alt="NAEJEONPOT" width="900" height="228" decoding="async"><div><p>${esc(settings().leagueName || '친구 내전 리그')} · IN-HOUSE LEAGUE</p></div></div>
         <h1 class="hero-h" aria-label="우리들의 협곡, 모든 기록이 여기에.">${typed('우리들의 협곡,')}<br><em>${typed('모든 기록이 여기에.')}</em></h1>
         <div class="hero-meta"><span>${ic('cal')}${date}</span><span class="patch">PATCH ${patch}</span><span>${ic('today')}누적 ${x.n}경기</span></div>
         <div class="hero-cta"><a class="btn pri" href="#/today">${ic('today')}팀 구성하기</a><a class="btn" href="#/rank">${ic('rank')}랭킹 보기</a></div>

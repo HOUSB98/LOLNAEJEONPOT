@@ -46,7 +46,7 @@
 </script>
 <script>
 (function () {
-  var V = '20261208a'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
+  var V = '20261208c'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
   var JS = ['app', 'core', 'stats', 'store', 'config', 'social', 'season', 'today', 'board', 'dice', 'talk', 'vote', 'players', 'hook', 'gacha', 'login', 'finder', 'kakao', 'recruit', 'me', 'admin', 'auction', 'replay', 'maker', 'scores', 'xmas', 'newyear', 'recap', 'guild', 'guildart', 'gchat', 'guildx', 'guildq', 'gmap', 'xevent'];
   var ok = !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'));
   var q = ok ? '?v=' + V : '', map = {};
@@ -54,19 +54,13 @@
   // 처음 화면에 필요한 모듈은 한꺼번에 미리 받는다(연쇄 다운로드 지연 방지). 시즌 장식 코드는 시즌에만
   var d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate(), pre = JS.slice(0, 19);
   if (md >= 1116 && md <= 1226) pre.push('xmas'); else if (md <= 115) pre.push('newyear');
-  // 협업 테마(css/ck.css·img/ck): 아래 기간에만 켠다. [시작일, 끝나는 날(이 날부터 꺼짐)]. 다시 켜려면 날짜만 바꾸면 된다
-  var CK = [20261207, 20261214], ymd = d.getFullYear() * 10000 + md, ck = ymd >= CK[0] && ymd < CK[1];
-  try { var f = localStorage.getItem('naejeon:ck'); if (f === '0' || f === '1') ck = f === '1'; } catch (e) {} // 시험·점검용 강제 켜기/끄기
-  window.NP_CK = ck; if (ck) document.documentElement.classList.add('ck');
   var season = (md >= 1116 && md <= 1226) || md <= 115; // 시즌 장식 스타일(css/season.css)은 시즌 기간에만 받는다(js/season.js 날짜와 같게)
   document.write((ok ? '<script type="importmap">' + JSON.stringify({ imports: map }) + '<\/script>' : '')
     + pre.map(function (n) { return '<link rel="modulepreload" href="js/' + n + '.js' + q + '">'; }).join('')
     + '<link rel="stylesheet" href="css/style.css?v=' + V + '">'
-    + (season ? '<link rel="stylesheet" href="css/season.css?v=' + V + '">' : '')
-    + (ck ? '<link rel="stylesheet" href="css/ck.css?v=' + V + '">' : ''));
-  if (ck) [].forEach.call(document.querySelectorAll('link[rel~=icon],link[rel=apple-touch-icon]'), function (l) { l.href = l.getAttribute('href').replace('img/', 'img/ck/'); });
+    + (season ? '<link rel="stylesheet" href="css/season.css?v=' + V + '">' : ''));
   // 그래도 파일이 섞여 시작이 안 되면 한 번만: 이 사이트 파일을 서버에서 새로 받아 캐시를 바꾼 뒤 다시 연다(js/core.js의 lazyPage도 씀)
-  var files = JS.map(function (n) { return 'js/' + n + '.js' + q; }).concat('css/style.css?v=' + V, 'css/season.css?v=' + V, 'css/ck.css?v=' + V, 'css/guild.css?v=' + V, ['auction', 'admin', 'recap', 'me', 'scores', 'maker', 'replay', 'xevent', 'players', 'today', 'gacha'].map(function (n) { return 'css/p-' + n + '.css?v=' + V; }), location.href); // p-*: 화면 전용 스타일(core.js lazyCss)
+  var files = JS.map(function (n) { return 'js/' + n + '.js' + q; }).concat('css/style.css?v=' + V, 'css/season.css?v=' + V, 'css/guild.css?v=' + V, ['auction', 'admin', 'recap', 'me', 'scores', 'maker', 'replay', 'xevent', 'players', 'today', 'gacha'].map(function (n) { return 'css/p-' + n + '.css?v=' + V; }), location.href); // p-*: 화면 전용 스타일(core.js lazyCss)
   window.NP_HEAL = function () {
     try { if (sessionStorage.getItem('np:heal')) return false; sessionStorage.setItem('np:heal', '1'); } catch (e) { return false; }
     Promise.all(files.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); })).then(function () { location.reload(); });
@@ -79,17 +73,32 @@
 <div id="sitebg" aria-hidden="true"></div>
 <div id="splash"></div>
 <script>
+// 로딩창(먹물): 검은 화면에 먹 한 방울 → 번짐 → 붓으로 문양을 긋고 글자가 먹에서 스며 나옴. 그림 파일 없이 벡터(SVG)·CSS로만(css/style.css '먹물 로딩창').
+// 번지는 먹 모양은 한 번만 그려 두고 크기·투명도만 움직인다(휴대폰에서도 부드럽게). js/social.js splash()도 이 함수를 쓴다
+window.NP_INK = function () {
+  var IMG = 'img/logo-ink.webp', WH = ' width="1100" height="241"';
+  var svg = '<svg class="ik-svg" viewBox="0 0 1100 241" role="img" aria-label="NAEJEONPOT"><defs>'
+    + '<linearGradient id="ikw"><stop offset="0" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+    + '<linearGradient id="iks"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+    + '<filter id="ikr" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".018 .05" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="90" xChannelSelector="R" yChannelSelector="G"/></filter>'
+    + '<mask id="ikm" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1300" height="441"><rect class="ik-wipe" x="-300" y="-60" width="1500" height="361" fill="url(#ikw)" filter="url(#ikr)"/></mask>'
+    + '<mask id="ikt" maskUnits="userSpaceOnUse" x="0" y="0"' + WH + '><image href="' + IMG + '"' + WH + '/></mask></defs>'
+    + '<g mask="url(#ikm)"><image class="ik-txt" href="' + IMG + '"' + WH + '/></g>'
+    + '<g mask="url(#ikt)"><rect class="ik-sh" x="-220" y="0" width="220" height="241" fill="url(#iks)"/></g></svg>';
+  var sp = ''; for (var i = 1; i <= 7; i++) sp += '<i class="ik-sp" style="--a:' + (i * 51 - 20) + 'deg;--r:' + (40 + (i * 37) % 70) + 'px;--s:' + (4 + (i * 5) % 8) + 'px"></i>';
+  return '<div class="ik-bg" aria-hidden="true"></div><div class="sp-box"><div class="ik-logo"><div class="ik-pool" aria-hidden="true"><i class="ik-rim"></i><i class="ik-b b1"></i><i class="ik-b b2"></i><i class="ik-b b3"></i><i class="ik-wave"></i>' + sp + '</div><i class="ik-drop" aria-hidden="true"></i>' + svg + '</div><div class="ik-rest"></div></div>';
+};
 // 첫 화면부터 로딩창을 바로 덮는다(모듈·DB 연결을 기다리는 동안 홈 화면이 잠깐 보이는 문제 방지).
 (function () { try {
   var n = localStorage.getItem('naejeon:nick'), qs = location.search;
   if ((sessionStorage.getItem('naejeon:welcomed') && n) || !(/[?&](k|demo)\b/.test(qs))) return;
-  var e = document.getElementById('splash'), d = new Date(), m = d.getMonth() + 1, md = m * 100 + d.getDate();
-  e.className = 'on boot' + (md >= 1116 && md <= 1226 && localStorage.getItem('naejeon:xmas') !== '0' ? ' xs' : '');
-  e.innerHTML = '<div class="sp-boot">' + (window.NP_CK ? '<img class="sp-ck" src="img/ck/logo.webp" alt="" width="560" height="170"><i class="sp-x">×</i>' : '') + '<img src="img/logo.webp" alt="NAEJEONPOT" width="960" height="339" fetchpriority="high"><span></span></div>'; // 로고 그림을 여기서 먼저 받아 두면 본 로딩창에서 바로 보인다
+  var e = document.getElementById('splash');
+  e.className = 'on boot ink'; window.NP_BOOT = Date.now(); // NP_BOOT: 먹물 연출 시작 시각(js/login.js가 연출이 끝날 때까지 로그인 창을 조금 기다림)
+  e.innerHTML = window.NP_INK(); e.querySelector('.ik-rest').innerHTML = '<span class="ik-load"></span>';
 } catch (x) {} })();
 </script>
 <aside id="side">
-  <div class="brandrow"><a class="brand" href="#/home"><img class="brand-img" src="img/logo.webp" alt="NAEJEONPOT" width="960" height="339" decoding="async"><span class="bt"><small id="league">친구 내전 리그</small></span></a><button class="btn ghost xs invite" data-a="copyLink" title="초대 링크 복사">초대<br>링크</button></div>
+  <div class="brandrow"><a class="brand" href="#/home"><img class="brand-img" src="img/logo.webp" alt="NAEJEONPOT" width="900" height="228" decoding="async"><span class="bt"><small id="league">친구 내전 리그</small></span></a><button class="btn ghost xs invite" data-a="copyLink" title="초대 링크 복사">초대<br>링크</button></div>
   <div class="side-cta"><a class="btn gold block" href="#/today">내전 시작</a></div>
   <nav id="nav"></nav>
   <div id="presence"></div>
