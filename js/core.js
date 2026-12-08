@@ -61,7 +61,7 @@ export const navIc = (p) => (p === 'jeongpa' ? gem('j').replace('class="gem', 'c
 // 시장 꾸미기(players/{id}.mk = { ic: 이름 아이콘, nc: 이름 색, fr: 카드 테두리, t·tu: 칭호·만료, rv·ru: 라이벌·만료 }). 이모지 목록은 js/market.js 의 ICONS 와 같게
 const MKE = { crown: '👑', fire: '🔥', sword: '⚔️', dragon: '🐉', gem: '💎', moon: '🌙', star: '⭐', clover: '🍀' };
 export const mkOf = (id) => S.store.data.players?.[id]?.mk || null;
-export const mkIcon = (id) => { const k = mkOf(id)?.ic; if (!k) return ''; if (k.startsWith('c_')) { const x = (S.store.data.meta?.mkicons?.list || []).find((i) => 'c_' + i.id === k); return x?.img ? `<img class="mki" src="${esc(x.img)}" alt="" width="16" height="16" decoding="async">` : ''; } return MKE[k] ? `<i class="mki e">${MKE[k]}</i>` : ''; };
+export const mkIcon = (id) => { const k = mkOf(id)?.ic; if (!k) return ''; if (k.startsWith('c_')) { const x = (S.store.data.meta?.mkicons?.list || []).find((i) => 'c_' + i.id === k); return x?.img ? `<img class="mki" src="${esc(x.img)}" alt="" width="16" height="16" decoding="async">` : ''; } if (/^b_[a-z0-9]+$/.test(k)) return `<img class="mki mkb" src="img/mk/b/${k.slice(2)}.webp" alt="" width="16" height="16" decoding="async">`; return MKE[k] ? `<i class="mki e">${MKE[k]}</i>` : ''; };
 export const mkTitle = (id) => { const m = mkOf(id); return m?.t && +m.tu > Date.now() ? `<em class="mkt" title="시장 칭호">${esc(m.t)}</em>` : ''; };
 export const mkRival = (id) => { const m = mkOf(id); return m?.rv && +m.ru > Date.now() ? m.rv : ''; };
 const mkName = (id, t) => { const c = mkOf(id)?.nc; return (c ? `<span class="mkn nc-${esc(c)}">${t}</span>` : t) + mkIcon(id); };

@@ -185,7 +185,8 @@ page('today', {
     const tkSum = (ids) => { const v = ids.filter(Boolean).map((id) => talkOf(id)).filter(Boolean); return v.length ? `<em class="sb-tk" title="소통 합(과묵 1 · 조용 2 · 수다 3 · 샷콜러 4) · ${v.length}명이 고름">${ic('mic', 'ie')}<span class="sb-tl">소통</span><b class="mono">${v.reduce((a, b) => a + b, 0)}</b><span class="sb-tn">· ${v.length}명</span></em>` : ''; };
     // 시장 라이벌권: 지목한 라이벌이 상대 팀에 있으면 두 자리에 라이벌 표시 + 위쪽 띠(지목한 쪽 기준, 서로 지목해도 한 줄)
     const RV = {}, rvPairs = [];
-    for (const [a, b] of [['blue', 'red'], ['red', 'blue']]) d[a].filter(Boolean).forEach((id) => { const r = mkRival(id); if (r && d[b].includes(r)) { RV[id] = r; RV[r] ||= id; if (!rvPairs.some((x) => x[0] === r && x[1] === id)) rvPairs.push([id, r]); } });
+    // 라이벌 매치: 정마대전(pw)과 겹치면 정마대전 연출만
+    if (!pw) for (const [a, b] of [['blue', 'red'], ['red', 'blue']]) d[a].filter(Boolean).forEach((id) => { const r = mkRival(id); if (r && d[b].includes(r)) { RV[id] = r; RV[r] ||= id; if (!rvPairs.some((x) => x[0] === r && x[1] === id)) rvPairs.push([id, r]); } });
     const slot = (side, i) => {
       const id = d[side][i], l = LANES[i], s = st.P[id];
       const ch = d.champs[side][i], art = ch && artUrl(ch) ? ` art" style="--img:url('${artUrl(ch)}')` : '';
@@ -205,7 +206,7 @@ page('today', {
         <div class="sb-mid">${winRing(pb, full, any, filled, wi, NM)}${pw ? gwIn(pw) : ''}<i class="sb-vs" aria-hidden="true">${pw ? `<em>${GWC[pw.blue]}</em>VS<em>${GWC[pw.red]}</em>` : 'VS'}</i></div>
         <div class="sb red${fav === 'red' ? ' fav' : ''}">${fav === 'red' ? FAV_RING : ''}${pw ? `<small class="gw-nm"><em>${GWH[pw.red]}</em>${NM.red}</small>${gwMed(pw.red)}` : '<small>RED TEAM</small>'}<b class="mono" data-live="rs">${ev.rs.toFixed(1)}</b><span>평균 MMR ${ev.mmrR ? Math.round(ev.mmrR) : '—'}</span>${tkSum(d.red)}</div></div>
       <div class="prob" data-k="pb"><i style="width:${pb}%"></i></div>
-      ${rvPairs.length ? `<div class="rvb" data-k="rv"><i class="rvb-x" aria-hidden="true">⚔</i><small>RIVAL MATCH</small>${rvPairs.map(([a, b]) => `<span>${gname(a)} <em>VS</em> ${gname(b)}</span>`).join('')}</div>` : ''}
+      ${rvPairs.length ? `<div class="rvb" data-k="rv"><div class="rvb-fx" aria-hidden="true"><i class="rvf l"></i><i class="rvf r"></i><i class="rvz"></i><i class="rvs s1"></i><i class="rvs s2"></i><i class="rvs s3"></i><i class="rvs s4"></i></div><small class="rvb-t"><i>⚔</i>RIVAL MATCH<i>⚔</i></small><div class="rvb-l">${rvPairs.map((x) => (d.blue.includes(x[0]) ? x : [x[1], x[0]])).map(([a, b]) => `<div class="rvb-p"><span class="a">${gname(a)}</span><b class="rvb-vs" aria-label="대"><i>V</i><i>S</i></b><span class="b">${gname(b)}</span></div>`).join('')}</div><p class="rvb-s">숙명의 라이벌이 상대 팀에서 만났어요!</p></div>` : ''}
       ${ev.lanes.map((x, i) => { const g = x.bs - x.rs, both = x.b && x.r, adv = both && g ? (g > 0 ? 'blue' : 'red') : ''; return `<div class="lrow" data-k="l${i}" style="--d:${i};--lc:${LANE_COLOR[x.lane]}">${slot('blue', i)}
         <div class="lmid"><span class="lm-ic">${LANE_ICON[x.lane]}</span><small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : LANE_NAME[x.lane]}</small></div>
         ${slot('red', i)}${adv ? `<i class="ladv ${adv}" style="--a:${Math.min(1, Math.abs(g) / 12).toFixed(2)}" aria-hidden="true"></i>` : ''}</div>`; }).join('')}
