@@ -78,7 +78,7 @@ code{background:var(--panel2);padding:1px 6px;border-radius:5px;font-family:var(
 #presence{padding:7px 9px}.prf{margin-top:6px}
 .sidefoot{flex-wrap:wrap;gap:4px}.sidefoot:not(:has(*)){display:none}#mode:empty{display:none}
 .sidefoot .btn.xs{padding:3px 7px;font-size:11px;gap:3px;min-height:0}.sidefoot .btn.xs u{font-size:9px;padding:0 4px;margin-left:2px}
-@media (max-height:820px){#nav a{padding:4px 12px}#nav h6{margin:4px 10px 0}}
+@media (max-height:880px){#nav a{padding:4px 12px}#nav h6{margin:4px 10px 0}}
 @media (max-height:740px){#nav a{padding:3px 12px}#nav h6{margin:3px 10px 0}.brand .logo{width:34px;height:34px}}
 i.live{position:relative;display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px}
 #main{margin-left:var(--sw);margin-right:var(--cw);padding:24px 28px 90px;min-height:100vh}
