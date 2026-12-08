@@ -51,9 +51,15 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   await be.write('wallet', P, { adj: 30000 }, true, 'Z'); await A.waitForTimeout(500);
   await nav(A, 'mshop', 1200);
   await A.click('[data-a=mkBuy][data-k="ic:crown"]');
+  await A.waitForSelector('#mkpin-i', { timeout: 4000 }).catch(() => {});
+  ok(await A.evaluate(() => /왜 PIN을 물어보나요/.test(document.querySelector('#modal .mk-pinhelp')?.innerText || '')), 'PIN 첫 안내: 처음 지갑을 열 때 이유 설명');
   ok(await pin(A, '0000') && !be.db.wallet[P].inv?.['ic:crown'] && !!(await A.$('#mkpin-i')), '돈 쓰기: PIN 창 · 틀린 PIN이면 안 열림');
-  await A.fill('#mkpin-i', '2468'); await A.click('#mkpin button'); await A.waitForTimeout(1500);
-  ok(be.db.wallet[P].inv?.['ic:crown'] === 1 && be.db.wallet[P].adj < 30000, '상점: 왕관 아이콘 구매(돈 빠짐 · 보관함)');
+  await A.fill('#mkpin-i', '2468'); await A.click('#mkpin button'); await A.waitForSelector('#mkbuy-ok', { timeout: 4000 }).catch(() => {});
+  const bc = await A.evaluate(() => ({ t: document.querySelector('#modal')?.innerText || '', demo: !!document.querySelector('#modal .mk-buyd .mk-demo') }));
+  ok(/한정판 구매/.test(bc.t) && /ONLY 1/.test(bc.t) && /산 뒤 남는 돈/.test(bc.t) && bc.demo && !be.db.wallet[P].inv?.['ic:crown'], '한정판 구매 확인 창: 미리 보기·가격·남는 돈(누르기 전엔 안 삼)');
+  await A.click('#mkbuy-ok'); await A.waitForTimeout(1500);
+  const crownP = await A.evaluate(() => import('/js/market.js').then((m) => Math.max(10, Math.round((3500 * 1.5 * (m.saleCat() === 'icon' ? 0.8 : 1) * m.idx()) / 10) * 10)));
+  ok(be.db.wallet[P].inv?.['ic:crown'] === 1 && be.db.wallet[P].adj === 30000 - crownP, `상점: 왕관 아이콘 구매 · 한정판 기준가 ×1.5 (${crownP} G)`);
   await A.click('[data-a=mkBuy][data-k=mega]'); await A.waitForTimeout(1000);
   await nav(A, 'market', 1000);
   await A.click('[data-a=mkEquip][data-k="ic:crown"]'); await A.waitForTimeout(1200);
@@ -62,22 +68,46 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   await nav(A, 'mshop', 1000); await A.click('[data-a=mkCat][data-g=brand]:not([data-c])'); await A.waitForTimeout(400);
   const br = await A.evaluate(() => { const im = [...document.querySelectorAll('.mk-sc[class*="c-b_"] img')]; return { n: document.querySelectorAll('.mk-sc[class*="c-b_"]').length, lux: document.querySelectorAll('.mk-sc.t-lux').length, ok: im.slice(0, 8).every((i) => i.complete && i.naturalWidth > 0) || im.length > 0 }; });
   ok(br.n === 56 && br.lux === 6 && br.ok, `상점: 브랜드 아이콘 56개(명품 6) → ${JSON.stringify(br)}`);
-  await A.click('[data-a=mkBuy][data-k="ic:b_lv"]'); await A.waitForTimeout(1200);
+  await A.click('[data-a=mkBuy][data-k="ic:b_lv"]'); await A.waitForSelector('#mkbuy-ok', { timeout: 4000 }).catch(() => {}); await A.click('#mkbuy-ok').catch(() => {}); await A.waitForTimeout(1200);
   ok(be.db.wallet[P].inv?.['ic:b_lv'] === 1, '상점: 루이비통 아이콘 구매');
   await nav(A, 'market', 1000); await A.click('[data-a=mkEquip][data-k="ic:b_lv"]'); await A.waitForTimeout(1200);
-  ok(be.db.players[P].mk?.ic === 'b_lv' && await A.evaluate((id) => import('/js/core.js').then(({ gname }) => gname(id).includes('img/mk/b/lv.webp')), P), '달기: 이름 옆 루이비통 로고');
+  ok(be.db.players[P].mk?.ic === 'b_lv' && await A.evaluate((id) => import('/js/core.js').then(({ gname }) => gname(id).includes('img/mk/b/s/lv.webp')), P), '달기: 이름 옆 루이비통 로고');
   // 은행
   await nav(A, 'mbank', 900); await A.fill('#mkbank-v', '1000'); await A.click('[data-a=mkBank][data-t=in]'); await A.waitForTimeout(1200);
   ok(+be.db.wallet[P].bank?.a === 1000, '은행: 1,000 G 맡김');
+  // 정기예금: 7일 넣기 → 중도 해지(원금만)
+  const adj0 = +be.db.wallet[P].adj;
+  await A.fill('#mkfd-v', '1000'); await A.click('[data-a=mkFd][data-d="7"]'); await A.waitForTimeout(1200);
+  const fd = Object.values(be.db.wallet[P].fd || {})[0];
+  ok(fd && +fd.a === 1000 && +fd.days === 7 && +fd.r === 0.02 && +be.db.wallet[P].adj === adj0 - 1000 && await A.evaluate(() => /D-7/.test(document.querySelector('.mk-fdl')?.innerText || '')), '정기예금: 7일 +2% 가입(현금에서 빠짐 · D-7)');
+  await A.click('[data-a=mkFdOut]'); await A.waitForTimeout(1200);
+  ok(!Object.keys(be.db.wallet[P].fd || {}).length && +be.db.wallet[P].adj === adj0 && be.db.wallet[P].log?.[0]?.k === 'fdcut', '정기예금: 만기 전에 깨면 원금만 돌려받음');
   // 주식
   await nav(A, 'mstock', 1500);
+  await A.waitForTimeout(800);
   const sd = be.db.mkt?.stock;
-  ok(!!sd?.px?.[P] && Array.isArray(sd.hist?.[P]), '주식: 첫 방문자가 이번 시간 가격을 만듦(mkt/stock)');
+  ok(!!sd?.px?.[P] && !sd.hist && Array.isArray(be.db.mkh?.stock?.hist?.[P]) && !!sd.ap, '주식: 첫 방문자가 이번 시간 가격을 만듦(mkt/stock 가격 · mkh/stock 차트 기록)');
+  await A.click(`[data-a=mkStkPick][data-id="${P}"]`); await A.waitForTimeout(500);
+  ok(await A.evaluate((id) => !!document.querySelector(`[data-a=mkStk][data-t=buy][data-id="${id}"]`)?.disabled && /내 종목은 살 수 없어요/.test(document.querySelector('.mk-ord')?.innerText || ''), P), '주식: 내 종목은 매수 버튼 잠김(조작 방지)');
+  await A.evaluate((id) => document.querySelector(`.mk-sr:not([data-id="${id}"])`)?.click(), P); await A.waitForTimeout(500);
   ok(await A.evaluate(() => document.querySelectorAll('.mk-sr').length >= 10 && !!document.querySelector('svg.mk-chart, .mk-chart.empty') && /코인/.test(document.querySelector('.mk-sr').innerText)), '종목 목록(ㅇㅇ코인) · 그래프');
   const sid = await A.evaluate(() => document.querySelector('.mk-sr.on')?.dataset.id);
   await A.fill('#mkstk-q', '2'); await A.click(`[data-a=mkStk][data-t=buy][data-id="${sid}"]`); await A.waitForTimeout(1200);
   ok(+be.db.wallet[P].stk?.[sid]?.q === 2, '주식: 2주 매수');
-  ok(+be.db.mkt.stock?.vol?.[sid]?.[be.db.mkt.stock.h] === 2 && be.db.mkt.stock.tr?.[0]?.q === 2, '주식: 거래량·체결 기록(모두가 보는 문서)');
+  ok(sid !== P && +be.db.mkh.stock?.vol?.[sid]?.[be.db.mkt.stock.h] === 2 && be.db.mkh.stock.tr?.[0]?.q === 2 && be.db.wallet[P].log?.[0]?.f > 0, '주식: 거래량·체결 기록(mkh/stock) · 기록에 수수료');
+  // 주가-경기 연동: 새 경기(sid 팀 승리) → 다음 정각 값 매기기에 반영(ap) · 이긴 선수 배당(dps) → 가진 사람 배당 받음
+  const others = ids.filter((x) => x !== sid && x !== P);
+  await be.write('matches', 'mk2', { ...m0, id: 'mk2', at: Date.now(), blue: [sid, ...others.slice(0, 4)], red: others.slice(4, 9), winner: 'blue', seriesId: 'mk2', upd: { __ts: Date.now() } }, false, 'Z');
+  await A.waitForTimeout(600);
+  await be.write('mkt', 'stock', { h: be.db.mkt.stock.h - 1 }, true, 'Z'); await be.write('mkh', 'stock', { h: be.db.mkh.stock.h - 1 }, true, 'Z');
+  await nav(A, 'market', 600); await nav(A, 'mstock', 2500);
+  const sd2 = be.db.mkt.stock;
+  ok(sd2.ap?.mk2 === sd2.h && +sd2.dps?.[sid] > 0 && !sd2.dps?.[others[5]] && be.db.mkh.stock.hist[sid].length >= 2, `주식: 경기 결과 반영(ap) · 이긴 선수만 배당 쌓임 → ${JSON.stringify({ ap: sd2.ap?.mk2, h: sd2.h, dps: sd2.dps?.[sid] })}`);
+  await nav(A, 'market', 2500);
+  ok((be.db.wallet[P].log || []).some((l) => l.k === 'div' && l.v > 0) && +be.db.wallet[P].stk[sid].d === +sd2.dps[sid], '배당: 가진 주식만큼 지갑에 들어옴(기록 · 받은 시점 표시)');
+  const unit = await A.evaluate(() => import('/js/market.js').then((m) => ({ b: m.stepPrice(1000, () => 1, () => 0, 0.03), f: m.progFee(50000), f2: m.progFee(8000), md: m.median([1, 2, 3, 10]) })));
+  ok(unit.b === 1030 && unit.f === 3900 && unit.f2 === 400 && unit.md === 2.5, `계산: 이긴 판 +3% · 경매 수수료 구간(5만 → 3,900) · 중앙값 → ${JSON.stringify(unit)}`);
+  await nav(A, 'mstock', 1200); await A.evaluate((s) => document.querySelector(`.mk-sr[data-id="${s}"]`)?.click(), sid); await A.waitForTimeout(400);
   ok(await A.evaluate((s) => !!document.querySelector(`[data-a=mkStk][data-t=buy][data-id="${s}"]`)?.disabled, sid), '같은 종목은 한 시간에 한 번(버튼 잠김)');
   const lim = await A.evaluate(() => import('/js/market.js').then((m) => { let p = 1000, mx = 0; for (let i = 0; i < 5000; i++) { const n = m.stepPrice(p); mx = Math.max(mx, Math.abs(n / p - 1)); p = n; } return { mx, p }; }));
   ok(lim.mx <= 0.1001 && lim.p > 10, `가격 변동 한 시간 ±10% 이내(5,000번 모의: 최대 ${(lim.mx * 100).toFixed(1)}%)`);
@@ -107,6 +137,16 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   ok(be.db.wallet[P].done?.[L.id] !== undefined, '판 사람: 시장 화면에서 돈 정산(수수료 5% 뺀 475 G)');
   const av = await A.evaluate((id) => import('/js/market.js').then((m) => m.money(id)), P);
   ok(av.pend === 0 || av.pend === undefined, `정산 뒤 대기 금액 없음 (${JSON.stringify(av)})`);
+  // 주간 할인(관리자가 분류 지정) · 찜(다음 목표) · 수집 배지
+  await be.write('meta', 'settings', { market: { ...be.db.meta.settings.market, sale: 'chat' } }, true, 'Z'); await A.waitForTimeout(500);
+  await nav(A, 'mshop', 1200); await A.click('[data-a=mkCat][data-g=all]'); await A.waitForTimeout(400);
+  const sale = await A.evaluate(() => { const c = [...document.querySelectorAll('.mk-sc')].find((x) => /확성기/.test(x.innerText)); return { ban: /확성기·칭호/.test(document.querySelector('.mk-sale')?.innerText || ''), card: !!c?.classList.contains('sale') && /−20%/.test(c.innerText) && !!c.querySelector('.mk-salep s') }; });
+  ok(sale.ban && sale.card, '주간 할인: 띠 + 할인 분류 카드에 −20%·원래 값');
+  await A.click('[data-a=mkWish][data-k="ic:dragon"]'); await A.waitForTimeout(1000);
+  ok(be.db.wallet[P].wish === 'ic:dragon' && await A.evaluate(() => /다음 목표 · 용 아이콘/.test(document.querySelector('.mk-goal')?.innerText || '')), '찜: 다음 목표로 지갑 띠에 진행 막대');
+  await be.write('wallet', P, { att: { ...be.db.wallet[P].att, n: 30 } }, true, 'Z');
+  await nav(A, 'market', 2000);
+  ok((be.db.players[P].mk?.bd || []).includes('att30') && await A.evaluate(() => [...document.querySelectorAll('.mk-bd.ok')].some((x) => /개근/.test(x.innerText))), '수집 배지: 출석 30일 → 개근 배지(선수 문서에 적음)');
   // 라이벌: 상대 팀이면 팀 구성 화면 연출
   await be.write('players', P, { mk: { ...be.db.players[P].mk, rv: Q, ru: Date.now() + 864e5 } }, true, 'Z'); await A.waitForTimeout(400);
   await A.evaluate(async ([bl, rd]) => { (await import('/js/today.js')).setDraftTeams(bl, rd); }, [blue, red]);
@@ -149,6 +189,9 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   await nav(A, 'admin', 2000);
   await A.setInputFiles('#mkic-file', path.join(REPO, 'og.png')); await A.waitForTimeout(1200);
   ok(await A.evaluate(() => !!document.querySelector('.mk-icprev img')), '그림 고르면 미리 보기(64px)');
+  ok(await A.evaluate(() => /총 통화량/.test(document.querySelector('.mk-econ')?.innerText || '') && document.querySelectorAll('.mk-etb tbody tr').length === 7 && /시즌 정책/.test(document.body.innerText)), '관리: 경제 현황판(통화량 · 최근 7일) · 시즌 정책');
+  await A.evaluate(() => { document.querySelector('.mk-ovd').open = true; }); await A.fill('[data-ovp="mega"]', '2000'); await A.click('[data-a=mkOvSave][data-k=mega]'); await A.waitForTimeout(1000);
+  ok(+be.db.meta.settings.market.ov?.mega?.p === 2000, '관리: 물건 기준가 바꾸기(settings.market.ov)');
   await A.fill('#mkicf [name=n]', '황금용'); await A.click('#mkicf button.pri'); await A.waitForTimeout(1200);
   const ic = be.db.meta.mkicons?.list?.[0];
   ok(ic && ic.n === '황금용' && /^data:image\//.test(ic.img) && ic.img.length < 80000, '아이콘 만들기: meta/mkicons 에 저장(작은 그림)');

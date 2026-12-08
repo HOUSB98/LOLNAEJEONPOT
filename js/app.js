@@ -790,7 +790,7 @@ function onStore(c) {
   if (c === 'chat') return renderChat();
   if (c === 'presence') return renderPresence();
   if (c === 'auctions') { if (S.page === 'auction') refresh(); return; }
-  if (c === 'wallet' || c === 'mlist' || c === 'mkt') { if (['market', 'mshop', 'mauc', 'mbank', 'mstock', 'admin'].includes(S.page)) refresh(); return; } // 시장 데이터는 시장·관리 화면만
+  if (c === 'wallet' || c === 'mlist' || c === 'mkt' || c === 'mkh') { if (['market', 'mshop', 'mauc', 'mbank', 'mstock', 'admin'].includes(S.page)) refresh(); return; } // 시장 데이터는 시장·관리 화면만
   if (c === 'meta') {
     if (closedCheck()) return;
     const ch = metaDiff();
