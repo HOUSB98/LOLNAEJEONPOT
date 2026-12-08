@@ -1386,6 +1386,12 @@ export function guideHTML() {
     <label class="mkg-ok"><input type="checkbox" id="mkg-ck"> <span>위 내용을 <b>모두 확인했어요</b></span></label>
     <div class="row npp-b"><button class="btn" data-a="mkgClose" disabled>닫기</button><button class="btn pri" data-a="mkgGo" disabled>시장 가 보기</button></div></div>`;
 }
+// 라인 지원 창에 보여 줄 우선 고정권 지금 값(상점에서 팔 때만, 아직 데이터가 없으면 null)
+export function lanePrice() {
+  const x = shopBy('lane'); if (!live() || !x || x.off) return null;
+  S.store.need('wallet');
+  return S.store.loaded('wallet') ? priceOf(x) : null;
+}
 // 라인 지원 창에 보여 줄 '쓸 수 있는 돈'(지갑·경매 데이터가 아직이면 받기 시작하고 null)
 export function availOf(pid) {
   if (!pid || !live()) return null;
