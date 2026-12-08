@@ -15,14 +15,16 @@
 //                    fin(양쪽 정산·전달 끝), upto(끝난 뒤 7일까지만 구독: 진행 중은 아주 큰 수), deleted:false }
 //  가챠 물건(챔피언·스킨·조각)은 gacha/{선수}에서 꺼내고 넣는다(mkEsc·mkRcv 표시로 두 번 넣지 않음)
 //  mkt/stock = { h(마지막으로 값을 정한 시 번호), px{선수:값}, dps{선수: 1주당 누적 배당}, ap{경기id: 반영한 시 번호}(최근 7일), dl{선수:{n(상장폐지 횟수), h, p(폐지 때 값), dps}}, at }
+//              sx[최근 급등·급락 10{id,h,r}]
 //              wallet.stk[선수].e = 산 때의 상장폐지 횟수 — dl.n 과 다르면 폐지 전 주식(가치 0, 시장 화면에서 지움) — 그 시각 이후 처음 시장을 연 사람이 한 시간씩 정한다
 //  mkh/stock = { h, hist{선수:[최근 168시간]}, vol{선수:{시번호:주}}, tr[최근 체결 30{id,t:b|s,q,p,at,by}] } — 차트용(주식 화면에서만 구독, 2026-12-08 mkt/stock에서 나눔)
 //  mkt/uniq = { sold{아이템: 산 선수} } · mkt/shop = { d, sold{} } · wallet.fd{id:{a,at,days,r}}(정기예금) · wallet.wish(목표 상품) · players.mk.bd[](수집 배지)
 //  meta/settings.market.ov{아이템:{p(바꾼 기준가), off}} · .sale(''=자동 · 분류 · 'off')
+//  라인 추첨에 돈 걸기(board.js): meta/board.bid{선수: G} · wallet.lbh(판 id)·lbv(맡긴 G) · wallet.lpd{판 id: 날}(떨어진 사람 몫 받음)
 //  meta/mkicons = { list[{id, n, img(64px PNG data URL), p, off, at}] } — 관리자가 올린 이름 아이콘(사이트 어디서나 이름 옆에 보여서 meta에 둔다)
 //  players/{선수}.mk = { ic(이름 아이콘), nc(이름 색), fr(카드 테두리), t·tu(칭호·끝), rv·ru(라이벌·끝) } — 모두에게 보이는 꾸미기
 //  meta/settings.market = { open, at, openAt(처음 연 시각 = 수입 계산 시작), by }
-import { loginId, S, page, act, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, uid, fmtDT, xnow, loadChamps, pickPlayer, gname, burst, MKBD } from './core.js';
+import { loginId, S, page, act, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, uid, fmtDT, xnow, loadChamps, pickPlayer, gname, burst, MKBD, LBET, betW } from './core.js';
 import { pinHash } from './gacha.js';
 import { sysChat } from './social.js';
 
@@ -34,6 +36,7 @@ export const MK = {
   BANK_R: 0.002, BANK_CAP: 20000, // 은행: 하루 0.2%(복리), 이자는 2만 G까지만
   BASE: 1000, LIM: 0.1, BUY_FEE: 0.005, SELL_FEE: 0.007, STK_CAP: 10000, HIST: 168, // 주식: 시작 1,000 · 한 시간 ±10% 상한·하한(보통 ±1% 안팎) · 수수료 0.5%/0.7% · 산 금액 합 1만 G까지
   G_WIN: 0.04, G_LOSS: 0.05, FORM: 2, FORM_UP: 1.5, FAIR: [400, 1600], FORM_N: 20, IDLE: 30, DIV_R: 0.0015, DL: 300, // 주가-경기 연동(2026-12-09 위험 키움): 이긴 판 +4% · 진 판 −5%(다음 정각에) · 기준값 = 1,000 × (1 + k × (최근 20판 승률 − 0.5)), k = 50% 아래 2 · 위 1.5(30% → 600 · 70% → 1,300), 400~1,600, 마지막 경기 30일 넘으면 1,000 · 이기면 1주당 값의 0.15% 배당 · 300 G 아래로 떨어지면 상장폐지
+  SHOCK_P: 1 / 1440, SHOCK: [0.12, 0.15], // 급등·급락: 종목마다 한 시간에 1/1,440 확률(24종목이면 평균 2.5일에 한 번) · 그 시간만 ±10% 상한 없이 ±12~15%(반반) · 채팅 알림
   BACK: [7, 5, 150], // 복귀 보상: 마지막 출석(처음이면 시장 연 날) 뒤 7일 이상 지나 출석하면 지난 날 × 5 G(최대 150 G)
   FD: [[7, 0.02], [30, 0.1]], FD_CAP: 10000, FD_MAX: 3, // 정기예금: 7일 +2% · 30일 +10%(만기에 한 번) · 합계 1만 G · 동시에 3개 · 중도 해지는 원금만
   UNIQ_X: 1.5, SALE: 0.8, FEE_T: [[10000, 0.05], [30000, 0.07], [Infinity, 0.1]], // 한정판 기준가 ×1.5 · 주간 할인 20% · 경매 수수료 구간별(1만까지 5% · 1만~3만 7% · 3만 넘는 부분 10%)
@@ -68,8 +71,8 @@ export const SHOP = [
   ...ICONS.map(([k, e, n]) => ({ k: 'ic:' + k, cat: 'icon', n: `${n} 아이콘`, e, p: 3500, d: `이름 옆에 ${e} 가 붙어요(영구 · 언제든 바꿔 달기)` })),
   ...COLORS.map(([k, n]) => ({ k: 'nc:' + k, cat: 'color', n: `이름 색 · ${n}`, e: '🖋️', p: 4500, d: `사이트 곳곳의 내 이름이 ${n} 색으로 보여요(영구 · 바꿔 달기)` })),
   ...FRAMES.map(([k, n, d]) => ({ k: 'fr:' + k, cat: 'frame', n: `카드 테두리 · ${n}`, e: '🖼️', p: 5000, d: `내 선수 카드에 ${d}(영구 · 바꿔 달기)` })),
-  { k: 'lane', cat: 'battle', n: '라인 우선 고정권', e: '📌', p: 8000, d: "라인 지원 창의 '📌 우선 고정권'으로 써요. 그 라인에 이미 2명이 고정했어도 추첨 없이 들어가요(1장 소모 · 되돌릴 수 없음)" },
-  { k: 'lb', cat: 'battle', n: '라인 추첨 가산권', e: '🎲', p: 2500, cap: 3, d: "라인 지원 창에서 써요. 지망 라인이 몰려 추첨할 때 뽑힐 가중치 ×1.5(확정 아님 · 모두에게 🎲로 보임). 추첨이 없으면 돌려받아요. 하루 판매는 모두 합쳐 3장" },
+  { k: 'lane', cat: 'battle', n: '라인 우선 고정권', e: '📌', p: 40000, d: "라인 지원 창의 '📌 우선 고정권'으로 써요. 그 라인에 이미 2명이 고정했어도 추첨 없이 들어가요(1장 소모 · 되돌릴 수 없음)" },
+  { k: 'lb', cat: 'battle', off: true, n: '라인 추첨 가산권', e: '🎲', p: 2500, cap: 3, d: "(2026-12-09 판매 끝 — 라인 지원 창에서 돈을 직접 걸어요. 가진 권은 시장 화면을 열면 지금 값으로 돌려받아요) 라인 지원 창에서 써요. 지망 라인이 몰려 추첨할 때 뽑힐 가중치 ×1.5(확정 아님 · 모두에게 🎲로 보임). 추첨이 없으면 돌려받아요. 하루 판매는 모두 합쳐 3장" },
   { k: 'rival', cat: 'battle', n: '라이벌권', e: '⚔️', p: 4000, d: '라이벌 한 명을 14일 동안 지정해요. 상대 팀으로 만나면 팀 구성 화면에 라이벌 매치 연출이 나와요' },
   { k: 'wr', cat: 'battle', n: '승률 초기화권', e: '♻️', p: 6000, d: '내 승률만 0판부터 다시 계산해요(경기 기록·판수·MMR·라인 점수는 그대로)' },
   { k: 'title', cat: 'chat', n: '칭호권', e: '🏷️', p: 4000, d: '원하는 칭호(8자까지)를 30일 동안 선수 카드와 채팅 이름 옆에 달아요' },
@@ -463,20 +466,22 @@ async function stockTick() {
     await S.store.tx('mkt', 'stock', (r) => {
       out = null;
       if (r && +r.h >= H && ids.every((id) => r.px?.[id])) return null;
-      const P = { ...(r?.px || {}) }, add = {}, dps = { ...(r?.dps || {}) }, dl = { ...(r?.dl || {}) }, rs = [];
+      const P = { ...(r?.px || {}) }, add = {}, dps = { ...(r?.dps || {}) }, dl = { ...(r?.dl || {}) }, rs = [], sx = [];
       const steps = r ? Math.min(MK.HIST, Math.max(0, H - +r.h)) : 0, ev = steps || !r?.ap ? gameEvents(r, H) : { ap: r.ap, bias: {}, wins: {} }; // ap가 없으면(처음) 지난 경기는 표시만
       for (const [id, n] of Object.entries(ev.wins)) if (P[id]) dps[id] = Math.round(((+dps[id] || 0) + n * +P[id] * MK.DIV_R) * 100) / 100; // 배당은 오르기 전 값 기준
       for (let i = 0; i < steps; i++) for (const id of Object.keys(P)) {
-        P[id] = stepPrice(+P[id], Math.random, gauss, i === steps - 1 ? ev.bias[id] || 0 : 0, fairOf(id));
+        const p0 = +P[id], hh = H - (steps - 1 - i);
+        if (Math.random() < MK.SHOCK_P) { const x = (Math.random() < 0.5 ? 1 : -1) * (MK.SHOCK[0] + Math.random() * (MK.SHOCK[1] - MK.SHOCK[0])); P[id] = Math.max(10, Math.round(p0 * (1 + x))); sx.push({ id, h: hh, r: Math.round((P[id] / p0 - 1) * 10000) / 10000, a: p0, b: P[id] }); } // 급등·급락(그 시간은 이것만)
+        else P[id] = stepPrice(p0, Math.random, gauss, i === steps - 1 ? ev.bias[id] || 0 : 0, fairOf(id));
         if (P[id] < MK.DL) { dl[id] = { n: (+dl[id]?.n || 0) + 1, h: H - (steps - 1 - i), p: P[id], dps: +dps[id] || 0 }; P[id] = MK.BASE; add[id] = []; if (!rs.includes(id)) rs.push(id); } // 상장폐지: 1,000 G로 새로 시작(차트도 새로)
         (add[id] ||= []).push(P[id]);
       }
       for (const id of ids) if (!P[id]) { P[id] = MK.BASE; add[id] = [MK.BASE]; }
-      out = { H, add, rs, low: Object.fromEntries(rs.map((id) => [id, dl[id].p])), old: r?.hist ? { hist: r.hist, vol: r.vol || {}, tr: r.tr || [] } : null };
+      out = { H, add, rs, sx, low: Object.fromEntries(rs.map((id) => [id, dl[id].p])), old: r?.hist ? { hist: r.hist, vol: r.vol || {}, tr: r.tr || [] } : null };
       const { hist, vol, tr, ...rest } = r || {}; // 차트 기록은 mkh/stock 으로 옮김
-      return { ...rest, h: H, px: P, dps, dl, ap: ev.ap, at: Date.now() };
+      return { ...rest, h: H, px: P, dps, dl, ap: ev.ap, sx: [...sx.map(({ id, h, r }) => ({ id, h, r })), ...(r?.sx || [])].slice(0, 10), at: Date.now() };
     });
-    if (out) { await histPush(out); for (const id of out.rs) sysChat(`📉 상장폐지 · ${coinName(id)}이(가) ${gtxt(out.low[id])}까지 떨어져 상장폐지됐어요. 가진 주식은 사라지고 ${gtxt(MK.BASE)}로 새로 시작해요`); }
+    if (out) { await histPush(out); for (const x of out.sx) sysChat(`${x.r > 0 ? '🚀 급등' : '💥 급락'} · ${coinName(x.id)} ${x.r > 0 ? '+' : ''}${(x.r * 100).toFixed(1)}% (${x.a.toLocaleString()} → ${x.b.toLocaleString()} G)`); for (const id of out.rs) sysChat(`📉 상장폐지 · ${coinName(id)}이(가) ${gtxt(out.low[id])}까지 떨어져 상장폐지됐어요. 가진 주식은 사라지고 ${gtxt(MK.BASE)}로 새로 시작해요`); }
   } catch (e) { console.warn('[market] 주가 갱신 실패', e); } finally { TICK.busy = false; }
 }
 // 차트 기록(mkh/stock): 정한 값을 시간 순서대로 붙인다. 처음이면 옛 mkt/stock 의 기록을 옮겨 온다. 실패해도 가격은 그대로
@@ -494,7 +499,7 @@ const hDoc = () => S.store.data.mkh?.stock || null;
 const histOf = (id) => hDoc()?.hist?.[id] || stockDoc()?.hist?.[id] || [px(id)];
 const chg = (a, n) => { if (a.length < 2) return 0; const b = a[Math.max(0, a.length - 1 - n)]; return b ? (a[a.length - 1] - b) / b : 0; };
 const pctTxt = (v) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
-const limTag = (a) => { const c = chg(a, 1); return c >= MK.LIM - 0.0005 ? '<em class="mk-lim up">상한가</em>' : c <= -MK.LIM + 0.0005 ? '<em class="mk-lim dn">하한가</em>' : ''; };
+const limTag = (a) => { const c = chg(a, 1); return c > MK.LIM + 0.005 ? '<em class="mk-lim up">🚀 급등</em>' : c < -MK.LIM - 0.005 ? '<em class="mk-lim dn">💥 급락</em>' : c >= MK.LIM - 0.0005 ? '<em class="mk-lim up">상한가</em>' : c <= -MK.LIM + 0.0005 ? '<em class="mk-lim dn">하한가</em>' : ''; };
 const dlTag = (id) => (px(id) < MK.DL * 1.5 ? `<em class="mk-lim dn" title="${gtxt(MK.DL)} 아래로 떨어지면 상장폐지(가진 주식이 사라짐)">상폐 위험</em>` : '');
 const coinName = (id) => `${nameOf(id)}코인`;
 const invested = (w) => Object.values(stkOf(w)).reduce((a, s) => a + (+s.c || 0), 0);
@@ -528,6 +533,31 @@ async function dlClaim(pid) {
     return lost.length ? { ...w0, adj: r2((+w0.adj || 0) + pay), stk, log } : null;
   }).catch((e) => console.warn('[market] 상장폐지 정리 실패', e));
   for (const x of lost) toast(`📉 ${coinName(x.id)} 상장폐지 · 가진 ${x.q}주(산 돈 ${gtxt(x.c)})가 사라졌어요`);
+}
+// ---------- 라인 추첨에 돈 걸기(2026-12-09, 라인 지원 창 board.js) ----------
+// 가중치 = 1 + √(건 돈 ÷ 6,400), 최대 ×3 (1,600 G ×1.5 · 6,400 G ×2 · 25,600 G ×3) — 많이 걸수록 1%p당 값이 비싸진다(고정권 40,000 G가 상한)
+// 걸면 지갑에서 빠져 wallet.lbh(판)·lbv(G)로 맡김. 추첨이 끝나면: 몰려서 추첨(roll)에 안 들어감 → 돌려받음 · 추첨에서 뽑힘 → 그 추첨에서 떨어진 사람들에게 똑같이 나눔 · 추첨에서 떨어짐 → 사라짐
+export { LBET, betW }; // 숫자·계산은 core.js(라인 지원 창이 시장 코드를 받지 않고도 쓰게)
+async function walletReady() { S.store.need('wallet'); S.store.need('mlist'); for (let i = 0; i < 50 && (!S.store.loaded('wallet') || !S.store.loaded('mlist')); i++) await new Promise((r) => setTimeout(r, 100)); }
+export async function laneBet(pid, rid, v) {
+  v = Math.floor(+v || 0); if (v < LBET.MIN || v > LBET.MAX) throw new Error(`${LBET.MIN}~${LBET.MAX.toLocaleString()} G 사이로 걸 수 있어요`);
+  if (!live()) throw new Error('시장이 열린 뒤에 쓸 수 있어요');
+  await walletReady();
+  await wtx(pid, (w, can) => {
+    if (w.lbh) throw new Error('이미 걸어 둔 돈이 있어요(거둔 뒤 다시 걸어 주세요)');
+    if (!can(v)) throw new Error('쓸 수 있는 돈이 모자라요');
+    return { ...w, adj: r2((+w.adj || 0) - v), lbh: rid, lbv: v, log: logPush(w, { k: 'lbet', v: -v }) };
+  });
+}
+export const laneBetBack = (pid, rid) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, adj: r2((+w.adj || 0) + (+w.lbv || 0)), lbh: '', lbv: 0, ...(+w.lbv ? { log: logPush(w, { k: 'lback', v: +w.lbv }) } : {}) } : null)).catch(() => {});
+export const laneBetSpend = (pid, rid, n) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, lbh: '', lbv: 0, log: logPush(w, { k: 'lspent', v: 0, n }) } : null)).catch(() => {});
+export const lanePay = (pid, rid, v, n) => S.store.tx('wallet', pid, (w0) => { const w = { ...blankW(pid), ...(w0 || {}) }; if (w.lpd?.[rid] || !(v > 0)) return null; return { ...w, adj: r2((+w.adj || 0) + v), lpd: { ...prune(w.lpd, 30), [rid]: dayNo() }, log: logPush(w, { k: 'lpay', v, n }) }; }).catch(() => {});
+// 판매를 끝낸 옛 '라인 추첨 가산권'(wallet.inv.lb)은 지금 값(할인 없이)으로 돌려준다(쓰는 중인 권은 끝난 뒤에)
+async function lbConv(pid) {
+  const w = wal(pid), x = shopBy('lb'); if (!x || !(+w?.inv?.lb > 0) || w.lbh) return;
+  const each = priceOf(x, idx(), false); let n = 0;
+  await S.store.tx('wallet', pid, (w0) => { n = +w0?.inv?.lb || 0; if (!n || w0.lbh) return null; return { ...w0, adj: r2((+w0.adj || 0) + n * each), inv: { ...w0.inv, lb: 0 }, log: logPush(w0, { k: 'lconv', v: n * each, n: `라인 추첨 가산권 ${n}장` }) }; }).catch(() => { n = 0; });
+  if (n) toast(`라인 추첨 가산권 ${n}장을 ${gtxt(n * each)}로 돌려드렸어요(이제 라인 지원 창에서 돈을 직접 걸어요)`);
 }
 act('mkStk', (d) => spend(async (pid) => {
   await stockTick();
@@ -725,6 +755,8 @@ export async function settle() {
       }).catch(() => {});
       await gEscCheck(pid, ids);
       await dlClaim(pid);
+      await lbConv(pid);
+      { const bw = wal(pid), bd = S.store.data.meta?.board; if (bw?.lbh && +bw.lbv && bd && (bd.rid !== bw.lbh || bd.status === 'closed')) await laneBetBack(pid, bw.lbh); } // 추첨 없이 닫힌 판에 건 돈
       await divClaim(pid);
       for (const x of fdList(wal(pid))) if (xnow() >= fdDue(x)) { await fdOut(pid, x.id, false).catch(() => {}); toast(`정기예금 만기 · ${gtxt(fdVal(x))}가 들어왔어요`); }
     }
@@ -792,7 +824,7 @@ function walletBar() {
 const shell = (body, tool = '') => { needData(); arm(); return closedFor() ? closedHTML() : adminBar() + walletBar() + tool + body + '<div class="mk-fabpad" data-k="fp" aria-hidden="true"></div>'; }; // 맨 아래 여백: 떠 있는 채팅 버튼이 마지막 줄 버튼을 가리지 않게
 const after = (entering) => { if (closedFor()) return; settle(); stockTick(); bdSync(me()); if (entering) loadChamps().then(() => onMk() && refresh()).catch(() => {}); };
 const loading = () => !S.store.loaded('wallet') || !S.store.loaded('mlist') || !S.store.loaded('mkt');
-const LOG_N = { sdl: '상장폐지', back: '복귀 보상', div: '주식 배당', fd: '정기예금 가입', fdout: '정기예금 만기', fdcut: '정기예금 해지', att: '출석', buy: '상점 구매', use: '아이템 사용', refund: '아이템 돌려받음', bank: '은행 맡김', bankout: '은행 찾음', sbuy: '주식 매수', ssell: '주식 매도', asell: '경매 판매', abuy: '경매 낙찰', adm: '관리자 조정' };
+const LOG_N = { lbet: '라인 추첨에 걸기', lback: '라인 추첨 돌려받음', lspent: '라인 추첨에 씀', lpay: '라인 추첨 보상', lconv: '가산권 환불', sdl: '상장폐지', back: '복귀 보상', div: '주식 배당', fd: '정기예금 가입', fdout: '정기예금 만기', fdcut: '정기예금 해지', att: '출석', buy: '상점 구매', use: '아이템 사용', refund: '아이템 돌려받음', bank: '은행 맡김', bankout: '은행 찾음', sbuy: '주식 매수', ssell: '주식 매도', asell: '경매 판매', abuy: '경매 낙찰', adm: '관리자 조정' };
 
 // ---------- 내 지갑 ----------
 page('market', {
@@ -1178,7 +1210,7 @@ page('mstock', {
         <li><b>상장폐지</b>: 값이 <b>${MK.DL.toLocaleString()} G 아래</b>로 떨어지면 상장폐지돼요. 가진 주식은 <b>모두 사라지고</b>(폐지 전까지 쌓인 배당은 받아요) 종목은 ${MK.BASE.toLocaleString()} G로 새로 시작해요. ${Math.round(MK.DL * 1.5).toLocaleString()} G 아래면 '상폐 위험'이 붙어요.</li>
         <li><b>배당</b>: 선수가 이길 때마다 그 주식 1주당 그때 값의 ${(MK.DIV_R * 100).toFixed(2)}%를 받아요(시장 화면을 열면 자동으로 들어옴, 기록 '주식 배당').</li>
         <li><b>내 종목은 살 수 없어요</b>(일부러 이기고 지는 일을 막으려고). 이미 가진 건 팔 수 있어요.</li>
-        <li>한 시간 움직임은 보통 <b>±1% 안팎</b>이고, 가끔 크게 움직여요 — <b>악재는 −5~10%</b>, 호재는 +3~6%. <b>최대 ±${MK.LIM * 100}%</b>에서 멈춰요(상한가·하한가).</li>
+        <li>한 시간 움직임은 보통 <b>±1% 안팎</b>이고, 가끔 크게 움직여요 — <b>악재는 −5~10%</b>, 호재는 +3~6%. <b>최대 ±${MK.LIM * 100}%</b>에서 멈춰요(상한가·하한가). 단 아주 가끔(모든 종목 합쳐 평균 2~3일에 한 번) 무작위로 한 종목이 <b>🚀 급등 +12~15%</b> 또는 <b>💥 급락 −12~15%</b>해요(반반, 채팅 알림).</li>
         <li>살 때 수수료 ${(MK.BUY_FEE * 100).toFixed(1)}% · 팔 때 ${(MK.SELL_FEE * 100).toFixed(1)}%. 같은 종목은 <b>한 시간에 한 번</b>만 사고팔 수 있어요. 차트의 MA5·MA20은 최근 5·20개 봉의 평균선이에요.</li>
         <li>주식에 넣을 수 있는 돈은 산 금액 합 <b>${MK.STK_CAP.toLocaleString()} G</b>까지예요.</li></ul></section>
     </div>`);
