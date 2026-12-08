@@ -15,6 +15,8 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   await A.setViewportSize({ width: 1440, height: 900 });
   await open(A, 'market', 1200);
   ok(await A.evaluate(() => !!document.querySelector('#nav a[data-p=market]') && /시장 준비 중/.test(document.querySelector('.mk-closed')?.innerText || '') && !document.querySelector('.mk-bar')), '닫힘: 메뉴에 시장 · 누르면 준비 중(지갑 없음)');
+  await A.click('.mk-closed [data-a=mkPeek]'); await A.waitForSelector('#pin'); await A.fill('#pin', '9999'); await A.click('#pinf button'); await A.waitForTimeout(1200);
+  ok(await A.evaluate(() => !document.querySelector('.mk-closed') && !!document.querySelector('.mk-adm [data-a=mkOpen][data-v="1"]')), '닫힘: 관리자 번호를 넣으면 열기 전에도 시장 미리 보기');
   ok(await A.evaluate(() => [...document.querySelectorAll('.subnav a')].map((a) => a.textContent.trim()).join(',') === '내 지갑,상점,경매장,은행,주식'), '위쪽 탭 5개(내 지갑·상점·경매장·은행·주식)');
   // 관리자 열기
   await A.evaluate(async () => { (await import('/js/core.js')).S.admin = true; }); await nav(A, 'mshop');
@@ -97,6 +99,10 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   ok(L2.bought?.p === Q && +L2.bought.v === 500, '즉시 구매: 500 G');
   ok(Object.values(be.db.chat).some((m) => m.k === 'sys' && /경매장/.test(m.t) && /즉시 구매/.test(m.t)), '팔리면 채팅에 알림');
   ok(+be.db.wallet[Q]?.inv?.mega === 1, '산 사람 보관함에 물건이 들어옴');
+  // 한정판: 영구 꾸미기는 사이트에 단 1개 — 이미 팔린 왕관은 다른 사람이 못 삼(경매장으로 안내)
+  await nav(B, 'mshop', 1500); await B.click('[data-a=mkCat][data-g=all]').catch(() => {}); await B.waitForTimeout(600);
+  ok(be.db.mkt?.uniq?.sold?.['ic:crown'] === P && await B.evaluate(() => { const c = [...document.querySelectorAll('.mk-sc')].find((x) => /왕관/.test(x.innerText)); return !!c && c.classList.contains('sold') && /SOLD OUT/.test(c.innerText) && !c.querySelector('[data-a=mkBuy]') && !!c.querySelector('[data-a=mkFindAuc]'); }), '한정판: 팔린 왕관은 SOLD OUT · 주인 표시 · 구매 대신 경매장 버튼');
+  ok(await B.evaluate(() => { const c = [...document.querySelectorAll('.mk-sc.only:not(.sold)')]; return c.length > 50 && c.every((x) => /ONLY 1/.test(x.innerText)); }), '한정판: 안 팔린 아이콘·이름색·테두리는 ONLY 1 표시');
   await nav(A, 'market', 2500);
   ok(be.db.wallet[P].done?.[L.id] !== undefined, '판 사람: 시장 화면에서 돈 정산(수수료 5% 뺀 475 G)');
   const av = await A.evaluate((id) => import('/js/market.js').then((m) => m.money(id)), P);
