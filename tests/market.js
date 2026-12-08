@@ -120,6 +120,13 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   const sd3 = be.db.mkt.stock, w3 = be.db.wallet[P];
   ok(+sd3.dl?.[sid]?.n === 1 && +sd3.px[sid] === 1000 && be.db.mkh.stock.hist[sid].length === 1, `상장폐지: 300 아래 → 1,000 G로 새로 시작(차트도 새로) → ${JSON.stringify({ dl: sd3.dl?.[sid], px: sd3.px[sid] })}`);
   ok(q0 > 0 && !w3.stk?.[sid] && (w3.log || []).some((l) => l.k === 'sdl' && +l.c > 0) && Object.values(be.db.chat).some((m) => m.k === 'sys' && /상장폐지/.test(m.t)), '상장폐지: 가진 주식 사라짐 · 기록(산 돈 잃음) · 채팅 알림');
+  // 급등·급락: 확률을 1로 두고 한 번 값 매기기 → ±12~15%(상한가 ±10% 무시) · 기록(sx) · 채팅
+  await A.evaluate(() => import('/js/market.js').then((m) => { m.MK.SHOCK_P = 1; }));
+  await be.write('mkt', 'stock', { h: be.db.mkt.stock.h - 1 }, true, 'Z'); await be.write('mkh', 'stock', { h: be.db.mkh.stock.h - 1 }, true, 'Z');
+  await nav(A, 'market', 600); await nav(A, 'mstock', 2500);
+  await A.evaluate(() => import('/js/market.js').then((m) => { m.MK.SHOCK_P = 1 / 1440; }));
+  const sx = be.db.mkt.stock.sx || [];
+  ok(sx.length >= 5 && sx.every((x) => Math.abs(x.r) >= 0.115 && Math.abs(x.r) <= 0.155) && Object.values(be.db.chat).some((m) => m.k === 'sys' && /급등|급락/.test(m.t)) && await A.evaluate(() => /급등|급락/.test(document.querySelector('.mk-st')?.innerText || '')), `급등·급락: ±12~15% · 기록 · 채팅 · 표시 → ${JSON.stringify(sx.slice(0, 3))}`);
   // 경매장: A가 확성기를 올리고 B가 즉시 구매
   await nav(A, 'mauc', 1200);
   await A.click('[data-a=mkSell]'); await A.waitForSelector('.mk-srcit', { timeout: 5000 });
@@ -161,36 +168,40 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   await A.evaluate(async ([bl, rd]) => { (await import('/js/today.js')).setDraftTeams(bl, rd); }, [blue, red]);
   await nav(A, 'today', 1500);
   ok(await A.evaluate(() => document.querySelectorAll('.slot.rival').length === 2 && /RIVAL MATCH/.test(document.querySelector('.rvb')?.innerText || '')), '라이벌이 상대 팀: 두 자리 강조 + 라이벌 매치 띠');
-  // 라인 추첨 가산권: 하루 판매 한도(모두 합쳐 3장) · 라인 지원에서 쓰기(모두에게 🎲) · 몰려서 추첨하면 가중치 ×1.5로 쓰이고 소모
-  const today = Math.floor((Date.now() + 9 * 3600e3) / 864e5);
-  await be.write('wallet', P, { adj: 60000 }, true, 'Z'); await be.write('mkt', 'shop', { d: today, sold: { lb: 2 } }, false, 'Z');
-  await nav(A, 'mshop', 1000); await A.click('[data-a=mkCat][data-g=battle]:not([data-c])'); await A.waitForTimeout(400);
-  ok(await A.evaluate(() => /오늘 남은 1\/3/.test(document.querySelector('.mk-sc.c-battle .mk-cap')?.innerText || '')), '상점: 가산권 오늘 남은 수량 1/3(모두 합쳐)');
-  await A.click('[data-a=mkBuy][data-k=lb]'); await A.waitForTimeout(1500);
-  ok(+be.db.wallet[P].inv?.lb === 1 && +be.db.mkt.shop.sold.lb === 3, '가산권 구매: 보관함 +1 · 오늘 판매 3장');
-  ok(await A.evaluate(() => [...document.querySelectorAll('.mk-sc')].some((c) => /가산권/.test(c.innerText) && /오늘 품절/.test(c.innerText))), '3장 다 팔리면 오늘 품절');
+  // 라인 추첨에 돈 걸기(2026-12-09): 옛 가산권은 판매 끝·환불 → 라인 지원 창에서 금액을 걸면 가중치 1 + √(G/1,600) · 모두에게 표시 → 추첨 뒤 정산
+  await be.write('wallet', P, { adj: 60000, inv: { ...be.db.wallet[P].inv, lb: 1 } }, true, 'Z');
+  await nav(A, 'mshop', 1000); await nav(A, 'market', 2500);
+  ok(!+be.db.wallet[P].inv?.lb && (be.db.wallet[P].log || []).some((l) => l.k === 'lconv' && l.v > 0) && !await A.evaluate(() => !!document.querySelector('[data-a=mkBuy][data-k=lb]')), '옛 가산권: 상점에서 빠짐 · 가진 권은 돈으로 돌려받음');
+  const bwv = await A.evaluate(() => import('/js/market.js').then((m) => [100, 400, 1600, 6400, 14400, 25600, 99999].map((v) => +m.betW(v).toFixed(3))));
+  ok(bwv.join() === '1,1.25,1.5,2,2.5,3,3', `건 돈 → 가중치(1 + √(G/6,400), 400 G부터, 최대 ×3) → ${bwv}`);
   const lids = ids.slice(0, 10), [o1, o2] = lids.filter((x) => x !== P);
   const picks = Object.fromEntries(lids.map((id) => [id, ['any']])); picks[P] = ['top']; picks[o1] = ['top']; picks[o2] = ['top'];
   await A.evaluate((id) => localStorage.setItem('naejeon:bdme:test', id), P); await reopen(A, 'today', 1500);
   await be.write('meta', 'board', { rid: 'rb1', status: 'open', ids: lids, at: Date.now(), upd: Date.now(), picks, done: Object.fromEntries(lids.filter((x) => x !== P).map((x) => [x, true])), owner: 'x', by: '익명' }, false, 'Z');
   await A.waitForTimeout(2000);
   await A.evaluate((id) => document.querySelector(`#modal [data-a=bdMe][data-id="${id}"]`)?.click(), P); await A.waitForTimeout(1500);
-  const lbBtn = await A.evaluate(() => !!document.querySelector('#modal [data-a=bdBoost]'));
-  ok(lbBtn, '라인 지원 창에 🎲 추첨 가산권 버튼');
-  if (lbBtn) {
-    await A.click('#modal [data-a=bdBoost]'); const pi = await A.waitForSelector('#xpin-i', { timeout: 4000 }).catch(() => null);
+  const betBtn = await A.evaluate(() => !!document.querySelector('#modal [data-a=bdBet][data-v="6400"]') && !!document.querySelector('#modal #bd-betv'));
+  ok(betBtn, '라인 지원 창에 🎲 돈 걸기(1,600·6,400·25,600 · 직접 입력)');
+  if (process.env.SHOT && betBtn) await (await A.$('#modal .lp-lbrow.bet'))?.screenshot({ path: process.env.SHOT + '/bet.png' }).catch(() => {});
+  if (betBtn) {
+    const adj0 = +be.db.wallet[P].adj;
+    await A.click('#modal [data-a=bdBet][data-v="6400"]'); const pi = await A.waitForSelector('#xpin-i', { timeout: 4000 }).catch(() => null);
     if (pi) { await pi.fill('2468'); await A.click('#xpin button'); }
     await A.waitForTimeout(1800);
-    ok(be.db.meta.board.boost?.[P] === true && be.db.wallet[P].lbh === 'rb1' && !+be.db.wallet[P].inv?.lb, '가산권 쓰기: 판에 boost · 보관함에서 꺼내 맡김(lbh)');
+    ok(+be.db.meta.board.bid?.[P] === 6400 && be.db.wallet[P].lbh === 'rb1' && +be.db.wallet[P].lbv === 6400 && +be.db.wallet[P].adj === adj0 - 6400, '돈 걸기: 판에 bid 6,400 · 지갑에서 빠져 맡김(lbh·lbv)');
     await A.evaluate((id) => document.querySelector(`#modal [data-a=bdMe][data-id="${id}"]`)?.click(), P); await A.waitForTimeout(600);
-    ok(await A.evaluate(() => /추첨 가산권 사용/.test(document.querySelector('#modal')?.innerText || '') && !!document.querySelector('#modal .lp-lb, #modal .lp-lbl')), '모두에게 🎲 가산권 사용 표시');
+    if (process.env.SHOT) await (await A.$('#modal .lp-lbrow.on'))?.evaluate((e) => e.parentElement.scrollIntoView()).catch(() => {}), await A.screenshot({ path: process.env.SHOT + '/bet2.png' }).catch(() => {});
+    ok(await A.evaluate(() => /돈 건 사람/.test(document.querySelector('#modal')?.innerText || '') && /6,400 G/.test(document.querySelector('#modal .lp-lbl')?.innerText || '') ), '모두에게 🎲 건 금액 표시(이름 · 금액 · 가중치)');
     await A.click('#modal [data-a=bdDone]').catch(() => {}); await A.waitForTimeout(1500);
     const st = (be.db.meta.board.steps || []).find((x) => x.lane === 'top' && x.round === 1);
-    ok(st && st.kind === 'roll' && st.w?.[st.cands.indexOf(P)] === 1.5 * (1 + 0.5 * Math.min(3, +be.db.meta.luck?.miss?.[P] || 0)), `몰린 1지망 추첨에서 가중치 ×1.5 → ${JSON.stringify(st && { c: st.cands.length, w: st.w })}`);
+    ok(st && st.kind === 'roll' && Math.abs(st.w?.[st.cands.indexOf(P)] - 2 * (1 + 0.5 * Math.min(3, +be.db.meta.luck?.miss?.[P] || 0))) < 1e-9, `몰린 1지망 추첨에서 가중치 ×2(6,400 G) → ${JSON.stringify(st && { c: st.cands.length, w: st.w })}`);
     await A.click('[data-a=bdSkip]').catch(() => {});
     for (let i = 0; i < 80 && be.db.meta.board.status !== 'done'; i++) await A.waitForTimeout(500);
-    await A.waitForTimeout(1500);
-    ok(be.db.meta.board.status === 'done' && be.db.wallet[P].lbh === '' && !+be.db.wallet[P].inv?.lb, '추첨에 쓰였으니 소모(돌려받지 않음) ' + JSON.stringify({ st: be.db.meta.board.status, lbh: be.db.wallet[P].lbh, lb: be.db.wallet[P].inv?.lb }));
+    await A.waitForTimeout(2500);
+    const won = st?.pick.includes(P), losers = (st?.cands || []).filter((x) => !st.pick.includes(x)), wp = be.db.wallet[P];
+    const paid = losers.every((x) => (be.db.wallet[x]?.log || []).some((l) => l.k === 'lpay' && l.v === Math.floor(6400 / losers.length)));
+    ok(be.db.meta.board.status === 'done' && wp.lbh === '' && !+wp.lbv && (wp.log || []).some((l) => l.k === 'lspent') && (won ? paid : losers.every((x) => !(be.db.wallet[x]?.log || []).some((l) => l.k === 'lpay'))) && Object.values(be.db.chat).some((m) => m.k === 'sys' && /건 돈/.test(m.t)),
+      `정산: ${won ? '뽑힘 → 떨어진 사람에게 나눔' : '떨어짐 → 사라짐'} · 채팅 ${JSON.stringify({ won, losers: losers.length, lbh: wp.lbh })}`);
   }
   await A.evaluate(() => document.querySelector('#modal.on') && import('/js/core.js').then((c) => c.closeModal())); await A.waitForTimeout(300);
   // 관리자 이름 아이콘 만들기
