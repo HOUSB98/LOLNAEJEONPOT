@@ -106,6 +106,38 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   await A.evaluate(async ([bl, rd]) => { (await import('/js/today.js')).setDraftTeams(bl, rd); }, [blue, red]);
   await nav(A, 'today', 1500);
   ok(await A.evaluate(() => document.querySelectorAll('.slot.rival').length === 2 && /RIVAL MATCH/.test(document.querySelector('.rvb')?.innerText || '')), '라이벌이 상대 팀: 두 자리 강조 + 라이벌 매치 띠');
+  // 라인 추첨 가산권: 하루 판매 한도(모두 합쳐 3장) · 라인 지원에서 쓰기(모두에게 🎲) · 몰려서 추첨하면 가중치 ×1.5로 쓰이고 소모
+  const today = Math.floor((Date.now() + 9 * 3600e3) / 864e5);
+  await be.write('wallet', P, { adj: 60000 }, true, 'Z'); await be.write('mkt', 'shop', { d: today, sold: { lb: 2 } }, false, 'Z');
+  await nav(A, 'mshop', 1000); await A.click('[data-a=mkCat][data-g=battle]:not([data-c])'); await A.waitForTimeout(400);
+  ok(await A.evaluate(() => /오늘 남은 1\/3/.test(document.querySelector('.mk-sc.c-battle .mk-cap')?.innerText || '')), '상점: 가산권 오늘 남은 수량 1/3(모두 합쳐)');
+  await A.click('[data-a=mkBuy][data-k=lb]'); await A.waitForTimeout(1500);
+  ok(+be.db.wallet[P].inv?.lb === 1 && +be.db.mkt.shop.sold.lb === 3, '가산권 구매: 보관함 +1 · 오늘 판매 3장');
+  ok(await A.evaluate(() => [...document.querySelectorAll('.mk-sc')].some((c) => /가산권/.test(c.innerText) && /오늘 품절/.test(c.innerText))), '3장 다 팔리면 오늘 품절');
+  const lids = ids.slice(0, 10), [o1, o2] = lids.filter((x) => x !== P);
+  const picks = Object.fromEntries(lids.map((id) => [id, ['any']])); picks[P] = ['top']; picks[o1] = ['top']; picks[o2] = ['top'];
+  await A.evaluate((id) => localStorage.setItem('naejeon:bdme:test', id), P); await reopen(A, 'today', 1500);
+  await be.write('meta', 'board', { rid: 'rb1', status: 'open', ids: lids, at: Date.now(), upd: Date.now(), picks, done: Object.fromEntries(lids.filter((x) => x !== P).map((x) => [x, true])), owner: 'x', by: '익명' }, false, 'Z');
+  await A.waitForTimeout(2000);
+  await A.evaluate((id) => document.querySelector(`#modal [data-a=bdMe][data-id="${id}"]`)?.click(), P); await A.waitForTimeout(1500);
+  const lbBtn = await A.evaluate(() => !!document.querySelector('#modal [data-a=bdBoost]'));
+  ok(lbBtn, '라인 지원 창에 🎲 추첨 가산권 버튼');
+  if (lbBtn) {
+    await A.click('#modal [data-a=bdBoost]'); const pi = await A.waitForSelector('#xpin-i', { timeout: 4000 }).catch(() => null);
+    if (pi) { await pi.fill('2468'); await A.click('#xpin button'); }
+    await A.waitForTimeout(1800);
+    ok(be.db.meta.board.boost?.[P] === true && be.db.wallet[P].lbh === 'rb1' && !+be.db.wallet[P].inv?.lb, '가산권 쓰기: 판에 boost · 보관함에서 꺼내 맡김(lbh)');
+    await A.evaluate((id) => document.querySelector(`#modal [data-a=bdMe][data-id="${id}"]`)?.click(), P); await A.waitForTimeout(600);
+    ok(await A.evaluate(() => /추첨 가산권 사용/.test(document.querySelector('#modal')?.innerText || '') && !!document.querySelector('#modal .lp-lb, #modal .lp-lbl')), '모두에게 🎲 가산권 사용 표시');
+    await A.click('#modal [data-a=bdDone]').catch(() => {}); await A.waitForTimeout(1500);
+    const st = (be.db.meta.board.steps || []).find((x) => x.lane === 'top' && x.round === 1);
+    ok(st && st.kind === 'roll' && st.w?.[st.cands.indexOf(P)] === 1.5 * (1 + 0.5 * Math.min(3, +be.db.meta.luck?.miss?.[P] || 0)), `몰린 1지망 추첨에서 가중치 ×1.5 → ${JSON.stringify(st && { c: st.cands.length, w: st.w })}`);
+    await A.click('[data-a=bdSkip]').catch(() => {});
+    for (let i = 0; i < 80 && be.db.meta.board.status !== 'done'; i++) await A.waitForTimeout(500);
+    await A.waitForTimeout(1500);
+    ok(be.db.meta.board.status === 'done' && be.db.wallet[P].lbh === '' && !+be.db.wallet[P].inv?.lb, '추첨에 쓰였으니 소모(돌려받지 않음) ' + JSON.stringify({ st: be.db.meta.board.status, lbh: be.db.wallet[P].lbh, lb: be.db.wallet[P].inv?.lb }));
+  }
+  await A.evaluate(() => document.querySelector('#modal.on') && import('/js/core.js').then((c) => c.closeModal())); await A.waitForTimeout(300);
   // 관리자 이름 아이콘 만들기
   await A.evaluate(async () => { (await import('/js/core.js')).S.admin = true; localStorage.setItem('naejeon:admtab', 'market'); });
   await nav(A, 'admin', 2000);

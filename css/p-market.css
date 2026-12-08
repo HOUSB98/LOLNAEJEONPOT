@@ -131,7 +131,7 @@
 .mk-sc .mk-art img{object-fit:contain;padding:6px}
 .mk-sc[class*=" c-b_"] .mk-art{background:radial-gradient(circle at 50% 40%,#1b2232,#06080d)}
 .mk-scm{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--mut)}.mk-scm .ic{width:13px;height:13px;vertical-align:-2px;margin-right:2px}
-.mk-hv{color:var(--gold2)}
+.mk-hv{color:var(--gold2)}.mk-cap{color:#d6ceff;font-weight:700}.mk-cap.out{color:var(--red)}
 .mki.mkb{border-radius:2px;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
 .mk-demo .mki{width:20px;height:20px}
 /* 은행 */
