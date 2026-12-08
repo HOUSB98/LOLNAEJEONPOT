@@ -189,6 +189,11 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   await be.write('meta', 'board', { rid: 'rb1', status: 'open', ids: lids, at: Date.now(), upd: Date.now(), picks, done: Object.fromEntries(lids.filter((x) => x !== P).map((x) => [x, true])), owner: 'x', by: '익명' }, false, 'Z');
   await A.waitForTimeout(2000);
   await A.evaluate((id) => document.querySelector(`#modal [data-a=bdMe][data-id="${id}"]`)?.click(), P); await A.waitForTimeout(1500);
+  await A.waitForTimeout(1500);
+  ok(await A.evaluate(() => { const t = document.querySelector('#modal .lp-lbrow.tog'); return !!t && /쓸 수 있는 돈 [\d,]+ G/.test(t.innerText) && !document.querySelector('#modal [data-a=bdBet]'); }), '돈 걸기 줄: 처음엔 한 줄로 접힘(쓸 수 있는 돈만)');
+  const tix = (await A.evaluate(() => (document.querySelector('#modal .lp-xbuy') || document.querySelector('#modal .lp-xpri'))?.innerText || '')).replace(/\s+/g, ' ');
+  ok(+be.db.wallet[P]?.inv?.lane > 0 ? /우선 고정권 \d+장/.test(tix) : /우선 고정권 0장 · 상점 [\d,]+ G/.test(tix) && await A.evaluate(() => document.querySelector('#modal .lp-xbuy')?.getAttribute('href') === '#/mshop'), `라인 지원 창에 우선 고정권 장 수·상점 값 → ${tix}`);
+  await A.click('#modal [data-a=bdBetTog]').catch(() => {}); await A.waitForTimeout(400);
   const betBtn = await A.evaluate(() => !!document.querySelector('#modal [data-a=bdBet][data-v="6400"]') && !!document.querySelector('#modal #bd-betv'));
   ok(betBtn, '라인 지원 창에 🎲 돈 걸기(1,600·6,400·25,600 · 직접 입력)');
   await A.waitForTimeout(1500); ok(await A.evaluate(() => /쓸 수 있는 돈 [\d,]+ G/.test(document.querySelector('#modal .lp-av')?.innerText || '')), '라인 지원 창에 쓸 수 있는 돈 표시');
@@ -201,6 +206,13 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
     ok(+be.db.meta.board.bid?.[P] === 6400 && be.db.wallet[P].lbh === 'rb1' && +be.db.wallet[P].lbv === 6400 && +be.db.wallet[P].adj === adj0 - 6400, '돈 걸기: 판에 bid 6,400 · 지갑에서 빠져 맡김(lbh·lbv)');
     await A.evaluate((id) => document.querySelector(`#modal [data-a=bdMe][data-id="${id}"]`)?.click(), P); await A.waitForTimeout(600);
     if (process.env.SHOT) await (await A.$('#modal .lp-lbrow.on'))?.evaluate((e) => e.parentElement.scrollIntoView()).catch(() => {}), await A.screenshot({ path: process.env.SHOT + '/bet2.png' }).catch(() => {});
+    ok(await A.evaluate(() => /내 1지망 가중치 ×[\d.]+/.test(document.querySelector('#modal .lp-chance')?.innerText || '') && /건 돈 ×2/.test(document.querySelector('#modal .lp-chance')?.innerText || '')), '합친 가중치 표시(보정 × 건 돈)');
+    // 선택 완료 뒤에는 잠김(다른 한 명이 아직이라 추첨 전)
+    const b0 = be.db.meta.board;
+    await be.write('meta', 'board', { ...b0, done: { ...b0.done, [P]: true, [o2]: false }, upd: Date.now() }, false, 'Z'); await A.waitForTimeout(1200);
+    ok(await A.evaluate(() => !!document.querySelector('#modal .lp-lbrow.on.lock .lp-lk') && !document.querySelector('#modal [data-a=bdBetOff]')), '선택 완료 뒤 건 돈 잠김(거두기 없음)');
+    await be.write('meta', 'board', { ...be.db.meta.board, done: { ...b0.done, [o2]: true }, upd: Date.now() }, false, 'Z'); await A.waitForTimeout(1200);
+    ok(await A.evaluate(() => !!document.querySelector('#modal [data-a=bdBetOff]')), '다시 고르면 거두기 가능');
     ok(await A.evaluate(() => /돈 건 사람/.test(document.querySelector('#modal')?.innerText || '') && /6,400 G/.test(document.querySelector('#modal .lp-lbl')?.innerText || '') ), '모두에게 🎲 건 금액 표시(이름 · 금액 · 가중치)');
     await A.click('#modal [data-a=bdDone]').catch(() => {}); await A.waitForTimeout(1500);
     const st = (be.db.meta.board.steps || []).find((x) => x.lane === 'top' && x.round === 1);
@@ -212,6 +224,10 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
     const paid = losers.every((x) => (be.db.wallet[x]?.log || []).some((l) => l.k === 'lpay' && l.v === Math.floor(6400 / losers.length)));
     ok(be.db.meta.board.status === 'done' && wp.lbh === '' && !+wp.lbv && (wp.log || []).some((l) => l.k === 'lspent') && (won ? paid : losers.every((x) => !(be.db.wallet[x]?.log || []).some((l) => l.k === 'lpay'))) && Object.values(be.db.chat).some((m) => m.k === 'sys' && /건 돈/.test(m.t)),
       `정산: ${won ? '뽑힘 → 떨어진 사람에게 나눔' : '떨어짐 → 사라짐'} · 채팅 ${JSON.stringify({ won, losers: losers.length, lbh: wp.lbh })}`);
+    await A.waitForSelector('#modal .lf-bets', { timeout: 6000 }).catch(() => {});
+    const fb = await A.evaluate(() => document.querySelector('#modal .lf-bets')?.innerText || '');
+    ok(/건 돈 결과/.test(fb) && /6,400 G/.test(fb) && (won ? /탑 당첨/.test(fb) && /\+[\d,]+ G/.test(fb) : /떨어짐 · 사라짐/.test(fb)), `최종 라인업에 건 돈 결과 → ${fb.replace(/\s+/g, ' ')}`);
+    if (process.env.SHOT) await (await A.$('#modal .lf-bets'))?.screenshot({ path: process.env.SHOT + '/bet3.png' }).catch(() => {});
   }
   await A.evaluate(() => document.querySelector('#modal.on') && import('/js/core.js').then((c) => c.closeModal())); await A.waitForTimeout(300);
   // 관리자 이름 아이콘 만들기
