@@ -14,7 +14,8 @@
 //                    bid{p,v,at}|null, nb(입찰 수), bh[최근 10], st('open'|'cancel'), bought{p,v,at}|null, ann(채팅 알림 했음), got(물건 전달함),
 //                    fin(양쪽 정산·전달 끝), upto(끝난 뒤 7일까지만 구독: 진행 중은 아주 큰 수), deleted:false }
 //  가챠 물건(챔피언·스킨·조각)은 gacha/{선수}에서 꺼내고 넣는다(mkEsc·mkRcv 표시로 두 번 넣지 않음)
-//  mkt/stock = { h(마지막으로 값을 정한 시 번호), px{선수:값}, dps{선수: 1주당 누적 배당}, ap{경기id: 반영한 시 번호}(최근 7일), at } — 그 시각 이후 처음 시장을 연 사람이 한 시간씩 정한다
+//  mkt/stock = { h(마지막으로 값을 정한 시 번호), px{선수:값}, dps{선수: 1주당 누적 배당}, ap{경기id: 반영한 시 번호}(최근 7일), dl{선수:{n(상장폐지 횟수), h, p(폐지 때 값), dps}}, at }
+//              wallet.stk[선수].e = 산 때의 상장폐지 횟수 — dl.n 과 다르면 폐지 전 주식(가치 0, 시장 화면에서 지움) — 그 시각 이후 처음 시장을 연 사람이 한 시간씩 정한다
 //  mkh/stock = { h, hist{선수:[최근 168시간]}, vol{선수:{시번호:주}}, tr[최근 체결 30{id,t:b|s,q,p,at,by}] } — 차트용(주식 화면에서만 구독, 2026-12-08 mkt/stock에서 나눔)
 //  mkt/uniq = { sold{아이템: 산 선수} } · mkt/shop = { d, sold{} } · wallet.fd{id:{a,at,days,r}}(정기예금) · wallet.wish(목표 상품) · players.mk.bd[](수집 배지)
 //  meta/settings.market.ov{아이템:{p(바꾼 기준가), off}} · .sale(''=자동 · 분류 · 'off')
@@ -32,7 +33,8 @@ export const MK = {
   FEE: 0.05, LIST_MAX: 5, DURS: [12, 24, 48], SNIPE: 2 * 60e3, MIN_START: 10, // 경매: 판매 수수료 5% · 동시에 5개 · 마감 2분 안 입찰은 2분 연장
   BANK_R: 0.002, BANK_CAP: 20000, // 은행: 하루 0.2%(복리), 이자는 2만 G까지만
   BASE: 1000, LIM: 0.1, BUY_FEE: 0.005, SELL_FEE: 0.007, STK_CAP: 10000, HIST: 168, // 주식: 시작 1,000 · 한 시간 ±10% 상한·하한(보통 ±1% 안팎) · 수수료 0.5%/0.7% · 산 금액 합 1만 G까지
-  G_WIN: 0.03, G_LOSS: 0.02, FORM: 0.6, FORM_N: 20, DIV_R: 0.003, // 주가-경기 연동(2026-12-08): 이긴 판 +3% · 진 판 −2%(다음 정각에) · 기준값 = 1,000 × (1 + 0.6 × (최근 20판 승률 − 0.5)) · 이기면 1주당 값의 0.3% 배당
+  G_WIN: 0.04, G_LOSS: 0.05, FORM: 2, FORM_UP: 1.5, FAIR: [400, 1600], FORM_N: 20, IDLE: 30, DIV_R: 0.0015, DL: 300, // 주가-경기 연동(2026-12-09 위험 키움): 이긴 판 +4% · 진 판 −5%(다음 정각에) · 기준값 = 1,000 × (1 + k × (최근 20판 승률 − 0.5)), k = 50% 아래 2 · 위 1.5(30% → 600 · 70% → 1,300), 400~1,600, 마지막 경기 30일 넘으면 1,000 · 이기면 1주당 값의 0.15% 배당 · 300 G 아래로 떨어지면 상장폐지
+  BACK: [7, 5, 150], // 복귀 보상: 마지막 출석(처음이면 시장 연 날) 뒤 7일 이상 지나 출석하면 지난 날 × 5 G(최대 150 G)
   FD: [[7, 0.02], [30, 0.1]], FD_CAP: 10000, FD_MAX: 3, // 정기예금: 7일 +2% · 30일 +10%(만기에 한 번) · 합계 1만 G · 동시에 3개 · 중도 해지는 원금만
   UNIQ_X: 1.5, SALE: 0.8, FEE_T: [[10000, 0.05], [30000, 0.07], [Infinity, 0.1]], // 한정판 기준가 ×1.5 · 주간 할인 20% · 경매 수수료 구간별(1만까지 5% · 1만~3만 7% · 3만 넘는 부분 10%)
   UNLOCK: 10 * 60e3,
@@ -154,13 +156,17 @@ export function bankVal(b, d = dayNo()) {
 }
 const stockDoc = () => S.store.data.mkt?.stock || null;
 const px = (id) => +stockDoc()?.px?.[id] || MK.BASE;
+// 상장폐지: dl[선수].n 이 늘면 그 전에 산 주식(stk.e 가 다름)은 가치 0. 보유 계산은 모두 stkOf 를 거친다
+const epOf = (id) => +stockDoc()?.dl?.[id]?.n || 0;
+const aliveS = (id, s) => (+s?.e || 0) === epOf(id);
+const stkOf = (w) => Object.fromEntries(Object.entries(w?.stk || {}).filter(([id, s]) => +s?.q > 0 && aliveS(id, s)));
 // 정기예금: wallet.fd{id:{a(원금), at(넣은 시각), days, r(만기 이율)}} — 만기가 되면 원금+이자를 현금으로(시장 화면에서 자동), 중도 해지는 원금만
 const fdDue = (x) => +x.at + +x.days * D_MS;
 const fdVal = (x, now = xnow()) => (now >= fdDue(x) ? r2(+x.a * (1 + +x.r)) : +x.a);
 const fdList = (w) => Object.entries(w?.fd || {}).map(([id, x]) => ({ id, ...x })).filter((x) => +x.a > 0);
 export function wealth(pid) {
   const w = wal(pid) || {}, m = money(pid), bank = bankVal(w.bank);
-  const stock = Object.entries(w.stk || {}).reduce((a, [id, s]) => a + (+s.q || 0) * px(id), 0);
+  const stock = Object.entries(stkOf(w)).reduce((a, [id, s]) => a + (+s.q || 0) * px(id), 0);
   const fd = fdList(w).reduce((a, x) => a + fdVal(x), 0);
   return { ...m, bank, stock, fd, total: m.cash + bank + stock + fd };
 }
@@ -210,20 +216,24 @@ async function wtx(pid, fn) {
 act('mkAtt', async () => {
   if (!live()) return toast('시장이 열린 뒤에 할 수 있어요');
   const pid = me(); if (!pid) return toast('로그인한 선수만 출석할 수 있어요');
-  let got = 0, s = 0;
+  let got = 0, s = 0, back = 0, away = 0;
   try {
     await S.store.tx('wallet', pid, (w0) => {
       const w = { ...blankW(pid), ...(w0 || {}) }, d = dayNo(), a = w.att || {};
-      if (+a.d === d) return null;
+      got = 0; back = 0; if (+a.d === d) return null;
       s = +a.d === d - 1 ? (+a.s || 0) + 1 : 1; got = MK.ATT + (s % MK.STREAK === 0 ? MK.STREAK_BONUS : 0);
-      return { ...w, adj: (+w.adj || 0) + got, att: { d, s, n: (+a.n || 0) + 1 }, log: logPush(w, { k: 'att', v: got, s }) };
+      ({ back, away } = backOf(a));
+      let log = logPush(w, { k: 'att', v: got, s }); if (back) log = logPush({ log }, { k: 'back', v: back, n: `${away}일 만에` });
+      return { ...w, adj: (+w.adj || 0) + got + back, att: { d, s, n: (+a.n || 0) + 1 }, log };
     });
   } catch (e) { return toast('실패: ' + (e.code || e.message)); }
   if (!got) return toast('오늘은 이미 출석했어요');
-  toast(`출석 +${got} G · ${s}일 연속${s % MK.STREAK === 0 ? ' (연속 보너스!)' : ''}`);
+  toast(back ? `${away}일 만이에요! 출석 +${got} G · 복귀 보상 +${back} G` : `출석 +${got} G · ${s}일 연속${s % MK.STREAK === 0 ? ' (연속 보너스!)' : ''}`);
   const b = document.querySelector('[data-a=mkAtt]')?.getBoundingClientRect(); if (b) burst(b.left + b.width / 2, b.top, 40, ['#f6e3a8', '#d9a441', '#fff']);
 });
 const attDone = (pid) => +wal(pid)?.att?.d === dayNo();
+// 복귀 보상: 마지막 출석(한 번도 안 했으면 시장을 처음 연 날) 뒤 BACK[0]일 이상 지났으면 지난 날 × BACK[1] G, 최대 BACK[2] G
+export function backOf(a, open = +cfg().openAt || xnow()) { const d = dayNo(), away = d - Math.max(+a?.d || 0, dayNo(open)); return { away, back: away >= MK.BACK[0] ? Math.min(MK.BACK[2], away * MK.BACK[1]) : 0 }; }
 
 // ---------- 상점 ----------
 const owned = (pid, k) => (+wal(pid)?.inv?.[k] || 0) > 0;
@@ -295,7 +305,7 @@ const BD_RULE = {
 };
 function bdCount(pid) {
   const w = wal(pid) || {}, ks = Object.entries(w.inv || {}).filter(([k, n]) => perm(k) && +n > 0).map(([k]) => k);
-  return { lux: ks.filter((k) => shopBy(k)?.lux).length, brand: ks.filter((k) => k.startsWith('ic:b_')).length, uq: ks.length, nc: ks.filter((k) => k.startsWith('nc:')).length, fr: ks.filter((k) => k.startsWith('fr:')).length, total: wealth(pid).total, att: +w.att?.n || 0, stk: Object.values(w.stk || {}).filter((x) => +x.q > 0).length };
+  return { lux: ks.filter((k) => shopBy(k)?.lux).length, brand: ks.filter((k) => k.startsWith('ic:b_')).length, uq: ks.length, nc: ks.filter((k) => k.startsWith('nc:')).length, fr: ks.filter((k) => k.startsWith('fr:')).length, total: wealth(pid).total, att: +w.att?.n || 0, stk: Object.keys(stkOf(w)).length };
 }
 const badgesOf = (pid) => { const c = bdCount(pid); return Object.keys(BD_RULE).filter((k) => BD_RULE[k][1](c) >= BD_RULE[k][2]); };
 let BDW = '';
@@ -419,16 +429,17 @@ async function fdOut(pid, id, early) {
 // ---------- 주식(사람마다 한 종목 '○○코인', 한 시간마다 값이 바뀜) ----------
 const stockIds = () => (S.st?.list || []).map((s) => s.id);
 const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-// 한 시간 등락(2026-12-08 작게): 기준값 쪽으로 끌리는 힘 + 작은 흔들림(보통 ±1% 안팎) + 가끔(2%) 조금 크게(±3~6%) + 경기 결과(bias), ±10%에서 멈춤(상한가·하한가)
-// base = 기준값(최근 20판 승률이 좋을수록 높음, 700~1,300), bias = 지난 정각 뒤 끝난 경기(이긴 판 +3% · 진 판 −2%)
+// 한 시간 등락: 기준값 쪽으로 끌리는 힘 + 작은 흔들림(보통 ±1% 안팎) + 가끔(2%) 크게(악재 −5~10% · 호재 +3~6%, 2026-12-09 악재를 더 크게) + 경기 결과(bias), ±10%에서 멈춤(상한가·하한가)
+// base = 기준값(fairOf, 400~1,600), bias = 지난 정각 뒤 끝난 경기(이긴 판 +4% · 진 판 −5%)
 export function stepPrice(p, R = Math.random, N = gauss, bias = 0, base = MK.BASE) {
   let r = -0.02 * Math.log(p / base) + 0.009 * N() - 0.0003 + bias;
-  if (R() < 0.02) r += (R() < 0.5 ? -1 : 1) * (0.03 + R() * 0.03);
+  if (R() < 0.02) r += R() < 0.5 ? -(0.05 + R() * 0.05) : 0.03 + R() * 0.03;
   r = Math.max(-MK.LIM, Math.min(MK.LIM, r));
   return Math.max(10, Math.min(Math.floor(p * (1 + MK.LIM)), Math.max(Math.ceil(p * (1 - MK.LIM)), Math.round(p * (1 + r))))); // 반올림해도 상·하한을 넘지 않게
 }
-// 기준값: 최근 FORM_N판 승률(5판 미만이면 50%로 봄)
-export const fairOf = (id) => { const r = (S.st?.P?.[id]?.results || []).slice(-MK.FORM_N); const wr = r.length >= 5 ? r.filter(Boolean).length / r.length : 0.5; return Math.round(MK.BASE * (1 + MK.FORM * (wr - 0.5))); };
+// 기준값: 최근 FORM_N판 승률(5판 미만이면 50%로 봄). 50% 아래는 더 가파르게(FORM), 위는 완만하게(FORM_UP) — 잃을 때가 더 아프게. 마지막 경기가 IDLE일 넘으면 1,000
+export const fairWr = (wr) => Math.round(Math.max(MK.FAIR[0], Math.min(MK.FAIR[1], MK.BASE * (1 + (wr > 0.5 ? MK.FORM_UP : MK.FORM) * (wr - 0.5)))));
+export const fairOf = (id) => { const s = S.st?.P?.[id]; if (!s || xnow() - (+s.lastAt || 0) > MK.IDLE * D_MS) return MK.BASE; const r = (s.results || []).slice(-MK.FORM_N); return fairWr(r.length >= 5 ? r.filter(Boolean).length / r.length : 0.5); };
 // 아직 주가에 반영하지 않은 경기(시장을 연 뒤 · 최근 7일 · ap에 없음) → 선수별 bias·이긴 판 수. 이 기능을 처음 켤 때(ap 없음)는 지난 경기를 반영하지 않고 표시만 한다
 function gameEvents(r, H) {
   const ap0 = r?.ap || {}, ap = {}, cut = Date.now() - 7 * D_MS, openAt = +cfg().openAt || 0, bias = {}, wins = {};
@@ -452,24 +463,29 @@ async function stockTick() {
     await S.store.tx('mkt', 'stock', (r) => {
       out = null;
       if (r && +r.h >= H && ids.every((id) => r.px?.[id])) return null;
-      const P = { ...(r?.px || {}) }, add = {}, dps = { ...(r?.dps || {}) };
+      const P = { ...(r?.px || {}) }, add = {}, dps = { ...(r?.dps || {}) }, dl = { ...(r?.dl || {}) }, rs = [];
       const steps = r ? Math.min(MK.HIST, Math.max(0, H - +r.h)) : 0, ev = steps || !r?.ap ? gameEvents(r, H) : { ap: r.ap, bias: {}, wins: {} }; // ap가 없으면(처음) 지난 경기는 표시만
       for (const [id, n] of Object.entries(ev.wins)) if (P[id]) dps[id] = Math.round(((+dps[id] || 0) + n * +P[id] * MK.DIV_R) * 100) / 100; // 배당은 오르기 전 값 기준
-      for (let i = 0; i < steps; i++) for (const id of Object.keys(P)) { P[id] = stepPrice(+P[id], Math.random, gauss, i === steps - 1 ? ev.bias[id] || 0 : 0, fairOf(id)); (add[id] ||= []).push(P[id]); }
+      for (let i = 0; i < steps; i++) for (const id of Object.keys(P)) {
+        P[id] = stepPrice(+P[id], Math.random, gauss, i === steps - 1 ? ev.bias[id] || 0 : 0, fairOf(id));
+        if (P[id] < MK.DL) { dl[id] = { n: (+dl[id]?.n || 0) + 1, h: H - (steps - 1 - i), p: P[id], dps: +dps[id] || 0 }; P[id] = MK.BASE; add[id] = []; if (!rs.includes(id)) rs.push(id); } // 상장폐지: 1,000 G로 새로 시작(차트도 새로)
+        (add[id] ||= []).push(P[id]);
+      }
       for (const id of ids) if (!P[id]) { P[id] = MK.BASE; add[id] = [MK.BASE]; }
-      out = { H, add, old: r?.hist ? { hist: r.hist, vol: r.vol || {}, tr: r.tr || [] } : null };
+      out = { H, add, rs, low: Object.fromEntries(rs.map((id) => [id, dl[id].p])), old: r?.hist ? { hist: r.hist, vol: r.vol || {}, tr: r.tr || [] } : null };
       const { hist, vol, tr, ...rest } = r || {}; // 차트 기록은 mkh/stock 으로 옮김
-      return { ...rest, h: H, px: P, dps, ap: ev.ap, at: Date.now() };
+      return { ...rest, h: H, px: P, dps, dl, ap: ev.ap, at: Date.now() };
     });
-    if (out) await histPush(out);
+    if (out) { await histPush(out); for (const id of out.rs) sysChat(`📉 상장폐지 · ${coinName(id)}이(가) ${gtxt(out.low[id])}까지 떨어져 상장폐지됐어요. 가진 주식은 사라지고 ${gtxt(MK.BASE)}로 새로 시작해요`); }
   } catch (e) { console.warn('[market] 주가 갱신 실패', e); } finally { TICK.busy = false; }
 }
 // 차트 기록(mkh/stock): 정한 값을 시간 순서대로 붙인다. 처음이면 옛 mkt/stock 의 기록을 옮겨 온다. 실패해도 가격은 그대로
-async function histPush({ H, add, old }) {
+async function histPush({ H, add, rs = [], old }) {
   await S.store.tx('mkh', 'stock', (r) => {
     const b = r || (old ? { h: H - 1, ...old } : { h: H - 1, hist: {}, vol: {}, tr: [] });
     if (+b.h >= H) return r ? null : b;
     const hist = {}; for (const [k, a] of Object.entries(b.hist || {})) hist[k] = [...a];
+    for (const id of rs) hist[id] = [];
     for (const [id, a] of Object.entries(add)) hist[id] = [...(hist[id] || []), ...a].slice(-MK.HIST);
     return { ...b, h: H, hist };
   }).catch((e) => console.warn('[market] 차트 기록 실패', e));
@@ -479,21 +495,39 @@ const histOf = (id) => hDoc()?.hist?.[id] || stockDoc()?.hist?.[id] || [px(id)];
 const chg = (a, n) => { if (a.length < 2) return 0; const b = a[Math.max(0, a.length - 1 - n)]; return b ? (a[a.length - 1] - b) / b : 0; };
 const pctTxt = (v) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
 const limTag = (a) => { const c = chg(a, 1); return c >= MK.LIM - 0.0005 ? '<em class="mk-lim up">상한가</em>' : c <= -MK.LIM + 0.0005 ? '<em class="mk-lim dn">하한가</em>' : ''; };
+const dlTag = (id) => (px(id) < MK.DL * 1.5 ? `<em class="mk-lim dn" title="${gtxt(MK.DL)} 아래로 떨어지면 상장폐지(가진 주식이 사라짐)">상폐 위험</em>` : '');
 const coinName = (id) => `${nameOf(id)}코인`;
-const invested = (w) => Object.values(w?.stk || {}).reduce((a, s) => a + (+s.c || 0), 0);
+const invested = (w) => Object.values(stkOf(w)).reduce((a, s) => a + (+s.c || 0), 0);
 // 배당: mkt/stock.dps[선수] = 1주당 누적 배당. 내 몫 = 주 × (지금 dps − 내가 마지막으로 받은 때의 dps(stk.d))
 const r2 = (v) => Math.round(v * 100) / 100;
 const divOne = (s, dv) => r2(Math.max(0, (+s?.q || 0) * (dv - (+s?.d || 0))));
-export const divPend = (w) => r2(Object.entries(w?.stk || {}).reduce((a, [id, s]) => a + divOne(s, +stockDoc()?.dps?.[id] || 0), 0));
+export const divPend = (w) => r2(Object.entries(stkOf(w)).reduce((a, [id, s]) => a + divOne(s, +stockDoc()?.dps?.[id] || 0), 0));
 async function divClaim(pid) {
   const w = wal(pid); if (!w || divPend(w) < 0.01) return;
   const dps = stockDoc()?.dps || {};
   await S.store.tx('wallet', pid, (w0) => {
     if (!w0?.stk) return null; let t = 0; const stk = {};
-    for (const [id, x] of Object.entries(w0.stk)) { const dv = +dps[id] || 0, g = divOne(x, dv); t += g; stk[id] = g ? { ...x, d: dv } : x; }
+    for (const [id, x] of Object.entries(w0.stk)) { const dv = +dps[id] || 0, g = aliveS(id, x) ? divOne(x, dv) : 0; t += g; stk[id] = g ? { ...x, d: dv } : x; }
     t = r2(t); if (t < 0.01) return null;
     return { ...w0, adj: r2((+w0.adj || 0) + t), stk, log: logPush(w0, { k: 'div', v: t }) };
   }).catch((e) => console.warn('[market] 배당 받기 실패', e));
+}
+// 상장폐지된 주식 정리: 폐지 직전까지 쌓인 배당은 주고(바로 전 회차만), 주식은 지운다(산 돈은 잃음)
+async function dlClaim(pid) {
+  const w = wal(pid), sd = stockDoc(); if (!w?.stk || !sd) return;
+  if (Object.entries(w.stk).every(([id, s]) => aliveS(id, s))) return;
+  const lost = [];
+  await S.store.tx('wallet', pid, (w0) => {
+    if (!w0?.stk) return null; lost.length = 0; const stk = { ...w0.stk }; let log = w0.log, pay = 0;
+    for (const [id, s] of Object.entries(w0.stk)) {
+      if (aliveS(id, s)) continue;
+      const dl = sd.dl?.[id] || {}, g = (+s.e || 0) === (+dl.n || 0) - 1 ? divOne(s, +dl.dps || 0) : 0;
+      delete stk[id]; pay = r2(pay + g); lost.push({ id, q: +s.q || 0, c: +s.c || 0 });
+      log = logPush({ log }, { k: 'sdl', v: g, c: +s.c || 0, n: `${coinName(id)} ${+s.q || 0}주` });
+    }
+    return lost.length ? { ...w0, adj: r2((+w0.adj || 0) + pay), stk, log } : null;
+  }).catch((e) => console.warn('[market] 상장폐지 정리 실패', e));
+  for (const x of lost) toast(`📉 ${coinName(x.id)} 상장폐지 · 가진 ${x.q}주(산 돈 ${gtxt(x.c)})가 사라졌어요`);
 }
 act('mkStk', (d) => spend(async (pid) => {
   await stockTick();
@@ -506,16 +540,17 @@ act('mkStk', (d) => spend(async (pid) => {
   if (!confirm(`${coinName(id)} ${q}주를 ${buy ? '살까요' : '팔까요'}?\n1주 ${gtxt(p)} × ${q} = ${gtxt(amt)} · 수수료 ${gtxt(f)}\n${buy ? '내는 돈' : '받는 돈'} ${gtxt(buy ? amt + f : amt - f)}`)) return;
   await wtx(pid, (w, can) => {
     if (+w.sth?.[id] === H) throw new Error('같은 종목은 한 시간에 한 번만 사고팔 수 있어요');
-    const s = w.stk?.[id] || { q: 0, c: 0 }, stk = { ...w.stk }, sth = { ...w.sth, [id]: H }, dv = +sd.dps?.[id] || 0, pd = divOne(s, dv); // 사고팔기 전에 쌓인 배당을 먼저 받는다
+    const e = +sd.dl?.[id]?.n || 0, s0 = w.stk?.[id], s = s0 && (+s0.e || 0) === e ? s0 : { q: 0, c: 0 }; // 상장폐지 전 주식은 없는 것으로
+    const stk = { ...w.stk }, sth = { ...w.sth, [id]: H }, dv = +sd.dps?.[id] || 0, pd = divOne(s, dv); // 사고팔기 전에 쌓인 배당을 먼저 받는다
     let log = pd ? logPush(w, { k: 'div', v: pd, n: coinName(id) }) : w.log;
     if (buy) {
       if (!can(amt + f)) throw new Error('쓸 수 있는 돈이 모자라요');
       if (invested(w) + amt > MK.STK_CAP) throw new Error(`주식은 산 금액 합 ${gtxt(MK.STK_CAP)}까지만 가질 수 있어요`);
-      stk[id] = { q: +s.q + q, c: +s.c + amt, d: dv };
+      stk[id] = { q: +s.q + q, c: +s.c + amt, d: dv, e };
       return { ...w, adj: r2((+w.adj || 0) - amt - f + pd), stk, sth, log: logPush({ log }, { k: 'sbuy', v: -(amt + f), f, n: `${coinName(id)} ${q}주` }) };
     }
     if (q > +s.q) throw new Error('가진 주식보다 많이 팔 수 없어요');
-    const left = +s.q - q; if (left) stk[id] = { q: left, c: Math.round(+s.c * left / +s.q), d: dv }; else delete stk[id];
+    const left = +s.q - q; if (left) stk[id] = { q: left, c: Math.round(+s.c * left / +s.q), d: dv, e }; else delete stk[id];
     return { ...w, adj: r2((+w.adj || 0) + amt - f + pd), stk, sth, log: logPush({ log }, { k: 'ssell', v: amt - f, f, n: `${coinName(id)} ${q}주` }) };
   });
   // 거래량(시간별)·체결 내역(최근 30건): 모두가 보는 주식 문서에. 실패해도 거래는 그대로
@@ -689,6 +724,7 @@ export async function settle() {
         return ch ? { ...w0, inv, esc: es } : null;
       }).catch(() => {});
       await gEscCheck(pid, ids);
+      await dlClaim(pid);
       await divClaim(pid);
       for (const x of fdList(wal(pid))) if (xnow() >= fdDue(x)) { await fdOut(pid, x.id, false).catch(() => {}); toast(`정기예금 만기 · ${gtxt(fdVal(x))}가 들어왔어요`); }
     }
@@ -750,13 +786,13 @@ function walletBar() {
   return `<div class="mk-bar" data-k="bar"><span class="mk-me">${gname(pid)}</span>
     <span class="mk-bv"><small>쓸 수 있는 돈</small>${G(w.avail)}</span>${w.hold ? `<span class="mk-bv sub"><small>입찰로 묶임</small>${G(w.hold)}</span>` : ''}
     <span class="mk-bv sub"><small>총재산</small>${G(w.total)}</span>${goalChip(pid, w.avail)}<span class="grow"></span>
-    ${live() ? `<button class="btn ${attDone(pid) ? 'ghost' : 'gold'} xs" data-a="mkAtt" ${attDone(pid) ? 'disabled' : ''}>${ic('cal')}${attDone(pid) ? '출석 완료' : `출석 +${MK.ATT}`}</button>` : ''}
+    ${live() ? `<button class="btn ${attDone(pid) ? 'ghost' : 'gold'} xs" data-a="mkAtt" ${attDone(pid) ? 'disabled' : ''}>${ic('cal')}${attDone(pid) ? '출석 완료' : `출석 +${MK.ATT}${backOf(wal(pid)?.att).back ? ` · 복귀 +${backOf(wal(pid)?.att).back}` : ''}`}</button>` : ''}
     <button class="btn xs ${un ? 'mk-un' : ''}" data-a="${un ? 'mkLock' : 'mkUnlock'}" title="${un ? '누르면 지갑을 잠가요' : '돈을 쓰려면 PIN으로 지갑을 열어요(10분)'}">${ic(un ? 'unlock' : 'lock')}${un ? '지갑 열림' : '지갑 잠김'}</button></div>`;
 }
 const shell = (body, tool = '') => { needData(); arm(); return closedFor() ? closedHTML() : adminBar() + walletBar() + tool + body + '<div class="mk-fabpad" data-k="fp" aria-hidden="true"></div>'; }; // 맨 아래 여백: 떠 있는 채팅 버튼이 마지막 줄 버튼을 가리지 않게
 const after = (entering) => { if (closedFor()) return; settle(); stockTick(); bdSync(me()); if (entering) loadChamps().then(() => onMk() && refresh()).catch(() => {}); };
 const loading = () => !S.store.loaded('wallet') || !S.store.loaded('mlist') || !S.store.loaded('mkt');
-const LOG_N = { div: '주식 배당', fd: '정기예금 가입', fdout: '정기예금 만기', fdcut: '정기예금 해지', att: '출석', buy: '상점 구매', use: '아이템 사용', refund: '아이템 돌려받음', bank: '은행 맡김', bankout: '은행 찾음', sbuy: '주식 매수', ssell: '주식 매도', asell: '경매 판매', abuy: '경매 낙찰', adm: '관리자 조정' };
+const LOG_N = { sdl: '상장폐지', back: '복귀 보상', div: '주식 배당', fd: '정기예금 가입', fdout: '정기예금 만기', fdcut: '정기예금 해지', att: '출석', buy: '상점 구매', use: '아이템 사용', refund: '아이템 돌려받음', bank: '은행 맡김', bankout: '은행 찾음', sbuy: '주식 매수', ssell: '주식 매도', asell: '경매 판매', abuy: '경매 낙찰', adm: '관리자 조정' };
 
 // ---------- 내 지갑 ----------
 page('market', {
@@ -787,7 +823,7 @@ page('market', {
         ${inv.length ? `<div class="mk-items">${[...permI, ...useI].map(([k, n]) => { const x = shopBy(k), eq = equipped(pid, k); return `<div class="mk-it">${artItem(x)}<div><b>${esc(x.n)}${perm(k) ? '' : ` <em class="mono">×${n}</em>`}</b><p>${esc(x.d)}</p></div>${perm(k) ? (eq ? '<span class="tag ok">달고 있음</span>' : `<button class="btn gold xs" data-a="mkEquip" data-k="${k}">달기</button>`) : k === 'lane' || k === 'lb' ? '<span class="tag">라인 지원 창에서 써요</span>' : `<button class="btn gold xs" data-a="mkUse" data-k="${k}">쓰기</button>`}</div>`; }).join('')}</div>` : '<p class="mut sm">아직 산 물건이 없어요.</p>'}
       </section>
       <section class="panel mk-log" data-k="log"><div class="ph"><b>${ic('scroll')}최근 기록</b><small class="mut">최근 40개 · 경기 수입은 위 표에서</small></div>
-        ${(wl.log || []).length ? `<ul class="mk-lg">${wl.log.map((l) => `<li><small>${fmtDT(l.at)}</small><span>${LOG_N[l.k] || l.k}${l.n ? ` · ${esc(l.n)}` : ''}${l.s ? ` · ${l.s}일 연속` : ''}${l.why ? ` · ${esc(l.why)}` : ''}</span>${l.v ? `<b class="mono ${l.v > 0 ? 'up' : 'dn'}">${l.v > 0 ? '+' : ''}${Math.round(l.v).toLocaleString()}</b>` : ''}</li>`).join('')}</ul>` : '<p class="mut sm">아직 기록이 없어요. 오늘 출석부터 해 보세요!</p>'}
+        ${(wl.log || []).length ? `<ul class="mk-lg">${wl.log.map((l) => `<li><small>${fmtDT(l.at)}</small><span>${LOG_N[l.k] || l.k}${l.n ? ` · ${esc(l.n)}` : ''}${l.s ? ` · ${l.s}일 연속` : ''}${l.why ? ` · ${esc(l.why)}` : ''}${l.k === 'sdl' ? ` · 산 돈 ${Math.round(+l.c || 0).toLocaleString()} G 잃음` : ''}</span>${l.v ? `<b class="mono ${l.v > 0 ? 'up' : 'dn'}">${l.v > 0 ? '+' : ''}${Math.round(l.v).toLocaleString()}</b>` : ''}</li>`).join('')}</ul>` : '<p class="mut sm">아직 기록이 없어요. 오늘 출석부터 해 보세요!</p>'}
       </section>
       ${bdHTML(pid)}
       ${rankHTML()}
@@ -1016,7 +1052,7 @@ act('mkStkSort', (d) => { SK.sort = d.s; refresh(); });
 act('mkStkSide', (d) => { SK.side = d.s === 'sell' ? 'sell' : 'buy'; refresh(); });
 act('mkStkQ', (d) => {
   const pid = me(), inp = document.getElementById('mkstk-q'); if (!pid || !inp) return;
-  const p = px(SK.id), w = wal(pid) || {}, have = +w.stk?.[SK.id]?.q || 0;
+  const p = px(SK.id), w = wal(pid) || {}, have = +stkOf(w)[SK.id]?.q || 0;
   const maxBuy = Math.max(0, Math.min(Math.floor(money(pid).avail / (p * (1 + MK.BUY_FEE))), Math.floor((MK.STK_CAP - invested(w)) / p)));
   const mx = SK.side === 'sell' ? have : maxBuy, cur = Math.max(0, Math.floor(+inp.value || 0));
   inp.value = d.v === 'max' ? mx : d.v === 'half' ? Math.max(1, Math.floor(mx / 2)) : cur + +d.v;
@@ -1090,18 +1126,18 @@ page('mstock', {
     const pid = me(), w = pid ? wal(pid) || {} : {}, ids = stockIds().filter((id) => stockDoc()?.px?.[id] || !live());
     if (!SK.id || !ids.includes(SK.id)) SK.id = ids[0] || '';
     const H = hrNo(), nextMin = 60 - new Date(xnow()).getMinutes(), sd = stockDoc() || {};
-    const myVal = Object.entries(w.stk || {}).reduce((a, [id, s]) => a + s.q * px(id), 0), myCost = invested(w), pl = myVal - myCost;
-    const rows = ids.map((id) => { const a = histOf(id); return { id, a, p: px(id), c1: chg(a, 1), c24: chg(a, 24), v: vol24(id, H), q: +w.stk?.[id]?.q || 0 }; });
+    const myVal = Object.entries(stkOf(w)).reduce((a, [id, s]) => a + s.q * px(id), 0), myCost = invested(w), pl = myVal - myCost;
+    const rows = ids.map((id) => { const a = histOf(id); return { id, a, p: px(id), c1: chg(a, 1), c24: chg(a, 24), v: vol24(id, H), q: +stkOf(w)[id]?.q || 0 }; });
     const so = { px: (a, b) => b.p - a.p, up: (a, b) => b.c24 - a.c24, dn: (a, b) => a.c24 - b.c24, vol: (a, b) => b.v - a.v, name: (a, b) => coinName(a.id).localeCompare(coinName(b.id), 'ko') }[SK.sort] || ((a, b) => b.p - a.p);
     rows.sort(so);
     const ix = idxHist(ids), ixv = ix[ix.length - 1], ix1 = chg(ix, 1), ix24 = chg(ix, 24);
     const upN = rows.filter((r) => r.c1 > 0).length, dnN = rows.filter((r) => r.c1 < 0).length, limU = rows.filter((r) => r.c1 >= MK.LIM - 0.0005).length, limD = rows.filter((r) => r.c1 <= -MK.LIM + 0.0005).length;
     const totV = rows.reduce((t, r) => t + r.v, 0), cap = rows.reduce((t, r) => t + r.p, 0);
-    const sel = rows.find((r) => r.id === SK.id), sa = sel ? histOf(sel.id) : [], seg = sa.slice(-SK.range), pos = sel && w.stk?.[sel.id];
+    const sel = rows.find((r) => r.id === SK.id), sa = sel ? histOf(sel.id) : [], seg = sa.slice(-SK.range), pos = sel && stkOf(w)[sel.id];
     const lock = sel && +w.sth?.[sel.id] === H, prev = sa.length > 1 ? sa[sa.length - 2] : sel?.p;
     const tape = rows.map((r) => `<span><b>${esc(coinName(r.id))}</b><i class="mono">${r.p.toLocaleString()}</i><em class="${sgn(r.c1)}">${arrow(r.c1)} ${pctTxt(Math.abs(r.c1))}</em></span>`).join('');
     const trs = ((hDoc() || sd).tr || []).slice(0, 12);
-    const holds = Object.entries(w.stk || {}).filter(([, s]) => +s.q > 0).map(([id, s]) => ({ id, q: +s.q, c: +s.c, v: +s.q * px(id) }));
+    const holds = Object.entries(stkOf(w)).map(([id, s]) => ({ id, q: +s.q, c: +s.c, v: +s.q * px(id) }));
     const sortB = (s, n) => `<button class="${SK.sort === s ? 'on' : ''}" data-a="mkStkSort" data-s="${s}">${n}</button>`;
     return shell(`<div class="mk-hts" data-k="stk">
       <div class="mk-tape" aria-hidden="true"><div>${tape}${tape}</div></div>
@@ -1113,10 +1149,10 @@ page('mstock', {
         <section class="panel mk-sl"><div class="ph"><b>${ic('scores')}종목</b><span class="tag">${ids.length}</span></div>
           <div class="mk-sorts seg">${sortB('px', '가격')}${sortB('up', '상승률')}${sortB('dn', '하락률')}${sortB('vol', '거래량')}${sortB('name', '이름')}</div>
           <div class="mk-sth"><span>종목</span><span>현재가</span><span>등락</span><span>거래량</span></div>
-          <div class="mk-st">${rows.map((r) => `<button class="mk-sr ${r.id === SK.id ? 'on' : ''}" data-a="mkStkPick" data-id="${r.id}"><span class="mk-sn"><b>${esc(coinName(r.id))}</b>${r.q ? `<small>${r.q}주 보유</small>` : `<small class="mut">${spark(r.a.slice(-24), 54, 14)}</small>`}</span><span class="mk-spx mono ${sgn(r.c1)}">${r.p.toLocaleString()}${limTag(r.a)}</span><span class="mk-sc1 mono ${sgn(r.c1)}">${arrow(r.c1)}${(Math.abs(r.c1) * 100).toFixed(2)}%</span><span class="mk-sv mono">${r.v.toLocaleString()}</span></button>`).join('')}</div></section>
-        ${sel ? `<section class="panel mk-hc"><div class="mk-hch"><div class="mk-hn"><b>${esc(coinName(sel.id))}</b><small>NJP · ${esc(sel.id.slice(0, 6).toUpperCase())}</small>${limTag(sa)}</div>
+          <div class="mk-st">${rows.map((r) => `<button class="mk-sr ${r.id === SK.id ? 'on' : ''}" data-a="mkStkPick" data-id="${r.id}"><span class="mk-sn"><b>${esc(coinName(r.id))}</b>${r.q ? `<small>${r.q}주 보유</small>` : `<small class="mut">${spark(r.a.slice(-24), 54, 14)}</small>`}</span><span class="mk-spx mono ${sgn(r.c1)}">${r.p.toLocaleString()}${limTag(r.a)}${dlTag(r.id)}</span><span class="mk-sc1 mono ${sgn(r.c1)}">${arrow(r.c1)}${(Math.abs(r.c1) * 100).toFixed(2)}%</span><span class="mk-sv mono">${r.v.toLocaleString()}</span></button>`).join('')}</div></section>
+        ${sel ? `<section class="panel mk-hc"><div class="mk-hch"><div class="mk-hn"><b>${esc(coinName(sel.id))}</b><small>NJP · ${esc(sel.id.slice(0, 6).toUpperCase())}</small>${limTag(sa)}${dlTag(sel.id)}</div>
             <div class="mk-hp ${sgn(sel.c1)}"><b class="mono">${sel.p.toLocaleString()}</b><span class="mono">${arrow(sel.c1)} ${Math.abs(sel.p - prev).toLocaleString()} (${pctTxt(sel.c1)})</span></div>
-            <div class="mk-hst"><span><small>고가</small><b class="mono up">${Math.max(...seg).toLocaleString()}</b></span><span><small>저가</small><b class="mono dn">${Math.min(...seg).toLocaleString()}</b></span><span><small>24시간</small><b class="mono ${sgn(sel.c24)}">${pctTxt(sel.c24)}</b></span><span><small>거래량(24h)</small><b class="mono">${sel.v.toLocaleString()}</b></span><span><small>상한가</small><b class="mono up">${Math.floor(sel.p * (1 + MK.LIM)).toLocaleString()}</b></span><span><small>하한가</small><b class="mono dn">${Math.ceil(sel.p * (1 - MK.LIM)).toLocaleString()}</b></span><span title="최근 ${MK.FORM_N}판 승률로 정하는 값. 주가는 이 값 쪽으로 천천히 끌려가요"><small>기준값(폼)</small><b class="mono">${fairOf(sel.id).toLocaleString()}</b></span><span title="이길 때마다 1주당 그때 값의 ${(MK.DIV_R * 100).toFixed(1)}%"><small>누적 배당/주</small><b class="mono">${(+sd.dps?.[sel.id] || 0).toFixed(2)}</b></span></div></div>
+            <div class="mk-hst"><span><small>고가</small><b class="mono up">${Math.max(...seg).toLocaleString()}</b></span><span><small>저가</small><b class="mono dn">${Math.min(...seg).toLocaleString()}</b></span><span><small>24시간</small><b class="mono ${sgn(sel.c24)}">${pctTxt(sel.c24)}</b></span><span><small>거래량(24h)</small><b class="mono">${sel.v.toLocaleString()}</b></span><span><small>상한가</small><b class="mono up">${Math.floor(sel.p * (1 + MK.LIM)).toLocaleString()}</b></span><span><small>하한가</small><b class="mono dn">${Math.ceil(sel.p * (1 - MK.LIM)).toLocaleString()}</b></span><span title="최근 ${MK.FORM_N}판 승률로 정하는 값(마지막 경기 ${MK.IDLE}일 넘으면 1,000). 주가는 이 값 쪽으로 천천히 끌려가요"><small>기준값(폼)</small><b class="mono">${fairOf(sel.id).toLocaleString()}</b></span><span title="이길 때마다 1주당 그때 값의 ${(MK.DIV_R * 100).toFixed(2)}%"><small>누적 배당/주</small><b class="mono">${(+sd.dps?.[sel.id] || 0).toFixed(2)}</b></span></div></div>
           <div class="mk-cht"><div class="seg">${[[24, '1시간봉'], [72, '3시간봉'], [168, '6시간봉']].map(([r, n]) => `<button class="${SK.range === r ? 'on' : ''}" data-a="mkStkRange" data-r="${r}">${n}</button>`).join('')}</div><span class="mk-mal"><i class="m5"></i>MA5<i class="m20"></i>MA20</span></div>
           ${chart(sel.id)}
         </section>
@@ -1138,10 +1174,11 @@ page('mstock', {
       </div>
       <section class="panel mk-rules"><div class="ph"><b>${ic('scroll')}주식 규칙</b></div><ul class="mk-ul">
         <li>선수마다 한 종목(<b>○○코인</b>)이 있고, 처음 값은 ${MK.BASE.toLocaleString()} G예요. 값은 <b>매시 정각</b>에 바뀌어요. 지수는 모든 종목을 시작가 1,000 기준으로 평균낸 값이에요.</li>
-        <li><b>경기 결과가 값에 들어가요</b>: 지난 정각 뒤 끝난 경기에서 <b>이긴 판마다 +${MK.G_WIN * 100}%</b>, <b>진 판마다 −${MK.G_LOSS * 100}%</b>가 다음 정각에 더해져요. 그리고 값은 <b>기준값</b>(최근 ${MK.FORM_N}판 승률 50%면 1,000 · 70%면 ${Math.round(MK.BASE * (1 + MK.FORM * 0.2)).toLocaleString()} · 30%면 ${Math.round(MK.BASE * (1 - MK.FORM * 0.2)).toLocaleString()}) 쪽으로 천천히 끌려가요.</li>
-        <li><b>배당</b>: 선수가 이길 때마다 그 주식 1주당 그때 값의 ${(MK.DIV_R * 100).toFixed(1)}%를 받아요(시장 화면을 열면 자동으로 들어옴, 기록 '주식 배당').</li>
+        <li><b>경기 결과가 값에 들어가요</b>: 지난 정각 뒤 끝난 경기에서 <b>이긴 판마다 +${MK.G_WIN * 100}%</b>, <b>진 판마다 −${MK.G_LOSS * 100}%</b>가 다음 정각에 더해져요(지는 쪽이 더 커요). 그리고 값은 <b>기준값</b>(최근 ${MK.FORM_N}판 승률 50%면 1,000 · 70%면 ${fairWr(0.7).toLocaleString()} · 30%면 ${fairWr(0.3).toLocaleString()} · ${fairWr(0).toLocaleString()}~${fairWr(1).toLocaleString()}) 쪽으로 천천히 끌려가요. 마지막 경기가 ${MK.IDLE}일 넘게 지난 선수는 기준값 1,000이에요. 경기가 없어도 값은 매시간 조금씩 오르내려요.</li>
+        <li><b>상장폐지</b>: 값이 <b>${MK.DL.toLocaleString()} G 아래</b>로 떨어지면 상장폐지돼요. 가진 주식은 <b>모두 사라지고</b>(폐지 전까지 쌓인 배당은 받아요) 종목은 ${MK.BASE.toLocaleString()} G로 새로 시작해요. ${Math.round(MK.DL * 1.5).toLocaleString()} G 아래면 '상폐 위험'이 붙어요.</li>
+        <li><b>배당</b>: 선수가 이길 때마다 그 주식 1주당 그때 값의 ${(MK.DIV_R * 100).toFixed(2)}%를 받아요(시장 화면을 열면 자동으로 들어옴, 기록 '주식 배당').</li>
         <li><b>내 종목은 살 수 없어요</b>(일부러 이기고 지는 일을 막으려고). 이미 가진 건 팔 수 있어요.</li>
-        <li>한 시간 움직임은 보통 <b>±1% 안팎</b>이고, 가끔 조금 크게 움직여요. <b>최대 ±${MK.LIM * 100}%</b>에서 멈춰요(상한가·하한가).</li>
+        <li>한 시간 움직임은 보통 <b>±1% 안팎</b>이고, 가끔 크게 움직여요 — <b>악재는 −5~10%</b>, 호재는 +3~6%. <b>최대 ±${MK.LIM * 100}%</b>에서 멈춰요(상한가·하한가).</li>
         <li>살 때 수수료 ${(MK.BUY_FEE * 100).toFixed(1)}% · 팔 때 ${(MK.SELL_FEE * 100).toFixed(1)}%. 같은 종목은 <b>한 시간에 한 번</b>만 사고팔 수 있어요. 차트의 MA5·MA20은 최근 5·20개 봉의 평균선이에요.</li>
         <li>주식에 넣을 수 있는 돈은 산 금액 합 <b>${MK.STK_CAP.toLocaleString()} G</b>까지예요.</li></ul></section>
     </div>`);
@@ -1158,7 +1195,7 @@ export function marketAdminHTML() {
     <div class="panel mk-adp"><div class="ph"><b>${ic('coin')}시장</b><span class="tag ${c.open ? 'ok' : ''}">${c.open ? '공개 중' : '비공개(준비 중)'}</span><span class="grow"></span><button class="btn ${c.open ? 'ghost' : 'gold'} xs" data-a="mkOpen" data-v="${c.open ? 0 : 1}">${c.open ? '비공개로' : '시장 열기'}</button><a class="btn xs" href="#/market">시장 보기</a></div>
       <p class="sm">${c.openAt ? `수입 계산 시작: <b>${fmtDT(+c.openAt)}</b>(처음 연 시각, 다시 열어도 그대로)` : '아직 한 번도 열지 않았어요. 열면 그 순간부터 경기 승패·출석으로 돈이 쌓여요(모두 0 G에서 시작).'}</p>
       <p class="sm">${ic('shield')} <b>시즌 정책</b>: 시즌이 바뀌어도 돈·물건·은행·정기예금·주식은 <b>그대로 이어져요</b>(초기화·회수 없음).</p>
-      <p class="hint">규칙: 승 ${MK.WIN} · 패 ${MK.LOSS} · 출석 ${MK.ATT}(7일 연속 +${MK.STREAK_BONUS}) · 상점 기준가 약 20일치 × 시세 지수(지금 ${ready ? idx().toFixed(2) : '…'}) · 경매 수수료 ${FEE_TXT} · 한정판 ×${MK.UNIQ_X} · 은행 하루 ${(MK.BANK_R * 100).toFixed(1)}% · 주식 한 시간 ±${MK.LIM * 100}%. 숫자는 js/market.js 맨 위 MK.</p></div>
+      <p class="hint">규칙: 승 ${MK.WIN} · 패 ${MK.LOSS} · 출석 ${MK.ATT}(7일 연속 +${MK.STREAK_BONUS}) · 상점 기준가 약 20일치 × 시세 지수(지금 ${ready ? idx().toFixed(2) : '…'}) · 경매 수수료 ${FEE_TXT} · 한정판 ×${MK.UNIQ_X} · 복귀 보상 ${MK.BACK[0]}일 이상 비우면 하루 ${MK.BACK[1]}(최대 ${MK.BACK[2]}) · 은행 하루 ${(MK.BANK_R * 100).toFixed(1)}% · 주식 한 시간 ±${MK.LIM * 100}% · 승 +${MK.G_WIN * 100}% · 패 −${MK.G_LOSS * 100}% · 상장폐지 ${MK.DL}. 숫자는 js/market.js 맨 위 MK.</p></div>
     <div class="panel mk-adp"><div class="ph"><b>${ic('star')}이름 아이콘 만들기</b><small class="mut">그림을 올리면 상점에 아이콘 아이템이 생겨요</small></div>
       <form id="mkicf" class="fgrid">
         <label class="fld wide"><span>그림 <small class="mut">(PNG·JPG·WEBP·GIF, 정사각형이 좋아요. 64×64로 줄여 저장)</small></span><input class="inp" type="file" id="mkic-file" accept="image/*"></label>
@@ -1185,7 +1222,7 @@ function econHTML(rows) {
   const d0 = dayNo(), days = Array.from({ length: 7 }, (_, i) => d0 - i), at = +cfg().openAt || 0, F = {};
   for (const d of days) F[d] = { inc: 0, att: 0, div: 0, adm: 0, buy: 0, afee: 0, sfee: 0 };
   for (const m of S.st?.matches || []) { if (!m.winner || m.at < at) continue; const f = F[dayNo(m.at)]; if (!f) continue; for (const side of ['blue', 'red']) f.inc += (m[side] || []).length * (m.winner === side ? MK.WIN : MK.LOSS); }
-  for (const w of Object.values(W())) for (const l of w?.log || []) { const f = F[dayNo(l.at)]; if (!f) continue; if (l.k === 'att') f.att += +l.v || 0; else if (l.k === 'div') f.div += +l.v || 0; else if (l.k === 'adm') f.adm += +l.v || 0; else if (l.k === 'buy') f.buy -= +l.v || 0; else if (l.k === 'sbuy' || l.k === 'ssell') f.sfee += +l.f || 0; }
+  for (const w of Object.values(W())) for (const l of w?.log || []) { const f = F[dayNo(l.at)]; if (!f) continue; if (l.k === 'att' || l.k === 'back') f.att += +l.v || 0; else if (l.k === 'div') f.div += +l.v || 0; else if (l.k === 'adm') f.adm += +l.v || 0; else if (l.k === 'buy') f.buy -= +l.v || 0; else if (l.k === 'sbuy' || l.k === 'ssell') f.sfee += +l.f || 0; }
   for (const l of LST()) { const st = lstate(l); if (st.k !== 'sold') continue; const f = F[dayNo(l.bought?.at || +l.end)]; if (f) f.afee += feeOf(l, st.v); }
   const interest = Object.values(W()).reduce((a, w) => a + Math.min(bankVal(w?.bank), MK.BANK_CAP) * MK.BANK_R, 0);
   const n = (v) => Math.round(v).toLocaleString();

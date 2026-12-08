@@ -105,12 +105,21 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   ok(sd2.ap?.mk2 === sd2.h && +sd2.dps?.[sid] > 0 && !sd2.dps?.[others[5]] && be.db.mkh.stock.hist[sid].length >= 2, `주식: 경기 결과 반영(ap) · 이긴 선수만 배당 쌓임 → ${JSON.stringify({ ap: sd2.ap?.mk2, h: sd2.h, dps: sd2.dps?.[sid] })}`);
   await nav(A, 'market', 2500);
   ok((be.db.wallet[P].log || []).some((l) => l.k === 'div' && l.v > 0) && +be.db.wallet[P].stk[sid].d === +sd2.dps[sid], '배당: 가진 주식만큼 지갑에 들어옴(기록 · 받은 시점 표시)');
-  const unit = await A.evaluate(() => import('/js/market.js').then((m) => ({ b: m.stepPrice(1000, () => 1, () => 0, 0.03), f: m.progFee(50000), f2: m.progFee(8000), md: m.median([1, 2, 3, 10]) })));
-  ok(unit.b === 1030 && unit.f === 3900 && unit.f2 === 400 && unit.md === 2.5, `계산: 이긴 판 +3% · 경매 수수료 구간(5만 → 3,900) · 중앙값 → ${JSON.stringify(unit)}`);
+  const unit = await A.evaluate(() => import('/js/market.js').then((m) => ({ b: m.stepPrice(1000, () => 1, () => 0, m.MK.G_WIN), l: m.stepPrice(1000, () => 1, () => 0, -m.MK.G_LOSS), fw: [0, 0.3, 0.5, 0.7, 1].map(m.fairWr), f: m.progFee(50000), f2: m.progFee(8000), md: m.median([1, 2, 3, 10]) })));
+  ok(unit.b === 1040 && unit.l === 950 && unit.fw.join() === '400,600,1000,1300,1600' && unit.f === 3900 && unit.f2 === 400 && unit.md === 2.5, `계산: 이긴 판 +4% · 진 판 −5% · 기준값(30% 600 · 70% 1,300 · 400~1,600) · 경매 수수료 구간(5만 → 3,900) · 중앙값 → ${JSON.stringify(unit)}`);
+  const bk = await A.evaluate(() => import('/js/market.js').then((m) => { const d = Math.floor((Date.now() + 9 * 3600e3) / 864e5); return [m.backOf({ d: d - 3 }, 0).back, m.backOf({ d: d - 10 }, 0).back, m.backOf({ d: d - 60 }, 0).back, m.backOf({}, Date.now() - 20 * 864e5).back, m.backOf({}, Date.now()).back]; }));
+  ok(bk.join() === '0,50,150,100,0', `복귀 보상: 7일 미만 0 · 10일 50 · 최대 150 · 출석 없으면 시장 연 날부터 → ${bk}`);
   await nav(A, 'mstock', 1200); await A.evaluate((s) => document.querySelector(`.mk-sr[data-id="${s}"]`)?.click(), sid); await A.waitForTimeout(400);
   ok(await A.evaluate((s) => !!document.querySelector(`[data-a=mkStk][data-t=buy][data-id="${s}"]`)?.disabled, sid), '같은 종목은 한 시간에 한 번(버튼 잠김)');
   const lim = await A.evaluate(() => import('/js/market.js').then((m) => { let p = 1000, mx = 0; for (let i = 0; i < 5000; i++) { const n = m.stepPrice(p); mx = Math.max(mx, Math.abs(n / p - 1)); p = n; } return { mx, p }; }));
   ok(lim.mx <= 0.1001 && lim.p > 10, `가격 변동 한 시간 ±10% 이내(5,000번 모의: 최대 ${(lim.mx * 100).toFixed(1)}%)`);
+  // 상장폐지: 값이 300 아래로 → 1,000으로 새로 시작 · 가진 주식은 사라짐(기록) · 채팅 알림
+  const q0 = +be.db.wallet[P].stk[sid].q;
+  await be.write('mkt', 'stock', { h: be.db.mkt.stock.h - 1, px: { ...be.db.mkt.stock.px, [sid]: 200 } }, true, 'Z'); await be.write('mkh', 'stock', { h: be.db.mkh.stock.h - 1 }, true, 'Z');
+  await nav(A, 'market', 600); await nav(A, 'mstock', 2500); await nav(A, 'market', 2500);
+  const sd3 = be.db.mkt.stock, w3 = be.db.wallet[P];
+  ok(+sd3.dl?.[sid]?.n === 1 && +sd3.px[sid] === 1000 && be.db.mkh.stock.hist[sid].length === 1, `상장폐지: 300 아래 → 1,000 G로 새로 시작(차트도 새로) → ${JSON.stringify({ dl: sd3.dl?.[sid], px: sd3.px[sid] })}`);
+  ok(q0 > 0 && !w3.stk?.[sid] && (w3.log || []).some((l) => l.k === 'sdl' && +l.c > 0) && Object.values(be.db.chat).some((m) => m.k === 'sys' && /상장폐지/.test(m.t)), '상장폐지: 가진 주식 사라짐 · 기록(산 돈 잃음) · 채팅 알림');
   // 경매장: A가 확성기를 올리고 B가 즉시 구매
   await nav(A, 'mauc', 1200);
   await A.click('[data-a=mkSell]'); await A.waitForSelector('.mk-srcit', { timeout: 5000 });
