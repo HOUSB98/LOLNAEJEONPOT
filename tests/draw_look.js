@@ -30,6 +30,7 @@ const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now()
   await A.waitForSelector('#modal.on .lp.drawing .ld-row', { timeout: 8000 });
   const look = await A.evaluate(() => { const s = document.querySelector('#modal.on .sheet.lp-sheet'), ico = document.querySelector('.lp.drawing .ld-lane .lp-ico'); return { bg: getComputedStyle(s).backgroundImage, emb: getComputedStyle(ico).backgroundImage }; });
   ok(/img\/draw\/bg-pc\.webp/.test(look.bg) && /img\/draw\/(top|jg|mid|adc|sup)\.webp/.test(look.emb), '추첨 창: 배경 그림·라인 문장 그림');
+  ok(await until(async () => A.evaluate(() => !!document.querySelector('#modal.on .ld-row.nx .ld-slash') && !!document.querySelector('#modal.on .ld-c.won.fresh .ld-sel') && !document.querySelector('#modal.on .ld-row.flash')), 12000), "확정 순간 '일섬': 줄을 가로지르는 실선·SELECTED(줄 번쩍임 없음)");
   await A.click('#modal.on [data-a=bdSkip]');
   ok(await until(async () => !!(await A.$('#modal.on .lf'))), '건너뛰기 → 최종 라인업 그대로');
   // 휴대폰: ⋯ 메뉴 안에 AI·진영 교체·비우기

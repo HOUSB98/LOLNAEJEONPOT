@@ -618,14 +618,14 @@ function confirmPick(row, id, fresh) {
   c.classList.remove('hl'); c.classList.add('won');
   if (!fresh) return;
   sfx('lock');
-  // 확정 연출(보이는 것만, 시각표와 상관없음): 칸에 빛기둥·충격파·금빛 훑기, 라인 줄 번쩍, 금빛 불꽃 두 번
-  c.classList.add('fresh'); row.classList.add('flash');
-  const fx = document.createElement('i'); fx.className = 'ld-fx'; fx.setAttribute('aria-hidden', 'true'); fx.innerHTML = '<b></b><em></em>'; c.appendChild(fx);
+  // 확정 연출 '일섬'(보이는 것만, 시각표와 상관없음): 같은 줄 나머지 이름 흐림 → 금빛 실선이 줄을 가로로 벰 → 칸 번쩍·테두리선 → 도장·SELECTED. 꽃가루 없음
+  c.classList.add('fresh'); row.classList.add('nx');
+  const fx = document.createElement('i'); fx.className = 'ld-fx'; fx.setAttribute('aria-hidden', 'true'); c.appendChild(fx);
+  const sel = document.createElement('i'); sel.className = 'ld-sel'; sel.setAttribute('aria-hidden', 'true'); sel.textContent = 'SELECTED'; c.appendChild(sel);
+  const rr = row.getBoundingClientRect(), r = c.getBoundingClientRect();
+  const sl = document.createElement('i'); sl.className = 'ld-slash'; sl.setAttribute('aria-hidden', 'true'); sl.style.setProperty('--y', (r.top + r.height / 2 - rr.top) + 'px'); row.appendChild(sl);
   const cap = row.closest('.lp')?.querySelector('.lp-cap'); if (cap) { cap.classList.remove('hit'); void cap.offsetWidth; cap.classList.add('hit'); }
-  setTimeout(() => { fx.remove(); c.classList.remove('fresh'); row.classList.remove('flash'); }, 1600);
-  const r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const COLS = ['#fff3c9', '#f1cf7c', '#d9a441', '#ffffff', '#3fd0e0', '#b8862e'];
-  burst(x, y, 90, COLS); setTimeout(() => burst(x, y - 10, 60, COLS), 180);
+  setTimeout(() => { fx.remove(); sel.remove(); sl.remove(); c.classList.remove('fresh'); row.classList.remove('nx'); }, 1700);
 }
 async function pickOne(sc, s, id, late, alive) {
   const row = sc.querySelector(`.ld-row[data-lane="${s.lane}"]`);
