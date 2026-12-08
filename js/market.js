@@ -61,6 +61,7 @@ export const SHOP = [
   ...COLORS.map(([k, n]) => ({ k: 'nc:' + k, cat: 'color', n: `이름 색 · ${n}`, e: '🖋️', p: 4500, d: `사이트 곳곳의 내 이름이 ${n} 색으로 보여요(영구 · 바꿔 달기)` })),
   ...FRAMES.map(([k, n, d]) => ({ k: 'fr:' + k, cat: 'frame', n: `카드 테두리 · ${n}`, e: '🖼️', p: 5000, d: `내 선수 카드에 ${d}(영구 · 바꿔 달기)` })),
   { k: 'lane', cat: 'battle', n: '라인 우선 고정권', e: '📌', p: 8000, d: "라인 지원 창의 '📌 우선 고정권'으로 써요. 그 라인에 이미 2명이 고정했어도 추첨 없이 들어가요(1장 소모 · 되돌릴 수 없음)" },
+  { k: 'lb', cat: 'battle', n: '라인 추첨 가산권', e: '🎲', p: 2500, cap: 3, d: "라인 지원 창에서 써요. 지망 라인이 몰려 추첨할 때 뽑힐 가중치 ×1.5(확정 아님 · 모두에게 🎲로 보임). 추첨이 없으면 돌려받아요. 하루 판매는 모두 합쳐 3장" },
   { k: 'rival', cat: 'battle', n: '라이벌권', e: '⚔️', p: 4000, d: '라이벌 한 명을 14일 동안 지정해요. 상대 팀으로 만나면 팀 구성 화면에 라이벌 매치 연출이 나와요' },
   { k: 'wr', cat: 'battle', n: '승률 초기화권', e: '♻️', p: 6000, d: '내 승률만 0판부터 다시 계산해요(경기 기록·판수·MMR·라인 점수는 그대로)' },
   { k: 'title', cat: 'chat', n: '칭호권', e: '🏷️', p: 4000, d: '원하는 칭호(8자까지)를 30일 동안 선수 카드와 채팅 이름 옆에 달아요' },
@@ -85,6 +86,11 @@ export function idx() {
   const avg = ids.reduce((a, id) => a + wealth(id).total, 0) / ids.length;
   return Math.min(MK.IDX_MAX, Math.max(MK.IDX_MIN, 0.9 + 0.1 * Math.max(0, avg) / MK.REF));
 }
+// 하루 판매 한도(접속자 통틀어, 한국 날짜): mkt/shop = { d(날 번호), sold{아이템:개수} }
+const soldToday = (k) => { const s = S.store.data.mkt?.shop; return s && +s.d === dayNo() ? +s.sold?.[k] || 0 : 0; };
+const capLeft = (x) => (x.cap ? Math.max(0, x.cap - soldToday(x.k)) : Infinity);
+const capTake = (k, cap) => S.store.tx('mkt', 'shop', (r) => { const d = dayNo(), sold = r && +r.d === d ? { ...(r.sold || {}) } : {}; if ((+sold[k] || 0) >= cap) throw new Error('오늘 판매 수량이 모두 팔렸어요. 내일(한국 자정) 다시 들어와요'); sold[k] = (+sold[k] || 0) + 1; return { ...(r || {}), d, sold }; });
+const capBack = (k) => S.store.tx('mkt', 'shop', (r) => (r && +r.d === dayNo() && +r.sold?.[k] > 0 ? { ...r, sold: { ...r.sold, [k]: +r.sold[k] - 1 } } : null)).catch(() => {});
 const priceOf = (x, k = idx()) => Math.max(10, Math.round((x.p * k) / 10) * 10);
 
 // ---------- 돈 계산 ----------
@@ -202,8 +208,12 @@ act('mkBuy', (d) => spend(async (pid) => {
   if (perm(x.k) && (owned(pid, x.k) || equipped(pid, x.k))) throw new Error('이미 가지고 있어요');
   const p = priceOf(x);
   if (money(pid).avail < p) throw new Error(`돈이 모자라요 (${gtxt(p)} 필요)`);
-  if (!confirm(`'${x.n}'을(를) ${gtxt(p)}에 살까요?\n(지금 시세 지수 ${idx().toFixed(2)})`)) return;
-  const ok = await wtx(pid, (w, can) => { if (!can(p)) throw new Error('돈이 모자라요'); if (perm(x.k) && (+w.inv?.[x.k] || 0) > 0) throw new Error('이미 가지고 있어요'); const inv = { ...w.inv, [x.k]: (+w.inv?.[x.k] || 0) + 1 }; return { ...w, adj: (+w.adj || 0) - p, inv, log: logPush(w, { k: 'buy', v: -p, n: x.n }) }; });
+  if (x.cap && capLeft(x) < 1) throw new Error('오늘 판매 수량이 모두 팔렸어요. 내일(한국 자정) 다시 들어와요');
+  if (!confirm(`'${x.n}'을(를) ${gtxt(p)}에 살까요?\n(지금 시세 지수 ${idx().toFixed(2)})${x.cap ? `\n오늘 남은 수량 ${capLeft(x)}/${x.cap} (모두 합쳐)` : ''}`)) return;
+  if (x.cap) await capTake(x.k, x.cap);
+  let ok = false;
+  try { ok = await wtx(pid, (w, can) => { if (!can(p)) throw new Error('돈이 모자라요'); if (perm(x.k) && (+w.inv?.[x.k] || 0) > 0) throw new Error('이미 가지고 있어요'); const inv = { ...w.inv, [x.k]: (+w.inv?.[x.k] || 0) + 1 }; return { ...w, adj: (+w.adj || 0) - p, inv, log: logPush(w, { k: 'buy', v: -p, n: x.n }) }; }); } catch (e) { if (x.cap) await capBack(x.k); throw e; }
+  if (!ok && x.cap) await capBack(x.k);
   if (ok) { toast(`'${x.n}' 구매 완료!${perm(x.k) ? ' 내 지갑 > 보관함에서 달아 보세요' : ' 내 지갑 > 보관함에서 써요'}`); burst(innerWidth / 2, innerHeight / 3, 50, ['#f6e3a8', '#d9a441', '#fff']); }
 }));
 // 꾸미기 달기·떼기(영구 아이템): players/{선수}.mk 에 적는다(모두에게 보임)
@@ -588,7 +598,7 @@ page('market', {
           <li><small>라이벌</small><span>${mk.rv && +mk.ru > Date.now() ? `${gname(mk.rv)} <small class="mut">~${fmtDT(+mk.ru)}</small>` : '<span class="mut">없음</span>'}</span></li></ul>
       </section>
       <section class="panel mk-inv" data-k="inv"><div class="ph"><b>${ic('gacha')}보관함</b><span class="tag">${inv.length}종</span><span class="grow"></span><a class="btn xs" href="#/mshop">상점 가기</a></div>
-        ${inv.length ? `<div class="mk-items">${[...permI, ...useI].map(([k, n]) => { const x = shopBy(k), eq = equipped(pid, k); return `<div class="mk-it">${artItem(x)}<div><b>${esc(x.n)}${perm(k) ? '' : ` <em class="mono">×${n}</em>`}</b><p>${esc(x.d)}</p></div>${perm(k) ? (eq ? '<span class="tag ok">달고 있음</span>' : `<button class="btn gold xs" data-a="mkEquip" data-k="${k}">달기</button>`) : `<button class="btn gold xs" data-a="mkUse" data-k="${k}">쓰기</button>`}</div>`; }).join('')}</div>` : '<p class="mut sm">아직 산 물건이 없어요.</p>'}
+        ${inv.length ? `<div class="mk-items">${[...permI, ...useI].map(([k, n]) => { const x = shopBy(k), eq = equipped(pid, k); return `<div class="mk-it">${artItem(x)}<div><b>${esc(x.n)}${perm(k) ? '' : ` <em class="mono">×${n}</em>`}</b><p>${esc(x.d)}</p></div>${perm(k) ? (eq ? '<span class="tag ok">달고 있음</span>' : `<button class="btn gold xs" data-a="mkEquip" data-k="${k}">달기</button>`) : k === 'lane' || k === 'lb' ? '<span class="tag">라인 지원 창에서 써요</span>' : `<button class="btn gold xs" data-a="mkUse" data-k="${k}">쓰기</button>`}</div>`; }).join('')}</div>` : '<p class="mut sm">아직 산 물건이 없어요.</p>'}
       </section>
       <section class="panel mk-log" data-k="log"><div class="ph"><b>${ic('scroll')}최근 기록</b><small class="mut">최근 40개 · 경기 수입은 위 표에서</small></div>
         ${(wl.log || []).length ? `<ul class="mk-lg">${wl.log.map((l) => `<li><small>${fmtDT(l.at)}</small><span>${LOG_N[l.k] || l.k}${l.n ? ` · ${esc(l.n)}` : ''}${l.s ? ` · ${l.s}일 연속` : ''}${l.why ? ` · ${esc(l.why)}` : ''}</span>${l.v ? `<b class="mono ${l.v > 0 ? 'up' : 'dn'}">${l.v > 0 ? '+' : ''}${Math.round(l.v).toLocaleString()}</b>` : ''}</li>`).join('')}</ul>` : '<p class="mut sm">아직 기록이 없어요. 오늘 출석부터 해 보세요!</p>'}
@@ -623,8 +633,8 @@ function shopCard(x, k, pid) {
   const p = priceOf(x, k), have = pid && perm(x.k) && (owned(pid, x.k) || equipped(pid, x.k)), n = !perm(x.k) && pid ? +wal(pid)?.inv?.[x.k] || 0 : 0, t = tierOf(x), own = ownersOf(x.k);
   const short = pid ? Math.max(0, p - money(pid).avail) : 0;
   return `<div class="mk-sc t-${t} c-${x.cat}${have ? ' have' : ''}"><em class="mk-tier">${TIER_LB[t]}</em>${artItem(x, 'lg')}<b>${esc(x.n)}</b><p>${esc(x.d)}</p>${demoOf(x, pid)}
-    <div class="mk-scm">${own ? `<span>${ic('users')}${own}명 보유</span>` : '<span class="mut">아직 아무도 없어요</span>'}${n ? `<span class="mk-hv">내 보관함 ${n}개</span>` : ''}</div>
-    <div class="mk-pr">${G(p)}${have ? '<span class="tag ok">보유 중</span>' : `<button class="btn gold xs" data-a="mkBuy" data-k="${x.k}" ${short ? `title="${short.toLocaleString()} G 모자라요"` : ''}>${short ? `${ic('lock')}구매` : '구매'}</button>`}</div></div>`;
+    <div class="mk-scm">${own ? `<span>${ic('users')}${own}명 보유</span>` : '<span class="mut">아직 아무도 없어요</span>'}${n ? `<span class="mk-hv">내 보관함 ${n}개</span>` : ''}${x.cap ? `<span class="mk-cap ${capLeft(x) ? '' : 'out'}">오늘 남은 ${capLeft(x)}/${x.cap}</span>` : ''}</div>
+    <div class="mk-pr">${G(p)}${have ? '<span class="tag ok">보유 중</span>' : x.cap && !capLeft(x) ? '<button class="btn xs" disabled>오늘 품절</button>' : `<button class="btn gold xs" data-a="mkBuy" data-k="${x.k}" ${short ? `title="${short.toLocaleString()} G 모자라요"` : ''}>${short ? `${ic('lock')}구매` : '구매'}</button>`}</div></div>`;
 }
 page('mshop', {
   keyed: true, title: '시장 · 상점',
