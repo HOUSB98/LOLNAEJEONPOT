@@ -253,12 +253,12 @@ export const NAV = [
   ['', '내전'], ['today', '팀 구성하기'], ['matches', '경기 기록'], ['auction', '팀 경매'],
   ['', '기록'], ['rank', '랭킹'], ['players', '선수 카드'], ['champs', '챔피언'],
   ['', '문파'], ['guilds', '문파'],
-  ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['market', '시장'], ['talk', '익명 게시판'], ['vote', '투표'],
-];
+  ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['market', '시장'], ['talk', '익명 게시판'],
+]; // 투표는 2026-12-09부터 익명 게시판 위쪽 탭(SUBS.talk)
 // 합친 화면: 메뉴에는 대표 한 칸만, 들어가면 위쪽 탭으로 오간다(주소는 예전 그대로 열림). 연말 결산은 홈 띠로
-export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], market: [['market', '내 지갑'], ['mshop', '상점'], ['mauc', '경매장'], ['mbank', '은행'], ['mstock', '주식']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']] };
+export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], market: [['market', '내 지갑'], ['mshop', '상점'], ['mauc', '경매장'], ['mbank', '은행'], ['mstock', '주식']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']], talk: [['talk', '익명 게시판'], ['vote', '투표']] };
 export const PARENT = Object.fromEntries(Object.entries(SUBS).flatMap(([r, l]) => l.map(([p]) => [p, r])));
-const NAV_SUB = [['mshop', '시장 상점'], ['mauc', '시장 경매장'], ['mbank', '시장 은행'], ['mstock', '시장 주식'], ['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점'], ['recap', '연말 결산'], ['xmasbag', '크리스마스 내 아이템'], ['xmasset', '크리스마스 확률 설정']];
+const NAV_SUB = [['mshop', '시장 상점'], ['mauc', '시장 경매장'], ['mbank', '시장 은행'], ['mstock', '시장 주식'], ['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점'], ['recap', '연말 결산'], ['xmasbag', '크리스마스 내 아이템'], ['xmasset', '크리스마스 확률 설정'], ['vote', '투표']];
 const navOn = (p) => p === S.page || p === PARENT[S.page];
 const subnav = () => { const r = PARENT[S.page]; return r ? `<nav class="subnav" data-k="subnav">${SUBS[r].map(([p, t]) => `<a href="#/${p}" class="${p === S.page ? 'on' : ''}">${navIc(p)}<span>${t}</span></a>`).join('')}</nav>` : ''; };
 // 거의 안 쓰는 화면: PC는 왼쪽 메뉴 맨 아래 작은 버튼 줄, 휴대폰은 메뉴 창 맨 아래 묶음
@@ -384,6 +384,8 @@ export const loginId = () => { try { const v = JSON.parse(localStorage.getItem('
 export const DOTS = {};
 export function navDots() {
   const on = Object.fromEntries(Object.keys(DOTS).map((p) => [p, !!DOTS[p]?.()]));
+  for (const [r, l] of Object.entries(SUBS)) if (l.some(([c]) => c !== r && on[c] && c !== S.page)) on[r] = true; // 위쪽 탭 화면(투표 등)의 새 글 점은 메뉴의 대표 칸에
+  document.querySelectorAll('.subnav a').forEach((a) => { const p = a.getAttribute('href')?.slice(2); a.classList.toggle('has-new', !!(DOTS[p]?.()) && p !== S.page); });
   document.querySelectorAll('#nav a[data-p], #modal .mm-it').forEach((a) => { const p = a.dataset.p || a.getAttribute('href')?.slice(2); if (p in on) a.classList.toggle('has-new', on[p] && p !== S.page); });
   document.querySelectorAll('#nav .nav-h').forEach((h) => h.classList.toggle('has-new', !!h.nextElementSibling?.querySelector('a.has-new')));
   document.querySelector('#tabbar [data-p="more"]')?.classList.toggle('has-new', Object.entries(on).some(([p, v]) => v && p !== S.page));
@@ -1007,3 +1009,16 @@ export const LBET = { MIN: 400, MAX: 25600, K: 6400, WMAX: 3, PRE: [1600, 6400, 
 export const betW = (v) => ((+v || 0) >= LBET.MIN ? Math.min(LBET.WMAX, 1 + Math.sqrt(+v / LBET.K)) : 1);
 // 시장 안내 창 판(market.js guideHTML) — 내용을 크게 바꾸면 올려서 모두에게 다시 보여 준다
 export const MKGUIDE_V = 1;
+// 추첨 확률 상승권(2026-12-09, 라인 지원에 돈 걸기를 대신함): 시장 상점의 뽑기(LBX.P G, 꽝 LBX.MISS)에서만 나오고 경매장에서 사고판다.
+// 라인 지원 창에서 한 장 쓰면 그 판 몰려서 추첨할 때 가중치 ×w(1지망 보정과 곱함). 키 'lb'는 옛 '라인 추첨 가산권'(×1.5)과 같은 물건
+export const LBT = [
+  { k: 'lb1', g: '하', w: 1.25, r: 0.06, c: '#9fb4c8' },
+  { k: 'lb', g: '중', w: 1.5, r: 0.028, c: '#7fd4a8' },
+  { k: 'lb2', g: '상', w: 2, r: 0.01, c: '#b9adff' },
+  { k: 'lb3', g: '극', w: 3, r: 0.002, c: '#ffcf6b' },
+];
+export const LBX = { P: 800, MISS: 1 - LBT.reduce((a, t) => a + t.r, 0) }; // 꽝 90%
+export const lbtOf = (k) => LBT.find((t) => t.k === k) || null;
+export const lbtName = (t) => `추첨 상승권 · ${t.g}(×${t.w})`;
+// 1,000 G 지급(2026-12-08): 시장이 열려 있으면 모든 선수(새로 온 선수 포함) 돈에 더한다 — 저장하지 않고 계산(market.js money). 공지창은 app.js giftPop
+export const MKGIFT = [{ id: 'g1', v: 1000, at: Date.UTC(2026, 11, 8, 0) }];

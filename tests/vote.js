@@ -29,11 +29,13 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(await A.waitForSelector('#postfeed .pf.unread', { timeout: 8000 }).then(() => true).catch(() => false), '안 읽은 글이 있으면 접속할 때 알림 카드');
   ok(/읽지 않은 새 글/.test(await A.$eval('#postfeed .pf.unread', (e) => e.innerText)), '카드 문구: 읽지 않은 새 글');
   ok(await A.$eval('#nav a[data-p=talk]', (e) => e.classList.contains('has-new')), '왼쪽 메뉴 익명 게시판에 점');
-  ok(await A.$eval('#nav a[data-p=vote]', (e) => e.classList.contains('has-new')) && !(await A.$('#vtpop')), '만든 지 25시간 된 투표: 메뉴 점은 있음(3일), 알림 카드는 없음(24시간)');
+  ok(!(await A.$('#nav a[data-p=vote]')) && !(await A.$('#vtpop')), '투표는 메뉴에서 빠지고(익명 게시판 위쪽 탭) · 만든 지 25시간 된 투표는 알림 카드 없음(24시간)');
   await A.click('#postfeed .pf.unread'); await A.waitForTimeout(800);
   ok(/#\/talk/.test(A.url()) && !(await A.$eval('#nav a[data-p=talk]', (e) => e.classList.contains('has-new'))), '카드를 누르면 게시판으로, 점 사라짐');
+  ok(await A.evaluate(() => [...document.querySelectorAll('.subnav a')].map((a) => a.textContent.trim()).join() === '익명 게시판,투표' && document.querySelector('.subnav a[href="#/vote"]').classList.contains('has-new')), '게시판 위쪽 탭(익명 게시판·투표) · 안 읽은 투표는 투표 탭에 점');
   await open(A, 'home', 2500);
-  ok(!(await A.$('#postfeed .pf.unread')) && !(await A.$eval('#nav a[data-p=talk]', (e) => e.classList.contains('has-new'))), '다시 들어와도 알림·점 없음(이 기기에서 읽음)');
+  ok(!(await A.$('#postfeed .pf.unread')), '다시 들어와도 글 알림 없음(이 기기에서 읽음)');
+  ok(await A.$eval('#nav a[data-p=talk]', (e) => e.classList.contains('has-new')), '안 읽은 투표(3일 안)가 있으면 메뉴 익명 게시판 칸에 점');
 
   // 2) 24시간 지난 투표는 알림 카드 없음
   await open(B, 'home', 2500);
@@ -63,10 +65,11 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   // 4) 다른 접속자: 실시간 알림 카드 + 메뉴 점 → 바로 이동
   ok(await B.waitForSelector('#vtpop', { timeout: 8000 }).then(() => true).catch(() => false), '접속 중인 다른 사람에게 새 투표 알림 카드');
   ok(/이번 주 내전 날짜/.test(await B.$eval('#vtpop', (e) => e.innerText)), '카드에 투표 제목');
-  ok(await B.$eval('#nav a[data-p=vote]', (e) => e.classList.contains('has-new')), '왼쪽 메뉴 투표에 점');
+  ok(await B.$eval('#nav a[data-p=talk]', (e) => e.classList.contains('has-new')), '왼쪽 메뉴 익명 게시판(투표 탭)에 점');
   await B.click('#vtpop [data-a=vtPopGo]'); await B.waitForTimeout(900);
   ok(B.url().endsWith('#/vote/' + V.id) && !(await B.$('#vtpop')) && await B.$(`#vt-${V.id}`), '카드를 누르면 그 투표로 이동(카드 닫힘)');
-  ok(!(await B.$eval('#nav a[data-p=vote]', (e) => e.classList.contains('has-new'))), '투표 화면을 열면 메뉴 점 사라짐');
+  ok(await B.evaluate(() => !document.querySelector('.subnav a[href="#/vote"]')?.classList.contains('has-new') && document.querySelector('.subnav a[href="#/vote"]')?.classList.contains('on') && document.querySelector('#nav a[data-p=talk]')?.classList.contains('on')), '투표 화면을 열면 투표 탭 점 사라짐 · 메뉴는 익명 게시판 칸이 켜짐');
+  if (process.env.SHOT) await B.screenshot({ path: process.env.SHOT + "/vote-pc.png" }).catch(() => {});
   ok(await B.$eval('#vt-' + V.id + ' [data-a=vtCast]', (e) => e.disabled), '고르기 전에는 투표 버튼 잠김');
 
   // 5) 투표: 참여자만 남고 고른 것은 이름 없는 투표 용지로
@@ -87,9 +90,10 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(pb.b <= pb.t + 1 && pb.l >= 0 && pb.r <= pb.w, '휴대폰 알림 카드는 아래 탭 위, 화면 안: ' + JSON.stringify(pb));
   ok(await M.$eval('#tabbar [data-p=more]', (e) => e.classList.contains('has-new')), '휴대폰 더보기 탭에 점');
   await M.tap('#tabbar [data-p=more]'); await M.waitForTimeout(500);
-  ok(await M.$eval('#modal .mm-it[href="#/vote"]', (e) => e.classList.contains('has-new')), '메뉴 창의 투표 칸에 점');
+  ok(await M.$eval('#modal .mm-it[href="#/talk"]', (e) => e.classList.contains('has-new')), '메뉴 창의 익명 게시판 칸에 점(투표)');
   ok(/투표 진행 중/.test(await M.$eval('#modal .vsc-m', (e) => e.innerText).catch(() => '')) && !(await M.$('#vtside .vsc:not([hidden])').then((e) => e && e.isVisible())), '휴대폰: 메뉴 창 맨 위에 투표 바로가기(위쪽 막대에는 없음)');
-  await M.tap('#modal .mm-it[href="#/vote"]'); await M.waitForTimeout(900);
+  await M.tap('#modal .mm-it[href="#/talk"]'); await M.waitForTimeout(900); await M.tap('.subnav a[href="#/vote"]'); await M.waitForTimeout(900);
+  if (process.env.SHOT) await M.screenshot({ path: process.env.SHOT + "/vote-m.png" }).catch(() => {});
   await M.tap(`#vt-${V.id} [data-a=vtPick][data-k=o2]`); await M.tap(`#vt-${V.id} [data-a=vtCast]`); await until(() => Object.values(be.db.ballots || {}).length === 2); await M.waitForTimeout(800);
   ok(Object.keys(be.db.votes[V.id].voters).length === 2 && Object.values(be.db.ballots).length === 2, '휴대폰에서 투표(참여 2명, 투표 용지 2장)');
   ok(await M.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '휴대폰 투표 화면 가로 넘침 없음');
