@@ -1005,3 +1005,5 @@ export const swiping = () => !!SW && SW.lock > 0;
 // 라인 추첨에 돈 걸기(2026-12-09, board.js·market.js): 가중치 = 1 + √(건 돈 ÷ 6,400), 최대 ×3 (1,600 G ×1.5 · 6,400 G ×2 · 14,400 G ×2.5 · 25,600 G ×3) — 2026-12-09 4배로 올림
 export const LBET = { MIN: 400, MAX: 25600, K: 6400, WMAX: 3, PRE: [1600, 6400, 25600] };
 export const betW = (v) => ((+v || 0) >= LBET.MIN ? Math.min(LBET.WMAX, 1 + Math.sqrt(+v / LBET.K)) : 1);
+// 시장 안내 창 판(market.js guideHTML) — 내용을 크게 바꾸면 올려서 모두에게 다시 보여 준다
+export const MKGUIDE_V = 1;
