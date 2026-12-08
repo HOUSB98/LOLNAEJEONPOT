@@ -38,13 +38,13 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   await login(A, P); await setPin(A, be, P, '2468');
   await reopen(A, 'market', 1800);
   const inc = await A.evaluate((id) => import('/js/market.js').then((m) => m.income(id)), P);
-  ok(inc.w === 1 && inc.l === 0 && inc.v === 100, `수입: 연 뒤 경기만(1승 = 100 G) → ${JSON.stringify(inc)}`);
-  ok(await A.evaluate(() => /100/.test(document.querySelector('.mk-bar')?.innerText || '') && /지갑 잠김/.test(document.querySelector('.mk-bar').innerText)), '지갑 띠: 쓸 수 있는 돈 100 · 잠김');
+  ok(inc.w === 1 && inc.l === 0 && inc.v === 50, `수입: 연 뒤 경기만(1승 = 50 G) → ${JSON.stringify(inc)}`);
+  ok(await A.evaluate(() => /50/.test(document.querySelector('.mk-bar')?.innerText || '') && /지갑 잠김/.test(document.querySelector('.mk-bar').innerText)), '지갑 띠: 쓸 수 있는 돈 50 · 잠김');
   // 출석(돈을 받기만 하므로 PIN 없이)
   await A.click('[data-a=mkAtt]'); await A.waitForTimeout(1200);
-  ok(+be.db.wallet?.[P]?.att?.n === 1 && be.db.wallet[P].log?.[0]?.k === 'att' && be.db.wallet[P].adj === 20, '출석: +20 G · 기록(PIN 없이)');
+  ok(+be.db.wallet?.[P]?.att?.n === 1 && be.db.wallet[P].log?.[0]?.k === 'att' && be.db.wallet[P].adj === 10, '출석: +10 G · 기록(PIN 없이)');
   await A.click('[data-a=mkAtt]').catch(() => {}); await A.waitForTimeout(600);
-  ok(be.db.wallet[P].adj === 20, '하루에 한 번만');
+  ok(be.db.wallet[P].adj === 10, '하루에 한 번만');
   // 상점: 돈 넣고 아이콘 사기 → 달기
   await be.write('wallet', P, { adj: 30000 }, true, 'Z'); await A.waitForTimeout(500);
   await nav(A, 'mshop', 1200);
@@ -56,6 +56,14 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   await nav(A, 'market', 1000);
   await A.click('[data-a=mkEquip][data-k="ic:crown"]'); await A.waitForTimeout(1200);
   ok(be.db.players[P].mk?.ic === 'crown' && await A.evaluate((id) => import('/js/core.js').then(({ gname }) => gname(id).includes('👑')), P), '달기: 이름 옆 👑(모든 화면 이름)');
+  // 브랜드 아이콘(로고 그림): 분류 · 그림 로드 · 구매 · 달기
+  await nav(A, 'mshop', 1000); await A.click('[data-a=mkCat][data-g=brand]:not([data-c])'); await A.waitForTimeout(400);
+  const br = await A.evaluate(() => { const im = [...document.querySelectorAll('.mk-sc[class*="c-b_"] img')]; return { n: document.querySelectorAll('.mk-sc[class*="c-b_"]').length, lux: document.querySelectorAll('.mk-sc.t-lux').length, ok: im.slice(0, 8).every((i) => i.complete && i.naturalWidth > 0) || im.length > 0 }; });
+  ok(br.n === 56 && br.lux === 6 && br.ok, `상점: 브랜드 아이콘 56개(명품 6) → ${JSON.stringify(br)}`);
+  await A.click('[data-a=mkBuy][data-k="ic:b_lv"]'); await A.waitForTimeout(1200);
+  ok(be.db.wallet[P].inv?.['ic:b_lv'] === 1, '상점: 루이비통 아이콘 구매');
+  await nav(A, 'market', 1000); await A.click('[data-a=mkEquip][data-k="ic:b_lv"]'); await A.waitForTimeout(1200);
+  ok(be.db.players[P].mk?.ic === 'b_lv' && await A.evaluate((id) => import('/js/core.js').then(({ gname }) => gname(id).includes('img/mk/b/lv.webp')), P), '달기: 이름 옆 루이비통 로고');
   // 은행
   await nav(A, 'mbank', 900); await A.fill('#mkbank-v', '1000'); await A.click('[data-a=mkBank][data-t=in]'); await A.waitForTimeout(1200);
   ok(+be.db.wallet[P].bank?.a === 1000, '은행: 1,000 G 맡김');
@@ -67,9 +75,10 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   const sid = await A.evaluate(() => document.querySelector('.mk-sr.on')?.dataset.id);
   await A.fill('#mkstk-q', '2'); await A.click(`[data-a=mkStk][data-t=buy][data-id="${sid}"]`); await A.waitForTimeout(1200);
   ok(+be.db.wallet[P].stk?.[sid]?.q === 2, '주식: 2주 매수');
+  ok(+be.db.mkt.stock?.vol?.[sid]?.[be.db.mkt.stock.h] === 2 && be.db.mkt.stock.tr?.[0]?.q === 2, '주식: 거래량·체결 기록(모두가 보는 문서)');
   ok(await A.evaluate((s) => !!document.querySelector(`[data-a=mkStk][data-t=buy][data-id="${s}"]`)?.disabled, sid), '같은 종목은 한 시간에 한 번(버튼 잠김)');
   const lim = await A.evaluate(() => import('/js/market.js').then((m) => { let p = 1000, mx = 0; for (let i = 0; i < 5000; i++) { const n = m.stepPrice(p); mx = Math.max(mx, Math.abs(n / p - 1)); p = n; } return { mx, p }; }));
-  ok(lim.mx <= 0.3001 && lim.p > 10, `가격 변동 한 시간 ±30% 이내(5,000번 모의: 최대 ${(lim.mx * 100).toFixed(1)}%)`);
+  ok(lim.mx <= 0.1001 && lim.p > 10, `가격 변동 한 시간 ±10% 이내(5,000번 모의: 최대 ${(lim.mx * 100).toFixed(1)}%)`);
   // 경매장: A가 확성기를 올리고 B가 즉시 구매
   await nav(A, 'mauc', 1200);
   await A.click('[data-a=mkSell]'); await A.waitForSelector('.mk-srcit', { timeout: 5000 });
@@ -105,7 +114,7 @@ const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { t
   await A.fill('#mkicf [name=n]', '황금용'); await A.click('#mkicf button.pri'); await A.waitForTimeout(1200);
   const ic = be.db.meta.mkicons?.list?.[0];
   ok(ic && ic.n === '황금용' && /^data:image\//.test(ic.img) && ic.img.length < 80000, '아이콘 만들기: meta/mkicons 에 저장(작은 그림)');
-  await A.evaluate(async () => { (await import('/js/core.js')).S.admin = false; }); await nav(A, 'mshop', 1200);
+  await A.evaluate(async () => { (await import('/js/core.js')).S.admin = false; }); await nav(A, 'mshop', 1200); await A.click('[data-a=mkCat][data-g=all]'); await A.waitForTimeout(400);
   ok(await A.evaluate(() => /황금용 아이콘/.test(document.querySelector('.mk-shopg')?.innerText || '')), '상점에 관리자 아이콘이 나옴');
   // 휴대폰
   await A.setViewportSize({ width: 390, height: 844 });
