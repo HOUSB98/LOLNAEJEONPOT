@@ -196,12 +196,12 @@ export function sysChat(text, extra) {
 }
 function buildChat() {
   document.getElementById('chat').innerHTML = `
-    <header><div class="ch-t"><span class="ch-seal" aria-hidden="true">內<br>戰</span><div class="ch-tt"><small>LOBBY · 淸談</small><b>채팅</b></div></div><div class="ch-side"><div class="ch-btns"><span class="ch-on"><i></i><span id="chat-on">0</span>명 접속</span><button class="btn ghost xs" data-a="chatClear" title="채팅 전체 삭제 (관리자)" aria-label="채팅 전체 삭제">${ic('trash')}</button><button class="btn ghost xs chatx" data-a="chatToggle" title="채팅창 접기" aria-label="채팅창 접기">${ic('fold')}</button></div><div id="chat-quota" hidden></div></div></header>
+    <header><div class="ch-t"><span class="ch-k"><i class="live"></i>LIVE</span><b>Lobby<i>Chat</i></b><small><span id="chat-on">0</span>명 접속 중</small></div><div class="ch-side"><div class="ch-btns"><button class="btn ghost xs" data-a="chatClear" title="채팅 전체 삭제 (관리자)" aria-label="채팅 전체 삭제">${ic('trash')}</button><button class="btn ghost xs chatx" data-a="chatToggle" title="채팅창 접기" aria-label="채팅창 접기">${ic('fold')}</button></div><div id="chat-quota" hidden></div></div></header>
     <div class="ch-tabs" id="ch-tabs" role="tablist" hidden></div>
     <div id="chatlog"></div>
     <div id="chattray" hidden>${trayHTML()}</div>
-    <form id="chatform"><div class="cf-tools"><button type="button" class="cbtn2" data-a="chatTray" title="스티커">${ic('star')}<span>스티커</span></button><button type="button" class="cbtn2" data-a="chatRoll" title="주사위 1~100">${ic('dice')}<span>주사위</span></button></div>
-      <input id="chatinp" class="inp grow" maxlength="200" placeholder="한마디 남기기…" autocomplete="off" enterkeyhint="send"><button class="cbtn2 go" title="전송" aria-label="전송">送</button></form>`;
+    <form id="chatform"><button type="button" class="cbtn2" data-a="chatTray" title="스티커">${ic('star')}</button><button type="button" class="cbtn2" data-a="chatRoll" title="주사위 1~100">${ic('dice')}</button>
+      <input id="chatinp" class="inp grow" maxlength="200" placeholder="메시지 입력…" autocomplete="off" enterkeyhint="send"><button class="cbtn2 go" title="전송">${ic('send')}</button></form>`;
   // 휴대폰: 전송 버튼을 눌러도 입력칸이 포커스를 잃지 않게 해서 키보드가 내려가지 않는다(연달아 입력 가능).
   // 버튼을 누를 때 포커스가 버튼으로 옮겨 가는 것을 막고, 그래도 빠지면 보낸 직후 입력칸으로 되돌린다(누른 동작 안이라 키보드가 유지됨)
   const form = document.getElementById('chatform'), inp = document.getElementById('chatinp'), go = form.querySelector('.go');
@@ -218,7 +218,7 @@ function buildChat() {
   };
   const fab = document.getElementById('chatfab');
   fab.title = '채팅창 펼치기';
-  fab.innerHTML = `<span class="cf-blot" aria-hidden="true"></span><b class="cf-ch" aria-hidden="true">談</b><span id="chatbadge" hidden></span>`; // 금빛 먹물 번짐 위 '談'(2026-12-09 붓·먹물 채팅)
+  fab.innerHTML = `<span class="cf-ring"></span><span class="cf-core">${ic('chat')}<i class="cf-line"></i></span><em>CHAT</em><span id="chatbadge" hidden></span>`;
   const lz = document.createElement('div'); lz.id = 'chatlaser'; lz.innerHTML = '<i class="a"></i><i class="b"></i><u></u>'; document.body.appendChild(lz);
   // 넓은 화면은 지난번 상태를 기억하고, 좁은 화면은 접힌 채로 시작한다
   if (!chatStartsOpen()) document.body.classList.add('chat-closed');
@@ -269,10 +269,6 @@ export function fireFx() {
   }
   el.innerHTML = h; document.body.appendChild(el); setTimeout(() => el.remove(), shots * 420 + 1600);
 }
-// 날짜 줄은 한자 숫자로(十二月 八日), 올해가 아니면 앞에 연도
-const HZ = '〇一二三四五六七八九';
-const hzN = (n) => (n < 10 ? HZ[n] : n < 20 ? '十' + (n % 10 ? HZ[n % 10] : '') : HZ[Math.floor(n / 10)] + '十' + (n % 10 ? HZ[n % 10] : ''));
-const hzDay = (d) => `${d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '年 ' : ''}${hzN(d.getMonth() + 1)}月 ${hzN(d.getDate())}日`;
 export function renderChat(force) {
   const log = document.getElementById('chatlog'); if (!log) return;
   snowCheck(msgs());
@@ -286,7 +282,7 @@ export function renderChat(force) {
   let prevDay = '', prevWho = '', html = '';
   for (const m of list) {
     const d = new Date(m.at), day = `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, tm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    if (day !== prevDay) { html += `<div class="cday"><span>${hzDay(d)}</span></div>`; prevDay = day; prevWho = ''; }
+    if (day !== prevDay) { html += `<div class="cday"><span>${day}</span></div>`; prevDay = day; prevWho = ''; }
     if (m.k === 'sys') { html += `<div class="csys ${m.mega ? 'mega' : ''} ${fresh(m) ? 'new' : ''}">${esc(m.t)}<small>${tm}</small></div>`; prevWho = ''; continue; }
     const me = m.cid === cid, who = m.cid + m.nick, head = who !== prevWho;
     prevWho = who;
@@ -444,7 +440,7 @@ function chTabs() {
   el.hidden = !on;
   const ch = document.getElementById('chat'); ch.classList.toggle('gtab', CT !== 'lobby'); ch.classList.toggle('gt-j', CT === 'j'); ch.classList.toggle('gt-m', CT === 'm'); // 문파 탭: 크리스마스 장식 대신 문파 테마
   el.innerHTML = on ? [['lobby', '로비'], ['j', GUILDS.j.n], ['m', GUILDS.m.n]].map(([k, n]) => `<button role="tab" aria-selected="${CT === k}" class="ct-${k} ${CT === k ? 'on' : ''}" data-a="chTab" data-t="${k}">${k === 'lobby' ? '' : gem(k)}${n}${k !== 'lobby' && !op(k) ? `<span class="ct-lk" title="비밀번호로 잠김">${ic('lock')}</span>` : ''}</button>`).join('') : '';
-  const inp = document.getElementById('chatinp'); if (inp) inp.placeholder = CT === 'lobby' ? '한마디 남기기…' : `${GUILDS[CT].n} ${GUILDS[CT].mem}에게만 보여요`;
+  const inp = document.getElementById('chatinp'); if (inp) inp.placeholder = CT === 'lobby' ? '메시지 입력…' : `${GUILDS[CT].n} ${GUILDS[CT].mem}에게만 보여요`;
 }
 function gcRender(log) {
   const g = CT, atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80 || log.dataset.ct !== g;
