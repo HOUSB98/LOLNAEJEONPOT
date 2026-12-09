@@ -48,7 +48,9 @@ async function client(browser, be, tree, name, opts = {}) {
   const ctx = opts.ctx || await device(browser, be, tree, name);
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message.slice(0, 160)));
   p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) p.errs.push('console: ' + m.text().slice(0, 160)); });
-  if (opts.clock) await p.clock.install(opts.clock === true ? { time: Date.now() } : opts.clock); // 가짜 시계(시험 시계 고정과 같은 시작점)
+  // 가짜 시계(시험 시계 고정과 같은 시작점). Playwright는 같은 Node 안에서 돌아 옮겨 둔 Date.now(SHIFT)로 설치 시각을 기록하고,
+  // 페이지를 열 때 '실제 시각 − 기록 시각'만큼 더 흘려 버린다 → 시작 시각이 −SHIFT만큼 어긋남(예: 05:58:30을 줬는데 06:25에 시작). 그만큼 미리 빼 준다.
+  if (opts.clock) { const t = opts.clock === true ? Date.now() : +new Date(opts.clock.time ?? Date.now()); await p.clock.install({ ...(opts.clock === true ? {} : opts.clock), time: t + SHIFT }); }
   else if (SHIFT) await p.addInitScript(shiftDate.toString() + `;shiftDate(window, ${SHIFT});`);
   await p.addInitScript((n) => { if (location.origin !== 'https://site.test') return; localStorage.setItem('naejeon:nick', n); localStorage.setItem('naejeon:lite', '1'); sessionStorage.setItem('naejeon:welcomed', '1'); localStorage.setItem('naejeon:welcomed', '1'); localStorage.setItem('naejeon:chatclosed', '1'); sessionStorage.setItem('naejeon:xpop', '1'); if (localStorage.getItem('naejeon:hbf') === null) localStorage.setItem('naejeon:hbf', '1'); }, name); // 크리스마스 공지 창(12/1~3)은 안 띄우고, 홈 '소식'은 펼친 채로(각각 xmas_event.js에서 따로 시험)
   // 접속할 때 뜨는 '안 읽은 게시판 글' 카드(js/talk.js)가 다른 시험의 화면 위쪽 버튼을 가리지 않게 기본은 읽은 것으로(vote.js 시험만 unread:true)
