@@ -54,6 +54,7 @@ function localStore(key, onChange) {
     async copyTo(nk, cols, prog) { let n = 0; for (const c of cols) { const v = localStorage.getItem(k(c)); if (v) { localStorage.setItem(`naejeon:${nk}:${c}`, v); n += Object.keys(JSON.parse(v) || {}).length; } prog?.(c, n); } return n; },
     need: async () => {}, needDoc: async () => {}, unneed() {}, loaded: () => true, allLoaded: () => true, // 체험 모드는 모든 컬렉션을 이미 들고 있다
     chatFull() {}, countSince: async (col, field, gt) => Object.values(data[col] || {}).filter((d) => d[field] > gt).length,
+    doze: () => false, wake: () => false, dozing: () => false, // 체험 모드는 읽기가 없으니 쉬지 않는다
     pause() {}, isPaused: () => false, // 체험 모드는 사용량이 없으니 쉬지 않는다
     bulk: (fn) => fn(),
     watchDoc: (col, id, onData) => {
@@ -264,6 +265,25 @@ async function firebaseStore(key, onChange, opt = {}) {
     return l.xw[id];
   };
   const unneed = (col) => { const l = LZ[col]; if (!l) return; delete LZ[col]; try { l.unsub(); } catch {} Object.values(l.xs).forEach((u) => { try { u(); } catch {} }); };
+  // 가려진 탭 쉬기(2026-12-10, app.js 가 탭을 10분 넘게 안 보면 부름): meta 를 뺀 실시간 구독(선수·경기·채팅·게시판·투표·접속자 + 화면별 구독)을 끊어 둔다.
+  // 다시 보면 같은 조건으로 다시 구독 — 선수·경기는 upd 이후 바뀐 것만, 나머지는 30분 안이면 Firestore 재개 토큰으로 바뀐 문서만 읽는다.
+  // 화면에 이미 받은 값은 그대로 두고, 새 값이 오면 평소처럼 다시 그린다. meta(설정·라인 지원 등)와 내 알림·주사위 등 문서 하나짜리 구독은 그대로
+  let dozing = null;
+  const doze = () => {
+    if (dozing || isPaused) return false;
+    const cols = Object.keys(UNSUB).filter((c) => c !== 'meta'), lz = Object.entries(LZ).map(([c, l]) => [c, !!LZ_DAYS[c] && l.all]);
+    cols.forEach((c) => { try { UNSUB[c](); } catch {} delete UNSUB[c]; });
+    Object.keys(LZ).forEach(unneed);
+    dozing = { cols, lz };
+    return true;
+  };
+  const wake = () => {
+    const z = dozing; if (!z) return false;
+    dozing = null; if (isPaused) return false;
+    z.cols.forEach((c) => { if (!UNSUB[c]) sub(c); });
+    z.lz.forEach(([c, all]) => need(c, all));
+    return true;
+  };
   // 경기 기록·선수를 쓸 때는 항상 서버 시각으로 upd 를 붙인다(다른 기기가 '바뀐 문서'로 알아보는 기준)
   const stamp = (col, o) => (INC.includes(col) ? { ...o, upd: fs.serverTimestamp() } : o);
   return {
@@ -289,6 +309,7 @@ async function firebaseStore(key, onChange, opt = {}) {
       }
       return n;
     },
+    doze, wake, dozing: () => !!dozing,
     pause() { isPaused = true; for (const [c, u] of Object.entries(UNSUB)) if (c !== 'meta') { try { u(); } catch {} delete UNSUB[c]; } Object.keys(LZ).forEach(unneed); },
     isPaused: () => isPaused,
     watchDoc: (col, id, onData, onError) => fs.onSnapshot(ref(col, id), (snap) => {
