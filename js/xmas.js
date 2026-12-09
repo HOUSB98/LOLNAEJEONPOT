@@ -236,9 +236,8 @@ function swagSVG() {
     <radialGradient id="xsGb" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff1c4"/><stop offset=".5" stop-color="#d9a441"/><stop offset="1" stop-color="#5e4413"/></radialGradient></defs>`;
   return svgImg(defs + out.join(''), `0 0 ${W} 82`, 'xs-img', 'width="400" height="82"');
 }
-// 2026-12-09: 채팅창을 금빛 붓·먹물 디자인으로 바꾸면서 크리스마스 채팅 장식(빛망울 배경·머리 갈랜드·벨벳 말풍선)은 끔(사이트 장식은 그대로)
 function chatLux() {
-  const chat = document.getElementById('chat'), on = false && xchatOn(), hd = chat?.querySelector('header');
+  const chat = document.getElementById('chat'), on = xchatOn(), hd = chat?.querySelector('header');
   document.body.classList.toggle('xchat', on);
   if (!on) { document.getElementById('xsky')?.remove(); hd?.querySelector('.xswag')?.remove(); return; }
   if (chat && !chat.querySelector('#xsky')) {
