@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <!-- 글꼴은 화면 그리기를 막지 않도록 비동기로 불러온다(처음 잠깐은 기본 글꼴, 로딩창이 덮고 있다) -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Cinzel:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Cinzel:wght@600;800&family=Nanum+Myeongjo:wght@400;700;800&family=Rajdhani:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <!-- 파일 버전(V): 사이트를 고칠 때마다 아래 V 값 하나만 바꾸면 CSS와 모든 JS가 한꺼번에 새 주소로 바뀐다.
      JS 파일은 서로 불러 쓰기 때문에, 업데이트 직후 일부만 옛 파일이 남으면(브라우저 캐시 10분) 화면이 안 뜰 수 있다.
@@ -46,7 +46,7 @@
 </script>
 <script>
 (function () {
-  var V = '20261209f'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
+  var V = '20261209g'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
   var JS = ['app', 'core', 'stats', 'store', 'config', 'social', 'season', 'today', 'board', 'dice', 'talk', 'vote', 'players', 'hook', 'gacha', 'login', 'finder', 'kakao', 'recruit', 'me', 'admin', 'auction', 'replay', 'maker', 'scores', 'xmas', 'newyear', 'recap', 'guild', 'guildart', 'gchat', 'guildx', 'guildq', 'gmap', 'xevent', 'market'];
   var ok = !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'));
   var q = ok ? '?v=' + V : '', map = {};
