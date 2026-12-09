@@ -2000,11 +2000,9 @@ b.cn.gtint{display:block}
 /* 공지 창(길드 창설 안내) */
 .sheet.np-popw{max-width:460px;padding:0;overflow:hidden}
 .np-pop{display:flex;flex-direction:column;gap:10px;padding:24px 24px 20px;background:radial-gradient(90% 60% at 20% 0,rgba(245,154,194,.16),transparent 60%),radial-gradient(90% 60% at 80% 0,rgba(160,101,228,.13),transparent 60%),var(--panel)}
-.npp-top{display:flex;align-items:center;justify-content:center;gap:14px}.npp-top .gem{width:46px;height:46px;margin:0}.npp-top .npp-lg{width:58px;height:58px;object-fit:contain}.npp-top i{font:800 13px var(--mono);letter-spacing:.2em;color:var(--gold);font-style:normal}
 .npp-k{text-align:center;font:700 11px var(--mono);letter-spacing:.24em;color:var(--gold)}
 .np-pop h2{justify-content:center;text-align:center;font-size:20px;line-height:1.35}
 .np-pop p{margin:0;line-height:1.7}.np-pop ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;line-height:1.6;font-size:13.5px;color:#d7dce6}
-.npp-j{color:var(--gj2)}.npp-m{color:var(--gm2)}.npp-s{font-size:12.5px;color:var(--mut)}
 .npp-b{justify-content:flex-end;gap:8px}.npp-b .btn{min-height:44px}
 /* 채팅창 길드 탭(정파·마교, 비밀번호) */
 .ch-tabs{position:relative;z-index:2!important;display:flex;gap:4px;padding:6px 10px 0;border-bottom:1px solid var(--line);background:var(--panel)} /* 크리스마스 장식 줄이 탭 글자 위로 겹치지 않게 */
@@ -2133,30 +2131,6 @@ b.cn.gtint{display:block}
 @keyframes xfire{0%{transform:translate(0,0) scale(.4);opacity:0}8%{opacity:1}70%{opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 40px)) scale(.6);opacity:0}}
 /* 크리스마스 '카드 크리스마스 테두리'(players.xmf): 선수 카드에 눈 덮인 금빛 테두리(12/26까지) */
 
-/* 크리스마스 이벤트 공지 창(12/1~12/3, app.js xmasPop): 무대 그림 + 시계(남은 시간) + 짧은 문구 + 참여 버튼 */
-#modal:has(.xp-popw){align-items:center;padding:14px}
-#modal .sheet.xp-popw{width:min(400px,100%);max-height:94vh;padding:0;border:2px solid #e9c46a;border-radius:22px;overflow-x:hidden;overflow-y:auto;background:radial-gradient(120% 55% at 50% 0,#7a1414 0,#3a0909 55%,#170404 100%);box-shadow:0 0 0 4px rgba(233,196,106,.18),0 0 60px rgba(255,80,60,.35),0 40px 90px -30px #000;animation:xpin .5s cubic-bezier(.2,1.3,.4,1)}
-@keyframes xpin{0%{transform:scale(.7) translateY(30px);opacity:0}100%{transform:none;opacity:1}}
-.xp{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding-bottom:18px}
-.xp-x{position:absolute;top:8px;right:8px;z-index:4;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,230,170,.5);background:rgba(20,4,4,.6);color:#ffe6a8;font-size:16px;cursor:pointer}
-.xp-snow{position:absolute;inset:0;pointer-events:none;z-index:3;background-image:radial-gradient(2px 2px at 12% 20%,#fff,transparent),radial-gradient(1.5px 1.5px at 68% 12%,#fff,transparent),radial-gradient(2px 2px at 85% 44%,#fff,transparent),radial-gradient(1.5px 1.5px at 30% 62%,#fff,transparent),radial-gradient(2px 2px at 52% 84%,#fff,transparent),radial-gradient(1.5px 1.5px at 6% 78%,#fff,transparent);background-size:100% 50%;animation:xpsnow 9s linear infinite;opacity:.8}
-@keyframes xpsnow{to{background-position:0 100%,0 100%,0 100%,0 100%,0 100%,0 100%}}
-.xp-scene{display:block;width:104%;max-width:none;height:auto;margin:-2px -2% 0;filter:drop-shadow(0 10px 20px rgba(0,0,0,.6))}
-.xp-clock,.xv-clock{position:relative;width:230px;max-width:62%;margin:-64px auto -4px;z-index:2;filter:drop-shadow(0 8px 18px rgba(0,0,0,.7))}
-.xp-clock img,.xv-clock img{display:block;width:100%;height:auto}
-.xp-clock b,.xv-clock b{position:absolute;left:51.4%;top:61%;transform:translate(-50%,-50%);font-size:clamp(20px,7.4vw,30px);font-weight:900;letter-spacing:.5px;white-space:nowrap;color:#ffe9a6;background:linear-gradient(180deg,#fff6cf 10%,#ffd25a 55%,#f39b1e 95%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 6px rgba(255,170,40,.75)) drop-shadow(0 2px 0 #5a1500)}
-.xp-b{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 18px 0}
-.xp h2{margin:4px 0 0;font-size:30px;font-weight:900;letter-spacing:-1px;line-height:1.15;color:#fff;text-shadow:0 0 18px rgba(255,90,60,.8),0 3px 0 #4a0a05;justify-content:center}
-.xp h2 em,.xv-closed.soon h2 em{font-style:normal;color:#ffd25a;text-shadow:0 0 16px rgba(255,200,60,.9),0 3px 0 #5a2a00}
-.xp.soon h2{font-size:28px}
-.xp-l{margin:2px 0 0;display:flex;flex-direction:column;align-items:center;gap:2px}
-.xp-l b{font-size:21px;font-weight:900;color:#1f0703;background:linear-gradient(180deg,#fff2c0,#ffc94a);padding:5px 16px;border-radius:999px;box-shadow:0 0 0 2px #7a2a05,0 0 22px rgba(255,200,80,.55);transform:rotate(-2deg)}
-.xp-l span{font-size:14px;color:#ffd9c9;font-weight:700;margin-top:4px}
-.xp-s{font-size:12.5px;color:#f3c7b6}
-.xp-go{display:block;width:250px;max-width:80%;margin-top:4px;animation:xpgo 1.6s ease-in-out infinite}
-.xp-go img{display:block;width:100%;height:auto}
-@keyframes xpgo{0%,100%{transform:scale(1);filter:drop-shadow(0 0 0 rgba(255,210,90,0))}50%{transform:scale(1.05);filter:drop-shadow(0 0 14px rgba(255,210,90,.75))}}
-@media (prefers-reduced-motion:reduce){.xp-go,.xp-snow,#modal .sheet.xp-popw{animation:none}}
 /* 홈 '소식' 접기(포고문·연말 결산·시즌 띠): 한 줄 요약, 누르면 펼침 */
 .hb-fold{margin:0 0 12px;border:1px solid var(--line2);border-radius:12px;background:var(--panel)}
 .hb-fold>summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 14px;cursor:pointer;list-style:none;font-size:13.5px}

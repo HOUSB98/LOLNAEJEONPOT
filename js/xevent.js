@@ -5,7 +5,7 @@
 //  · 확률은 meta/settings.xev.p(관리자, '확률 설정' 탭). 꽝 = 100 − 나머지 합
 //  · 최근 당첨은 xevlog(이벤트 화면을 보는 동안만 최근 15개 실시간)
 // 데이터: xev/{선수} = { pid, spent, recv, bonus, inv{아이템:개수}, used{아이템:개수}, log[{at,k,d|u|g}], deleted:false } (구독하지 않는 컬렉션, 이 화면에서만 한 번씩 읽음)
-import { loginId, S, page, act, go, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, burst, uid, gOf, GUILDS, GK, guildOn, guildMeta, XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, xnow, fmtDT, PIN_NOTE } from './core.js';
+import { loginId, S, page, act, go, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, burst, uid, gOf, GUILDS, GK, guildOn, guildMeta, XEV, xevOn, xevOpen, xnow, fmtDT, PIN_NOTE } from './core.js';
 import { pinHash, gmeGet, gmeSet, gachaAdd, xevTake, xevGive } from './gacha.js';
 import { sysChat, snowFx, fireFx } from './social.js';
 import { softErr } from './hook.js';
@@ -87,16 +87,13 @@ const flakes = () => Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 
 // ---------- 오픈 전(관리자가 열기 전) ----------
 // 닫혀 있으면 관리자 아닌 사람에게는 '준비 중'만, 관리자는 미리 보기 + 위쪽 오픈 띠(뽑기·아이템은 열린 뒤에만)
 const closedFor = () => !xevOpen() && !isAdmin();
-// 19시 자동 오픈 전에는 시계 그림 위에 남은 시간(1초마다)을 보여 준다
-const soonClock = (cls = '') => { cdStart(); return `<div class="xv-clock ${cls}"><img src="${IMG('pop-clock')}" alt="" width="560" height="453" decoding="async"><b class="mono" data-cd="${XEV.open}">${cdFmt(XEV.open - xnow())}</b></div>`; };
-const closedHTML = () => xevSoon()
-  ? `<div class="panel empty xv-closed soon" data-k="c">${soonClock()}<small class="xv-ck">CHRISTMAS EVENT</small><h2>오늘 밤 <em>7시</em> OPEN</h2><p><b>3판 = 뽑기권 1장</b> · 이미 쌓여 있어요</p></div>`
-  : `<div class="panel empty xv-closed" data-k="c"><img src="${IMG('gift-g')}" alt="" width="120"><h2>${ended() ? '크리스마스 이벤트가 끝났어요' : '크리스마스 이벤트 준비 중'}</h2><p class="mut">${ended() ? '함께해 주셔서 고마워요. 메리 크리스마스!' : '곧 열려요. 조금만 기다려 주세요 🎄'}</p></div>`;
-const adminBar = () => { if (xevSoon()) cdStart(); return xevOpen() ? (isAdmin() ? `<div class="xv-adm on" data-k="adm">${ic('shield')}<span><b>이벤트 공개 중</b> · 모두에게 보여요</span><span class="grow"></span><button class="btn ghost xs" data-a="xvOpen" data-v="0">비공개로 돌리기</button></div>` : '')
-  : `<div class="xv-adm" data-k="adm">${ic('shield')}<span><b>아직 비공개</b> · 관리자만 미리 보고 있어요${xevSoon() ? ` · <b>오늘 19:00 자동 오픈</b> (<span class="mono" data-cd="${XEV.open}">${cdFmt(XEV.open - xnow())}</span> 남음)` : ''}(다른 사람에겐 '준비 중'으로 보이고, 뽑기·아이템은 열린 뒤에 돼요)</span><span class="grow"></span>${xevOn() ? `<button class="btn gold xs" data-a="xvOpen" data-v="1">🎄 ${xevSoon() ? '지금 바로 오픈' : '이벤트 오픈'}</button>` : ''}</div>`; };
+const closedHTML = () =>
+  `<div class="panel empty xv-closed" data-k="c"><img src="${IMG('gift-g')}" alt="" width="120"><h2>${ended() ? '크리스마스 이벤트가 끝났어요' : '크리스마스 이벤트 준비 중'}</h2><p class="mut">${ended() ? '함께해 주셔서 고마워요. 메리 크리스마스!' : '곧 열려요. 조금만 기다려 주세요 🎄'}</p></div>`;
+const adminBar = () => xevOpen() ? (isAdmin() ? `<div class="xv-adm on" data-k="adm">${ic('shield')}<span><b>이벤트 공개 중</b> · 모두에게 보여요</span><span class="grow"></span><button class="btn ghost xs" data-a="xvOpen" data-v="0">비공개로 돌리기</button></div>` : '')
+  : `<div class="xv-adm" data-k="adm">${ic('shield')}<span><b>아직 비공개</b> · 관리자만 미리 보고 있어요(다른 사람에겐 '준비 중'으로 보이고, 뽑기·아이템은 열린 뒤에 돼요)</span><span class="grow"></span>${xevOn() ? `<button class="btn gold xs" data-a="xvOpen" data-v="1">🎄 이벤트 오픈</button>` : ''}</div>`;
 act('xvOpen', (d) => needAdmin(async () => {
   const on = d.v === '1';
-  if (!confirm(on ? '크리스마스 이벤트를 열까요?\n메뉴에 나타나고 모두 뽑기·아이템을 쓸 수 있어요.' : '이벤트를 다시 비공개로 돌릴까요?\n누르면 \'준비 중\'으로 보이고 뽑기·아이템이 멈춰요(가진 것은 그대로).'+(xnow() < XEV.open ? '\n(19시 자동 오픈은 그대로 돼요)' : '\n(19시가 지났으니 저절로 다시 열리지 않아요)'))) return;
+  if (!confirm(on ? '크리스마스 이벤트를 열까요?\n메뉴에 나타나고 모두 뽑기·아이템을 쓸 수 있어요.' : '이벤트를 다시 비공개로 돌릴까요?\n누르면 \'준비 중\'으로 보이고 뽑기·아이템이 멈춰요(가진 것은 그대로).')) return;
   await S.store.patch('meta', 'settings', { xev: { ...(settings().xev || {}), open: on, at: xnow(), ...(on ? { openAt: xnow() } : {}) } });
   if (on) sysChat('🎄 크리스마스 이벤트가 열렸어요! 메뉴 즐길 거리 > 크리스마스에서 선물을 뽑아 보세요');
   toast(on ? '이벤트를 열었어요' : '비공개로 돌렸어요'); refresh();

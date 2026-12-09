@@ -1,6 +1,6 @@
 // 관리: 내보내기/백업, 선수 관리, 시트 데이터 가져오기, 설정, 삭제 복구, 칭호 도감
 import { S, page, act, esc, uid, col, settings, pname, refresh, fmtDT, toast, download, csv, modal, closeModal, mh, sha, needAdmin, isAdmin, history, ic, LANES, LANE_NAME, LANE_ICON } from './core.js';
-import { xevOn, xevOpen, xevSoon } from './core.js';
+import { xevOn, xevOpen } from './core.js';
 import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, MASTER_G, MASTER_WR } from './stats.js';
 import { guildAdminHTML, GUILD_COLS, smaller, adminSet } from './guild.js';
 import { econAdminHTML } from './guildx.js';
@@ -490,5 +490,5 @@ act('seed', () => needAdmin(async () => {
 function xevAdminHTML() {
   if (!xevOn()) return '';
   const on = xevOpen();
-  return `<div class="panel"><div class="ph"><b>🎄 크리스마스 이벤트</b><span class="tag ${on ? 'good' : ''}">${on ? '공개 중' : xevSoon() ? '오늘 19:00 자동 오픈' : '비공개'}</span><span class="grow"></span><a class="btn ${on ? 'ghost' : 'gold'} xs" href="#/xmas">${on ? '이벤트 화면' : '미리 보고 오픈하기'}</a></div><p class="hint">${on ? '모두에게 메뉴가 보이고 뽑기·아이템을 쓸 수 있어요. 비공개로 돌리기는 이벤트 화면 위쪽 띠에서.' : (xevSoon() ? '12월 1일 19시에 저절로 열려요(그 전에는 남은 시간이 보여요). 더 일찍 열려면 이벤트 화면 위쪽 띠의 \'지금 바로 오픈\'. ' : '메뉴에는 보이지만 누르면 다른 사람에게는 \'준비 중\'으로 보여요. 이벤트 화면 위쪽 띠의 \'이벤트 오픈\'을 누르면 열려요. ') + '확률은 \'확률 설정\' 탭에서 먼저 정해 두세요.'}</p></div>`;
+  return `<div class="panel"><div class="ph"><b>🎄 크리스마스 이벤트</b><span class="tag ${on ? 'good' : ''}">${on ? '공개 중' : '비공개'}</span><span class="grow"></span><a class="btn ${on ? 'ghost' : 'gold'} xs" href="#/xmas">${on ? '이벤트 화면' : '미리 보고 오픈하기'}</a></div><p class="hint">${on ? '모두에게 메뉴가 보이고 뽑기·아이템을 쓸 수 있어요. 비공개로 돌리기는 이벤트 화면 위쪽 띠에서.' : '메뉴에는 보이지만 누르면 다른 사람에게는 \'준비 중\'으로 보여요. 이벤트 화면 위쪽 띠의 \'이벤트 오픈\'을 누르면 열려요. ' + '확률은 \'확률 설정\' 탭에서 먼저 정해 두세요.'}</p></div>`;
 }

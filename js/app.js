@@ -2,8 +2,8 @@
 import { FIREBASE_CONFIG, MAINT } from './config.js';
 import { createStore } from './store.js';
 import { cardChamp, prefetchChamps, isAdmin, sha } from './core.js';
-import { S, page, act, ddMenu, cho, esc, col, settings, pname, go, refresh, initShell, loadChamps, fmtDT, fmtDay, wr, wrClass, wrBar, dots, streak, laneTag, titleChips, champIcon, splashUrl, tileUrl, artUrl, sigChamp, toast, download, csv, needAdmin, history, flipSides, modal, closeModal, mh, ic, logo, countUp, LANES, LANE_NAME, LANE_ICON, pct } from './core.js';
-import { initSocial, renderChat, renderPresence, onMeta, chatStartsOpen, sysChat } from './social.js';
+import { S, page, act, ddMenu, cho, esc, settings, pname, go, refresh, initShell, loadChamps, fmtDT, fmtDay, wr, wrClass, wrBar, dots, streak, laneTag, titleChips, champIcon, tileUrl, artUrl, sigChamp, toast, download, csv, needAdmin, history, flipSides, modal, closeModal, mh, ic, logo, countUp, LANES, LANE_NAME, LANE_ICON, pct } from './core.js';
+import { initSocial, renderChat, renderPresence, onMeta, chatStartsOpen } from './social.js';
 import { duoRank, dayKey, szCur, szList, szName, szShort, szNo, szMonths } from './stats.js';
 import { watchDice } from './dice.js';
 import { watchBoard } from './board.js';
@@ -11,7 +11,6 @@ import './players.js';
 import './finder.js';
 import './gacha.js';
 import { loginGate } from './login.js';
-import { XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, burst, xnow } from './core.js';
 import { MKGUIDE_V, MKGIFT, loginId, mkImpact, mkImpactTxt } from './core.js';
 import { ntSync } from './mknote.js'; // 내 알림(시장·라인 추첨·선물·문파 이동): 내 알림 문서 하나만 구독, 오른쪽 위 종 버튼
 import { lazyPage, lazyCss, preloadCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
@@ -922,7 +921,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
   siteBg(); offPause(); preloadCss(); // 선수 카드·팀 구성·가챠 전용 스타일은 첫 화면이 뜬 뒤 한가할 때 미리 받는다
-  checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || mkPops() || noticePop(); xevAnnounceArm(); giftCheck(); votePop();
+  checkPause(); closedCheck(); if (MAINT) maintBar(); mkPops(); giftCheck(); votePop();
   ntSync(); setInterval(ntSync, 15e3); // 로그인·로그아웃은 화면을 다시 그리지 않을 수 있어 15초마다 확인(같으면 아무것도 안 함)
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,
@@ -1007,39 +1006,6 @@ function maintWatch() {
 }
 // 관리자 화면에는 폐쇄 중이라는 작은 띠를 띄워 둔다(공개를 잊지 않게)
 function maintBar() { if (document.getElementById('np-mbar')) return; document.body.insertAdjacentHTML('beforeend', '<div id="np-mbar" class="np-mbar" role="status">폐쇄 모드 · 관리자만 접속 중</div>'); }
-// 공지 창(로딩 창이 끝나고 홈이 열릴 때 한 번): 길드 창설 안내. 창설 시각부터 3일 동안만, 접속(탭)마다 한 번, '다시 보지 않기'를 누르면 이 기기에서는 끝
-// 저장·읽기 없음(문구는 코드에 있음). 다른 창이 떠 있으면 닫힐 때까지 기다린다
-const POP = { id: 'guild-open2', days: 3 }; // 문구가 바뀌면 id를 바꿔 다시 보이게
-// 크리스마스 이벤트 공지 창: 12/1 ~ 12/3(사흘) 동안 사이트에 들어올 때마다(탭마다 한 번) 띄운다. '다시 보지 않기' 없음.
-// 19시 자동 오픈 전에는 시계 그림 위에 남은 시간, 열리는 순간 창 안 내용이 'OPEN'으로 바뀐다. 그림은 창을 띄울 때만 받는다. 읽기·쓰기 없음
-const XPOP_END = Date.parse('2026-12-04T00:00:00+09:00');
-const xpImg = (n) => `img/xmas/${n}.webp${window.NP_V ? '?v=' + window.NP_V : ''}`;
-const xpHTML = () => { const soon = xevSoon(); if (soon) cdStart();
-  return `<div class="xp${soon ? ' soon' : ''}"><button class="xp-x" data-a="close" aria-label="닫기">✕</button><i class="xp-snow" aria-hidden="true"></i>
-    <img class="xp-scene" src="${xpImg('pop-scene')}" alt="Christmas Event" width="720" height="493" decoding="async">
-    ${soon ? `<div class="xp-clock"><img src="${xpImg('pop-clock')}" alt="" width="560" height="453" decoding="async"><b class="mono" data-cd="${XEV.open}">${cdFmt(XEV.open - xnow())}</b></div>` : ''}
-    <div class="xp-b"><h2>${soon ? '오늘 밤 <em>7시</em> OPEN' : '크리스마스 가챠 <em>OPEN!</em>'}</h2>
-      <p class="xp-l"><b>3판 = 뽑기권 1장</b><span>이미 쌓여 있어요</span></p>
-      <small class="xp-s">🎁 선물 25종 · 12월 26일까지</small>
-      <a class="xp-go" href="#/xmas" data-a="close"><img src="${xpImg('pop-btn')}" alt="이벤트 참여하기" width="300" height="100"></a></div></div>`; };
-// 19시 자동 오픈 채팅 알림: 19시가 지나 열린 뒤 아직 알림이 없으면(관리자가 직접 열었으면 그때 이미 알렸으므로 openAt이 있음),
-// 처음 확인한 화면 하나만 xev/_ann 문서를 트랜잭션으로 잡고 채팅에 한 번 알린 뒤 settings.xev.annAt을 남긴다(다른 화면은 annAt을 보고 건너뜀).
-// 19시에 화면을 열어 둔 사람은 그 순간(0.5~4.5초 흩어서), 그 뒤 들어온 사람은 시작할 때 확인. 6시간이 지나면 알리지 않음
-let xannBusy = false;
-async function xevAnnounce() {
-  const ok = () => { const x = settings().xev || {}, t = xnow(); return xevOpen() && t >= XEV.open && t < XEV.open + 6 * 3600e3 && !x.annAt && !x.openAt; };
-  if (xannBusy || !ok()) return;
-  xannBusy = true;
-  try {
-    await new Promise((r) => setTimeout(r, 500 + Math.random() * 4000));
-    if (!ok()) return;
-    let mine = false;
-    await S.store.tx('xev', '_ann', (r) => { mine = !r?.at; return mine ? { at: Date.now(), by: 'auto' } : null; });
-    if (!mine) return;
-    sysChat('🎄 크리스마스 이벤트가 열렸어요! 메뉴 즐길 거리 > 크리스마스에서 선물을 뽑아 보세요');
-    await S.store.patch('meta', 'settings', { xev: { ...(settings().xev || {}), annAt: Date.now() } });
-  } catch {} finally { xannBusy = false; }
-}
 // 선물 도착 알림(크리스마스 선물 상자): 내 선수(내 페이지에서 고른 '나')의 players.xgift.n 이 이 기기에서 본 수보다 크면 작은 창으로 알린다.
 // 들어올 때와 선수 문서가 바뀔 때 확인. 본 수는 이 기기에 기억(naejeon:xgift:리그:선수). 다른 창이 떠 있으면 닫힐 때까지 기다림. 읽기·쓰기 없음
 let giftT = 0;
@@ -1059,27 +1025,6 @@ function giftCheck() {
     const n = Math.max(1, +x.n - s0);
     modal(`<div class="gift-pop"><img src="img/xmas/gift-g.webp${window.NP_V ? '?v=' + window.NP_V : ''}" alt="" width="120" height="109"><h2>🎁 선물 도착!</h2><p><b>${esc(x.from || '누군가')}</b>님이 크리스마스 가챠권을 보냈어요${n > 1 ? ` <small>(그동안 ${n}장)</small>` : ''}</p><div class="row"><button class="btn" data-a="close">닫기</button><a class="btn gold" href="#/xmas" data-a="close">뽑으러 가기</a></div></div>`, 'gift-popw');
   }, 500);
-}
-function xevAnnounceArm() {
-  xevAnnounce();
-  const left = XEV.open - xnow();
-  if (left > 0 && left < 12 * 3600e3) setTimeout(xevAnnounce, left + 300);
-}
-document.addEventListener('np:cd', () => { xevAnnounce(); });
-document.addEventListener('np:cd', () => { const el = document.querySelector('#modal .xp'); if (el) { el.outerHTML = xpHTML(); burst(innerWidth / 2, innerHeight / 3, 80); } });
-function xmasPop() {
-  const k = 'naejeon:xpop';
-  if (!xevOn() || Date.now() >= XPOP_END || (!xevOpen() && !xevSoon())) return false; // 관리자가 19시 뒤에 닫았으면 띄우지 않음
-  try { if (sessionStorage.getItem(k)) return false; } catch { return false; } // 이 탭에서 이미 봤으면 다른 공지(문파 창설 등)가 뜰 수 있게
-  let n = 0;
-  const t = setInterval(() => {
-    if (++n > 120) return clearInterval(t);
-    if (document.getElementById('splash') || document.getElementById('modal').classList.contains('on') || document.getElementById('np-closed') || S.page.startsWith('xmas')) return;
-    clearInterval(t);
-    try { sessionStorage.setItem(k, '1'); } catch {}
-    modal(xpHTML(), 'xp-popw');
-  }, 500);
-  return true;
 }
 // 시장 안내 창(2026-12-09): 시장이 열려 있으면 접속할 때마다(탭마다 한 번) 띄운다. 맨 아래 '모두 확인했어요' 체크 뒤에만 닫히고(바깥·Esc·뒤로 가기로 안 닫힘 — .lock),
 // 체크한 사람(이 기기 localStorage + 로그인했으면 players.mkg)에게는 다시 안 뜬다. 내용·숫자는 market.js guideHTML(시장 코드는 이때만 받음)
@@ -1122,32 +1067,3 @@ act('attPopGo', async (d, b) => { if (b) b.disabled = true; const ok = await (aw
 const mkgDone = async () => { if (!document.getElementById('mkg-ck')?.checked) return false; (await import('./mkpop.js')).guideDone(); return true; };
 act('mkgClose', async () => { if (await mkgDone()) closeModal(); });
 act('mkgGo', async () => { if (await mkgDone()) { closeModal(); go('#/market'); } });
-function noticePop() {
-  const gm = S.store.data.meta?.guild, k = 'naejeon:pop:' + POP.id;
-  if (!guildOn() || !gm?.at || Date.now() > +gm.at + POP.days * 864e5) return;
-  try { if (localStorage.getItem(k) || sessionStorage.getItem(k)) return; } catch { return; }
-  let n = 0;
-  const t = setInterval(() => {
-    if (++n > 120) return clearInterval(t); // 1분 안에 홈이 안 열리면 이번 접속은 건너뜀
-    if (document.getElementById('splash') || S.page !== 'home' || document.getElementById('modal').classList.contains('on') || document.getElementById('np-closed')) return;
-    clearInterval(t);
-    try { sessionStorage.setItem(k, '1'); } catch {}
-    const mine = (() => { try { const id = localStorage.getItem('naejeon:me:' + S.key); return gOf(id); } catch { return ''; } })();
-    const el = modal(`<div class="np-pop"><div class="npp-top"><img class="npp-lg" src="img/gl-j.webp" alt="정파" width="280" height="280"><i>VS</i><img class="npp-lg" src="img/gl-m.webp" alt="마교" width="280" height="280"></div><small class="npp-k">NOTICE · 문파 창설</small>
-      <h2>정파 · 마교, 두 문파가 열렸습니다</h2>
-      <p>오늘부터 NAEJEONPOT에 두 개의 문파 <b class="npp-j">정파</b>와 <b class="npp-m">마교</b>가 창설되었어요.</p>
-      <ul><li>관리자가 소환사를 문파에 배정하고, 이름 옆에 문파 엠블럼이 표시돼요.</li>
-        <li>문파 페이지에서 문파 전적 · 정마대전 · 챔피언 활용 · 명예의 전당을 확인할 수 있어요.</li>
-        <li><b>문파는 분기(3개월) 단위로 진행돼요.</b> 분기마다 전적·정마대전 승부를 새로 겨루고, 지난 분기 결과는 보관돼요. 문파 금고(냥)는 분기가 바뀌어도 이어져요.</li>
-        <li>채팅창의 <b>정파 · 마교 탭</b>에서 문파원끼리만 대화할 수 있어요(문파 비밀번호).</li>
-        <li>문파 페이지에는 문파원들이 함께 쓰는 게시판이 있어요.</li>
-        <li>블루·레드 팀을 각각 한 문파로만 꾸리면 자동으로 '정마대전'으로 기록돼요.</li></ul>
-      <p class="npp-s">내 문파는 문파 메뉴나 내 페이지에서 확인해 보세요.</p>
-      <label class="mini"><input type="checkbox" id="npp-no"> 다시 보지 않기</label>
-      <div class="row npp-b"><button class="btn" data-a="nppClose">닫기</button><button class="btn pri" data-a="nppGo" data-h="${ghref(mine || 'j')}">${mine ? '내 문파 보러 가기' : '문파 보러 가기'}</button></div></div>`, 'np-popw');
-    el.querySelector('.btn.pri')?.focus({ preventScroll: true });
-  }, 500);
-}
-const nppDone = () => { try { if (document.getElementById('npp-no')?.checked) localStorage.setItem('naejeon:pop:' + POP.id, '1'); } catch {} };
-act('nppClose', () => { nppDone(); closeModal(); });
-act('nppGo', (d) => { nppDone(); closeModal(); go(d.h); });

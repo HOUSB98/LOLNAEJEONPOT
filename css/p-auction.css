@@ -273,7 +273,7 @@ body.lite .au-reveal.anim .au-rvc{animation:none}
    경매 화면(body.au-page)에서는 시즌(크리스마스) 장식을 숨기고, 붉은 나무·금빛·보라 포인트의 경매장으로 꾸민다.
    그림: img/auction/mr-*.webp (무대·등불·벚꽃·망치·두루마리·비단 주머니·옥패·경매대·도장·보물상자·깃발). 이 화면에서만 받음 */
 body.au-page{--mr-gold:#e8b65a;--mr-gold2:#ffd98a;--mr-wood:#3a1c10;--mr-wood2:#5a2e1a;--mr-red:#9e2a1f;--mr-ink:#2a1208;--mr-pur:#7b3fa0}
-body.au-page #xlights,body.au-page #xsnow,body.au-page #xdust,body.au-page #xflyby,body.au-page .xs-scene,body.au-page #main .xcap,body.au-page #main .xholly,body.au-page #main .xhero-sp{display:none!important}
+body.au-page #xlights,body.au-page #xsnow,body.au-page #xdust,body.au-page #xflyby,body.au-page #main .xcap,body.au-page #main .xholly,body.au-page #main .xhero-sp{display:none!important}
 body.au-page #main .panel{background:linear-gradient(180deg,rgba(52,24,14,.9),rgba(26,12,8,.94));border:1px solid rgba(214,160,80,.38);box-shadow:inset 0 0 0 1px rgba(255,220,150,.05),inset 0 1px 0 rgba(255,220,150,.12),0 12px 30px -14px #000}
 body.au-page #main .panel .ph b{color:var(--mr-gold2)}
 .phi,.lgi{width:26px;height:auto;margin-right:6px}

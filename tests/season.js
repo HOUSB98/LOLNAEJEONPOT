@@ -11,8 +11,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const go = async (name, when, vp = { width: 1440, height: 900 }) => {
     const ctx = await device(b, be, 'WORK', name, { viewport: vp, ...(vp.width < 900 ? { isMobile: true, hasTouch: true } : {}) });
     const p = await client(b, be, 'WORK', name, { ctx, clock: { time: new Date(when) } });
-    await p.addInitScript(() => { localStorage.setItem('naejeon:pop:guild-open2', '1'); localStorage.setItem('naejeon:xmas', '0'); });
-    await open(p, 'home', 0); await p.clock.runFor(2500); await p.evaluate(() => document.querySelector('#modal.on [data-a=nppClose]')?.click());
+    await p.addInitScript(() => { localStorage.setItem('naejeon:xmas', '0'); });
+    await open(p, 'home', 0); await p.clock.runFor(2500);
     return p;
   };
   // 1) 기간 계산(시계와 상관없는 순수 계산)

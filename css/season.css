@@ -39,15 +39,9 @@ body.xmas .panel,body.xmas .stat{border-color:color-mix(in srgb,var(--line) 75%,
 body.lite #xsky *{animation:none!important}
 /* 트리: 더 화려하게 + 살짝 더 투명하게 */
 /* ---------- 시즌 장식(새해: 불꽃놀이·풍등) ---------- */
-/* 새해 시작 화면: 평소 배경 그림 위로 불꽃놀이 캔버스 + 풍등 */
-#splash.ny>canvas{display:none}
-.ny-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.ny-scene canvas{position:absolute;inset:0;width:100%;height:100%}
-#splash.ny .sp-box{z-index:2}#splash.ny .sp-skip,#splash.ny .sp-collab{z-index:2}
-@media (prefers-reduced-motion:reduce){.ny-scene .ny-lan{display:none}}
-.ny-lan,.nk-lan{position:absolute;inset:0;overflow:hidden}
-.ny-l,.nk-l{position:absolute;bottom:-70px;width:calc(46px * var(--s));animation:nyrise var(--d) linear var(--dl) infinite;filter:drop-shadow(0 0 12px rgba(255,190,90,.75)) drop-shadow(0 0 26px rgba(255,150,60,.35))}
-.ny-l svg,.nk-l svg{display:block;width:100%;animation:nysway 3.6s ease-in-out infinite alternate}
+.nk-lan{position:absolute;inset:0;overflow:hidden}
+.nk-l{position:absolute;bottom:-70px;width:calc(46px * var(--s));animation:nyrise var(--d) linear var(--dl) infinite;filter:drop-shadow(0 0 12px rgba(255,190,90,.75)) drop-shadow(0 0 26px rgba(255,150,60,.35))}
+.nk-l svg{display:block;width:100%;animation:nysway 3.6s ease-in-out infinite alternate}
 @keyframes nyrise{0%{transform:translateY(0);opacity:0}8%{opacity:1}85%{opacity:.9}100%{transform:translateY(-118vh);opacity:0}}
 @keyframes nysway{from{transform:translateX(calc(var(--sw) * -1)) rotate(-4deg)}to{transform:translateX(var(--sw)) rotate(4deg)}}
 /* 채팅창 */
@@ -137,25 +131,7 @@ body.idle .xg-ball,body.idle .xg-lt,body.idle #xsky b{animation-play-state:pause
 body.xmas .btn.pri::after,body.xmas .btn.gold::after{animation:none}
 body.xmas #nav a.on::after{animation:none}
 
-/* 시작 화면(크리스마스): 평소 배경 그림 그대로 + 금빛으로 반짝이며 날아가는 산타 썰매·루돌프만 얹는다 */
-#splash.xs>canvas{display:none}
-.xs-scene .xs-sleigh{filter:drop-shadow(0 0 6px rgba(255,214,130,.85)) drop-shadow(0 0 18px rgba(255,190,90,.45))}
-.xs-spk{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s) / -2);background:radial-gradient(circle,#fff 0 12%,rgba(255,226,150,.8) 22%,transparent 62%);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);animation:xsspk var(--t) var(--d) ease-in-out infinite;will-change:transform,opacity}
-@keyframes xsspk{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1)}}
-#splash.xs .sp-box{z-index:2;text-shadow:0 2px 16px rgba(0,0,0,.9)}
-#splash.xs .sp-skip{z-index:2;color:rgba(200,210,232,.55)}
-.xs-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:strict}
-/* 썰매: 화면을 가로지른다(입장 3~4초쯤). 금빛 꼬리는 썰매에 붙어 함께 움직이며 두 장이 엇갈려 반짝인다 */
-.xs-scene .xs-fly{position:absolute;left:0;top:0;width:min(26vw,280px);animation:skfly 10s cubic-bezier(.45,.1,.55,.9) -3.2s infinite;will-change:transform}
-@keyframes skfly{0%{transform:translate3d(-30vw,48vh,0) rotate(-8deg)}100%{transform:translate3d(105vw,8vh,0) rotate(-4deg)}}
-.xs-scene .xs-sleigh{position:relative;will-change:transform}
-#splash .sk-trail{position:absolute;inset:46% auto auto -88%;width:95%;height:auto;aspect-ratio:95/34;will-change:opacity;animation:sktr .9s ease-in-out infinite alternate}#splash .sk-trail.b{animation-delay:-.45s}
-@keyframes sktr{from{opacity:.35}to{opacity:1}}
-@media (max-width:860px){.xs-scene .xs-fly{width:56vw;animation-name:skflym}}
-@keyframes skflym{0%{transform:translate3d(-30vw,48vh,0) rotate(-10deg)}100%{transform:translate3d(105vw,-5vh,0) rotate(-6deg)}}
-#splash .xs-rd,#splash .xs-nose,#xflyby .xs-rd,#xflyby .xs-nose{animation:none} /* 시작 화면·가끔 지나가는 썰매 모두 다리·코 깜빡임 없이(SVG 안쪽 애니메이션은 매 프레임 다시 그려야 해서 무겁다). 비행·흔들림은 그대로 */
-body.lite .xs-scene .xs-spk,body.lite #splash .sk-trail{animation:none}body.lite .xs-spk{display:none}body.lite .xs-scene .xs-sleigh{filter:drop-shadow(0 0 6px rgba(255,214,130,.85))} /* 가벼운 모드: 썰매 비행(위치만 바뀜)은 그대로, 반짝임만 멈춤 */
-@media (prefers-reduced-motion:reduce){.xs-scene *{animation:none!important}.xs-scene .xs-fly{display:none}}
+#xflyby .xs-rd,#xflyby .xs-nose{animation:none} /* 가끔 지나가는 썰매는 다리·코 깜빡임 없이(SVG 안쪽 애니메이션은 매 프레임 다시 그려야 해서 무겁다). 비행·흔들림은 그대로 */
 /* ---------- 크리스마스 말풍선(크리스마스 장식 켠 동안 12/25까지, body.xchat) ----------
    고급스러운 미국식 크리스마스: 상록수 벨벳(남)·크랜베리 벨벳(나) 위에 금박 테두리, 첫 말풍선에 호랑가시나무·금색 리본,
    내 말풍선엔 아주 옅은 캔디케인 사선. 모두 정지된 그림(움직임 없음) → 성능 영향 없음 */
