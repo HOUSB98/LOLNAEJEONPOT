@@ -13,6 +13,7 @@ import './gacha.js';
 import { loginGate } from './login.js';
 import { XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, burst, xnow } from './core.js';
 import { MKGUIDE_V, MKGIFT, loginId } from './core.js';
+import { ntSync } from './mknote.js'; // 시장 알림(입찰 밀림·낙찰·팔림·주문 체결·G 받음): 내 알림 문서 하나만 구독
 import { lazyPage, lazyCss, preloadCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
 // 자주 안 쓰는 화면은 들어갈 때 받는다(그 화면 전용 스타일 css/p-*.css 도 함께). 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
 const LAZY_GET = [
@@ -795,6 +796,7 @@ function onStore(c) {
   if (c === 'meta') {
     if (closedCheck()) return;
     const ch = metaDiff();
+    if (ch.settings) ntSync();
     if (ch.dice) watchDice();
     if (ch.board || ch.luck) watchBoard(); // 1지망 보정이 바뀌면 열려 있는 라인 지원 화면의 확률도 다시 그린다
     if ((ch.luck || ch.kicks) && S.page === 'admin') refresh(); // 강퇴 목록(관리 > 설정)도 다른 기기에서 바뀌면 다시 그림
@@ -911,6 +913,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
   siteBg(); offPause(); preloadCss(); // 선수 카드·팀 구성·가챠 전용 스타일은 첫 화면이 뜬 뒤 한가할 때 미리 받는다
   checkPause(); closedCheck(); if (MAINT) maintBar(); xmasPop() || mkPops() || noticePop(); xevAnnounceArm(); giftCheck(); votePop();
+  ntSync(); setInterval(ntSync, 15e3); // 로그인·로그아웃은 화면을 다시 그리지 않을 수 있어 15초마다 확인(같으면 아무것도 안 함)
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,
 // 다시 보이면 이어서 움직인다. 한 번만 도는 등장·숫자 애니메이션은 건드리지 않는다(끝을 기다리는 코드가 있을 수 있어서).

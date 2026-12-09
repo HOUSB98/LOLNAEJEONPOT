@@ -179,11 +179,17 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   ok(L2.bought?.p === Q && +L2.bought.v === 500, '즉시 구매: 500 G');
   ok(Object.values(be.db.chat).some((m) => m.k === 'sys' && /거래장/.test(m.t) && /즉시 구매/.test(m.t)), '팔리면 채팅에 알림');
   ok(+be.db.wallet[Q]?.inv?.mega === 1, '산 사람 보관함에 물건이 들어옴');
+  // 시장 알림(2026-12-09): 즉시 구매로 팔리면 판 사람 알림 문서(mknt) + 판 사람 화면(어느 화면이든) 안 읽은 알림 → 내 지갑 알림 목록 → 보면 읽음
+  ok(be.db.mknt?.[P]?.n?.[0]?.k === 'sold' && /즉시 구매로 팔렸어요/.test(be.db.mknt[P].n[0].t), `판 사람에게 알림 → ${JSON.stringify(be.db.mknt?.[P]?.n?.[0])}`);
+  for (let i = 0; i < 40 && !(await A.evaluate(() => import('/js/mknote.js').then((m) => m.ntUnread()))); i++) await A.waitForTimeout(500);
+  ok(await A.evaluate(() => import('/js/mknote.js').then((m) => m.ntUnread() >= 1)), '판 사람 화면: 안 읽은 시장 알림(구독)');
   // 한정판: 영구 꾸미기는 사이트에 단 1개 — 이미 팔린 왕관은 다른 사람이 못 삼(거래장으로 안내)
   await nav(B, 'mshop', 1500); await B.click('[data-a=mkCat][data-g=all]').catch(() => {}); await B.waitForTimeout(600);
   ok(be.db.mkt?.uniq?.sold?.['ic:crown'] === P && await B.evaluate(() => { const c = [...document.querySelectorAll('.mk-sc')].find((x) => /왕관/.test(x.innerText)); return !!c && c.classList.contains('sold') && /SOLD OUT/.test(c.innerText) && !c.querySelector('[data-a=mkBuy]') && !!c.querySelector('[data-a=mkFindAuc]'); }), '한정판: 팔린 왕관은 SOLD OUT · 주인 표시 · 구매 대신 거래장 버튼');
   ok(await B.evaluate(() => { const c = [...document.querySelectorAll('.mk-sc.only:not(.sold)')]; return c.length > 50 && c.every((x) => /ONLY 1/.test(x.innerText)); }), '한정판: 안 팔린 아이콘·이름색·테두리는 ONLY 1 표시');
   await nav(A, 'market', 2500);
+  ok(await A.evaluate(() => /즉시 구매로 팔렸어요/.test(document.querySelector('.mk-nt')?.innerText || '')), '내 지갑: 시장 알림 목록');
+  ok(await A.evaluate(() => import('/js/mknote.js').then((m) => m.ntUnread() === 0)), '알림 목록을 보면 읽음(이 기기)');
   ok(be.db.wallet[P].done?.[L.id] !== undefined, '판 사람: 시장 화면에서 돈 정산(수수료 5% 뺀 475 G)');
   const av = await A.evaluate((id) => import('/js/market.js').then((m) => m.money(id)), P);
   ok(av.pend === 0 || av.pend === undefined, `정산 뒤 대기 금액 없음 (${JSON.stringify(av)})`);
@@ -197,6 +203,43 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   await be.write('wallet', P, { att: { ...be.db.wallet[P].att, n: 30 } }, true, 'Z');
   await nav(A, 'market', 2000);
   ok((be.db.players[P].mk?.bd || []).includes('att30') && await A.evaluate(() => [...document.querySelectorAll('.mk-bd.ok')].some((x) => /개근/.test(x.innerText))), '수집 배지: 출석 30일 → 개근 배지(선수 문서에 적음)');
+  // G 보내기(2026-12-09): 1,000 G + 수수료 5%(50) · 받는 사람 +1,000 · 알림 · 하루 5,000 한도
+  await be.write('wallet', P, { adj: +be.db.wallet[P].adj + 20000 }, true, 'Z'); await A.waitForTimeout(500);
+  const sA = +be.db.wallet[P].adj, sQ = +be.db.wallet[Q]?.adj || 0;
+  await A.click('[data-a=mkSend]'); await A.waitForSelector('#mksend', { timeout: 3000 });
+  await A.selectOption('#mksend [name=to]', Q); await A.click('#mksend [data-a=mkSendQ][data-v="1000"]'); await A.fill('#mksend [name=memo]', '어제 캐리 고마워'); await A.waitForTimeout(200);
+  const spv = await A.evaluate(() => document.getElementById('mksend-pv')?.innerText.replace(/\s+/g, ' ') || '');
+  ok(/받는 금액 1,000/.test(spv) && /수수료 5% 50/.test(spv) && /내가 내는 돈 1,050/.test(spv) && /보낸 뒤 오늘 한도 4,000/.test(spv), `보내기 미리 보기 → ${spv}`);
+  await snap(A, 'send', '#modal.on .sheet');
+  await A.click('#mksend button.pri'); await pin(A, '2468'); await A.waitForTimeout(2000);
+  const wA = be.db.wallet[P], wQ = be.db.wallet[Q];
+  ok(+wA.adj === sA - 1050 && +wQ.adj === sQ + 1000 && +wA.snd?.v === 1000 && wA.log[0].k === 'send' && wQ.log[0].k === 'rcv' && /고마워/.test(wQ.log[0].n) && be.db.mknt?.[Q]?.n?.[0]?.k === 'gift', `G 보내기: 보낸 쪽 −1,050 · 받는 쪽 +1,000 · 기록 · 알림 → ${JSON.stringify({ a: [sA, wA.adj], q: [sQ, wQ.adj], snd: wA.snd })}`);
+  await A.click('[data-a=mkSend]'); await A.waitForSelector('#mksend', { timeout: 3000 });
+  await A.selectOption('#mksend [name=to]', Q); await A.fill('#mksend [name=v]', '4500'); await A.waitForTimeout(200);
+  ok(await A.evaluate(() => /오늘 한도를 넘어요/.test(document.getElementById('mksend-pv')?.innerText || '')), '한도 넘는 금액은 미리 보기에서 경고');
+  await A.evaluate(() => document.querySelector('#mksend [name=v]').removeAttribute('max')); await A.click('#mksend button.pri'); await A.waitForTimeout(1500);
+  ok(+be.db.wallet[P].adj === sA - 1050 && /남았어요/.test(await A.evaluate(() => document.getElementById('toast')?.textContent || '')), '하루 5,000 G 한도: 넘으면 안 보내짐');
+  await A.evaluate(() => import('/js/core.js').then((c) => c.closeModal())); await A.waitForTimeout(300);
+  // 순위 탭(총재산 · 이번 주 번 돈 · 주식 수익률 · 거래장 큰손) · 이번 주 요약
+  await nav(A, 'market', 1500);
+  ok(await A.evaluate(() => [...document.querySelectorAll('.mk-rkt button')].map((b) => b.textContent.trim()).join() === '총재산,이번 주 번 돈,주식 수익률,거래장 큰손'), '순위 탭 4개');
+  const rk = {};
+  for (const t of ['wk', 'stk', 'auc', 'all']) { await A.click(`.mk-rkt [data-t=${t}]`); await A.waitForTimeout(400); rk[t] = await A.evaluate(() => ({ on: document.querySelector('.mk-rkt .on')?.dataset.t, me: document.querySelector('.mk-rl li.me .mk-rv')?.innerText.replace(/\s+/g, ' ') || '', n: document.querySelectorAll('.mk-rl li').length })); }
+  const ex = await A.evaluate((id) => import('/js/market.js').then((m) => ({ wk: Math.floor(m.wkEarn(id)), auc: m.aucVol(id), roi: m.stkRoi(id) })), P);
+  ok(rk.wk.on === 'wk' && rk.wk.me.replace(/[^\d]/g, '').startsWith(String(ex.wk)) && rk.auc.me.includes(ex.auc.v.toLocaleString()) && ex.auc.n >= 1 && rk.all.on === 'all', `순위: 이번 주 번 돈·거래장 큰손이 계산과 같음 → ${JSON.stringify({ rk, ex })}`);
+  ok(ex.roi.base >= 1000 ? rk.stk.me.includes(`${(ex.roi.roi * 100).toFixed(1)}%`) : rk.stk.n >= 0, `주식 수익률 순위(상장폐지로 잃은 돈도 실현 손실) → ${JSON.stringify(rk.stk)} ${JSON.stringify(ex.roi)}`);
+  const wk = await A.evaluate((id) => import('/js/market.js').then((m) => { const x = m.wkSum(id); return { tin: Math.round(x.tin), tout: Math.round(x.tout), send: x.go['보낸 G'], bars: document.querySelectorAll('.mk-wkb > div').length, txt: document.querySelector('.mk-wk')?.innerText.replace(/\s+/g, ' ') || '' }; }), P);
+  ok(wk.bars === 7 && wk.send === 1050 && wk.txt.includes(`+${wk.tin.toLocaleString()}`) && wk.txt.includes(`−${wk.tout.toLocaleString()}`) && /보낸 G 1,050/.test(wk.txt), `이번 주 요약(요일 막대 7 · 들어온/나간 곳) → ${JSON.stringify({ ...wk, txt: wk.txt.slice(0, 160) })}`);
+  await snap(A, 'wk', '.mk-wk'); await snap(A, 'rank', '.mk-rank');
+  // 주식 첫 안내: 처음엔 규칙 카드 5줄 → 알겠어요 → 안 보임 · '주식 규칙' 버튼으로 창
+  await nav(A, 'mstock', 2000);
+  ok(await A.evaluate(() => document.querySelectorAll('.mk-sg .mk-sgl li').length === 5), '주식 첫 안내 카드(규칙 5줄)');
+  await snap(A, 'sg', '.mk-sg');
+  await A.click('[data-a=mkStkHelp]'); await A.waitForTimeout(500);
+  ok(await A.evaluate(() => !document.querySelector('.mk-sg') && localStorage.getItem('naejeon:stkhelp') === '1'), '알겠어요 → 이 기기에서 다시 안 보임');
+  await A.click('[data-a=mkStkRules]'); await A.waitForTimeout(400);
+  ok(await A.evaluate(() => document.querySelectorAll('#modal.on .mk-sgl li').length === 5), "'주식 규칙' 버튼 → 규칙 창");
+  await A.evaluate(() => import('/js/core.js').then((c) => c.closeModal())); await A.waitForTimeout(300);
   // 라이벌: 상대 팀이면 팀 구성 화면 연출
   await be.write('players', P, { mk: { ...be.db.players[P].mk, rv: Q, ru: Date.now() + 864e5 } }, true, 'Z'); await A.waitForTimeout(400);
   await A.evaluate(async ([bl, rd]) => { (await import('/js/today.js')).setDraftTeams(bl, rd); }, [blue, red]);
@@ -245,6 +288,14 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   await mkL('lbS1', s1, 'lb1', { buy: 900, end: t0 - 3 * 864e5, bought: { p: Q, v: 900, at: t0 - 3 * 864e5 }, fin: true, ann: true, got: true });
   await mkL('lbS2', s2, 'lb1', { buy: 1100, end: t0 - 2 * 864e5, bought: { p: Q, v: 1100, at: t0 - 2 * 864e5 }, fin: true, ann: true, got: true });
   await A.waitForTimeout(800);
+  // 입찰 밀림 알림: Q가 900에 입찰해 둔 경매(중 등급)에 A가 더 높게 입찰 → Q 알림 문서 + Q 화면 토스트/안 읽음
+  await be.write('mlist', 'lbD', { bid: { p: Q, v: 900, at: Date.now() - 6e4 }, nb: 1, bh: [{ p: Q, v: 900, at: Date.now() - 6e4 }] }, true, 'Z'); await A.waitForTimeout(600);
+  await A.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'mkBid'; b.dataset.id = 'lbD'; b.dataset.v = '950'; b.id = 'tbid'; document.body.appendChild(b); b.click(); }); await pin(A, '2468'); await A.waitForTimeout(1500);
+  ok(be.db.mlist.lbD.bid?.p === P && +be.db.mlist.lbD.bid.v === 950 && be.db.mknt?.[Q]?.n?.[0]?.k === 'outbid' && /입찰이 밀렸어요/.test(be.db.mknt[Q].n[0].t), `입찰 밀림 → 밀린 사람에게 알림 → ${JSON.stringify(be.db.mknt?.[Q]?.n?.[0])}`);
+  for (let i = 0; i < 40 && !(await B.evaluate(() => import('/js/mknote.js').then((m) => m.ntUnread()))); i++) await B.waitForTimeout(500);
+  ok(await B.evaluate(() => import('/js/mknote.js').then((m) => m.ntList().some((n) => n.k === 'outbid') && m.ntUnread() >= 1)), '밀린 사람 화면: 알림 받음(안 읽음 표시)');
+  await A.evaluate(() => document.getElementById('tbid')?.remove());
+  await be.write('mlist', 'lbD', { bid: null, nb: 0, bh: [] }, true, 'Z'); await A.waitForTimeout(400);
   const lm = await A.evaluate((id) => import('/js/market.js').then((m) => m.lbMarket(id).map((r) => ({ k: r.t.k, avg: r.avg, last: r.last?.v, n7: r.n7, open: r.open, best: r.best?.id || '', bestP: r.bestP, low: r.low }))), P);
   const l1 = lm.find((r) => r.k === 'lb1'), l2 = lm.find((r) => r.k === 'lb');
   ok(l1.avg === 1000 && l1.last === 1100 && l1.n7 === 2 && l1.open === 3 && l1.best === 'lbB' && l1.bestP === 600 && l2.best === '' && l2.low === 900 && l2.open === 1, `상승권 시세 계산(1장당 최저가 · 내 경매 제외 · 최근 거래가) → ${JSON.stringify(lm)}`);
@@ -259,8 +310,44 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   ok(be.db.mlist.lbB.bought?.p === P && +be.db.mlist.lbB.bought.v === 1200 && !be.db.mlist.lbA.bought && !be.db.mlist.lbC.bought, '최저가 바로 사기: 1장당 가장 싼 남의 경매(2장 1,200)를 삼 · 내 경매(300)는 안 삼');
   for (let i = 0; i < 20 && (+be.db.wallet[P].inv?.lb1 || 0) !== lb1B + 2; i++) await A.waitForTimeout(400);
   ok(+be.db.wallet[P].inv?.lb1 === lb1B + 2 && +be.db.wallet[P].adj <= adjL - 1200 + 1, `산 상승권 2장이 보관함에 → ${JSON.stringify({ lb1: be.db.wallet[P].inv?.lb1, adj: [adjL, be.db.wallet[P].adj] })}`);
+  // 상승권 구매 주문(2026-12-09): 하 등급 1장당 800 × 2장 → 700짜리 경매(lbA)는 바로 사고 1장만 주문으로 남음(800 묶임) → 취소하면 풀림
+  await A.click('.mk-lbm [data-a=mkOrd][data-k=lb1]'); await A.waitForSelector('#mkord', { timeout: 3000 });
+  await A.fill('#mkord [name=p]', '800'); await A.fill('#mkord [name=n]', '2'); await A.waitForTimeout(300);
+  const opv = await A.evaluate(() => document.getElementById('mkord-pv')?.innerText.replace(/\s+/g, ' ') || '');
+  ok(/지금 바로 사기 1장 · 700 G/.test(opv) && /주문으로 남김\(묶이는 돈\) 1장 · 800 G/.test(opv), `주문 창 미리 보기(바로 사기·남김) → ${opv}`);
+  await snap(A, 'ordf', '#modal.on .sheet');
+  await A.click('#mkord button.pri'); await pin(A, '2468'); await A.waitForTimeout(2500);
+  const od1 = Object.entries(be.db.mkt?.ord?.o || {}).find(([, o]) => o.by === P && o.k === 'lb1' && o.st === 'open');
+  const oh = await A.evaluate((id) => import('/js/market.js').then((m) => m.money(id).ordH), P);
+  ok(be.db.mlist.lbA.bought?.p === P && +be.db.mlist.lbA.bought.v === 700 && od1 && +od1[1].n === 1 && +od1[1].p === 800 && oh === 800, `주문 걸기: 싼 경매는 바로 사고 나머지 주문 · 800 G 묶임 → ${JSON.stringify({ o: od1?.[1], oh })}`);
+  ok(await A.evaluate(() => /1장당 최대 800 G · 남은 1장/.test(document.querySelector('.mk-myord')?.innerText.replace(/\s+/g, ' ') || '') && /800/.test(document.querySelector('.mk-lbmc .ob')?.innerText || '')), '내 구매 주문 목록 · 시세 카드에 구매 주문 최고가');
+  await A.click(`.mk-myord [data-a=mkOrdX][data-id="${od1?.[0]}"]`); await pin(A, '2468'); await A.waitForTimeout(1500);
+  ok(be.db.mkt.ord.o[od1?.[0]]?.st === 'cancel' && await A.evaluate((id) => import('/js/market.js').then((m) => m.money(id).ordH === 0), P), '주문 취소 → 묶인 돈 풀림');
+  // 상 등급 주문 2,000 → B(Q)가 상 등급을 즉시 구매 1,500으로 올리면 바로 그 주문에 팔림(값은 판 사람이 정한 1,500) → A 알림 · A 보관함에 들어옴
+  await A.click('.mk-lbm [data-a=mkOrd][data-k=lb2]'); await A.waitForSelector('#mkord', { timeout: 3000 });
+  await A.fill('#mkord [name=p]', '2000'); await A.fill('#mkord [name=n]', '1'); await A.click('#mkord button.pri'); await pin(A, '2468'); await A.waitForTimeout(2000);
+  const od2 = Object.entries(be.db.mkt?.ord?.o || {}).find(([, o]) => o.by === P && o.k === 'lb2' && o.st === 'open');
+  ok(od2 && +od2[1].n === 1 && +od2[1].p === 2000, '매물이 없으면 전부 주문으로(상 등급 2,000)');
+  await be.write('wallet', Q, { inv: { ...(be.db.wallet[Q]?.inv || {}), lb2: 1 } }, true, 'Z');
+  await nav(B, 'mauc', 1500); await B.click('[data-a=mkSell]'); await pin(B, '1357'); await B.waitForSelector('.mk-srcit', { timeout: 5000 });
+  await B.evaluate(() => [...document.querySelectorAll('.mk-srcit')].find((x) => /추첨 상승권 · 상/.test(x.innerText))?.click()); await B.waitForSelector('#mksell-tip', { timeout: 3000 });
+  ok(await B.evaluate(() => /구매 주문 최고가\s*2,000/.test(document.getElementById('mksell-tip')?.innerText || '') && !!document.querySelector('#mksell-tip [data-a=mkSellOrd]')), '팔 때 추천가: 구매 주문 최고가 · 주문가로 바로 팔기 버튼');
+  await B.click('#mksell-tip [data-a=mkSellOrd]'); await B.waitForTimeout(200);
+  ok(await B.evaluate(() => document.querySelector('#mksell [name=buy]').value === '2000' && document.querySelector('#mksell [name=start]').value === '2000'), '주문가로 바로 팔기 → 시작가·즉시 구매가 2,000');
+  await B.fill('#mksell [name=start]', '1500'); await B.fill('#mksell [name=buy]', '1500'); await B.waitForTimeout(200);
+  ok(await B.evaluate(() => /바로 팔려요/.test(document.getElementById('mksell-tip')?.innerText || '')), '팔 때 안내: 주문가 이하면 바로 팔린다고 알려 줌');
+  await snap(B, 'sell', '#modal.on .sheet');
+  await B.click('#mksell button.pri'); await B.waitForTimeout(2500);
+  const fl = Object.values(be.db.mlist).find((l) => l.by === Q && l.it?.id === 'lb2');
+  ok(fl && fl.bought?.p === P && +fl.bought.v === 1500 && fl.bought.ord === od2?.[0] && be.db.mkt.ord.o[od2?.[0]]?.st === 'done' && +be.db.mkt.ord.o[od2?.[0]].n === 0, `올리자마자 구매 주문에 팔림(1,500) · 주문 끝 → ${JSON.stringify(fl && { b: fl.bought, o: be.db.mkt.ord.o[od2?.[0]] })}`);
+  ok(be.db.mknt?.[P]?.n?.[0]?.k === 'ord' && /구매 주문 체결/.test(be.db.mknt[P].n[0].t), '주문한 사람에게 체결 알림');
+  await nav(A, 'market', 600); await nav(A, 'mauc', 1500);
+  for (let i = 0; i < 20 && !+be.db.wallet[P].inv?.lb2; i++) await A.waitForTimeout(400);
+  ok(+be.db.wallet[P].inv?.lb2 === 1, '주문으로 산 상승권이 보관함에 들어옴');
+  await be.write('wallet', P, { inv: { ...be.db.wallet[P].inv, lb2: 0 } }, true, 'Z');
   // 뒤 라인 지원 시험이 방해받지 않게: 남은 시험 경매 내림 · 하 등급 개수는 1로 되돌림
-  for (const id of ['lbA', 'lbC', 'lbD']) await be.write('mlist', id, { st: 'cancel', end: Date.now() - 1000, got: true, fin: true }, true, 'Z');
+  for (const id of ['lbC', 'lbD']) await be.write('mlist', id, { st: 'cancel', end: Date.now() - 1000, got: true, fin: true }, true, 'Z');
+  await A.waitForTimeout(1500);
   await be.write('wallet', P, { inv: { ...be.db.wallet[P].inv, lb1: 1 } }, true, 'Z'); await A.waitForTimeout(500);
   const lids = ids.slice(0, 10), [o1, o2] = lids.filter((x) => x !== P);
   const picks = Object.fromEntries(lids.map((id) => [id, ['any']])); picks[P] = ['top']; picks[o1] = ['top']; picks[o2] = ['top'];
