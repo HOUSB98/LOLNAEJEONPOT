@@ -1898,7 +1898,7 @@ body.lite #chtb tr.ch-hit td{animation:none;background:rgba(217,164,65,.14)}
 /* 선수 상세 시즌 기록·배지 */
 
 .sz-home{border-color:rgba(160,120,230,.4);background:linear-gradient(110deg,rgba(150,110,230,.14),transparent 60%),var(--panel)}.sz-home:hover{border-color:rgba(190,150,255,.75)}
-.sz-home .rcp-hi{background:rgba(150,110,230,.16);font-size:17px}.sz-home b em{margin-left:8px;font:700 11.5px var(--sans);font-style:normal;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.06);color:var(--mut);vertical-align:2px}
+.sz-home .rcp-hi{background:rgba(150,110,230,.16);font-size:17px}.sz-home b em{margin-left:8px;font:700 11.5px var(--sans);font-style:normal;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.06);color:var(--mut);vertical-align:2px;display:inline-block;white-space:nowrap}
 .sz-home.end b em{background:rgba(240,80,110,.16);color:#ff9aad}
 /* 새 시즌 첫날: 지난 시즌 최종 결과(1~3위) */
 .sz-fin{border-color:color-mix(in srgb,var(--gold) 55%,transparent);background:linear-gradient(110deg,rgba(217,164,65,.16),rgba(150,110,230,.1) 55%,transparent),var(--panel)}.sz-fin:hover{border-color:var(--gold)}
@@ -2098,7 +2098,7 @@ b.cn.gtint{display:block}
 .gttl.g-j{color:var(--gj2);border-color:color-mix(in srgb,var(--gj) 55%,transparent);background:color-mix(in srgb,var(--gj) 14%,transparent)}.gttl.g-m{color:var(--gm2);border-color:color-mix(in srgb,var(--gm) 55%,transparent);background:color-mix(in srgb,var(--gm) 14%,transparent)}
 
 /* 휴대폰: 합친 화면 위쪽 탭이 많으면(문파 5개) 잘리지 않게 두 줄로 */
-@media (max-width:600px){.subnav{flex-wrap:wrap;width:auto;overflow:visible}.subnav a{flex:1 1 auto;justify-content:center;padding:0 10px}}
+@media (max-width:600px){.subnav{width:auto;gap:3px}.subnav a{flex:1 0 auto;justify-content:center;gap:5px;padding:0 9px}.subnav:has(>a:nth-child(5)) a{padding:0 7px}.subnav:has(>a:nth-child(5)) a .ic{display:none}} /* 휴대폰: 탭은 한 줄(2026-12-09, 5개 이상이면 아이콘을 빼서 맞춤 · 그래도 넘치면 옆으로 밀기) */
 /* 크리스마스 이벤트(2026-12): 다른 화면에도 보이는 것만 여기(이벤트 화면 자체는 css/p-xevent.css) — 이름 옆 칭호 · 채팅 눈송이 · 라인 우선 고정권 · 승률 초기화 표시 */
 .xmt{font-style:normal;font-size:.86em;margin-left:3px;filter:drop-shadow(0 0 4px rgba(120,255,160,.45))}
 .xsnowfx{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden}

@@ -1090,7 +1090,7 @@ function walletBar() {
     <span class="mk-bv"><small>쓸 수 있는 돈</small>${G(w.avail)}</span>${w.hold ? `<span class="mk-bv sub"><small>${w.ordH ? (w.hold > w.ordH ? '입찰·주문으로 묶임' : '주문으로 묶임') : '입찰로 묶임'}</small>${G(w.hold)}</span>` : ''}
     <span class="mk-bv sub"><small>총재산</small>${G(w.total)}</span>${goalChip(pid, w.avail)}<span class="grow"></span>
     ${live() ? `<button class="btn ${attDone(pid) ? 'ghost' : 'gold'} xs" data-a="mkAtt" ${attDone(pid) ? 'disabled' : ''}>${ic('cal')}${attDone(pid) ? '출석 완료' : `출석 +${MK.ATT}${backOf(wal(pid)?.att).back ? ` · 복귀 +${backOf(wal(pid)?.att).back}` : ''}`}</button>` : ''}
-    <button class="btn xs ${un ? 'mk-un' : ''}" data-a="${un ? 'mkLock' : 'mkUnlock'}" title="${un ? '누르면 지갑을 잠가요' : '돈을 쓰려면 PIN으로 지갑을 열어요(10분)'}">${ic(un ? 'unlock' : 'lock')}${un ? '지갑 열림' : '지갑 잠김'}</button></div>`;
+    <button class="btn xs ${un ? 'mk-un' : ''}" data-a="${un ? 'mkLock' : 'mkUnlock'}" title="${un ? '누르면 지갑을 잠가요' : '돈을 쓰려면 PIN으로 지갑을 열어요(10분)'}">${ic(un ? 'unlock' : 'lock')}<span class="mk-lt">${un ? '지갑 열림' : '지갑 잠김'}</span></button></div>`;
 }
 const shell = (body, tool = '') => { needData(); arm(); return closedFor() ? closedHTML() : adminBar() + walletBar() + tool + body + '<div class="mk-fabpad" data-k="fp" aria-hidden="true"></div>'; }; // 맨 아래 여백: 떠 있는 채팅 버튼이 마지막 줄 버튼을 가리지 않게
 const after = (entering) => { if (closedFor()) return; settle(); stockTick(); bdSync(me()); if (entering) loadChamps().then(() => onMk() && refresh()).catch(() => {}); };
@@ -1126,7 +1126,7 @@ page('market', {
       <section class="panel mk-inv" data-k="inv"><div class="ph"><b>${ic('gacha')}보관함</b><span class="tag">${inv.length}종</span><span class="grow"></span><a class="btn xs" href="#/mshop">상점 가기</a></div>
         ${inv.length ? `<div class="mk-items">${[...permI, ...useI].map(([k, n]) => { const x = shopBy(k), eq = equipped(pid, k); return `<div class="mk-it">${artItem(x)}<div><b>${esc(x.n)}${perm(k) ? '' : ` <em class="mono">×${n}</em>`}</b><p>${esc(x.d)}</p></div>${perm(k) ? (eq ? '<span class="tag ok">달고 있음</span>' : `<button class="btn gold xs" data-a="mkEquip" data-k="${k}">달기</button>`) : k === 'lane' || lbtOf(k) ? '<span class="tag">라인 지원 창에서 써요</span>' : `<button class="btn gold xs" data-a="mkUse" data-k="${k}">쓰기</button>`}</div>`; }).join('')}</div>` : '<p class="mut sm">아직 산 물건이 없어요.</p>'}
       </section>
-      <section class="panel mk-log" data-k="log"><div class="ph"><b>${ic('scroll')}최근 기록</b><small class="mut">최근 40개 · 경기 수입은 위 표에서</small></div>
+      <section class="panel mk-log" data-k="log"><div class="ph"><b>${ic('scroll')}최근 기록</b><small class="mut">최근 ${LOG_MAX}개 · 경기 수입은 위 표에서</small></div>
         ${(wl.log || []).length ? `<ul class="mk-lg">${wl.log.map((l) => `<li><small>${fmtDT(l.at)}</small><span>${LOG_N[l.k] || l.k}${l.n ? ` · ${esc(l.n)}` : ''}${l.s ? ` · ${l.s}일 연속` : ''}${l.why ? ` · ${esc(l.why)}` : ''}${l.k === 'sdl' ? ` · 산 돈 ${Math.round(+l.c || 0).toLocaleString()} G 잃음` : ''}</span>${l.v ? `<b class="mono ${l.v > 0 ? 'up' : 'dn'}">${l.v > 0 ? '+' : ''}${Math.round(l.v).toLocaleString()}</b>` : ''}</li>`).join('')}</ul>` : '<p class="mut sm">아직 기록이 없어요. 오늘 출석부터 해 보세요!</p>'}
       </section>
       ${wkHTML(pid)}
@@ -1210,6 +1210,7 @@ function wkHTML(pid) {
 function ntHTML() {
   const l = ntList(); if (!me()) return '';
   let s0 = 0; try { s0 = +localStorage.getItem('naejeon:ntseen:' + me()) || 0; } catch {}
+  if (!l.length) return `<section class="panel mk-nt none" data-k="nt">${ic('bell')}<b>시장 알림</b><span class="mut">아직 없어요 · 입찰이 밀리거나 물건이 팔리면 어느 화면에서든 알려 드려요</span></section>`; // 비어 있으면 한 줄만(2026-12-09)
   return `<section class="panel mk-nt" data-k="nt"><div class="ph"><b>${ic('bell')}시장 알림</b><small class="mut">입찰 밀림 · 낙찰 · 팔림 · 주문 체결 · 받은 G</small>${ntUnread() ? `<span class="tag">${ntUnread()} 새 알림</span>` : ''}</div>
     ${l.length ? `<ul class="mk-ntl">${l.slice(0, 12).map((n) => `<li class="${+n.at > s0 ? 'new' : ''}"><i>${NT_KIND[n.k] || '🔔'}</i><a href="${esc(n.h || '#/market')}">${esc(n.t)}</a><small>${fmtDT(+n.at)}</small></li>`).join('')}</ul>` : '<p class="mut sm">아직 알림이 없어요. 내 입찰이 밀리거나 물건이 팔리면 어느 화면에 있어도 알려 드려요.</p>'}</section>`;
 }
