@@ -1,6 +1,7 @@
 // 내전 기록실 연동 서버 (Cloudflare Worker, 무료 플랜)
 // 하는 일: ① 디스코드 알림(라인 지원 열림·경기 결과) ② Firebase 사용량 조회 ③ 라이엇 솔랭 티어·전적 자동 갱신(하루 한 번)
 //          ④ 진행 중인 내전 게임의 챔피언·밴 불러오기(라이엇 관전 API, /live) ⑤ 사이트 오류를 디스코드로 알리기(/report)
+//          ⑥ 시장 거래장 마감 정리(30분 예약 실행: 끝난 경매의 채팅 알림 + 산 사람·판 사람 알림, mkSettle)
 // 설치·설정 방법은 같은 폴더의 README.md 참고. 이 파일을 Cloudflare 대시보드의 Worker 편집기에 통째로 붙여 넣으면 된다.
 //
 // 비밀값(Settings > Variables and Secrets 에서 "Secret"으로 추가):
@@ -18,7 +19,7 @@
 //   + 주간 결산(매주 금요일 저녁 8시)도 30분 예약 실행에서 시간이 됐는지 확인해 보낸다(Cron 추가 설정 필요 없음)
 
 // 버전: 이 파일을 고칠 때마다 올리고, 사이트 js/hook.js 의 WORKER_VER 도 같은 값으로 바꾼다(관리 화면이 비교해 '옛 버전' 경고를 띄움)
-const WORKER_VER = '2026-11-26c';
+const WORKER_VER = '2026-12-09a';
 const PROJECT = 'lolnaejeonpot';
 const API_KEY = 'AIzaSyBx9DdwpagQTZqFqkISJLPpRe7zHYKOgC0'; // Firebase 웹 API 키(공개값). 접근 권한은 LEAGUE_KEY와 Firestore 규칙이 정한다
 const LANES = ['top', 'jg', 'mid', 'adc', 'sup'];
@@ -55,6 +56,11 @@ export default {
         MEM.weeklyAt = Date.now();
         return json(await weeklyReport(env), 200, cors);
       }
+      if (url.pathname === '/mksettle') { // 거래장 마감 정리를 지금 한 번(확인용, 1분에 한 번)
+        if (Date.now() - (MEM.mkAt || 0) < 60e3) return json({ error: '1분 뒤에 다시 눌러 주세요' }, 429, cors);
+        MEM.mkAt = Date.now();
+        return json(await mkSettle(env), 200, cors);
+      }
       if (url.pathname === '/report') return json(await errorReport(env, body), 200, cors); // 사이트 오류 보고(같은 오류는 하루 한 번만 디스코드로)
       if (url.pathname === '/live') { // 오늘의 내전 '밴픽 시작'(진행 중인 게임에서 챔피언·밴 불러오기)(라이엇 관전 API, Firestore는 읽지 않음)
         if (Date.now() - (MEM.liveAt || 0) < 2000) return json({ error: '방금 다른 사람이 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요' }, 429, cors);
@@ -78,6 +84,7 @@ export default {
     else {
       ctx.waitUntil(watchUsage(env).catch((e) => console.error('[usage]', e)));
       ctx.waitUntil(reports(env).catch((e) => console.error('[report]', e)));
+      ctx.waitUntil(mkSettle(env).catch((e) => console.error('[market]', e)));
     }
   },
 };
@@ -402,6 +409,73 @@ async function reports(env) {
   const out = await weeklyReport(env);
   await commit(env, [{ update: { name: docName(env, 'ops', 'reports'), fields: enc({ week: day }).mapValue.fields }, updateMask: { fieldPaths: ['week'] } }]);
   return out;
+}
+// ---------- 시장 거래장 마감 정리(2026-12-09) ----------
+// 마감으로 끝난 경매(입찰 있음)는 지금까지 누군가 시장 화면을 열어야 채팅 알림·낙찰/팔림 알림이 갔다(밤에 끝나면 아침까지 조용함).
+// 30분 예약 실행마다: 마감 시각이 최근 3일 안에 지난 경매만 질의(end 단일 필드 색인, 없으면 읽기 1건) →
+//   입찰이 있고 · 즉시 구매(bought)가 아니고 · 알림 표시(ann)가 없고 · 이름(nm, 2026-12-09부터 올린 경매에 저장)이 있는 것만
+//   ann:true 를 '읽은 뒤 아무도 안 고쳤을 때만'(updateTime 전제) 저장 → 성공한 것만 채팅 🏷️ 알림 + mknt/{산 사람} 'won' · mknt/{판 사람} 'sold'.
+//   사이트가 같은 순간 정리해도(시장 화면의 settle) 둘 중 하나만 성공하므로 알림은 한 번. 돈·물건은 지금처럼 각자 시장 화면을 열 때(돈은 계산으로 이미 잡혀 있음)
+const MK_WIN = 3 * 864e5;
+const mkMoney = (v) => `${String(Math.floor(+v || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} G`;
+async function mkEnded(env, from, to) {
+  const r = await fetch(`${docBase(env)}:runQuery?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: {
+    from: [{ collectionId: 'mlist' }],
+    where: { compositeFilter: { op: 'AND', filters: [
+      { fieldFilter: { field: { fieldPath: 'end' }, op: 'GREATER_THAN', value: { integerValue: String(Math.floor(from)) } } },
+      { fieldFilter: { field: { fieldPath: 'end' }, op: 'LESS_THAN_OR_EQUAL', value: { integerValue: String(Math.floor(to)) } } },
+    ] } }, limit: 200,
+  } }) });
+  if (!r.ok) throw new Error(`Firestore 질의 실패 (${r.status}) ${(await r.text()).slice(0, 200)}`);
+  return (await r.json()).filter((x) => x.document).map((x) => ({ ...decFields(x.document.fields), id: x.document.name.split('/').pop(), _ut: x.document.updateTime }));
+}
+// 문서를 읽은 그대로일 때만 쓴다(없던 문서면 '없을 때만'). 실패하면 false(누가 먼저 고침)
+// mask: 고칠 필드 이름 목록(주면 그 필드만, 안 주면 문서 전체를 data로)
+async function commitIf(env, col, id, data, ut, mask) {
+  const r = await fetch(`${ROOT}:commit?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: [
+    { update: { name: docName(env, col, id), fields: enc(data).mapValue.fields }, ...(mask ? { updateMask: { fieldPaths: mask } } : {}), currentDocument: ut ? { updateTime: ut } : { exists: false } },
+  ] }) });
+  if (r.ok) return true;
+  const txt = await r.text();
+  if (r.status === 409 || r.status === 412 || /FAILED_PRECONDITION|ABORTED|ALREADY_EXISTS/.test(txt)) return false; // 누가 먼저 고침(전제 조건 실패)
+  throw new Error(`Firestore 저장 실패 (${r.status}) ${txt.slice(0, 200)}`);
+}
+async function getDocUt(env, col, id) {
+  const r = await fetch(`${docBase(env)}/${col}/${encodeURIComponent(id)}?key=${API_KEY}`);
+  if (r.status === 404) return { d: null, ut: '' };
+  if (!r.ok) throw new Error(`Firestore 읽기 실패 (${r.status})`);
+  const j = await r.json();
+  return { d: decFields(j.fields), ut: j.updateTime };
+}
+// 사이트 js/mknote.js ntPush 와 같은 모양(최근 30개). 동시에 쓰면 다시 읽어 3번까지
+async function mkNote(env, pid, k, t, h) {
+  if (!pid) return false;
+  for (let i = 0; i < 3; i++) {
+    const { d, ut } = await getDocUt(env, 'mknt', pid);
+    const n = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), k, t: String(t).slice(0, 120), at: Date.now(), h };
+    if (await commitIf(env, 'mknt', pid, { pid, deleted: false, n: [n, ...((d && Array.isArray(d.n)) ? d.n : [])].slice(0, 30) }, ut)) return true;
+  }
+  return false;
+}
+async function mkSettle(env, now = Date.now()) {
+  const ended = await mkEnded(env, now - MK_WIN, now);
+  const due = ended.filter((l) => !l.deleted && !l.fin && !l.ann && !l.bought && l.st !== 'cancel' && l.bid && l.bid.p && +l.bid.v > 0 && l.by && l.nm);
+  if (!due.length) return { checked: ended.length, done: 0 };
+  const st = (await getDoc(env, 'meta', 'settings')) || {};
+  if (!st.market?.open) return { checked: ended.length, done: 0, skipped: 'market closed' };
+  const ps = (await listDocs(env, 'players', { fields: ['name', 'deleted'] })).docs;
+  const nm = (id) => ps.find((p) => p.id === id)?.name || '?';
+  let done = 0, lastAt = 0;
+  for (const l of due) {
+    if (!(await commitIf(env, 'mlist', l.id, { ann: true }, l._ut, ['ann']))) continue; // 사이트가 먼저 정리함(ann 만 고침)
+    done++;
+    const v = +l.bid.v, buyer = l.bid.p;
+    const at = Math.max(now, lastAt + 1); lastAt = at;
+    await commit(env, [{ update: { name: docName(env, 'chat', at.toString(36) + Math.random().toString(36).slice(2, 6)), fields: enc({ at, cid: 'worker', nick: '거래장', k: 'sys', t: `🏷️ 거래장 · ${nm(l.by)}님의 '${l.nm}' → ${nm(buyer)}님이 ${mkMoney(v)}에 낙찰했어요`.slice(0, 200) }).mapValue.fields }, currentDocument: { exists: false } }]);
+    await mkNote(env, buyer, 'won', `'${l.nm}' 낙찰! ${mkMoney(v)} · 시장 화면을 열면 보관함에 들어와요`, '#/mauc');
+    await mkNote(env, l.by, 'sold', `'${l.nm}'이(가) ${nm(buyer)}님에게 ${mkMoney(v)}에 낙찰됐어요`, '#/mauc');
+  }
+  return { checked: ended.length, done };
 }
 // at >= from 인 문서만 필요한 필드로 읽는다(단일 필드 색인으로 되는 질의)
 async function docsSince(env, col, from, fields) {

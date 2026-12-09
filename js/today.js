@@ -1,4 +1,5 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
+import { mkImpact, mkImpactTxt } from './core.js';
 import { gname, gOf, gem, guildOn, pureWar, mkRival, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
 import { evalLineup, commentary, bestDuo, aiBalance, todayG, adjWr } from './stats.js';
@@ -401,6 +402,12 @@ function gwSound(late = 0) {
 }
 act('tSwap', () => { const dr = D(); [dr.blue, dr.red] = [dr.red, dr.blue]; [dr.champs.blue, dr.champs.red] = [dr.champs.red, dr.champs.blue]; [dr.bans.blue, dr.bans.red] = [dr.bans.red, dr.bans.blue]; if (dr.winner) dr.winner = dr.winner === 'blue' ? 'red' : 'blue'; keep(); });
 act('tClear', () => { if (confirm('라인업과 입력 내용을 모두 비울까요?')) { draft = blank(); keep(); } });
+// 기록을 고칠 때 승패·명단·시각이 바뀌면 시장 경기 수입이 달라진다 → 저장 확인 창에 누가 얼마나 바뀌는지 보여 준다
+function mkWarn(dr) {
+  const old = edit && S.store.data.matches[edit.id]; if (!old) return '';
+  const at = dr.at ? new Date(dr.at).getTime() : Date.now(), imp = mkImpact(old, { ...old, blue: dr.blue, red: dr.red, winner: dr.winner, at });
+  return imp.length ? `<p class="tsv-mk">💰 ${esc(mkImpactTxt(imp).trim()).replace(/\n/g, '<br>')}</p>` : '';
+}
 act('tSave', async (d, btn) => {
   const dr = D(), all = [...dr.blue, ...dr.red];
   if (!all.every(Boolean) || new Set(all).size !== 10) return toast('양 팀 10명을 모두 배치해 주세요');
@@ -408,7 +415,7 @@ act('tSave', async (d, btn) => {
   if (!d.ok) { // 잘못 누름 방지: 이긴 팀과 명단을 한 번 더 보여 주고 저장
     const nm = (ids) => ids.map((p, i) => `<li><small>${LANE_NAME[LANES[i]]}</small>${esc(S.st.P[p]?.name || '?')}</li>`).join('');
     modal(`${mh(edit ? '수정 내용 저장' : '경기 결과 저장')}<div class="tsv"><p class="tsv-h ${dr.winner}"><b>${dr.winner === 'blue' ? '블루' : '레드'} 승리</b>로 저장할까요?</p><div class="tsv-t"><ol class="blue ${dr.winner === 'blue' ? 'win' : ''}"><h4>BLUE${dr.winner === 'blue' ? ' 🏆' : ''}</h4>${nm(dr.blue)}</ol><ol class="red ${dr.winner === 'red' ? 'win' : ''}"><h4>RED${dr.winner === 'red' ? ' 🏆' : ''}</h4>${nm(dr.red)}</ol></div>
-      <div class="row tsv-b"><button class="btn" data-a="close">취소</button><button class="btn pri" id="tsv-ok" data-a="tSave" data-ok="1">저장</button></div></div>`, 'tsv-sheet');
+      ${mkWarn(dr)}<div class="row tsv-b"><button class="btn" data-a="close">취소</button><button class="btn pri" id="tsv-ok" data-a="tSave" data-ok="1">저장</button></div></div>`, 'tsv-sheet');
     return;
   }
   if (document.getElementById('tsv-ok')) closeModal();

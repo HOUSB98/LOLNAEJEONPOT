@@ -29,14 +29,14 @@
 //  meta/mkicons = { list[{id, n, img(64px PNG data URL), p, off, at}] } — 관리자가 올린 이름 아이콘(사이트 어디서나 이름 옆에 보여서 meta에 둔다)
 //  players/{선수}.mk = { ic(이름 아이콘), nc(이름 색), fr(카드 테두리), t·tu(칭호·끝), rv·ru(라이벌·끝) } — 모두에게 보이는 꾸미기
 //  meta/settings.market = { open, at, openAt(처음 연 시각 = 수입 계산 시작), by }
-import { loginId, S, page, act, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, uid, fmtDT, xnow, loadChamps, pickPlayer, gname, burst, MKBD, MKGUIDE_V, LBT, LBX, lbtOf, lbtName, MKGIFT } from './core.js';
+import { loginId, S, page, act, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, uid, fmtDT, xnow, loadChamps, pickPlayer, gname, burst, MKBD, MKGUIDE_V, LBT, LBX, lbtOf, lbtName, MKGIFT, MKINC, SHARD_G, xevG, XEV } from './core.js';
 import { pinHash } from './gacha.js';
 import { sysChat } from './social.js';
 import { ntPush, ntList, ntRead, ntUnread, NT_KIND } from './mknote.js';
 
 // ---------- 규칙(숫자) ----------
 export const MK = {
-  WIN: 50, LOSS: 15, ATT: 100, STREAK: 7, STREAK_BONUS: 25, // 승 50 · 패 15 · 출석 100(7일 연속마다 +25) — 2026-12-09 출석 10 → 100
+  WIN: MKINC.WIN, LOSS: MKINC.LOSS, ATT: 100, STREAK: 7, STREAK_BONUS: 25, // 승 50 · 패 15 · 출석 100(7일 연속마다 +25) — 2026-12-09 출석 10 → 100
   REF: 1500, IDX_MIN: 0.9, IDX_MAX: 1.8, // 시세 지수 = 0.9 + 0.1 × (평균 총재산 ÷ 1,500), 0.9~1.8
   FEE: 0.05, LIST_MAX: 5, DURS: [12, 24, 48], SNIPE: 2 * 60e3, MIN_START: 10, // 경매: 판매 수수료 5% · 동시에 5개 · 마감 2분 안 입찰은 2분 연장
   BANK_R: 0.002, BANK_CAP: 20000, // 은행: 하루 0.2%(복리), 이자는 2만 G까지만
@@ -554,6 +554,8 @@ async function fdOut(pid, id, early) {
 
 // ---------- 주식(사람마다 한 종목 '○○코인', 한 시간마다 값이 바뀜) ----------
 const stockIds = () => (S.st?.list || []).map((s) => s.id);
+// 지운(숨긴) 선수의 코인: 그 순간 값에서 멈추고(stockTick 이 안 움직임), 가진 사람은 시장 화면을 열 때 그 값 그대로 돌려받는다(dlClaim, 2026-12-09)
+const pDel = (id) => !!S.store.data.players?.[id]?.deleted;
 const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
 // 한 시간 등락: 기준값 쪽으로 끌리는 힘 + 작은 흔들림(보통 ±1% 안팎) + 가끔(2%) 크게(악재 −5~10% · 호재 +3~6%, 2026-12-09 악재를 더 크게) + 경기 결과(bias), ±10%에서 멈춤(상한가·하한가)
 // base = 기준값(fairOf, 400~1,600), bias = 지난 정각 뒤 끝난 경기(이긴 판 +4% · 진 판 −5%)
@@ -591,8 +593,9 @@ async function stockTick() {
       if (r && +r.h >= H && ids.every((id) => r.px?.[id])) return null;
       const P = { ...(r?.px || {}) }, add = {}, dps = { ...(r?.dps || {}) }, dl = { ...(r?.dl || {}) }, rs = [], sx = [];
       const steps = r ? Math.min(MK.HIST, Math.max(0, H - +r.h)) : 0, ev = steps || !r?.ap ? gameEvents(r, H) : { ap: r.ap, bias: {}, wins: {} }; // ap가 없으면(처음) 지난 경기는 표시만
-      for (const [id, n] of Object.entries(ev.wins)) if (P[id]) dps[id] = Math.round(((+dps[id] || 0) + n * +P[id] * MK.DIV_R) * 100) / 100; // 배당은 오르기 전 값 기준
+      for (const [id, n] of Object.entries(ev.wins)) if (P[id] && !pDel(id)) dps[id] = Math.round(((+dps[id] || 0) + n * +P[id] * MK.DIV_R) * 100) / 100; // 배당은 오르기 전 값 기준
       for (let i = 0; i < steps; i++) for (const id of Object.keys(P)) {
+        if (pDel(id)) continue; // 지운 선수 코인은 그때 값 그대로
         const p0 = +P[id], hh = H - (steps - 1 - i);
         if (Math.random() < MK.SHOCK_P) { const x = (Math.random() < 0.5 ? 1 : -1) * (MK.SHOCK[0] + Math.random() * (MK.SHOCK[1] - MK.SHOCK[0])); P[id] = Math.max(10, Math.round(p0 * (1 + x))); sx.push({ id, h: hh, r: Math.round((P[id] / p0 - 1) * 10000) / 10000, a: p0, b: P[id] }); } // 급등·급락(그 시간은 이것만)
         else P[id] = stepPrice(p0, Math.random, gauss, i === steps - 1 ? ev.bias[id] || 0 : 0, fairOf(id));
@@ -643,19 +646,111 @@ async function divClaim(pid) {
 // 상장폐지된 주식 정리: 폐지 직전까지 쌓인 배당은 주고(바로 전 회차만), 주식은 지운다(산 돈은 잃음)
 async function dlClaim(pid) {
   const w = wal(pid), sd = stockDoc(); if (!w?.stk || !sd) return;
-  if (Object.entries(w.stk).every(([id, s]) => aliveS(id, s))) return;
-  const lost = [];
+  if (Object.entries(w.stk).every(([id, s]) => aliveS(id, s) && !(pDel(id) && +s?.q > 0))) return;
+  const lost = [], paid = [];
   await S.store.tx('wallet', pid, (w0) => {
-    if (!w0?.stk) return null; lost.length = 0; const stk = { ...w0.stk }, sr = { p: +w0.sr?.p || 0, c: +w0.sr?.c || 0 }; let log = w0.log, pay = 0;
+    if (!w0?.stk) return null; lost.length = 0; paid.length = 0; const stk = { ...w0.stk }, sr = { p: +w0.sr?.p || 0, c: +w0.sr?.c || 0 }; let log = w0.log, pay = 0;
     for (const [id, s] of Object.entries(w0.stk)) {
-      if (aliveS(id, s)) continue;
+      if (aliveS(id, s)) {
+        if (!pDel(id) || !(+s.q > 0)) continue;
+        const p = px(id), q = +s.q, c = +s.c || 0, v = r2(q * p), g = divOne(s, +sd.dps?.[id] || 0); // 지운 선수: 멈춘 값 × 주식 수 + 못 받은 배당, 수수료 없음
+        delete stk[id]; pay = r2(pay + v + g); paid.push({ id, q, p, v: r2(v + g) }); sr.p = r2(sr.p + v - c); sr.c += c;
+        log = logPush({ log }, { k: 'sdel', v: r2(v + g), c, n: `${coinName(id)} ${q}주 × ${p.toLocaleString()} G` });
+        continue;
+      }
       const dl = sd.dl?.[id] || {}, g = (+s.e || 0) === (+dl.n || 0) - 1 ? divOne(s, +dl.dps || 0) : 0;
       delete stk[id]; pay = r2(pay + g); lost.push({ id, q: +s.q || 0, c: +s.c || 0 }); sr.p = r2(sr.p - (+s.c || 0)); sr.c += +s.c || 0;
       log = logPush({ log }, { k: 'sdl', v: g, c: +s.c || 0, n: `${coinName(id)} ${+s.q || 0}주` });
     }
-    return lost.length ? { ...w0, adj: r2((+w0.adj || 0) + pay), stk, sr, log } : null;
+    return lost.length || paid.length ? { ...w0, adj: r2((+w0.adj || 0) + pay), stk, sr, log } : null;
   }).catch((e) => console.warn('[market] 상장폐지 정리 실패', e));
+  for (const x of paid) toast(`💱 ${coinName(x.id)} 정리 · 선수가 명단에서 빠져 가진 ${x.q}주를 1주 ${gtxt(x.p)}로 돌려받았어요(${gtxt(x.v)})`);
   for (const x of lost) toast(`📉 ${coinName(x.id)} 상장폐지 · 가진 ${x.q}주(산 돈 ${gtxt(x.c)})가 사라졌어요`);
+}
+// ---------- 환전소(2026-12-09): 가챠 조각 ↔ G, 크리스마스 아이템 → G ----------
+// 두 문서(gacha·xev ↔ wallet)를 한 번에 바꿀 수 없어서, 먼저 바꾼 쪽에 '진행 중' 표시를 남기고 다른 쪽은 같은 id를 한 번만 처리한다(중간에 끊겨도 다음에 이어서 마무리)
+//  · 조각 팔기: gacha.shards −n, gacha.gs{id:{n,v}} → wallet.adj +v, wallet.gxd{id} → gacha.gs[id] 지움
+//  · 조각 사기: wallet.adj −v, wallet.gxb{id:{n,v}} → gacha.shards +n, gacha.gbd{id} → wallet.gxb[id] 지움
+//  · 아이템 환전: xev.inv 를 0으로, xev.cv{id,g,n,inv} → wallet.adj +g, wallet.xcv=id → xev.cv.paid
+const GX = { pid: '', d: null, loading: false };
+async function gxLoad(pid, force) {
+  if (!pid || GX.loading || (!force && GX.pid === pid)) return GX.d;
+  GX.loading = true;
+  try { const d = await S.store.get('gacha', pid).catch(() => null); GX.pid = pid; GX.d = d; } finally { GX.loading = false; }
+  for (const [id, x] of Object.entries(GX.d?.gs || {})) await gsPay(pid, id, +x.n || 0, +x.v || 0).catch((e) => console.warn('[market] 조각 판 돈 마무리 실패', e));
+  if (onMk()) refresh();
+  return GX.d;
+}
+async function gsPay(pid, id, n, v) {
+  await S.store.tx('wallet', pid, (w0) => { const w = { ...blankW(pid), ...(w0 || {}) }; if (w.gxd?.[id]) return null; return { ...w, adj: r2((+w.adj || 0) + v), gxd: { ...prune(w.gxd, 30), [id]: dayNo() }, log: logPush(w, { k: 'shsell', v, n: `가챠 조각 ${n}개` }) }; });
+  await S.store.tx('gacha', pid, (g) => { if (!g?.gs?.[id]) return null; const gs = { ...g.gs }; delete gs[id]; return { ...g, gs }; });
+}
+async function gbGive(pid, id, n) {
+  let ok = false;
+  await S.store.tx('gacha', pid, (g) => { if (!g) return null; ok = true; if (g.gbd?.[id]) return null; const d = dayNo(), gbd = {}; for (const [k, v] of Object.entries(g.gbd || {})) if (d - (+v || 0) <= 30) gbd[k] = v; gbd[id] = d; return { ...g, shards: (+g.shards || 0) + n, gbd }; });
+  if (!ok) return;
+  await S.store.tx('wallet', pid, (w) => { if (!w?.gxb?.[id]) return null; const gxb = { ...w.gxb }; delete gxb[id]; return { ...w, gxb }; });
+}
+export async function shardTrade(pid, t, n) {
+  n = Math.floor(+n || 0); if (n <= 0) throw new Error('개수를 넣어 주세요');
+  if (n > 1000) throw new Error('한 번에 1,000개까지만 돼요');
+  const id = uid(), at = Date.now();
+  if (t === 'sell') {
+    const v = n * SHARD_G.SELL; let ok = false;
+    await S.store.tx('gacha', pid, (g) => { ok = false; if (!g || (+g.shards || 0) < n) return null; ok = true; return { ...g, shards: (+g.shards || 0) - n, gs: { ...(g.gs || {}), [id]: { n, v, at } } }; });
+    if (!ok) throw new Error('조각이 모자라요');
+    await gsPay(pid, id, n, v);
+    return v;
+  }
+  const v = n * SHARD_G.BUY;
+  if (!(await S.store.get('gacha', pid).catch(() => null))) throw new Error('가챠 화면에서 기본 챔피언을 먼저 골라 주세요');
+  const out = await wtx(pid, (w, can) => { if (!can(v)) throw new Error('쓸 수 있는 돈이 모자라요'); return { ...w, adj: r2((+w.adj || 0) - v), gxb: { ...(w.gxb || {}), [id]: { n, v, at } }, log: logPush(w, { k: 'shbuy', v: -v, n: `가챠 조각 ${n}개` }) }; });
+  if (out) await gbGive(pid, id, n);
+  return v;
+}
+// 크리스마스 아이템 → G: 이벤트가 끝난 뒤(12/27 0시~) 내 시장 화면을 열면 남은 아이템을 한 번에 바꾼다(세션마다 한 번 확인)
+const XC = { pid: '' };
+export async function xmasConv(pid, force) {
+  if (!pid || xnow() < XEV.end || (!force && XC.pid === pid)) return 0;
+  XC.pid = pid;
+  const d = await S.store.get('xev', pid).catch(() => null); if (!d) return 0;
+  let cv = d.cv || null;
+  if (!cv) {
+    const { xevItems } = await import('./xevent.js'), P = Object.fromEntries(xevItems().map((x) => [x.k, xevG(x.p, x.shard)]));
+    await S.store.tx('xev', pid, (x) => {
+      cv = null; if (!x || x.cv) { cv = x?.cv || null; return null; }
+      const items = Object.entries(x.inv || {}).filter(([k, n]) => +n > 0 && P[k]); if (!items.length) return null;
+      const inv = { ...x.inv }, keep = {}; let g = 0, n = 0;
+      for (const [k, c] of items) { g += P[k] * +c; n += +c; keep[k] = +c; inv[k] = 0; }
+      cv = { id: uid(), at: Date.now(), g, n, inv: keep, paid: false };
+      return { ...x, inv, cv };
+    });
+  }
+  if (!cv || cv.paid) return 0;
+  let got = 0;
+  await S.store.tx('wallet', pid, (w0) => { got = 0; const w = { ...blankW(pid), ...(w0 || {}) }; if (w.xcv === cv.id) return null; got = cv.g; return { ...w, adj: r2((+w.adj || 0) + cv.g), xcv: cv.id, log: logPush(w, { k: 'xconv', v: cv.g, n: `크리스마스 아이템 ${cv.n}개` }) }; });
+  await S.store.patch('xev', pid, { cv: { ...cv, paid: true } }).catch(() => {});
+  if (got) toast(`🎄 크리스마스 아이템 ${cv.n}개를 ${gtxt(got)}로 바꿨어요`);
+  return got;
+}
+act('mkShard', (d) => spend(async (pid) => {
+  const n = Math.floor(+document.getElementById('mkx-n')?.value || 0), sell = d.t === 'sell';
+  if (n <= 0) throw new Error('개수를 넣어 주세요');
+  const v = n * (sell ? SHARD_G.SELL : SHARD_G.BUY);
+  if (!confirm(sell ? `가챠 조각 ${n}개를 팔고 ${gtxt(v)}를 받을까요? (1개 ${SHARD_G.SELL} G)` : `${gtxt(v)}로 가챠 조각 ${n}개를 살까요? (1개 ${SHARD_G.BUY} G)`)) return;
+  await shardTrade(pid, sell ? 'sell' : 'buy', n);
+  await gxLoad(pid, true);
+  toast(sell ? `조각 ${n}개를 팔았어요 · +${gtxt(v)}` : `조각 ${n}개를 샀어요 · 가챠 화면에서 뽑기권으로 바꿀 수 있어요`);
+}));
+function xcHTML(pid) {
+  if (!pid) return '';
+  if (GX.pid !== pid && !GX.loading) setTimeout(() => gxLoad(pid), 0);
+  const sh = GX.pid === pid ? +GX.d?.shards || 0 : null, ended = xnow() >= XEV.end;
+  return `<section class="panel mk-xc" data-k="xc"><div class="ph"><b>${ic('coin')}환전소</b><small class="mut">가챠 조각 ↔ G</small></div>
+    <div class="mk-xcr"><span class="mk-xcv"><small>내 가챠 조각</small><b class="mono">${sh == null ? '…' : `${sh.toLocaleString()}개`}</b></span>
+      <span class="mk-xcp"><small>팔 때 1개</small><b class="mono up">+${SHARD_G.SELL} G</b></span><span class="mk-xcp"><small>살 때 1개</small><b class="mono dn">${SHARD_G.BUY} G</b></span></div>
+    ${live() ? `<div class="mk-xcf"><input class="inp" id="mkx-n" type="number" inputmode="numeric" min="1" max="1000" value="5" aria-label="조각 개수"><button class="btn xs" data-a="mkShard" data-t="sell" ${sh ? '' : 'disabled'}>팔기</button><button class="btn gold xs" data-a="mkShard" data-t="buy">사기</button></div>` : ''}
+    <p class="hint">가챠 화면에서 조각 5개 = 챔피언 뽑기권, 15개 = 스킨 뽑기권. 사는 값이 파는 값보다 비싸요.${ended ? '' : ' 🎄 크리스마스 이벤트가 끝나면(12/27) 안 쓴 아이템은 시장 화면을 열 때 자동으로 G로 바뀌어요(희귀할수록 비싸게 100~1,500 G).'}</p></section>`;
 }
 // ---------- 라인 추첨에 돈 걸기(2026-12-09, 라인 지원 창 board.js) ----------
 // 가중치 = 1 + √(건 돈 ÷ 6,400), 최대 ×3 (1,600 G ×1.5 · 6,400 G ×2 · 25,600 G ×3) — 많이 걸수록 1%p당 값이 비싸진다(고정권 40,000 G가 상한)
@@ -668,6 +763,7 @@ act('mkStk', (d) => spend(async (pid) => {
   const id = d.id, buy = d.t === 'buy', q = Math.floor(+document.getElementById('mkstk-q')?.value || 0), H = hrNo(), sd = stockDoc();
   if (!sd || +sd.h !== H) throw new Error('주가를 새로 받는 중이에요. 잠시 뒤 다시 눌러 주세요');
   if (q <= 0) throw new Error('수량을 넣어 주세요');
+  if (pDel(id)) throw new Error('명단에서 빠진 선수의 코인은 사고팔 수 없어요(가진 주식은 그때 값으로 돌려받아요)');
   const p = +sd.px[id]; if (!p) throw new Error('없는 종목이에요');
   if (buy && id === pid) throw new Error('내 종목은 살 수 없어요(내 경기 결과로 값이 움직여서). 이미 가진 건 팔 수 있어요');
   const amt = q * p, f = Math.ceil(amt * (buy ? MK.BUY_FEE : MK.SELL_FEE));
@@ -808,7 +904,7 @@ document.addEventListener('submit', (e) => {
     const it = { ...cur.it, n }, lid = uid(), now = xnow();
     await escrow(pid, lid, it);
     const fill = await ordFill(pid, it, buy); // 맞는 구매 주문이 있으면 올리자마자 그 주문에 팔림
-    try { await S.store.put('mlist', lid, { at: now, fv: 2, by: pid, it, start, buy, end: now + dur * H_MS, bid: null, nb: 0, bh: [], st: 'open', bought: fill ? { p: fill.by, v: buy, at: now, ord: fill.oid } : null, ann: !!fill, got: false, fin: false, upto: 9e15, deleted: false }); }
+    try { await S.store.put('mlist', lid, { at: now, fv: 2, by: pid, it, nm: itName(it), start, buy, end: now + dur * H_MS, bid: null, nb: 0, bh: [], st: 'open', bought: fill ? { p: fill.by, v: buy, at: now, ord: fill.oid } : null, ann: !!fill, got: false, fin: false, upto: 9e15, deleted: false }); }
     catch (er) { if (fill) await ordUndo(fill.oid, n, buy); await receive(pid, 'x' + lid, it).catch(() => {}); throw new Error('올리지 못해 물건을 돌려드렸어요: ' + (er.code || er.message)); }
     closeModal();
     if (fill) {
@@ -905,6 +1001,8 @@ export async function settle() {
       await dlClaim(pid);
       { const bw = wal(pid), bd = S.store.data.meta?.board; if (bw?.lbh && bd && (bd.rid !== bw.lbh || bd.status === 'closed')) { if (+bw.lbv) await laneBetBack(pid, bw.lbh); else await S.store.tx('wallet', pid, (w) => { if (!w || w.lbh !== bw.lbh) return null; const k = lbtOf(w.lbk) ? w.lbk : 'lb'; return { ...w, lbh: '', lbk: '', inv: { ...w.inv, [k]: (+w.inv?.[k] || 0) + 1 }, log: logPush(w, { k: 'refund', n: lbtName(lbtOf(k)) }) }; }).catch(() => {}); } } // 추첨 없이 닫힌 판에 건 돈·쓴 상승권은 돌려준다
       await divClaim(pid);
+      for (const [id, x] of Object.entries(wal(pid)?.gxb || {})) await gbGive(pid, id, +x.n || 0).catch(() => {}); // 조각 사기가 중간에 끊긴 것 마무리
+      await xmasConv(pid).catch((e) => console.warn('[market] 크리스마스 아이템 환전 실패', e));
       for (const x of fdList(wal(pid))) if (xnow() >= fdDue(x)) { await fdOut(pid, x.id, false).catch(() => {}); toast(`정기예금 만기 · ${gtxt(fdVal(x))}가 들어왔어요`); }
     }
     // 화제 알림: 한정판 경매 마감 10분 전(한 번, 처음 본 사람이)
@@ -1087,7 +1185,7 @@ function walletBar() {
   if (!pid) return `<div class="mk-bar out" data-k="bar">${ic('lock')}<span>로그인한 선수만 지갑을 쓸 수 있어요(관리자 입장은 보기만)</span></div>`;
   const w = wealth(pid), un = unlocked();
   return `<div class="mk-bar" data-k="bar"><span class="mk-me">${gname(pid)}</span>
-    <span class="mk-bv"><small>쓸 수 있는 돈</small>${G(w.avail)}</span>${w.hold ? `<span class="mk-bv sub"><small>${w.ordH ? (w.hold > w.ordH ? '입찰·주문으로 묶임' : '주문으로 묶임') : '입찰로 묶임'}</small>${G(w.hold)}</span>` : ''}
+    <span class="mk-bv${w.avail < 0 ? ' neg' : ''}"${w.avail < 0 ? ' title="경기 기록이 지워지거나 승패가 바뀌어 이미 쓴 수입이 빠졌어요 · 내 지갑에서 자세히"' : ''}><small>쓸 수 있는 돈</small>${G(w.avail)}</span>${w.hold ? `<span class="mk-bv sub"><small>${w.ordH ? (w.hold > w.ordH ? '입찰·주문으로 묶임' : '주문으로 묶임') : '입찰로 묶임'}</small>${G(w.hold)}</span>` : ''}
     <span class="mk-bv sub"><small>총재산</small>${G(w.total)}</span>${goalChip(pid, w.avail)}<span class="grow"></span>
     ${live() ? `<button class="btn ${attDone(pid) ? 'ghost' : 'gold'} xs" data-a="mkAtt" ${attDone(pid) ? 'disabled' : ''}>${ic('cal')}${attDone(pid) ? '출석 완료' : `출석 +${MK.ATT}${backOf(wal(pid)?.att).back ? ` · 복귀 +${backOf(wal(pid)?.att).back}` : ''}`}</button>` : ''}
     <button class="btn xs ${un ? 'mk-un' : ''}" data-a="${un ? 'mkLock' : 'mkUnlock'}" title="${un ? '누르면 지갑을 잠가요' : '돈을 쓰려면 PIN으로 지갑을 열어요(10분)'}">${ic(un ? 'unlock' : 'lock')}<span class="mk-lt">${un ? '지갑 열림' : '지갑 잠김'}</span></button></div>`;
@@ -1095,7 +1193,7 @@ function walletBar() {
 const shell = (body, tool = '') => { needData(); arm(); return closedFor() ? closedHTML() : adminBar() + walletBar() + tool + body + '<div class="mk-fabpad" data-k="fp" aria-hidden="true"></div>'; }; // 맨 아래 여백: 떠 있는 채팅 버튼이 마지막 줄 버튼을 가리지 않게
 const after = (entering) => { if (closedFor()) return; settle(); stockTick(); bdSync(me()); if (entering) loadChamps().then(() => onMk() && refresh()).catch(() => {}); };
 const loading = () => !S.store.loaded('wallet') || !S.store.loaded('mlist') || !S.store.loaded('mkt');
-const LOG_N = { send: 'G 보냄', rcv: 'G 받음', sendback: 'G 돌려받음', lbx: '상승권 뽑기', lbet: '라인 추첨에 걸기', lback: '라인 추첨 돌려받음', lspent: '라인 추첨에 씀', lpay: '라인 추첨 보상', lconv: '가산권 환불', sdl: '상장폐지', back: '복귀 보상', div: '주식 배당', fd: '정기예금 가입', fdout: '정기예금 만기', fdcut: '정기예금 해지', att: '출석', buy: '상점 구매', use: '아이템 사용', refund: '아이템 돌려받음', bank: '은행 맡김', bankout: '은행 찾음', sbuy: '주식 매수', ssell: '주식 매도', asell: '경매 판매', abuy: '경매 낙찰', adm: '관리자 조정' };
+const LOG_N = { send: 'G 보냄', rcv: 'G 받음', sendback: 'G 돌려받음', lbx: '상승권 뽑기', lbet: '라인 추첨에 걸기', lback: '라인 추첨 돌려받음', lspent: '라인 추첨에 씀', lpay: '라인 추첨 보상', lconv: '가산권 환불', sdl: '상장폐지', sdel: '코인 정리(선수 삭제)', xconv: '크리스마스 아이템 환전', shsell: '가챠 조각 팖', shbuy: '가챠 조각 삼', back: '복귀 보상', div: '주식 배당', fd: '정기예금 가입', fdout: '정기예금 만기', fdcut: '정기예금 해지', att: '출석', buy: '상점 구매', use: '아이템 사용', refund: '아이템 돌려받음', bank: '은행 맡김', bankout: '은행 찾음', sbuy: '주식 매수', ssell: '주식 매도', asell: '경매 판매', abuy: '경매 낙찰', adm: '관리자 조정' };
 
 // ---------- 내 지갑 ----------
 page('market', {
@@ -1113,10 +1211,12 @@ page('market', {
       <section class="panel mk-sum" data-k="sum"><div class="ph"><b>${ic('coin')}내 자산</b><small class="mut">시세 지수 ${idx().toFixed(2)}</small><span class="grow"></span>${live() ? '<button class="btn gold xs" data-a="mkSend">🎁 G 보내기</button>' : ''}</div>
         <div class="mk-kv">
           <div class="mk-big"><small>보유 현금</small>${G(w.cash)}</div>
-          <div><small>쓸 수 있는 돈</small>${G(w.avail)}</div><div><small>은행</small>${G(w.bank)}</div><div><small>주식 평가</small>${G(w.stock)}</div>${w.fd ? `<div><small>정기예금</small>${G(w.fd)}</div>` : ''}<div class="tot"><small>총재산</small>${G(w.total)}</div>
+          <div${w.avail < 0 ? ' class="neg"' : ''}><small>쓸 수 있는 돈</small>${G(w.avail)}</div><div><small>은행</small>${G(w.bank)}</div><div><small>주식 평가</small>${G(w.stock)}</div>${w.fd ? `<div><small>정기예금</small>${G(w.fd)}</div>` : ''}<div class="tot"><small>총재산</small>${G(w.total)}</div>
         </div>
+        ${w.avail < 0 ? `<p class="mk-negwhy" data-k="neg">⚠️ 쓸 수 있는 돈이 마이너스예요. 경기 수입은 경기 기록에서 매번 다시 계산해서, 기록이 지워지거나 승패가 바뀌면 이미 쓴 수입이 빠질 수 있어요${(w.adj || 0) < 0 ? '(관리자 조정도 포함)' : ''}. 다음 경기·출석 수입으로 채워지고, 그동안은 사기·입찰·보내기가 막혀요.</p>` : ''}
         <ul class="mk-inc"><li><span>승리 ${inc.w}판 × ${MK.WIN}</span>${G(inc.w * MK.WIN)}</li><li><span>패배 ${inc.l}판 × ${MK.LOSS}</span>${G(inc.l * MK.LOSS)}</li>${w.gift ? `<li><span>운영 지급(12월 8일)</span>${G(w.gift)}</li>` : ''}<li><span>출석 ${+at.n || 0}일 · ${+at.d >= dayNo() - 1 ? +at.s || 0 : 0}일 연속</span><small class="mut">7일 연속마다 +${MK.STREAK_BONUS}</small></li>${w.pend ? `<li><span>경매 정산 대기</span>${G(w.pend)}</li>` : ''}${w.hold - (w.ordH || 0) ? `<li><span>입찰로 묶인 돈</span>${G(-(w.hold - (w.ordH || 0)))}</li>` : ''}${w.ordH ? `<li><span>구매 주문으로 묶인 돈</span>${G(-w.ordH)}</li>` : ''}</ul>
       </section>
+      ${xcHTML(pid)}
       <section class="panel mk-deco" data-k="deco"><div class="ph"><b>${ic('star')}내 꾸미기</b><small class="mut">모두에게 보여요</small></div>
         <div class="mk-prev">${gname(pid)}${mk.t && +mk.tu > Date.now() ? `<em class="mk-ttl">${esc(mk.t)}</em>` : ''}</div>
         <ul class="mk-eq">${[['ic', '이름 아이콘'], ['nc', '이름 색'], ['fr', '카드 테두리']].map(([sl, n]) => { const k = mk[sl] ? `${sl}:${mk[sl]}` : '', x = k && shopBy(k); return `<li><small>${n}</small><span>${x ? esc(x.n) : '<span class="mut">없음</span>'}</span>${x ? `<button class="btn ghost xs" data-a="mkEquip" data-k="${k}" data-off="1">떼기</button>` : ''}</li>`; }).join('')}
