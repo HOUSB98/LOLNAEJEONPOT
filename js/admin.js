@@ -9,7 +9,7 @@ import { exportMatches } from './app.js';
 import { callWorker, hookOn, USAGE, loadUsage, won, WORKER_VER, workerVer } from './hook.js';
 import { WORKER_URL } from './config.js';
 import { gachaAdminHTML } from './gacha.js';
-import { marketAdminHTML } from './market.js';
+import { marketAdminHTML } from './mkadmin.js'; // 관리 > 시장(시장 코드 market.js 도 함께 불러옴)
 import { nick } from './social.js';
 import { missOf, weightOf, LUCK_MAX, TALK } from './board.js';
 

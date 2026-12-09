@@ -6,12 +6,14 @@
 // · 길드원 통산 = 지금 길드원의 전체 경기(창설 전 포함). 공식 기록이 아니라 '전력' 참고용
 // · 길드 채팅은 채팅창의 정파·마교 탭(js/gchat.js, 길드 비밀번호·암호화). 길드 게시판은 이 화면(공개, gboard_j·gboard_m)
 // DB 읽기: 길드 화면을 보는 동안 게시판 최신 30개 실시간, 채팅창 길드 탭을 보는 동안 채팅 최신 60개. 그 밖에는 0
+import { xnow } from './core.js';
 import { S, page, act, esc, ic, refresh, col, toast, modal, closeModal, mh, sha, needAdmin, isAdmin, champIcon, artUrl, cardChamp, fmtDay, dots, go, uid, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, GUILDS, GK, guildMeta, guildOn, gOf, gAt, gem, gname, GPAGE, ghref, pureWar, gActiveFrom, gTitle, PIN_NOTE } from './core.js';
 import { dayKey } from './stats.js';
 import { seal, ensureArt, drift, entryFx } from './guildart.js';
 import { hasKey, unlock } from './gchat.js';
 import { nick, sysChat } from './social.js';
 import { notify } from './hook.js';
+import { ntPush } from './mknote.js'; // 문파 이동 알림
 import { wkKey, questIncome, questPanel, spyPanel } from './guildq.js';
 
 // ---------- 화면 전용 스타일·글꼴(이 화면을 처음 열 때만 받음) ----------
@@ -57,7 +59,7 @@ export function gData(mode) {
   const gm = guildMeta();
   if (MEMO.st !== S.st || MEMO.gm !== gm || MEMO.pv !== S.pv) MEMO = { st: S.st, gm, pv: S.pv, v: {} }; // pv: 문파 소속만 바뀌어도 다시 계산
   if (MEMO.v[mode]) return MEMO.v[mode];
-  const t0 = +gm?.at || 0, curQ = qKey(Date.now()), curW = wkKey(Date.now());
+  const t0 = +gm?.at || 0, curQ = qKey(xnow()), curW = wkKey(xnow());
   const B = () => ({ g: 0, w: 0 });
   const mk = () => ({ g: 0, w: 0, mem: {}, lanes: Object.fromEntries(LANES.map((l) => [l, B()])), champs: {}, kda: [0, 0, 0], kdaG: 0, duo: {}, feed: [], wk: {}, week: B(), war: B(), warCur: 0, warMax: 0, gw: B(), miles: [], first: null, firstWar: null, firstGw: null, killMax: null, games: 0 });
   const D = { j: mk(), m: mk(), wars: [], q: curQ, t0 };
@@ -123,12 +125,12 @@ export const econ = () => ({ ...ECON_DEF, ...(guildMeta()?.econ || {}) });
 export const money = (n) => `${Math.round(n).toLocaleString()}${CUR}`;
 // 금고 장부는 분기별로 나눠 계산하고(분기 수입 − 분기 지출 sq[분기] + 분기 조정 aq[분기]), 금고 잔액은 모든 분기를 더한다(초기화 없음)
 // ledger() = 분기별 장부(창설 이후 모든 분기): 금고·대항전·전적. 관리 > 문파 '분기 결과 보관'이 이것을 보여 준다(저장 없음, 경기 기록에서 계산)
-export const curQ = () => qKey(Date.now());
+export const curQ = () => qKey(xnow());
 let LMEMO = { st: null, gm: null, v: null };
 export function ledger() {
   const gm = guildMeta();
-  if (LMEMO.st === S.st && LMEMO.gm === gm && LMEMO.pv === S.pv && LMEMO.wk === wkKey(Date.now()) && LMEMO.v) return LMEMO.v; // 주가 바뀌면 이번 주 몫·퀘스트도 새로
-  const e = econ(), t0 = +gm?.at || 0, wk = wkKey(Date.now()), L = {};
+  if (LMEMO.st === S.st && LMEMO.gm === gm && LMEMO.pv === S.pv && LMEMO.wk === wkKey(xnow()) && LMEMO.v) return LMEMO.v; // 주가 바뀌면 이번 주 몫·퀘스트도 새로
+  const e = econ(), t0 = +gm?.at || 0, wk = wkKey(xnow()), L = {};
   const QI = questIncome(); // 문파 퀘스트 보상(guildq.js, 경기 기록에서 계산)
   const SUP = (Array.isArray(gm?.sup) ? gm.sup : []).filter((x) => x && GUILDS[x.g]); // 상점 '군량 보급' 기간
   const blank = (q) => ({ q, war: { j: 0, m: 0 }, gw: { j: 0, m: 0 }, ...Object.fromEntries(GK.map((g) => [g, { win: 0, lose: 0, gwWin: 0, gwLose: 0, quest: +QI.q[q]?.[g] || 0, lotto: +gm?.lw?.[q]?.[g] || 0, xmas: +gm?.xg?.[q]?.[g] || 0, sup: 0, bounty: 0, earn: 0, week: 0, spent: +gm?.sq?.[q]?.[g] || 0, adj: +gm?.aq?.[q]?.[g] || 0, bal: 0, g: 0, w: 0 }])) });
@@ -175,7 +177,7 @@ export function treasury() {
 export { qName };
 // 상점 효과(meta/guild.fx[g]): 포고문·총애·연회·도전장은 기한, 영약은 경지 보너스(10승씩)
 export const fxOf = (g) => guildMeta()?.fx?.[g] || {};
-export const fxOn = (g, k) => { const v = fxOf(g)[k]; return !!v && +(v.exp ?? v) > Date.now(); };
+export const fxOn = (g, k) => { const v = fxOf(g)[k]; return !!v && +(v.exp ?? v) > xnow(); };
 export const pill = (g) => +fxOf(g).pill || 0;
 export const rwins = (g) => gData('all')[g].w + pill(g) * 10;
 export const FAVOR = { j: '맹주의 총애', m: '천마의 총애' };
@@ -393,11 +395,12 @@ function historyPanel(g) {
 // ---------- 동작 ----------
 act('gdMode', (d) => { V.mode = d.m; refresh(); });
 // 소속 기록 한 칸 추가(경기 당시 소속 계산용). 배열 안에 객체만(중첩 배열 없음)
-const glogAdd = (p, g, by) => [...(Array.isArray(p.glog) ? p.glog : []), { g, at: Date.now(), by }].slice(-20);
+const glogAdd = (p, g, by) => [...(Array.isArray(p.glog) ? p.glog : []), { g, at: xnow(), by }].slice(-20);
 async function setGuild(id, g, by) {
   const p = S.store.data.players[id];
   await S.store.patch('players', id, { guild: g, glog: glogAdd(p, g, by) });
   if (by !== 'admin-init') { sysChat(`${g === 'j' ? '🌸' : '🔥'} ${p.name}님이 ${gName(g)}에 합류했어요`); notify('guild', id); }
+  if (by === 'admin') ntPush(id, 'guild', `관리자가 문파를 ${gName(g)}(으)로 옮겼어요`, '#/guild'); // 본인이 옮긴 건 알림 없음(ntPush가 나 자신은 건너뜀)
 }
 // 새로 온 사람: 인원이 다르면 적은 쪽으로만, 같으면 고른 곳으로
 act('gJoin', async (d) => { return toast('문파는 관리자가 배정해요');
@@ -428,7 +431,7 @@ async function myPin(pid, why) {
 // 문파 옮기기: 분기마다 한 번, 옮긴 뒤 인원 차이가 2명 이하일 때만(관리자는 관리 화면에서 언제든)
 export function moveRule(id) {
   const g = gOf(id); if (!g) return { ok: false, why: '아직 문파가 없어요' };
-  const c = counts(), to = other(g), q = qKey(Date.now());
+  const c = counts(), to = other(g), q = qKey(xnow());
   const used = (S.store.data.players[id].glog || []).some((e) => e.by === 'self' && qKey(+e.at) === q);
   if (used) return { ok: false, why: `이번 분기(${qName(q)})에 이미 옮겼어요. 다음 분기에 다시 옮길 수 있어요` };
   if (c[to] + 1 - (c[g] - 1) > 2) return { ok: false, why: `${gName(to)} 인원이 더 많아서 지금은 옮길 수 없어요(인원 차이 2명까지)` };
@@ -453,7 +456,7 @@ act('gNotice', async (d) => {
   const el = modal(`${mh(`${gName(g)} 공지`)}<form id="gnf" class="col"><textarea class="inp" id="gnf-t" rows="4" maxlength="300" placeholder="${GUILDS[g].mem}에게 전할 말">${esc(cur)}</textarea><button class="btn pri">저장</button></form>`);
   el.querySelector('#gnf').addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { await S.store.patch('meta', 'guild', { notice: { [g]: { t: el.querySelector('#gnf-t').value.trim().slice(0, 300), at: Date.now(), by: me || 'admin' } } }); closeModal(); toast('공지를 저장했어요'); } catch (err) { toast('저장 실패: ' + (err.code || err.message)); }
+    try { await S.store.patch('meta', 'guild', { notice: { [g]: { t: el.querySelector('#gnf-t').value.trim().slice(0, 300), at: xnow(), by: me || 'admin' } } }); closeModal(); toast('공지를 저장했어요'); } catch (err) { toast('저장 실패: ' + (err.code || err.message)); }
   });
 });
 
@@ -505,12 +508,12 @@ document.addEventListener('submit', async (e) => {
     if (f.id === 'gbf') {
       const t = f.querySelector('#gbf-t').value.trim(), b = f.querySelector('#gbf-b').value.trim();
       if (!t || !b) return toast('제목과 내용을 써 주세요');
-      const id = uid(); await S.store.put('gboard_' + g, id, { at: Date.now(), t, b, n, pid, c: myCid(), cm: [], deleted: false });
+      const id = uid(); await S.store.put('gboard_' + g, id, { at: xnow(), t, b, n, pid, c: myCid(), cm: [], deleted: false });
       BD.write = false; toast('글을 올렸어요'); refresh();
     } else if (f.id === 'gbk') {
       const i = f.querySelector('#gbk-t'), t = i.value.trim(); if (!t) return;
       i.value = '';
-      await S.store.tx('gboard_' + g, f.dataset.id, (r) => (r ? { ...r, cm: [...(r.cm || []), { at: Date.now(), n, pid, t }].slice(-100) } : null));
+      await S.store.tx('gboard_' + g, f.dataset.id, (r) => (r ? { ...r, cm: [...(r.cm || []), { at: xnow(), n, pid, t }].slice(-100) } : null));
     }
   } catch (err) { toast('실패: ' + (err.code || err.message)); }
 });
@@ -518,7 +521,7 @@ document.addEventListener('submit', async (e) => {
 // ---------- 관리자: 창설(자동 배정) ----------
 // 균형: 지금 MMR 합(평균) 차이 + 최근 60일 출전자 수 차이 + 주라인 분포 차이를 가장 작게. 인원 차이 1명 이하, '같은 길드로 묶기' 짝은 반드시 같은 쪽
 export function balance(ids, pairs = [], tries = 400) {
-  const now = Date.now(), act60 = (id) => (S.st.P[id]?.lastAt || 0) > now - 60 * 864e5 ? 1 : 0;
+  const now = xnow(), act60 = (id) => (S.st.P[id]?.lastAt || 0) > now - 60 * 864e5 ? 1 : 0;
   const mmr = (id) => S.st.P[id]?.mmr || 1200, lane = (id) => S.st.P[id]?.mainLane || S.store.data.players[id]?.mainLane || '';
   // 짝을 한 덩어리로
   const parent = Object.fromEntries(ids.map((id) => [id, id])), find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
@@ -552,7 +555,7 @@ export function balance(ids, pairs = [], tries = 400) {
   return { ...out, sj: sum(out.j), sm: sum(out.m), cost: bestC };
 }
 export async function createGuilds(plan) {
-  const at = Date.now();
+  const at = xnow();
   await S.store.bulk(async () => {
     for (const g of GK) for (const id of plan[g]) await S.store.patch('players', id, { guild: g, glog: [{ g, at, by: 'init' }] });
     await S.store.patch('meta', 'guild', { at, lead: {}, intro: {}, notice: {}, sec: {}, keep: Object.fromEntries((plan.pairs || []).map((x) => [[...x].sort().join('|'), 1])) });
@@ -567,6 +570,7 @@ export async function bulkAssign(list, by) {
   const ch = list.filter(([id, g]) => GUILDS[g] && S.store.data.players[id] && !S.store.data.players[id].deleted && gOf(id) !== g);
   if (!ch.length) return 0;
   await S.store.bulk(async () => { for (const [id, g] of ch) await S.store.patch('players', id, { guild: g, glog: glogAdd(S.store.data.players[id], g, by) }); });
+  ch.forEach(([id, g]) => ntPush(id, 'guild', `인재 쟁탈전 결과 · ${gName(g)}에 배정됐어요`, '#/guild'));
   sysChat(`⚔️ 인재 쟁탈전 결과 등록: ${GK.map((g) => { const n = ch.filter((x) => x[1] === g).map(([id]) => nameOf(id)); return n.length ? `${gName(g)} ← ${n.join(', ')}` : ''; }).filter(Boolean).join(' · ')}`);
   return ch.length;
 }
@@ -651,7 +655,7 @@ act('gaReset', () => needAdmin(async () => {
   if (!out.length) return toast('바꿀 사람이 없어요');
   if (!confirm(`무림맹주·천마만 남기고 ${out.length}명을 무소속으로 바꿀까요?\n문파 기록은 다시 소속이 3명 이상이 된 순간부터 쌓여요.`)) return;
   if (!(await pinAgain('모두 무소속으로 바꾸려면 관리자 PIN을 한 번 더 확인해요.'))) return;
-  const at = Date.now();
+  const at = xnow();
   try {
     await S.store.bulk(async () => { for (const p of out) await S.store.patch('players', p.id, { guild: '', glog: [...(Array.isArray(p.glog) ? p.glog : []), { g: '', at, by: 'admin' }].slice(-20) }); await S.store.patch('meta', 'guild', { reset: at }); });
     toast(`${out.length}명을 무소속으로 바꿨어요`);
@@ -664,7 +668,7 @@ act('gaReApply', () => needAdmin(async () => {
   const mv = GK.flatMap((g) => plan[g].filter((id) => gOf(id) !== g).map((id) => [id, g]));
   if (!mv.length) { GA.plan = null; refresh(); return toast('바뀌는 사람이 없어요'); }
   if (!confirm(`${mv.length}명의 문파를 바꿀까요? (정파 ${plan.j.length}명 · 마교 ${plan.m.length}명)`)) return;
-  try { await S.store.bulk(async () => { for (const [id, g] of mv) { const p = S.store.data.players[id]; await S.store.patch('players', id, { guild: g, glog: glogAdd(p, g, 'admin') }); } }); sysChat(`⚖️ 문파 인원을 다시 나눴어요 · 정파 ${plan.j.length}명 · 마교 ${plan.m.length}명`); GA.plan = null; toast(`${mv.length}명을 옮겼어요`); } catch (e) { toast('실패: ' + (e.code || e.message)); }
+  try { await S.store.bulk(async () => { for (const [id, g] of mv) { const p = S.store.data.players[id]; await S.store.patch('players', id, { guild: g, glog: glogAdd(p, g, 'admin') }); } }); sysChat(`⚖️ 문파 인원을 다시 나눴어요 · 정파 ${plan.j.length}명 · 마교 ${plan.m.length}명`); mv.forEach(([id, g]) => ntPush(id, 'guild', `문파 인원 다시 나누기 · ${gName(g)}(으)로 옮겨졌어요`, '#/guild')); GA.plan = null; toast(`${mv.length}명을 옮겼어요`); } catch (e) { toast('실패: ' + (e.code || e.message)); }
 }));
 act('gaMove', (d) => needAdmin(async () => { const g = gOf(d.id); if (!g || !confirm(`${nameOf(d.id)}님을 ${gName(other(g))}(으)로 옮길까요?`)) return; await setGuild(d.id, other(g), 'admin'); toast('옮겼어요'); }));
 

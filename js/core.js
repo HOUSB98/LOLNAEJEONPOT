@@ -65,8 +65,8 @@ export const mkIcon = (id) => { const k = mkOf(id)?.ic; if (!k) return ''; if (k
 // 시장 수집 배지(players.mk.bd, 시장 화면에서 지금 가진 것 기준으로 계산해 적음): [그림, 이름, 설명]
 export const MKBD = { lux3: ['👜', '명품 컬렉터', '명품 브랜드 아이콘 3종 보유'], brand10: ['🏷️', '브랜드 매니아', '브랜드 아이콘 10종 보유'], uq5: ['💎', '한정판 수집가', '한정판 5개 보유'], uq10: ['👑', '한정판 대수집가', '한정판 10개 보유'], color3: ['🎨', '팔레트', '이름 색 3종 보유'], frame3: ['🖼️', '액자 장인', '카드 테두리 3종 보유'], rich: ['💰', '큰손', '총재산 50,000 G 이상'], att30: ['📅', '개근', '출석 30일'], att100: ['🗓️', '출석왕', '출석 100일'], inv5: ['📈', '분산 투자자', '주식 5종목 보유'] };
 export const mkBadges = (id) => { const b = mkOf(id)?.bd; return Array.isArray(b) && b.length ? `<span class="mkbd">${b.filter((k) => MKBD[k]).map((k) => `<i title="${MKBD[k][1]} · ${MKBD[k][2]}">${MKBD[k][0]}</i>`).join('')}</span>` : ''; };
-export const mkTitle = (id) => { const m = mkOf(id); return m?.t && +m.tu > Date.now() ? `<em class="mkt" title="시장 칭호">${esc(m.t)}</em>` : ''; };
-export const mkRival = (id) => { const m = mkOf(id); return m?.rv && +m.ru > Date.now() ? m.rv : ''; };
+export const mkTitle = (id) => { const m = mkOf(id); return m?.t && +m.tu > xnow() ? `<em class="mkt" title="시장 칭호">${esc(m.t)}</em>` : ''; };
+export const mkRival = (id) => { const m = mkOf(id); return m?.rv && +m.ru > xnow() && !S.store?.data?.players?.[m.rv]?.deleted ? m.rv : ''; }; // 지운 선수는 라이벌로 안 보임
 const mkName = (id, t) => { const c = mkOf(id)?.nc; return (c ? `<span class="mkn nc-${esc(c)}">${t}</span>` : t) + mkIcon(id); };
 export const gname = (id, name) => { const g = gOf(id); let t = esc(name ?? (S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?')); const x = xmTitle(id); t = mkName(id, t); return g ? `<span class="gnm g-${g}">${gem(g)}<u>${t}</u>${x}${bountyOn(id) ? '<i class="gbty" title="현상금이 걸린 사람(이기면 상대 문파에 보너스)">💰</i>' : ''}</span>` : t + x; };
 // 크리스마스 이벤트(js/xevent.js): 12/1 0시 ~ 12/27 0시(한국 시간). 칭호(players.xmt = 끝나는 시각)는 이름 옆 🎄
@@ -75,7 +75,7 @@ export const PIN_NOTE = '<p class="pin-note">🔑 <b>PIN 하나로</b> 가챠 ·
 export const XEV = { start: Date.parse('2026-12-01T00:00:00+09:00'), end: Date.parse('2026-12-27T00:00:00+09:00'), open: Date.parse('2026-12-01T19:00:00+09:00') };
 // 오픈 시각 비교는 서버 시각 보정값이 있으면 그것으로(경매 등에서 맞춰 둔 경우), 없으면 기기 시계. 읽기·쓰기 없음
 export const xnow = () => S.store?.serverNow?.() ?? Date.now();
-export const xevOn = (t = Date.now()) => t >= XEV.start && t < XEV.end;
+export const xevOn = (t = xnow()) => t >= XEV.start && t < XEV.end;
 // 12/1 19시(XEV.open)에 저절로 열린다. 그 전에 관리자가 '이벤트 오픈'을 누르면 바로 열리고(meta/settings.xev.open·at),
 // 19시 뒤에 관리자가 '비공개'로 돌리면 그 결정(at ≥ 19시)을 따른다. 닫혀 있어도 메뉴·빠른 이동에는 보이고, 누르면 '준비 중'(남은 시간)
 export const xevOpen = () => { if (!xevOn()) return false; const x = settings().xev || {}; return +x.at >= XEV.open ? !!x.open : !!x.open || xnow() >= XEV.open; };

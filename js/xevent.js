@@ -8,6 +8,8 @@
 import { loginId, S, page, act, go, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, burst, uid, gOf, GUILDS, GK, guildOn, guildMeta, XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, xnow, fmtDT, PIN_NOTE } from './core.js';
 import { pinHash, gmeGet, gmeSet, gachaAdd, xevTake, xevGive } from './gacha.js';
 import { sysChat, snowFx, fireFx } from './social.js';
+import { softErr } from './hook.js';
+import { ntPush } from './mknote.js';
 
 const IMG = (n) => `img/xmas/${n}.webp${window.NP_V ? '?v=' + window.NP_V : ''}`;
 const EVERY = 3, NEED = 15; // 3판마다 가챠권 1장 · 뽑기는 통산 15판 이상
@@ -73,8 +75,8 @@ function watchLog() { if (X.un) return; X.un = S.store.watchRecent('xevlog', 15,
 addEventListener('hashchange', () => setTimeout(() => { if (S.page !== 'xmas' && X.un) { X.un(); X.un = null; } }, 0));
 
 // ---------- 화면 공통 ----------
-const dday = () => { const left = Math.ceil((XEV.end - Date.now()) / 86400e3); return xevOn() ? (left <= 1 ? '오늘 마감' : `D-${left - 1}`) : Date.now() < XEV.start ? '곧 시작' : '종료'; };
-const ended = () => Date.now() >= XEV.end;
+const dday = () => { const left = Math.ceil((XEV.end - xnow()) / 86400e3); return xevOn() ? (left <= 1 ? '오늘 마감' : `D-${left - 1}`) : xnow() < XEV.start ? '곧 시작' : '종료'; };
+const ended = () => xnow() >= XEV.end;
 const whoBar = () => {
   if (!isIn()) return `<div class="xv-who out"><span>${ic('lock')}선물을 누르면 <b>이름과 PIN</b>을 넣고 뽑아요</span><button class="btn xs gold" data-a="xvLogin">들어가기</button></div>`;
   const t = tix(X.pid, X.doc);
@@ -94,8 +96,8 @@ const adminBar = () => { if (xevSoon()) cdStart(); return xevOpen() ? (isAdmin()
   : `<div class="xv-adm" data-k="adm">${ic('shield')}<span><b>아직 비공개</b> · 관리자만 미리 보고 있어요${xevSoon() ? ` · <b>오늘 19:00 자동 오픈</b> (<span class="mono" data-cd="${XEV.open}">${cdFmt(XEV.open - xnow())}</span> 남음)` : ''}(다른 사람에겐 '준비 중'으로 보이고, 뽑기·아이템은 열린 뒤에 돼요)</span><span class="grow"></span>${xevOn() ? `<button class="btn gold xs" data-a="xvOpen" data-v="1">🎄 ${xevSoon() ? '지금 바로 오픈' : '이벤트 오픈'}</button>` : ''}</div>`; };
 act('xvOpen', (d) => needAdmin(async () => {
   const on = d.v === '1';
-  if (!confirm(on ? '크리스마스 이벤트를 열까요?\n메뉴에 나타나고 모두 뽑기·아이템을 쓸 수 있어요.' : '이벤트를 다시 비공개로 돌릴까요?\n누르면 \'준비 중\'으로 보이고 뽑기·아이템이 멈춰요(가진 것은 그대로).'+(Date.now() < XEV.open ? '\n(19시 자동 오픈은 그대로 돼요)' : '\n(19시가 지났으니 저절로 다시 열리지 않아요)'))) return;
-  await S.store.patch('meta', 'settings', { xev: { ...(settings().xev || {}), open: on, at: Date.now(), ...(on ? { openAt: Date.now() } : {}) } });
+  if (!confirm(on ? '크리스마스 이벤트를 열까요?\n메뉴에 나타나고 모두 뽑기·아이템을 쓸 수 있어요.' : '이벤트를 다시 비공개로 돌릴까요?\n누르면 \'준비 중\'으로 보이고 뽑기·아이템이 멈춰요(가진 것은 그대로).'+(xnow() < XEV.open ? '\n(19시 자동 오픈은 그대로 돼요)' : '\n(19시가 지났으니 저절로 다시 열리지 않아요)'))) return;
+  await S.store.patch('meta', 'settings', { xev: { ...(settings().xev || {}), open: on, at: xnow(), ...(on ? { openAt: xnow() } : {}) } });
   if (on) sysChat('🎄 크리스마스 이벤트가 열렸어요! 메뉴 즐길 거리 > 크리스마스에서 선물을 뽑아 보세요');
   toast(on ? '이벤트를 열었어요' : '비공개로 돌렸어요'); refresh();
 }));
@@ -177,7 +179,7 @@ document.addEventListener('submit', async (e) => {
   const h = await pinHash(pid, a);
   let made = false;
   try {
-    await S.store.tx('gacha', pid, (doc) => { if (doc?.pinHash) return null; made = true; return { ...(doc || { pid, used: { champ: 0, skin: 0 }, bought: { champ: 0, skin: 0 }, shards: 0, champs: {}, skins: {}, log: [] }), pinHash: h, at: Date.now() }; });
+    await S.store.tx('gacha', pid, (doc) => { if (doc?.pinHash) return null; made = true; return { ...(doc || { pid, used: { champ: 0, skin: 0 }, bought: { champ: 0, skin: 0 }, shards: 0, champs: {}, skins: {}, log: [] }), pinHash: h, at: xnow() }; });
   } catch (err) { return toast('실패: ' + (err.code || err.message)); }
   const g = await S.store.get('gacha', pid).catch(() => null);
   if (g?.pinHash !== h) return toast(made ? 'PIN 저장에 실패했어요' : 'PIN이 맞지 않아요');
@@ -214,14 +216,14 @@ async function drawN(n) {
     await S.store.tx('xev', pid, (d) => {
       const cur = d || blank(pid), t = tix(pid, cur);
       if (t.left < n) { none = true; return null; }
-      const inv = { ...(cur.inv || {}) }; let bonus = +cur.bonus || 0; const now = Date.now();
+      const inv = { ...(cur.inv || {}) }; let bonus = +cur.bonus || 0; const now = xnow();
       for (const k of ks) { if (k === 'again') bonus += 2; else if (k !== 'miss') inv[k] = (+inv[k] || 0) + (BY[k].give || 1); }
       return { ...cur, spent: (+cur.spent || 0) + n, bonus, inv, log: [...ks.map((k) => ({ at: now, k, d: 1 })), ...(cur.log || [])].slice(0, 40) };
     });
   } catch (e) { X.busy = false; return toast('실패: ' + (e.code || e.message)); }
   if (none) { X.busy = false; await loadMe(true); return toast('가챠권이 모자라요'); }
   const trOf = (k) => (k === 'miss' ? 'miss' : tier(odds().list.find((o) => o.k === k)?.p ?? 100));
-  const now = Date.now();
+  const now = xnow();
   ks.forEach((k, i) => { if (k !== 'miss') S.store.put('xevlog', uid(), { at: now + i, pid, name: nameOf(pid), k, deleted: false }).catch(() => {}); });
   ks.filter((k) => trOf(k) === 'leg').forEach((k) => sysChat(`🎁 ${nameOf(pid)}님이 크리스마스 선물에서 '${BY[k].n}'을(를) 뽑았어요!`));
   const best = ['leg', 'epi', 'rar', 'com', 'miss'].find((t) => ks.some((k) => trOf(k) === t));
@@ -291,8 +293,8 @@ function useWhy(x, d) {
   if ((x.k === 'guild' || x.gold || x.k === 'lotto') && !guildOn()) return '문파가 아직 열리지 않았어요';
   if ((x.gold || x.k === 'lotto') && !g) return '문파에 들어간 뒤에 쓸 수 있어요';
   if (x.k === 'guild' && g && guildMeta()?.lead?.[g] === X.pid) return '문파 대장은 쓸 수 없어요';
-  if (x.k === 'title' && +S.store.data.players?.[X.pid]?.xmt > Date.now()) return '이미 칭호를 달고 있어요';
-  if (x.k === 'frame' && +S.store.data.players?.[X.pid]?.xmf > Date.now()) return '이미 테두리를 달고 있어요';
+  if (x.k === 'title' && +S.store.data.players?.[X.pid]?.xmt > xnow()) return '이미 칭호를 달고 있어요';
+  if (x.k === 'frame' && +S.store.data.players?.[X.pid]?.xmf > xnow()) return '이미 테두리를 달고 있어요';
   return '';
 }
 async function curQ() { return (await import('./guild.js')).curQ(); }
@@ -305,7 +307,7 @@ async function useItem(k) {
   const why = useWhy(x, X.doc); if (why) return toast(why);
   const pid = X.pid, nm = nameOf(pid), g = gOf(pid);
   const take = async () => { const ok = await xevTake(pid, k); if (!ok) { toast('아이템이 없어요'); await reload(); } return ok; };
-  const fail = async (e) => { await xevGive(pid, k, 1, 'refund').catch(() => {}); toast('실패해서 아이템을 돌려드렸어요: ' + (e?.code || e?.message || '')); await reload(); };
+  const fail = async (e) => { await xevGive(pid, k, 1, 'refund').catch(softErr('크리스마스 아이템 돌려주기', import.meta.url)); toast('실패해서 아이템을 돌려드렸어요: ' + (e?.code || e?.message || '')); await reload(); };
   X.busy = true;
   try {
     if (x.t) { // 챔피언·스킨 가챠권
@@ -336,7 +338,7 @@ async function useItem(k) {
       const s = S.st.P[pid];
       if (!confirm(`승률을 초기화할까요?\n지금 승률 ${s?.wr ?? '—'}% (${s?.rg || 0}판) → 쓴 뒤의 경기만 승률로 계산해요.\n경기 기록·판수·MMR·라인 점수는 그대로예요. 되돌릴 수 없어요.`)) return;
       if (!(await take())) return;
-      try { await S.store.patch('players', pid, { wrAt: Date.now() }); } catch (e) { return fail(e); }
+      try { await S.store.patch('players', pid, { wrAt: xnow() }); } catch (e) { return fail(e); }
       toast('승률을 초기화했어요. 다음 경기부터 새로 쌓여요');
     } else if (k === 'title') {
       if (!(await take())) return;
@@ -346,8 +348,9 @@ async function useItem(k) {
       const to = await choosePlayer(pid); if (!to) return;
       if (!confirm(`${nameOf(to)}님에게 이벤트 가챠권 1장을 선물할까요?`)) return;
       if (!(await take())) return;
-      try { await S.store.tx('xev', to, (r) => { const cur = r || blank(to); return { ...cur, recv: (+cur.recv || 0) + 1, log: [{ at: Date.now(), k: 'tix', g: 1, why: 'gift:' + nm }, ...(cur.log || [])].slice(0, 40) }; }); } catch (e) { return fail(e); }
-      S.store.patch('players', to, { xgift: { n: (+S.store.data.players[to]?.xgift?.n || 0) + 1, from: nm, at: Date.now() } }).catch(() => {}); // 받는 사람 화면에 '선물 도착' 알림(app.js giftCheck, 선수 문서는 이미 구독 중이라 읽기 추가 없음)
+      try { await S.store.tx('xev', to, (r) => { const cur = r || blank(to); return { ...cur, recv: (+cur.recv || 0) + 1, log: [{ at: xnow(), k: 'tix', g: 1, why: 'gift:' + nm }, ...(cur.log || [])].slice(0, 40) }; }); } catch (e) { return fail(e); }
+      S.store.patch('players', to, { xgift: { n: (+S.store.data.players[to]?.xgift?.n || 0) + 1, from: nm, at: xnow() } }).catch(() => {}); // 받는 사람 화면에 '선물 도착' 알림(app.js giftCheck, 선수 문서는 이미 구독 중이라 읽기 추가 없음)
+      ntPush(to, 'xgift', `${nm}님이 크리스마스 가챠권 1장을 선물했어요`, '#/xmasbag'); // 내 알림 목록에도 남김
       sysChat(`🎁 ${nm}님이 ${nameOf(to)}님에게 크리스마스 가챠권을 선물했어요`);
       toast(`${nameOf(to)}님에게 선물했어요`);
     } else if (k === 'frame') {
@@ -430,7 +433,7 @@ document.addEventListener('submit', async (e) => {
     const lab = k === 'tix' ? '이벤트 가챠권' : BY[k].n;
     if (!confirm(`${nameOf(pid)}님에게 ${lab} ${n}${k === 'tix' ? '장' : '개'}을 줄까요?`)) return;
     try {
-      if (k === 'tix') await S.store.tx('xev', pid, (r) => { const cur = r || blank(pid); return { ...cur, bonus: (+cur.bonus || 0) + n, log: [{ at: Date.now(), k: 'tix', g: n, why: 'admin' }, ...(cur.log || [])].slice(0, 40) }; });
+      if (k === 'tix') await S.store.tx('xev', pid, (r) => { const cur = r || blank(pid); return { ...cur, bonus: (+cur.bonus || 0) + n, log: [{ at: xnow(), k: 'tix', g: n, why: 'admin' }, ...(cur.log || [])].slice(0, 40) }; });
       else await xevGive(pid, k, n * (BY[k].give || 1), 'admin');
       toast('지급했어요'); if (pid === X.pid) reload();
     } catch (err) { toast('실패: ' + (err.code || err.message)); }

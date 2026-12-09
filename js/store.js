@@ -109,7 +109,8 @@ async function firebaseStore(key, onChange, opt = {}) {
   };
 
   // Firestore serverTimestamp()로 서버 시각을 받아 브라우저 시계 오차를 보정한다.
-  // 일반 기능은 기존 Date.now()를 그대로 사용하고, reveal처럼 동시 시작이 필요한 기능만 serverNow()를 사용한다.
+  // 돈·마감·기간이 걸린 판단(시장·문파·가챠·크리스마스 이벤트·경매·라인 지원)은 core.js xnow() = serverNow()로 통일(2026-12-10).
+  // 이 기기에서만 쓰는 간격 재기(캐시·연타 막기)는 Date.now() 그대로.
   const syncServerClock = async (force = false) => {
     if (!force && clockSyncedAt && performance.now() - clockSyncedAt < 5 * 60e3) return clockOffset;
     if (clockPromise) return clockPromise;

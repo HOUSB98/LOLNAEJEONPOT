@@ -4,6 +4,7 @@
 // · 목표치는 기준의 95~115%(조금 더 어려운 쪽으로 흔들림), 보상도 목표에 비례. 다섯 개 모두 깨면 보너스
 // · 보상은 그 주가 속한 분기의 문파 금고 수입(guild.js ledger)으로 들어간다. 이번 주에 깬 것은 깬 순간부터 금고에 보인다
 // · 세는 경기: 창설 뒤, 그 경기 당시 소속(players.glog)인 문파원이 뛴 판(문파 기록과 같은 기준: 소속 3명이 된 뒤부터)
+import { xnow } from './core.js';
 import { S, esc, GUILDS, GK, guildMeta, gAt, pureWar, gActiveFrom } from './core.js';
 import { dayKey } from './stats.js';
 
@@ -86,7 +87,7 @@ export function weekAgg() {
   return W;
 }
 // 한 문파의 그 주 퀘스트 상태
-export function questState(g, wk = wkKey(Date.now())) {
+export function questState(g, wk = wkKey(xnow())) {
   const a = weekAgg()[wk]?.[g] || blank();
   const list = questPlan(wk).map((p) => { const q = QI[p.id], v = q.get(a), done = q.ok ? q.ok(a, p.T) : v >= p.T; return { ...p, q, v, done, pct: Math.min(100, (v / p.T) * 100) }; });
   const n = list.filter((x) => x.done).length, all = list.length === PER_WEEK && n === PER_WEEK;
@@ -95,7 +96,7 @@ export function questState(g, wk = wkKey(Date.now())) {
 // 금고 수입: { 분기: { j, m } } + 이번 주 몫. 창설 주부터 이번 주까지
 let INC = { st: null, gm: null, pv: null, wk: '', v: null };
 export function questIncome() {
-  const gm = guildMeta(), now = wkKey(Date.now());
+  const gm = guildMeta(), now = wkKey(xnow());
   if (INC.st === S.st && INC.gm === gm && INC.pv === S.pv && INC.wk === now && INC.v) return INC.v;
   const out = { q: {}, week: { j: 0, m: 0 } }, at = +gm?.at || 0;
   if (at) for (let w = wkKey(at), i = 0; w <= now && i < 1000; w = wkNext(w), i++) {
@@ -107,12 +108,12 @@ export function questIncome() {
 }
 
 // 문파 게시판 맨 위에 고정되는 '이번 주 문파 퀘스트'
-const left = (wk) => { const ms = wkStart(wkNext(wk)) - Date.now(), h = Math.max(0, Math.floor(ms / 3600e3)); return h >= 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간` : `${h}시간`; };
+const left = (wk) => { const ms = wkStart(wkNext(wk)) - xnow(), h = Math.max(0, Math.floor(ms / 3600e3)); return h >= 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간` : `${h}시간`; };
 const fmtT = (x) => (x.q.kind === 'kda' ? x.T.toFixed(1) : x.q.kind === 'pct' ? x.T + '%' : x.T.toLocaleString());
 const fmtV = (x) => (x.q.cur ? x.q.cur(weekAgg()[x.wk]?.[x.g] || blank()) : Math.round(x.v).toLocaleString());
 export function questPanel(g) {
   if (!guildMeta()?.at) return '';
-  const wk = wkKey(Date.now()), st = questState(g, wk), last = questState(g, wkKey(wkStart(wk) - 3600e3)), prevOn = wkStart(wk) - 3600e3 >= +guildMeta().at;
+  const wk = wkKey(xnow()), st = questState(g, wk), last = questState(g, wkKey(wkStart(wk) - 3600e3)), prevOn = wkStart(wk) - 3600e3 >= +guildMeta().at;
   return `<div class="gq" data-k="gq"><div class="gq-h"><b>📜 이번 주 문파 퀘스트</b><span class="gq-n mono">${st.n}/${PER_WEEK}</span><small>월요일 새벽 6시에 새 퀘스트 · ${left(wk)} 남음</small></div>
     <ol class="gq-l">${st.list.map((x) => { const y = { ...x, wk, g }; return `<li class="${x.done ? 'done' : ''}"><span class="gq-e">${x.q.e}</span><div class="gq-t"><b>${esc(x.q.n(x.T))}</b><small>${esc(x.q.sub)}</small><i class="gq-bar"><u style="width:${x.pct.toFixed(1)}%"></u></i><span class="gq-v mono">${esc(fmtV(y))} / ${fmtT(x)}</span></div><em class="gq-r mono">${x.done ? '✓ ' : ''}+${x.reward.toLocaleString()}냥</em></li>`; }).join('')}</ol>
     ${(() => { const n = weekAgg()[wk]?.[g]?.norp || 0; return n && st.list.some((x) => x.q.rp) ? `<p class="gq-rp">🎞️ 이번 주 리플레이를 안 올린 경기 <b>${n}판</b> — 경기 기록에서 '리플레이' 버튼으로 .rofl 파일을 넣으면 퀘스트 진행도에 들어가요.</p>` : ''; })()}
@@ -122,7 +123,7 @@ export function questPanel(g) {
 // 상점 '첩보'(24시간): 우리 문파 게시판 위에 상대 문파(t)의 이번 주 퀘스트 진행도를 작게 보여 준다
 export function spyPanel(t, exp) {
   if (!guildMeta()?.at) return '';
-  const wk = wkKey(Date.now()), st = questState(t, wk), h = Math.max(0, Math.ceil((+exp - Date.now()) / 3600e3));
+  const wk = wkKey(xnow()), st = questState(t, wk), h = Math.max(0, Math.ceil((+exp - xnow()) / 3600e3));
   return `<div class="gq gq-spy" data-k="spy"><div class="gq-h"><b>🔮 첩보 · ${t === 'j' ? '정파' : '마교'} 이번 주 퀘스트</b><span class="gq-n mono">${st.n}/${PER_WEEK}</span><small>${h}시간 뒤 첩자 철수</small></div>
     <ol class="gq-l">${st.list.map((x) => `<li class="${x.done ? 'done' : ''}"><span class="gq-e">${x.q.e}</span><div class="gq-t"><b>${esc(x.q.n(x.T))}</b><i class="gq-bar"><u style="width:${x.pct.toFixed(1)}%"></u></i><span class="gq-v mono">${Math.round(x.pct)}%</span></div><em class="gq-r mono">${x.done ? '✓' : ''}</em></li>`).join('')}</ol></div>`;
 }
