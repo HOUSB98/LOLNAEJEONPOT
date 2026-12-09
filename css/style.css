@@ -2539,3 +2539,72 @@ body.lite .mkn.nc-aurora,body.lite .mkf-blaze,body.lite .mkf-blaze .holo{animati
 /* 라인 지원 창: 추첨 상승권 쓰기 버튼(2026-12-09) */
 .lp-lbt{border-color:color-mix(in srgb,var(--c) 60%,transparent)!important;color:#eef}.lp-lbt b{color:var(--c)}.lp-lbt em{font-style:normal;font:700 11px var(--mono);color:#cfd3ff}.lp-lbt small{color:var(--mut);font-size:11px}
 .lp-lbrow.none{flex-direction:row;align-items:center;flex-wrap:wrap}.lp-lbrow.none small{flex:1 1 160px}
+
+/* ---------- 채팅 금빛 붓·먹물 디자인(2026-12-09) — 사이트의 남색·금빛 위에 붓 밑줄·먹 번짐·금박 도장, 제목·날짜는 명조 ----------
+   예전 규칙 위에 덮어씀(#chat으로 범위를 좁혀 다른 화면엔 영향 없음). 문파 탭(gt-j·gt-m) 테마는 그대로 */
+#chat{--serif:"Nanum Myeongjo","Noto Serif KR",serif;--gl:linear-gradient(150deg,#f6e3a8,#d9a441 55%,#a87622);
+  background:radial-gradient(330px 220px at 92% 4%,rgba(217,164,65,.09),transparent 70%),radial-gradient(300px 240px at 0 86%,rgba(63,208,224,.04),transparent 70%),linear-gradient(180deg,#0a0f1a,#05080e)}
+#chat header{padding:20px 18px 12px;background:none}
+#chat header::after{left:18px;right:18px;background:linear-gradient(90deg,rgba(217,164,65,.55),rgba(217,164,65,.12) 60%,transparent)}
+#chat .ch-t{flex-direction:row;align-items:center;gap:11px}
+.ch-seal{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;background:var(--gl);color:#1a1204;font:800 10.5px/1.05 var(--serif);text-align:center;border-radius:2px;transform:rotate(-4deg);box-shadow:inset 0 0 0 1.5px rgba(26,18,4,.35),0 0 18px -6px rgba(217,164,65,.8)}
+.ch-tt small{display:block;font:700 10px var(--mono);letter-spacing:.42em;color:var(--gold);margin-bottom:3px}
+#chat header .ch-tt b{margin:0;font:800 22px/1 var(--serif);letter-spacing:.08em}
+#chat .ch-btns{align-items:center;gap:2px}
+#chat .ch-btns .btn{border-color:transparent;background:none;color:var(--mut)}#chat .ch-btns .btn:hover{color:var(--gold2);border-color:var(--line2)}
+.ch-on{display:inline-flex;align-items:center;margin-right:6px;font-size:11.5px;color:var(--mut);white-space:nowrap}
+.ch-on>i{width:6px;height:6px;margin-right:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal)}
+#chat header .ch-on span{font:700 13px var(--mono);margin-right:2px;color:var(--teal)}
+#chat .ch-tabs{background:transparent;border-bottom:1px solid var(--line);padding:2px 18px 0;gap:20px}
+#chat .ch-tabs button{flex:none;position:relative;min-height:34px;padding:4px 2px 9px;border-bottom:0;font:700 13px var(--serif);letter-spacing:.12em;color:#5d6a80}
+#chat .ch-tabs button.on{color:var(--gold2)}
+#chat .ch-tabs button.on::after{content:"";position:absolute;left:-6px;right:-6px;bottom:-1px;height:7px;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'><linearGradient id='g' x1='0' x2='1'><stop offset='0' stop-color='%23f6e3a8'/><stop offset='.6' stop-color='%23d9a441'/><stop offset='1' stop-color='%23a87622'/></linearGradient><filter id='d' x='-2%' y='-80%' width='104%' height='260%'><feTurbulence type='fractalNoise' baseFrequency='.04 .9' numOctaves='2' seed='11'/><feDisplacementMap in='SourceGraphic' scale='3'/></filter><path d='M1 5.2 C 30 2.4, 90 1.6, 150 2.8 C 175 3.3, 192 4.1, 199 3.6 C 185 5.6, 150 6.6, 100 6.4 C 55 6.3, 22 6.9, 1 5.2 Z' fill='url(%23g)' filter='url(%23d)'/></svg>") center/100% 100% no-repeat} /* 금빛 붓 밑줄 */
+#chat .ch-tabs .ct-j.on{color:var(--gj2)}#chat .ch-tabs .ct-m.on{color:var(--gm2)}
+#chatlog{padding:16px 18px 10px;gap:4px}
+#chat .cday{display:flex;align-items:center;gap:12px;margin:10px 0 12px}
+#chat .cday::before,#chat .cday::after{content:"";position:static;flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(233,196,111,.6),transparent)}
+#chat .cday span{background:none;border:0;padding:0;font:400 11px var(--serif);letter-spacing:.35em;color:#b9a77a}
+#chat .csys{display:block;max-width:92%;margin:10px 0 4px;padding:7px 14px;font:400 12px/1.6 var(--serif);color:#e0cf9f;letter-spacing:.02em;border:0;border-radius:0;border-top:1px solid;border-bottom:1px solid;border-image:linear-gradient(90deg,transparent,rgba(217,164,65,.45),transparent) 1;background:linear-gradient(90deg,transparent,rgba(217,164,65,.07),transparent)}
+#chat .csys::before{content:"";display:inline-block;width:6px;height:6px;margin:0 9px 2px 0;background:var(--gold);transform:rotate(45deg);box-shadow:0 0 8px var(--gold)}
+#chat .csys small{color:#5d6a80;font:600 10.5px var(--mono)}
+#chat .csys.mega{color:#2b1c03;background:linear-gradient(90deg,#e9bb5c,#f6e3a8,#e9bb5c);border:0;border-radius:2px;font-weight:700}#chat .csys.mega::before{background:#2b1c03;box-shadow:none}#chat .csys.mega small{color:#5a4210}
+#chat .cm.head{margin-top:11px}
+#chat .cn{font:700 12.5px var(--serif);color:#d9dfeb;letter-spacing:.03em;margin:0 0 5px 1px}
+#chat .cn::before{display:none}
+#chat .cl{max-width:86%}
+#chat .cb{border:1px solid #1f2b3f;border-radius:1px 12px 12px 12px;padding:9px 13px 9px 14px;font-size:13.5px;line-height:1.6;color:var(--text);text-shadow:none;background:linear-gradient(100deg,rgba(24,34,53,.95),rgba(13,20,33,.9));box-shadow:0 10px 22px -16px #000}
+#chat .cm:not(.me) .cb::before{content:"";position:absolute;left:-1px;top:7px;bottom:7px;width:2px;border-radius:2px;background:linear-gradient(180deg,var(--gold2),rgba(217,164,65,0))} /* 금빛 붓선 */
+#chat .cm:not(.head) .cb{border-radius:12px}
+#chat .cm.me .cb{color:#1a1204;font-weight:500;border-color:#fff3c9;background:linear-gradient(160deg,#f6e3a8,#d9a441 60%,#b47a1e);border-radius:12px 1px 12px 12px;box-shadow:0 10px 24px -12px rgba(217,164,65,.8),inset 0 1px 0 rgba(255,255,255,.45);text-shadow:none}
+#chat .cm.me:not(.head) .cb{border-radius:12px}
+#chat .cm:hover .cb{filter:none}
+#chat .cb.emo{background:none!important;border:0;box-shadow:none;font-size:34px;padding:0 4px;line-height:1.2}#chat .cb.emo::before{display:none}
+#chat .cl small{color:#5d6a80;font:600 11px var(--mono)}
+#chat .cb a.chatlink{color:var(--gold2)}#chat .cm.me .cb a.chatlink{color:#1a1204}
+#chat .croll{gap:10px;padding:7px 14px 7px 7px;border:1px solid #4a3b17;border-radius:2px 14px 14px 14px;background:linear-gradient(180deg,#151f31,#0f1726);box-shadow:0 0 18px -10px var(--gold)}
+#chat .croll .ic{display:none}
+#chat .croll b{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2a2927,#0e0e0f 70%);box-shadow:inset 0 0 0 1px rgba(217,164,65,.55);font:700 19px var(--mono);color:var(--gold2)}
+#chat .croll small{opacity:1;font-size:11px;color:var(--mut);letter-spacing:.06em}#chat .croll small::before{content:"주사위 · "}
+#chatform{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 12px;margin:0;padding:12px 18px 18px;border:0;border-radius:0;background:none;box-shadow:none}
+#chatform::before{content:"";position:absolute;left:14px;right:14px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(233,196,111,.6),transparent)}
+#chatform:focus-within{border:0;box-shadow:none}
+#chat .cf-tools{grid-column:1/-1;display:flex;gap:4px}
+#chat .cf-tools .cbtn2{width:auto;height:28px;padding:0 10px;gap:6px;display:inline-flex;align-items:center;border:1px solid var(--line2);border-radius:99px;background:none;color:var(--mut);font:500 11.5px var(--sans);letter-spacing:.04em}
+#chat .cf-tools .cbtn2 .ic{width:14px;height:14px}
+#chat .cf-tools .cbtn2:hover{color:var(--gold2);border-color:var(--gold);transform:none}
+#chat #chatinp{height:44px;padding:0 2px;border:0;border-bottom:1px solid;border-image:linear-gradient(90deg,rgba(217,164,65,.6),rgba(217,164,65,.15)) 1;border-radius:0;background:none;font-size:13.5px}
+#chat #chatinp:focus{border-image:linear-gradient(90deg,var(--gold2),rgba(217,164,65,.35)) 1}
+#chat .cbtn2.go{width:44px;height:44px;border:0;border-radius:3px;background:var(--gl);color:#1a1204;font:800 17px var(--serif);transform:rotate(-3deg);box-shadow:inset 0 0 0 2px rgba(26,18,4,.25),0 10px 22px -8px rgba(217,164,65,.8);transition:transform .15s,filter .15s}
+#chat .cbtn2.go:hover{transform:rotate(0);filter:brightness(1.08)}#chat .cbtn2.go:active{transform:rotate(0) scale(.95)}
+#chat.gtab .cf-tools{display:none}
+/* 접힌 채팅 버튼: 금빛 먹물 번짐 위 '談' */
+#chatfab{width:64px;height:64px;border:0;border-radius:50%;background:none;box-shadow:none;color:#1a1204}
+#chatfab:hover{transform:translateY(-3px);box-shadow:none}
+.cf-blot{position:absolute;inset:-10px;pointer-events:none;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23f6e3a8'/><stop offset='.6' stop-color='%23d9a441'/><stop offset='1' stop-color='%23a87622'/></linearGradient><filter id='b' x='-60%' y='-60%' width='220%' height='220%'><feTurbulence type='fractalNoise' baseFrequency='.014 .022' numOctaves='4' seed='8'/><feDisplacementMap in='SourceGraphic' scale='44'/><feGaussianBlur stdDeviation='3.5'/></filter><circle cx='100' cy='100' r='54' fill='url(%23g)' filter='url(%23b)'/></svg>") center/contain no-repeat;filter:drop-shadow(0 10px 18px rgba(0,0,0,.6)) drop-shadow(0 0 14px rgba(217,164,65,.35))}
+.cf-ch{position:relative;font:800 22px "Nanum Myeongjo",serif;color:#1a1204}
+@media (max-width:860px){
+  #chatfab{width:38px!important;height:38px!important;border-radius:12px!important;border:1px solid rgba(246,227,168,.5)!important;background:linear-gradient(160deg,#151d2d,#070a11)!important}
+  #chatfab .cf-blot{display:none}#chatfab .cf-ch{font-size:17px;color:var(--gold2)}
+  #chat header{padding:16px 16px 10px}#chat .ch-tabs{padding:2px 16px 0}#chatlog{padding:14px 16px 10px}#chatform{padding:10px 16px 14px}
+  #chat #chatinp{font-size:16px}
+}

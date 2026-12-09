@@ -20,18 +20,15 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   };
   await run('A', '2026-12-10T20:00:00', async (p) => {
     const x = await look(p);
-    ok(x.xmas && x.xchat, '12/10: 크리스마스 채팅 켜짐');
-    ok(!x.tree, '트리 없음');
-    ok(x.sky && x.swag, '고급 배경(빛망울) + 머리 아래 갈랜드');
-    ok(/22, 58, 43|22,58,43/.test(x.other || '') || /rgb\(22, 58, 43\)/.test(x.other || ''), '남 말풍선 = 상록수 벨벳');
-    ok(/125, 20, 38/.test(x.mine || ''), '내 말풍선 = 크랜베리 벨벳');
+    // 2026-12-09 채팅을 금빛 붓·먹물 디자인으로 바꾸면서 크리스마스 채팅 장식은 끔(사이트 장식은 그대로)
+    ok(x.xmas && !x.xchat, '12/10: 사이트 장식은 켜져도 채팅은 금빛 붓·먹물 디자인');
+    ok(!x.tree && !x.sky && !x.swag, '채팅에 빛망울 배경·갈랜드·트리 없음');
+    ok(/246, 227, 168/.test(x.mine || '') && !/22, 58, 43/.test(x.other || ''), '말풍선 = 금빛(내 말)·남색(남 말), 벨벳 아님');
   });
   await run('B', '2026-12-25T23:59:20', async (p) => {
-    let x = await look(p); ok(x.xchat && x.swag, '12/25 23:59: 아직 켜짐');
+    let x = await look(p); ok(x.xmas && !x.xchat && !x.swag, '12/25 23:59: 채팅 장식 없음');
     await p.clock.runFor(90e3); await p.waitForTimeout(200); x = await look(p);
-    ok(x.xmas && !x.xchat, '자정 넘기면 1분 안에 크리스마스 채팅만 꺼짐(다른 장식은 12/26까지)');
-    ok(!x.sky && !x.swag && !x.tree, '배경·갈랜드 사라짐');
-    ok(!/125, 20, 38/.test(x.mine || '') && !/22, 58, 43/.test(x.other || ''), '말풍선 원래대로');
+    ok(x.xmas && !x.xchat && !x.sky && !x.swag && !x.tree, '자정 넘겨도 그대로(다른 장식은 12/26까지)');
   });
   await run('C', '2026-12-26T12:00:00', async (p) => {
     const x = await look(p); ok(x.xmas && !x.xchat && !x.sky && !x.swag, '12/26: 장식은 켜져 있어도 채팅은 원래대로');
@@ -40,7 +37,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
     await p.evaluate(() => document.querySelector('[data-a="xmasToggle"]')?.click()); await p.waitForTimeout(300);
     const x = await look(p); ok(!x.xmas && !x.xchat && !x.sky && !x.swag, '시즌 장식을 끄면 채팅 배경·말풍선도 원래대로');
     await p.evaluate(() => document.querySelector('[data-a="xmasToggle"]')?.click()); await p.clock.runFor(2000); await p.waitForTimeout(300);
-    const y = await look(p); ok(y.xchat && y.sky && y.swag, '다시 켜면 다시 나타남');
+    const y = await look(p); ok(y.xmas && !y.xchat && !y.sky && !y.swag, '다시 켜도 채팅은 금빛 붓·먹물 그대로');
   });
   // 사이트 배경 그림(아주 은은하게): 크리스마스에도 예전 오로라 밤하늘 대신 배경 그림, 눈·갈랜드 효과는 그대로. 2월(시즌 아님)에도 같은 배경
   for (const [nm, t, xm] of [['E', '2026-12-10T20:00:00', true], ['F', '2027-02-10T20:00:00', false]]) await run(nm, t, async (p) => {
