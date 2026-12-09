@@ -97,7 +97,7 @@ async function laneTake(pid) {
   await S.store.tx('wallet', pid, (w) => { if (!w || (+w.inv?.lane || 0) < 1) return null; ok = true; return { ...w, inv: { ...w.inv, lane: +w.inv.lane - 1 }, log: [{ at: Date.now(), k: 'use', n: '라인 우선 고정권' }, ...(w.log || [])].slice(0, 40) }; }).catch(() => {});
   return ok ? 'm' : '';
 }
-// ---------- 추첨 확률 상승권(시장 뽑기·경매장, 2026-12-09) ----------
+// ---------- 추첨 확률 상승권(시장 뽑기·거래장, 2026-12-09) ----------
 // boost[선수] = 상승권 키(lb1·lb·lb2·lb3, core.js LBT): 이번 판 추첨(1~3지망, 몰려서 뽑을 때)에서 가중치 ×w(1지망 보정과 곱함). 모두에게 🎲로 보인다.
 // 쓸 때 wallet.inv[키] 1장을 꺼내 wallet.lbh = 판 id · lbk = 키로 맡겨 둔다. 추첨이 끝나면(finishRun 한 사람이) 실제로 추첨(roll)에 들어간 사람은 소모,
 // 경쟁이 없어 안 쓰인 사람은 돌려준다. 추첨 없이 닫힌 판은 다음에 라인 지원·시장 창을 열 때 돌려준다. 선택 완료를 누른 뒤에는 쓰거나 거둘 수 없다
@@ -156,7 +156,7 @@ function boostRow(d) {
   if (!mkLaneOn()) return '';
   laneTix(me); const c = XT[me]?.lbs || {}, own = LBT.filter((t) => c[t.k] > 0);
   if (done) return own.length ? `<div class="lp-lbrow lock">🎲 <b>추첨 상승권</b>${lockTxt}</div>` : '';
-  if (!own.length) return `<div class="lp-lbrow bet none"><span class="lp-tg">🎲 <b>추첨 상승권</b></span><small>없어요 · 시장 상점 뽑기(${LBX.P.toLocaleString()} G)나 경매장에서 구해요</small><a class="btn ghost xs" href="#/mshop">뽑기 하러 가기</a></div>`;
+  if (!own.length) return `<div class="lp-lbrow bet none"><span class="lp-tg">🎲 <b>추첨 상승권</b></span><small>없어요 · 시장 상점 뽑기(${LBX.P.toLocaleString()} G)나 거래장에서 구해요</small><a class="btn ghost xs" href="#/mshop">뽑기 하러 가기</a></div>`;
   return `<div class="lp-lbrow bet"><span class="lp-bt"><span class="lp-tg">🎲 <b>추첨 상승권 쓰기</b></span><small>지망 라인이 몰려 추첨할 때만 쓰여요 · 추첨이 없으면 돌려받아요 · 선택 완료를 누르면 바꿀 수 없어요</small></span>
     <div class="lp-bets">${own.map((t) => `<button class="btn xs lp-lbt" data-a="bdLb" data-k="${t.k}" style="--c:${t.c}"><b>${t.g}</b> <em>×${t.w}</em> <small>${c[t.k]}장</small></button>`).join('')}</div>
     <small class="lp-betx">2명이 한 자리를 두고 뽑을 때 그냥 50% → ${own.map((t) => `${t.g} ${p2(t.w)}`).join(' · ')}</small></div>`;

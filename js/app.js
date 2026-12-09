@@ -1072,6 +1072,9 @@ function xmasPop() {
 // 체크한 사람(이 기기 localStorage + 로그인했으면 players.mkg)에게는 다시 안 뜬다. 내용·숫자는 market.js guideHTML(시장 코드는 이때만 받음)
 // 시장이 열려 있으면 접속할 때 차례로: ① 1,000 G 지급 공지(확인 눌러야 닫힘) ② 시장 안내(체크해야 닫힘) ③ 오늘 출석 안 했으면 출석 바로가기
 // 앞 창이 닫혀야 다음 창이 뜬다(PQ). 각 창은 이미 본 사람에게는 시장 코드도 받지 않고 건너뛴다
+// 출석 창(2026-12-09 정리): 창이 연달아 뜨지 않게 ①·② 중 하나라도 뜨는 접속에서는 띄우지 않고, 한 번 띄우면 2시간 동안 다시 안 띄움
+// (이 기기·선수별 naejeon:attpop:<선수> = 마지막으로 띄운 시각). 출석하면 그날은 당연히 안 뜸(attPending이 확인)
+const ATT_GAP = 2 * 3600e3;
 const PQ = { q: [], t: 0, busy: false };
 function popQ(fn) { PQ.q.push(fn); if (!PQ.t) PQ.t = setInterval(pqTick, 500); }
 async function pqTick() {
@@ -1086,7 +1089,7 @@ function mkPops() {
   const pid = loginId(), P = S.store.data.players?.[pid];
   let gseen = false; try { gseen = !!localStorage.getItem('naejeon:gift:' + MKGIFT[MKGIFT.length - 1].id) || P?.gft === MKGIFT[MKGIFT.length - 1].id; } catch {}
   let mseen = false; try { mseen = +localStorage.getItem('naejeon:mkguide') >= MKGUIDE_V || +P?.mkg >= MKGUIDE_V; } catch {}
-  let aseen = !pid; try { aseen = aseen || sessionStorage.getItem('naejeon:attpop') === String(Math.floor((Date.now() + 9 * 3600e3) / 864e5)); } catch {}
+  let aseen = !pid || !gseen || !mseen; try { aseen = aseen || Date.now() - (+localStorage.getItem('naejeon:attpop:' + pid) || 0) < ATT_GAP; } catch {}
   if (gseen && mseen && aseen) return false;
   if (!gseen) popQ(async () => { const mk = await mkMod(); if (!mk || mk.giftSeen() || document.getElementById('modal').classList.contains('on')) return; modal(mk.giftHTML(), 'np-popw mk-giftw'); });
   if (!mseen) popQ(async () => {
@@ -1096,7 +1099,7 @@ function mkPops() {
   });
   if (!aseen) popQ(async () => {
     const mk = await mkMod(); const o = mk && (await mk.attPending(loginId())); if (!o || document.getElementById('modal').classList.contains('on')) return;
-    try { sessionStorage.setItem('naejeon:attpop', String(Math.floor((Date.now() + 9 * 3600e3) / 864e5))); } catch {} // '나중에'를 누르면 오늘은 이 탭에서 다시 안 띄움
+    try { localStorage.setItem('naejeon:attpop:' + loginId(), String(Date.now())); } catch {} // 띄운 시각 — 2시간 안에는 다시 안 띄움('나중에'를 눌러도)
     modal(mk.attHTML(o), 'np-popw mk-attw');
   });
   return true;

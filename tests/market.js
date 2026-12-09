@@ -1,5 +1,5 @@
 // 시장(2026-12): 닫힘('준비 중') → 관리자 열기(설정·채팅 알림) → 2일 공지 창 · 수입(연 뒤 경기 승패) · PIN으로 지갑 열기 · 출석 ·
-// 상점 구매·달기(이름 옆 아이콘) · 은행 · 주식(매시 가격 · 매수) · 경매장(올리기 → 다른 기기 즉시 구매 → 채팅 알림 → 돈·물건 정산) ·
+// 상점 구매·달기(이름 옆 아이콘) · 은행 · 주식(매시 가격 · 매수) · 거래장(올리기 → 다른 기기 즉시 구매 → 채팅 알림 → 돈·물건 정산) ·
 // 라이벌(팀 구성 화면 연출) · 관리자 이름 아이콘 만들기 · 휴대폰 가로 넘침 없음 · 오류 없음
 const { chromium } = require('playwright'); const path = require('path'); const { makeSeed, client, open, Backend, REPO } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
@@ -9,7 +9,7 @@ const login = (p, pid) => p.evaluate((id) => import('/js/core.js').then(({ S }) 
 const setPin = (p, be, pid, pin) => p.evaluate(([id, pn]) => import('/js/gacha.js').then((g) => g.pinHash(id, pn)), [pid, pin]).then((h) => be.write('gacha', pid, { pinHash: h }, true, 'Z'));
 const pin = async (p, v) => { const el = await p.waitForSelector('#mkpin-i', { timeout: 4000 }).catch(() => null); if (!el) return false; await el.fill(v); await p.click('#mkpin button'); await p.waitForTimeout(900); return true; };
 // SHOT=폴더 → 새 창·구역을 PC(1440)·휴대폰(390) 두 크기로 저장(사람 확인용)
-const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w, h, t] of [[1440, 900, 'pc'], [390, 844, 'm']]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(350); const el = sel && await p.$(sel); if (el) await el.evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.screenshot({ path: `${process.env.SHOT}/${n}-${t}.png` }).catch(() => {}); } await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(250); };
+const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w, h, t] of [[1440, 900, 'pc'], [390, 844, 'm']]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(350); if (sel) { await p.evaluate((q) => { const e = document.querySelector(q); if (e) e.scrollIntoView({ block: e.getBoundingClientRect().height > innerHeight * 0.7 ? 'start' : 'center' }); }, sel); await p.waitForTimeout(250); } await p.screenshot({ path: `${process.env.SHOT}/${n}-${t}.png` }).catch(() => {}); } await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(250); };
 (async () => {
   const b = await chromium.launch(); const seed = await makeSeed(b);
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
@@ -19,7 +19,7 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   ok(await A.evaluate(() => !!document.querySelector('#nav a[data-p=market]') && /시장 준비 중/.test(document.querySelector('.mk-closed')?.innerText || '') && !document.querySelector('.mk-bar')), '닫힘: 메뉴에 시장 · 누르면 준비 중(지갑 없음)');
   await A.click('.mk-closed [data-a=mkPeek]'); await A.waitForSelector('#pin'); await A.fill('#pin', '9999'); await A.click('#pinf button'); await A.waitForTimeout(1200);
   ok(await A.evaluate(() => !document.querySelector('.mk-closed') && !!document.querySelector('.mk-adm [data-a=mkOpen][data-v="1"]')), '닫힘: 관리자 번호를 넣으면 열기 전에도 시장 미리 보기');
-  ok(await A.evaluate(() => [...document.querySelectorAll('.subnav a')].map((a) => a.textContent.trim()).join(',') === '내 지갑,상점,경매장,은행,주식'), '위쪽 탭 5개(내 지갑·상점·경매장·은행·주식)');
+  ok(await A.evaluate(() => [...document.querySelectorAll('.subnav a')].map((a) => a.textContent.trim()).join(',') === '내 지갑,상점,거래장,은행,주식'), '위쪽 탭 5개(내 지갑·상점·거래장·은행·주식)');
   // 관리자 열기
   await A.evaluate(async () => { (await import('/js/core.js')).S.admin = true; }); await nav(A, 'mshop');
   ok(await A.evaluate(() => !!document.querySelector('.mk-adm [data-a=mkOpen][data-v="1"]') && !!document.querySelector('.mk-shopg')), '관리자: 미리 보기 + 시장 열기 버튼');
@@ -37,7 +37,7 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   await A.click('[data-a=giftOk]'); await A.waitForTimeout(300);
   ok(await A.evaluate(() => localStorage.getItem('naejeon:gift:g1') === '1'), '확인 → 이 기기에 기록');
   await A.waitForSelector('#modal.on .mk-guide', { timeout: 10000 }).catch(() => {});
-  const gd = await A.evaluate(() => { const t = document.querySelector('#modal.on .mk-guide')?.innerText || ''; return { t: ['돈 버는 법', '상점', '경매장', '정기예금', '주식', '상장폐지', '급등', '라인 지원', '상승권', '뽑기', '고정권', '복귀 보상', '시즌'].filter((w) => !t.includes(w)), dis: !!document.querySelector('[data-a=mkgClose]')?.disabled }; });
+  const gd = await A.evaluate(() => { const t = document.querySelector('#modal.on .mk-guide')?.innerText || ''; return { t: ['돈 버는 법', '상점', '거래장', '정기예금', '주식', '상장폐지', '급등', '라인 지원', '상승권', '뽑기', '고정권', '복귀 보상', '시즌'].filter((w) => !t.includes(w)), dis: !!document.querySelector('[data-a=mkgClose]')?.disabled }; });
   ok(!gd.t.length && gd.dis, `접속하면 시장 안내 창(시장·라인 지원 내용 전부, 닫기 잠김) ${JSON.stringify(gd)}`);
   await A.keyboard.press('Escape'); await A.mouse.click(5, 5); await A.waitForTimeout(300);
   ok(await A.evaluate(() => !!document.querySelector('#modal.on .mk-guide')), '확인 체크 전에는 Esc·바깥을 눌러도 안 닫힘');
@@ -55,14 +55,23 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   // 로그인한 사람: 확인하면 선수 문서(mkg)에도 남아 다른 기기에서도 안 뜸
   await A.evaluate(() => localStorage.removeItem('naejeon:mkguide')); await reopen(A, 'home', 500); await A.waitForSelector('#modal.on .mk-guide', { timeout: 10000 }).catch(() => {});
   await A.check('#mkg-ck').catch(() => {}); await A.click('[data-a=mkgClose]').catch(() => {}); await A.waitForTimeout(800);
-  // 출석 바로가기 창: 오늘 아직 안 했으면 이어서 뜸 → 창에서 바로 출석(+100 G)
-  await A.waitForSelector('#modal.on .mk-attp', { timeout: 8000 }).catch(() => {});
-  ok(await A.evaluate(() => /100 G/.test(document.querySelector('#modal.on .mk-attp')?.innerText || '')), '출석 안 했으면 출석 바로가기 창(100 G)');
+  // 출석 바로가기 창(2026-12-09 정리): 지급 공지·시장 안내가 뜬 접속에서는 이어서 띄우지 않음(창이 연달아 뜨지 않게)
+  await A.waitForTimeout(3000);
+  ok(await A.evaluate(() => !document.querySelector('#modal.on .mk-attp')), '시장 안내가 뜬 접속에서는 출석 창을 이어서 안 띄움');
+  // 다음 접속: 오늘 아직 안 했으면 출석 창 → '나중에' → 2시간 안에는 다시 안 뜸 → 2시간 지나면 다시
+  await reopen(A, 'home', 500); await A.waitForSelector('#modal.on .mk-attp', { timeout: 8000 }).catch(() => {});
+  ok(await A.evaluate(() => /100 G/.test(document.querySelector('#modal.on .mk-attp')?.innerText || '')), '다음 접속: 출석 안 했으면 출석 바로가기 창(100 G)');
+  await A.click('#modal.on .mk-attp [data-a=close]').catch(() => {}); await A.waitForTimeout(400);
+  await reopen(A, 'home', 4000);
+  ok(await A.evaluate(() => !document.querySelector('#modal.on .mk-attp')), "'나중에' 뒤 2시간 안에는 다시 안 뜸");
+  await A.evaluate((id) => localStorage.setItem('naejeon:attpop:' + id, String(Date.now() - 2 * 3600e3 - 1000)), P);
+  await reopen(A, 'home', 500); await A.waitForSelector('#modal.on .mk-attp', { timeout: 8000 }).catch(() => {});
+  ok(await A.evaluate(() => !!document.querySelector('#modal.on .mk-attp')), '2시간 지나면 다시 뜸');
   await snap(A, 'att');
   await A.click('[data-a=attPopGo]').catch(() => {}); await A.waitForTimeout(1500);
   ok(+be.db.wallet?.[P]?.att?.n === 1 && be.db.wallet[P].log?.[0]?.k === 'att' && be.db.wallet[P].adj === 100 && await A.evaluate(() => !document.querySelector('#modal.on .mk-attp')), '창에서 바로 출석: +100 G · 창 닫힘(PIN 없이)');
-  await A.evaluate(() => { localStorage.removeItem('naejeon:mkguide'); sessionStorage.clear(); }); await reopen(A, 'home', 4000);
-  ok(await A.evaluate(() => !document.querySelector('#modal.on .mk-attp')), '출석한 사람에게는 출석 창이 안 뜸');
+  await A.evaluate((id) => { localStorage.removeItem('naejeon:mkguide'); localStorage.removeItem('naejeon:attpop:' + id); sessionStorage.clear(); }, P); await reopen(A, 'home', 4000);
+  ok(await A.evaluate(() => !document.querySelector('#modal.on .mk-attp')), '출석한 사람에게는 출석 창이 안 뜸(2시간 기록을 지워도)');
   ok(+be.db.players[P].mkg === 1 && await A.evaluate(() => !document.querySelector('#modal.on .mk-guide')), '로그인한 사람은 확인 기록이 선수 문서에(다른 기기에서도 안 뜸)');
   await reopen(A, 'market', 1800);
   const inc = await A.evaluate((id) => import('/js/market.js').then((m) => m.income(id)), P);
@@ -152,7 +161,7 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   await A.evaluate(() => import('/js/market.js').then((m) => { m.MK.SHOCK_P = 1 / 1440; }));
   const sx = be.db.mkt.stock.sx || [];
   ok(sx.length >= 5 && sx.every((x) => Math.abs(x.r) >= 0.115 && Math.abs(x.r) <= 0.155) && Object.values(be.db.chat).some((m) => m.k === 'sys' && /급등|급락/.test(m.t)) && await A.evaluate(() => /급등|급락/.test(document.querySelector('.mk-st')?.innerText || '')), `급등·급락: ±12~15% · 기록 · 채팅 · 표시 → ${JSON.stringify(sx.slice(0, 3))}`);
-  // 경매장: A가 확성기를 올리고 B가 즉시 구매
+  // 거래장: A가 확성기를 올리고 B가 즉시 구매
   await nav(A, 'mauc', 1200);
   await A.click('[data-a=mkSell]'); await A.waitForSelector('.mk-srcit', { timeout: 5000 });
   await A.evaluate(() => [...document.querySelectorAll('.mk-srcit')].find((x) => /확성기/.test(x.innerText))?.click()); await A.waitForSelector('#mksell');
@@ -160,19 +169,19 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   const L = Object.values(be.db.mlist || {})[0];
   ok(L && L.by === P && L.it?.id === 'mega' && !be.db.wallet[P].inv?.mega && L.upto > Date.now(), '경매 올리기: 물건이 지갑에서 빠지고 경매가 생김(등록 중 표시 esc는 경매 문서가 생기면 지움)');
   const B = await client(b, be, 'WORK', 'B'); B.on('dialog', (d) => d.accept());
-  await B.addInitScript(() => { try { localStorage.setItem('naejeon:chatclosed', '0'); localStorage.setItem('naejeon:mkguide', '9'); localStorage.setItem('naejeon:gift:g1', '1'); sessionStorage.setItem('naejeon:attpop', String(Math.floor((Date.now() + 9 * 3600e3) / 864e5))); } catch {} });
+  await B.addInitScript((q) => { try { localStorage.setItem('naejeon:chatclosed', '0'); localStorage.setItem('naejeon:mkguide', '9'); localStorage.setItem('naejeon:gift:g1', '1'); localStorage.setItem('naejeon:attpop:' + q, String(Date.now())); } catch {} }, Q);
   await open(B, 'home', 300); await login(B, Q); await setPin(B, be, Q, '1357'); await be.write('wallet', Q, { adj: 5000 }, true, 'Z');
   await reopen(B, 'mauc', 1800);
   await B.waitForSelector('.mk-acg', { timeout: 10000 }).catch(() => {});
-  ok(await B.evaluate(() => /확성기/.test(document.querySelector('.mk-acg')?.innerText || '')), '다른 기기 경매장에 보임');
+  ok(await B.evaluate(() => /확성기/.test(document.querySelector('.mk-acg')?.innerText || '')), '다른 기기 거래장에 보임');
   await B.click(`[data-a=mkBuyNow][data-id="${L.id}"]`); await pin(B, '1357'); await B.waitForTimeout(2500);
   const L2 = be.db.mlist[L.id];
   ok(L2.bought?.p === Q && +L2.bought.v === 500, '즉시 구매: 500 G');
-  ok(Object.values(be.db.chat).some((m) => m.k === 'sys' && /경매장/.test(m.t) && /즉시 구매/.test(m.t)), '팔리면 채팅에 알림');
+  ok(Object.values(be.db.chat).some((m) => m.k === 'sys' && /거래장/.test(m.t) && /즉시 구매/.test(m.t)), '팔리면 채팅에 알림');
   ok(+be.db.wallet[Q]?.inv?.mega === 1, '산 사람 보관함에 물건이 들어옴');
-  // 한정판: 영구 꾸미기는 사이트에 단 1개 — 이미 팔린 왕관은 다른 사람이 못 삼(경매장으로 안내)
+  // 한정판: 영구 꾸미기는 사이트에 단 1개 — 이미 팔린 왕관은 다른 사람이 못 삼(거래장으로 안내)
   await nav(B, 'mshop', 1500); await B.click('[data-a=mkCat][data-g=all]').catch(() => {}); await B.waitForTimeout(600);
-  ok(be.db.mkt?.uniq?.sold?.['ic:crown'] === P && await B.evaluate(() => { const c = [...document.querySelectorAll('.mk-sc')].find((x) => /왕관/.test(x.innerText)); return !!c && c.classList.contains('sold') && /SOLD OUT/.test(c.innerText) && !c.querySelector('[data-a=mkBuy]') && !!c.querySelector('[data-a=mkFindAuc]'); }), '한정판: 팔린 왕관은 SOLD OUT · 주인 표시 · 구매 대신 경매장 버튼');
+  ok(be.db.mkt?.uniq?.sold?.['ic:crown'] === P && await B.evaluate(() => { const c = [...document.querySelectorAll('.mk-sc')].find((x) => /왕관/.test(x.innerText)); return !!c && c.classList.contains('sold') && /SOLD OUT/.test(c.innerText) && !c.querySelector('[data-a=mkBuy]') && !!c.querySelector('[data-a=mkFindAuc]'); }), '한정판: 팔린 왕관은 SOLD OUT · 주인 표시 · 구매 대신 거래장 버튼');
   ok(await B.evaluate(() => { const c = [...document.querySelectorAll('.mk-sc.only:not(.sold)')]; return c.length > 50 && c.every((x) => /ONLY 1/.test(x.innerText)); }), '한정판: 안 팔린 아이콘·이름색·테두리는 ONLY 1 표시');
   await nav(A, 'market', 2500);
   ok(be.db.wallet[P].done?.[L.id] !== undefined, '판 사람: 시장 화면에서 돈 정산(수수료 5% 뺀 475 G)');
@@ -193,7 +202,7 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   await A.evaluate(async ([bl, rd]) => { (await import('/js/today.js')).setDraftTeams(bl, rd); }, [blue, red]);
   await nav(A, 'today', 1500);
   ok(await A.evaluate(() => document.querySelectorAll('.slot.rival').length === 2 && /RIVAL MATCH/.test(document.querySelector('.rvb')?.innerText || '')), '라이벌이 상대 팀: 두 자리 강조 + 라이벌 매치 띠');
-  // 추첨 확률 상승권(2026-12-09): 상점 뽑기(800 G, 꽝 90%) → 보관함 → 경매장에 올릴 수 있음 → 라인 지원 창에서 쓰기 → 추첨 가중치 → 정산(쓰였으면 소모)
+  // 추첨 확률 상승권(2026-12-09): 상점 뽑기(800 G, 꽝 90%) → 보관함 → 거래장에 올릴 수 있음 → 라인 지원 창에서 쓰기 → 추첨 가중치 → 정산(쓰였으면 소모)
   await be.write('wallet', P, { adj: 60000, inv: { ...be.db.wallet[P].inv, lb: 0 } }, true, 'Z');
   const rates = await A.evaluate(() => import('/js/core.js').then((c) => ({ miss: +c.LBX.MISS.toFixed(4), t: c.LBT.map((t) => [t.k, t.w, t.r]) })));
   ok(rates.miss === 0.9 && rates.t.map((x) => x[1]).join() === '1.25,1.5,2,3', `상승권 4등급 · 꽝 90% → ${JSON.stringify(rates)}`);
@@ -215,6 +224,44 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   const canList = await A.evaluate(() => import('/js/market.js').then((m) => !!m.itName && true));
   await nav(A, 'market', 1200);
   ok(canList && await A.evaluate(() => [...document.querySelectorAll('.mk-it')].some((x) => /추첨 상승권 · 극/.test(x.innerText) && /라인 지원 창에서 써요/.test(x.innerText))), '보관함: 상승권(라인 지원 창에서 씀)');
+  // 뽑기 기록(2026-12-09): 10번 뽑기 = 극1·꽝8·하1 → 총 10 · 꽝 8 · 지금 연속 0 · 최장 연속 8 · 쓴 돈 8,000
+  const lx = await A.evaluate((id) => import('/js/market.js').then((m) => m.lbxStat(id)), P);
+  ok(lx && lx.n === 10 && lx.m === 8 && +lx.c.lb3 === 1 && +lx.c.lb1 === 1 && lx.s === 0 && lx.ms === 8 && lx.g === 8000 && lx.old === 0 && lx.h[0]?.r === 'lb3,-,-,-,-,-,-,-,-,lb1', `뽑기 기록 저장(지갑 lbx) → ${JSON.stringify(lx)}`);
+  await nav(A, 'mshop', 1200);
+  ok(await A.evaluate(() => { const f = document.querySelector('.mk-lbx .mk-lbxf')?.innerText.replace(/\s+/g, ' ') || ''; return /내 뽑기 10번 · 꽝 8번/.test(f) && !/연속 꽝/.test(f) && /거래장 즉시 구매 최저가/.test(f); }), '뽑기 칸 아래: 내 뽑기·꽝 수 · 거래장 최저가 바로가기');
+  await A.click('.mk-lbx [data-a=mkLbxLog]'); await A.waitForSelector('#modal.on .mk-lbl', { timeout: 3000 }).catch(() => {});
+  const lg = await A.evaluate(() => { const m = document.querySelector('#modal.on .mk-lbl'); if (!m) return null; const v = [...m.querySelectorAll('.mk-lbls b')].map((b) => b.innerText); const rows = [...m.querySelectorAll('.mk-lblt tbody tr')].map((r) => r.innerText.replace(/\s+/g, ' ')); return { v, rows, hist: m.querySelectorAll('.mk-lblh li').length, hit: m.querySelectorAll('.mk-lblh i.hit').length }; });
+  ok(lg && lg.v.join('|') === '10|8,000|2|8|0|8' && lg.rows.length === 5 && /극 ×3 0.2% 1장 10.0%/.test(lg.rows[0]) && /하 ×1.25 6% 1장 10.0%/.test(lg.rows[3]) && /꽝 90% 8번 80.0%/.test(lg.rows[4]) && lg.hist === 1 && lg.hit === 2, `내 뽑기 기록 창(통계 6칸·등급표·최근 기록) → ${JSON.stringify(lg)}`);
+  await snap(A, 'lbxlog', '#modal.on .sheet');
+  await A.evaluate(() => import('/js/core.js').then((c) => c.closeModal())); await A.waitForTimeout(300);
+  // 옛 기록 되살리기: lbx가 없는 지갑은 지갑 기록(log)의 뽑기 줄에서 횟수·당첨 수만
+  const nobk = await A.evaluate(() => import('/js/market.js').then((m) => m.lbxStat('__none__')));
+  ok(nobk === null, '지갑 없으면 기록 없음');
+  // 거래장 상승권 시세 띠: 다른 사람이 올린 하 등급 즉시 구매(1장 700 · 2장 1,200=1장 600) · 내 것(300, 빼야 함) · 중 등급은 입찰만 · 팔린 기록 2건(900·1,100)
+  const [s1, s2] = ids.filter((x) => x !== P && x !== Q), t0 = Date.now();
+  const mkL = (id, by, k, o) => be.write('mlist', id, { id, by, it: { k: 'item', id: k, n: 1 }, start: 100, buy: 0, at: t0 - 6e5, end: t0 + 864e5, fv: 2, bid: null, nb: 0, bh: [], st: 'open', bought: null, ann: false, got: false, fin: false, upto: 9e15, deleted: false, ...o }, false, 'Z');
+  await mkL('lbA', Q, 'lb1', { buy: 700 }); await mkL('lbB', s1, 'lb1', { buy: 1200, it: { k: 'item', id: 'lb1', n: 2 } }); await mkL('lbC', P, 'lb1', { buy: 300 });
+  await mkL('lbD', s2, 'lb', { start: 900 });
+  await mkL('lbS1', s1, 'lb1', { buy: 900, end: t0 - 3 * 864e5, bought: { p: Q, v: 900, at: t0 - 3 * 864e5 }, fin: true, ann: true, got: true });
+  await mkL('lbS2', s2, 'lb1', { buy: 1100, end: t0 - 2 * 864e5, bought: { p: Q, v: 1100, at: t0 - 2 * 864e5 }, fin: true, ann: true, got: true });
+  await A.waitForTimeout(800);
+  const lm = await A.evaluate((id) => import('/js/market.js').then((m) => m.lbMarket(id).map((r) => ({ k: r.t.k, avg: r.avg, last: r.last?.v, n7: r.n7, open: r.open, best: r.best?.id || '', bestP: r.bestP, low: r.low }))), P);
+  const l1 = lm.find((r) => r.k === 'lb1'), l2 = lm.find((r) => r.k === 'lb');
+  ok(l1.avg === 1000 && l1.last === 1100 && l1.n7 === 2 && l1.open === 3 && l1.best === 'lbB' && l1.bestP === 600 && l2.best === '' && l2.low === 900 && l2.open === 1, `상승권 시세 계산(1장당 최저가 · 내 경매 제외 · 최근 거래가) → ${JSON.stringify(lm)}`);
+  await nav(A, 'mauc', 1500);
+  const strip = await A.evaluate(() => { const s = document.querySelector('.mk-lbm'); if (!s) return null; const c = [...s.querySelectorAll('.mk-lbmc')].map((x) => x.innerText.replace(/\s+/g, ' ')); return { c, buy: [...s.querySelectorAll('[data-a=mkLbBuy]')].map((b) => b.dataset.k).join(), find: [...s.querySelectorAll('[data-a=mkLbFind]')].map((b) => b.dataset.k).join(), off: s.querySelectorAll('button[disabled]').length }; });
+  ok(strip && strip.c.length === 4 && strip.buy === 'lb1' && strip.find === 'lb' && strip.off === 2 && /1,000/.test(strip.c[0]) && /2건 · 3개/.test(strip.c[0]) && /1,200 G \(2장\)/.test(strip.c[0]), `거래장 위 상승권 시세 띠(4등급 · 바로 사기/입찰만/매물 없음) → ${JSON.stringify(strip)}`);
+  await snap(A, 'lbm', '.mk-lbm');
+  await A.click('.mk-lbm [data-a=mkLbFind][data-k=lb]'); await A.waitForTimeout(800);
+  ok(await A.evaluate(() => /추첨 상승권 · 중/.test(document.getElementById('mkau-q')?.value || '') && [...document.querySelectorAll('.mk-acg > *')].length >= 1 && [...document.querySelectorAll('.mk-acg > *')].every((x) => /추첨 상승권 · 중/.test(x.innerText))), '입찰만 가능 → 그 등급으로 경매 목록 거르기');
+  const adjL = +be.db.wallet[P].adj, lb1B = +be.db.wallet[P].inv?.lb1 || 0;
+  await A.click('.mk-lbm [data-a=mkLbBuy][data-k=lb1]'); await pin(A, '2468'); await A.waitForTimeout(2500);
+  ok(be.db.mlist.lbB.bought?.p === P && +be.db.mlist.lbB.bought.v === 1200 && !be.db.mlist.lbA.bought && !be.db.mlist.lbC.bought, '최저가 바로 사기: 1장당 가장 싼 남의 경매(2장 1,200)를 삼 · 내 경매(300)는 안 삼');
+  for (let i = 0; i < 20 && (+be.db.wallet[P].inv?.lb1 || 0) !== lb1B + 2; i++) await A.waitForTimeout(400);
+  ok(+be.db.wallet[P].inv?.lb1 === lb1B + 2 && +be.db.wallet[P].adj <= adjL - 1200 + 1, `산 상승권 2장이 보관함에 → ${JSON.stringify({ lb1: be.db.wallet[P].inv?.lb1, adj: [adjL, be.db.wallet[P].adj] })}`);
+  // 뒤 라인 지원 시험이 방해받지 않게: 남은 시험 경매 내림 · 하 등급 개수는 1로 되돌림
+  for (const id of ['lbA', 'lbC', 'lbD']) await be.write('mlist', id, { st: 'cancel', end: Date.now() - 1000, got: true, fin: true }, true, 'Z');
+  await be.write('wallet', P, { inv: { ...be.db.wallet[P].inv, lb1: 1 } }, true, 'Z'); await A.waitForTimeout(500);
   const lids = ids.slice(0, 10), [o1, o2] = lids.filter((x) => x !== P);
   const picks = Object.fromEntries(lids.map((id) => [id, ['any']])); picks[P] = ['top']; picks[o1] = ['top']; picks[o2] = ['top'];
   await A.evaluate((id) => localStorage.setItem('naejeon:bdme:test', id), P); await reopen(A, 'today', 1500);

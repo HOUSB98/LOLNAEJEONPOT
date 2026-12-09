@@ -1,8 +1,8 @@
-// 시장(#/market 내 지갑 · #/mshop 상점 · #/mauc 경매장 · #/mbank 은행 · #/mstock 주식). 관리자가 열기 전에는 '준비 중'(관리자는 미리 보기)
+// 시장(#/market 내 지갑 · #/mshop 상점 · #/mauc 거래장 · #/mbank 은행 · #/mstock 주식). 관리자가 열기 전에는 '준비 중'(관리자는 미리 보기)
 // ── 돈(골드, G) ──────────────────────────────────────────────────────────────────────────────────────────
 //  · 보유 현금 = 경기 수입(시장을 처음 연 시각 openAt 이후 경기: 승 WIN · 패 LOSS, 저장 안 함 — 경기 기록에서 계산)
 //               + 지갑 증감 wallet/{선수}.adj(출석·구매·은행·주식·관리자 조정, 거래로 바뀜)
-//               + 경매장 정산 대기(끝난 경매 중 아직 지갑에 반영하지 않은 판매 대금 + / 낙찰 대금 −)
+//               + 거래장 정산 대기(끝난 경매 중 아직 지갑에 반영하지 않은 판매 대금 + / 낙찰 대금 −)
 //  · 쓸 수 있는 돈 = 보유 현금 − 지금 최고가로 입찰 중인 금액(다른 사람이 더 높게 부르면 바로 풀림)
 //  · 돈을 쓰는 일(구매·입찰·등록·은행·주식·아이템 사용)은 본인 PIN(가챠와 같은 PIN)으로 지갑을 연 뒤에만. 10분 동안 아무것도 안 하면 다시 잠김
 //  · 친구끼리 쓰는 잠금 수준(브라우저가 직접 저장)이라 개발자 도구로는 우회할 수 있다. 관리 > 시장에서 잔액을 고칠 수 있다
@@ -74,7 +74,7 @@ export const SHOP = [
   ...COLORS.map(([k, n]) => ({ k: 'nc:' + k, cat: 'color', n: `이름 색 · ${n}`, e: '🖋️', p: 4500, d: `사이트 곳곳의 내 이름이 ${n} 색으로 보여요(영구 · 바꿔 달기)` })),
   ...FRAMES.map(([k, n, d]) => ({ k: 'fr:' + k, cat: 'frame', n: `카드 테두리 · ${n}`, e: '🖼️', p: 5000, d: `내 선수 카드에 ${d}(영구 · 바꿔 달기)` })),
   { k: 'lane', cat: 'battle', n: '라인 우선 고정권', e: '📌', p: 40000, d: "라인 지원 창의 '📌 우선 고정권'으로 써요. 그 라인에 이미 2명이 고정했어도 추첨 없이 들어가요(1장 소모 · 되돌릴 수 없음)" },
-  ...LBT.map((t) => ({ k: t.k, cat: 'battle', off: true, gx: true, n: lbtName(t), e: '🎲', p: Math.round(LBX.P / t.r / 100) * 100, d: `상점 '추첨 상승권 뽑기'에서만 나와요(경매장에서 사고팔 수 있음). 라인 지원 창에서 쓰면 지망 라인이 몰려 추첨할 때 뽑힐 가중치 ×${t.w}(1지망 보정과 곱함 · 모두에게 🎲로 보임). 추첨이 없으면 돌려받아요` })),
+  ...LBT.map((t) => ({ k: t.k, cat: 'battle', off: true, gx: true, n: lbtName(t), e: '🎲', p: Math.round(LBX.P / t.r / 100) * 100, d: `상점 '추첨 상승권 뽑기'에서만 나와요(거래장에서 사고팔 수 있음). 라인 지원 창에서 쓰면 지망 라인이 몰려 추첨할 때 뽑힐 가중치 ×${t.w}(1지망 보정과 곱함 · 모두에게 🎲로 보임). 추첨이 없으면 돌려받아요` })),
   { k: 'rival', cat: 'battle', n: '라이벌권', e: '⚔️', p: 4000, d: '라이벌 한 명을 14일 동안 지정해요. 상대 팀으로 만나면 팀 구성 화면에 라이벌 매치 연출이 나와요' },
   { k: 'wr', cat: 'battle', n: '승률 초기화권', e: '♻️', p: 6000, d: '내 승률만 0판부터 다시 계산해요(경기 기록·판수·MMR·라인 점수는 그대로)' },
   { k: 'title', cat: 'chat', n: '칭호권', e: '🏷️', p: 4000, d: '원하는 칭호(8자까지)를 30일 동안 선수 카드와 채팅 이름 옆에 달아요' },
@@ -247,7 +247,7 @@ export function backOf(a, open = +cfg().openAt || xnow()) { const d = dayNo(), a
 const owned = (pid, k) => (+wal(pid)?.inv?.[k] || 0) > 0;
 const mkOf = (pid) => S.store.data.players?.[pid]?.mk || {};
 // 한정판(2026-12-08): 꾸미기(이름 아이콘·브랜드 아이콘·관리자 아이콘·이름 색·카드 테두리)는 사이트에 단 1개.
-// 상점은 한 번만 판다 — mkt/uniq.sold{아이템: 산 선수}(거래로 정함, 동시에 눌러도 한 명만). 그 뒤로는 경매장에서만 사고판다.
+// 상점은 한 번만 판다 — mkt/uniq.sold{아이템: 산 선수}(거래로 정함, 동시에 눌러도 한 명만). 그 뒤로는 거래장에서만 사고판다.
 // 이 규칙 전에 이미 팔린 것(누군가 보관함·달고 있음·경매에 올림)도 판매 완료로 본다
 const uniq = (k) => perm(k);
 const uniqDoc = () => S.store.data.mkt?.uniq?.sold || {};
@@ -268,7 +268,7 @@ const equipped = (pid, k) => perm(k) && mkOf(pid)[slotOf(k)] === k.slice(3);
 act('mkBuy', (d) => spend(async (pid) => {
   const x = shopBy(d.k); if (!x || x.off) throw new Error('지금은 팔지 않는 물건이에요');
   if (perm(x.k) && (owned(pid, x.k) || equipped(pid, x.k))) throw new Error('이미 가지고 있어요');
-  if (soldOut(x.k)) throw new Error('사이트에 단 하나뿐인 한정판이라 이미 팔렸어요. 경매장에 올라오면 살 수 있어요');
+  if (soldOut(x.k)) throw new Error('사이트에 단 하나뿐인 한정판이라 이미 팔렸어요. 거래장에 올라오면 살 수 있어요');
   const p = priceOf(x);
   if (money(pid).avail < p) throw new Error(`돈이 모자라요 (${gtxt(p)} 필요)`);
   if (x.cap && capLeft(x) < 1) throw new Error('오늘 판매 수량이 모두 팔렸어요. 내일(한국 자정) 다시 들어와요');
@@ -294,20 +294,50 @@ act('mkLbx', (d) => spend(async (pid) => {
     if (!can(cost)) throw new Error('돈이 모자라요');
     const inv = { ...w.inv }; for (const k of got) if (k) inv[k] = (+inv[k] || 0) + 1;
     const hit = got.filter(Boolean).length;
-    return { ...w, adj: (+w.adj || 0) - cost, inv, log: logPush(w, { k: 'lbx', v: -cost, n: `추첨 상승권 뽑기 ×${n}${hit ? ` · ${hit}장` : ' · 꽝'}` }) };
+    return { ...w, adj: (+w.adj || 0) - cost, inv, lbx: lbxAdd(w, got, cost), log: logPush(w, { k: 'lbx', v: -cost, n: `추첨 상승권 뽑기 ×${n}${hit ? ` · ${hit}장` : ' · 꽝'}` }) };
   });
   if (!ok) return;
   const best = LBT.filter((t) => got.includes(t.k)).pop();
-  if (best && best.w >= 2) sysChat(`🎲 ${nameOf(pid)}님이 '${lbtName(best)}'을(를) 뽑았어요! 경매장에 올라올까요?`);
+  if (best && best.w >= 2) sysChat(`🎲 ${nameOf(pid)}님이 '${lbtName(best)}'을(를) 뽑았어요! 거래장에 올라올까요?`);
   if (best) burst(innerWidth / 2, innerHeight / 3, best.w >= 2 ? 70 : 36, [best.c, '#f6e3a8', '#fff']);
   modal(`${mh('🎲 뽑기 결과')}<div class="mk-lbr ${n > 1 ? 'ten' : ''}">${got.map((k, i) => { const t = lbtOf(k); return `<div class="mk-lbc ${t ? 'hit' : ''}" style="--c:${t?.c || '#4a5568'};--i:${i}">${t ? `<b>${t.g}</b><small>×${t.w}</small>` : '<b>꽝</b>'}</div>`; }).join('')}</div>
-    <p class="mut sm center">${best ? '내 지갑 > 보관함에 들어갔어요 · 라인 지원 창에서 쓰거나 경매장에 올릴 수 있어요' : '이번엔 모두 꽝이에요'}</p>
-    <div class="row" style="justify-content:center;gap:8px"><button class="btn ghost" data-a="close">닫기</button>${best ? '<a class="btn gold" href="#/mauc">경매장 가기</a>' : ''}</div>`, 'mk-lbw');
+    <p class="mut sm center">${best ? '내 지갑 > 보관함에 들어갔어요 · 라인 지원 창에서 쓰거나 거래장에 올릴 수 있어요' : '이번엔 모두 꽝이에요'}</p>
+    <div class="row" style="justify-content:center;gap:8px"><button class="btn ghost" data-a="close">닫기</button><button class="btn ghost" data-a="mkLbxLog">내 뽑기 기록</button>${best ? '<a class="btn gold" href="#/mauc">거래장 가기</a>' : ''}</div>`, 'mk-lbw');
 }));
+// 뽑기 기록(2026-12-09): wallet.lbx = { n(총 뽑은 수), m(꽝), c{등급키:장}, old(기록 전 당첨 — 등급 모름), g(쓴 돈), s(지금 연속 꽝), ms(최장 연속 꽝), h[최근 20번{at, r:'lb3,-,lb1'}] }
+// 처음 기록할 때 그 전 뽑기는 지갑 기록(log, 최근 40)의 '추첨 상승권 뽑기 ×n · k장/꽝'에서 횟수·당첨 수만 되살린다(등급·순서는 모름)
+const lbxBase = (w) => {
+  if (w.lbx) return { n: +w.lbx.n || 0, m: +w.lbx.m || 0, c: { ...(w.lbx.c || {}) }, old: +w.lbx.old || 0, g: +w.lbx.g || 0, s: +w.lbx.s || 0, ms: +w.lbx.ms || 0, h: [...(w.lbx.h || [])] };
+  let n = 0, hit = 0;
+  for (const e of w.log || []) if (e?.k === 'lbx') { const k = +(/×(\d+)/.exec(e.n || '') || [])[1] || 1, h = +(/· (\d+)장/.exec(e.n || '') || [])[1] || 0; n += k; hit += h; }
+  return { n, m: n - hit, c: {}, old: hit, g: n * LBX.P, s: 0, ms: 0, h: [] };
+};
+function lbxAdd(w, got, cost, at = Date.now()) {
+  const x = lbxBase(w);
+  for (const k of got) { x.n++; if (k) { x.c[k] = (+x.c[k] || 0) + 1; x.s = 0; } else { x.m++; x.s++; x.ms = Math.max(x.ms, x.s); } }
+  x.g += cost; x.h = [{ at, r: got.map((k) => k || '-').join(',') }, ...x.h].slice(0, 20);
+  return x;
+}
+export const lbxStat = (pid) => { const w = wal(pid); return w ? lbxBase(w) : null; };
+function lbxLogHTML(pid) {
+  const x = lbxStat(pid) || lbxBase({}), hit = x.n - x.m, pct = (a, b) => (b ? `${(a / b * 100).toFixed(1)}%` : '—');
+  return `${mh('🎲 내 뽑기 기록')}<div class="mk-lbl">
+    <div class="mk-lbls"><span><small>총 뽑기</small><b class="mono">${x.n.toLocaleString()}</b><em>번</em></span><span><small>쓴 돈</small><b class="mono">${x.g.toLocaleString()}</b><em>G</em></span><span><small>당첨</small><b class="mono">${hit}</b><em>장 · ${pct(hit, x.n)}</em></span><span><small>꽝</small><b class="mono">${x.m}</b><em>번 · ${pct(x.m, x.n)}</em></span><span><small>지금 연속 꽝</small><b class="mono">${x.s}</b><em>번</em></span><span><small>최장 연속 꽝</small><b class="mono">${x.ms}</b><em>번</em></span></div>
+    <table class="mk-lblt"><thead><tr><th>등급</th><th>확률</th><th>내가 뽑은 수</th><th>내 비율</th></tr></thead><tbody>
+      ${LBT.slice().reverse().map((t) => `<tr style="--c:${t.c}"><td><b class="mk-lblg">${t.g}</b> ×${t.w}</td><td class="mono">${+(t.r * 100).toFixed(1)}%</td><td class="mono">${+x.c[t.k] || 0}장</td><td class="mono">${pct(+x.c[t.k] || 0, x.n)}</td></tr>`).join('')}
+      <tr class="miss"><td><b class="mk-lblg">꽝</b></td><td class="mono">${Math.round(LBX.MISS * 100)}%</td><td class="mono">${x.m}번</td><td class="mono">${pct(x.m, x.n)}</td></tr>
+      ${x.old ? `<tr class="old"><td colspan="2">등급 기록 전 당첨</td><td class="mono">${x.old}장</td><td class="mut">기록 기능 전</td></tr>` : ''}</tbody></table>
+    ${x.n ? `<p class="hint">확률대로라면 ${x.n}번 중 평균 ${(x.n * (1 - LBX.MISS)).toFixed(1)}장이 당첨돼요. 뽑을 때마다 확률은 같고, 앞에서 꽝이 많았다고 다음 확률이 바뀌지는 않아요.</p>` : '<p class="mut sm center">아직 뽑은 기록이 없어요</p>'}
+    ${x.h.length ? `<div class="mk-lblh"><b>최근 뽑기 ${x.h.length}번</b><ol>${x.h.map((e) => { const r = String(e.r || '').split(','); return `<li><small>${fmtDT(e.at)} · ${r.length}번</small><span>${r.map((k) => { const t = lbtOf(k); return t ? `<i class="hit" style="--c:${t.c}">${t.g}</i>` : '<i>·</i>'; }).join('')}</span></li>`; }).join('')}</ol></div>` : ''}
+    ${x.old && !x.h.length ? '<p class="hint">이 기록은 오늘 기능이 생기기 전 지갑 기록에서 횟수만 되살린 거예요. 다음 뽑기부터 등급까지 모두 기록돼요.</p>' : ''}
+    <div class="row" style="justify-content:center"><button class="btn ghost" data-a="close">닫기</button></div></div>`;
+}
+act('mkLbxLog', () => { const pid = me(); if (!pid) return toast('로그인하면 내 뽑기 기록을 볼 수 있어요'); modal(lbxLogHTML(pid), 'mk-lblw'); });
 const lbxHTML = (pid) => { const own = pid ? LBT.map((t) => [t, +wal(pid)?.inv?.[t.k] || 0]).filter(([, c]) => c > 0) : [];
-  return `<section class="panel mk-lbx" data-k="lbx"><div class="mk-lbxh"><span class="mk-lbxi">🎲</span><div><b>추첨 확률 상승권 뽑기</b><small>라인 지원에서 지망 라인이 몰려 추첨할 때 내 가중치를 올려요 · 상점에선 안 팔고 <b>뽑기·경매장</b>으로만 구해요</small></div></div>
+  return `<section class="panel mk-lbx" data-k="lbx"><div class="mk-lbxh"><span class="mk-lbxi">🎲</span><div><b>추첨 확률 상승권 뽑기</b><small>라인 지원에서 지망 라인이 몰려 추첨할 때 내 가중치를 올려요 · 상점에선 안 팔고 <b>뽑기·거래장</b>으로만 구해요</small></div></div>
     <div class="mk-lbxt">${LBT.map((t) => `<span style="--c:${t.c}"><b>${t.g}</b> ×${t.w}<em>${+(t.r * 100).toFixed(1)}%</em></span>`).join('')}<span class="miss"><b>꽝</b><em>${Math.round(LBX.MISS * 100)}%</em></span></div>
-    <div class="mk-lbxb"><button class="btn gold" data-a="mkLbx" data-n="1">1번 뽑기 · ${G(LBX.P)}</button><button class="btn" data-a="mkLbx" data-n="10">10번 뽑기 · ${G(LBX.P * 10)}</button>${own.length ? `<small class="mut">내 상승권: ${own.map(([t, c]) => `${t.g} ${c}장`).join(' · ')}</small>` : ''}</div></section>`; };
+    <div class="mk-lbxb"><button class="btn gold" data-a="mkLbx" data-n="1">1번 뽑기 · ${G(LBX.P)}</button><button class="btn" data-a="mkLbx" data-n="10">10번 뽑기 · ${G(LBX.P * 10)}</button>${pid ? '<button class="btn ghost" data-a="mkLbxLog">내 뽑기 기록</button>' : ''}${own.length ? `<small class="mut">내 상승권: ${own.map(([t, c]) => `${t.g} ${c}장`).join(' · ')}</small>` : ''}</div>
+    ${(() => { const st = pid && lbxStat(pid), mk = lbMarket(pid); return `<div class="mk-lbxf">${st && st.n ? `<span>내 뽑기 <b class="mono">${st.n}</b>번 · 꽝 <b class="mono">${st.m}</b>번${st.s ? ` · 지금 연속 꽝 <b class="mono">${st.s}</b>` : ''}</span>` : ''}<a href="#/mauc" class="mk-lbxm">거래장 즉시 구매 최저가 ${mk.map((r) => `<em style="--c:${r.t.c}">${r.t.g} ${r.bestP ? r.bestP.toLocaleString() : '—'}</em>`).join('')} →</a></div>`; })()}</section>`; };
 // 한정판 구매 확인 창: 그림·이름 옆 미리 보기·가격·산 뒤 남는 돈. 확인을 눌러야 산다
 function askBuy(x, p, pid) {
   return new Promise((res) => {
@@ -315,7 +345,7 @@ function askBuy(x, p, pid) {
     const el = modal(`${mh('한정판 구매')}<div class="mk-buyc">${artItem(x, 'lg')}<div><small class="mk-one">ONLY 1</small><b>${esc(x.n)}</b><span class="mut sm">${esc(x.d)}</span></div></div>
       <div class="mk-buyd"><small>내 이름에 붙으면</small>${demoOf(x, pid) || `<span class="mk-demo">${esc(nameOf(pid))}</span>`}</div>
       <ul class="mk-buyl"><li><span>가격</span><b class="mono">${gtxt(p)}</b>${onSale(x) ? '<em class="mk-salet">이번 주 −20%</em>' : ''}</li><li><span>쓸 수 있는 돈</span><b class="mono">${gtxt(av)}</b></li><li><span>산 뒤 남는 돈</span><b class="mono">${gtxt(av - p)}</b></li></ul>
-      <p class="hint">사이트에 단 하나뿐이에요. 사면 상점에서는 더 팔지 않고, 그 뒤로는 경매장에서만 주인이 바뀌어요. 되돌릴 수 없어요.</p>
+      <p class="hint">사이트에 단 하나뿐이에요. 사면 상점에서는 더 팔지 않고, 그 뒤로는 거래장에서만 주인이 바뀌어요. 되돌릴 수 없어요.</p>
       <div class="row mk-buyb"><button type="button" class="btn ghost grow" id="mkbuy-no">취소</button><button type="button" class="btn gold grow" id="mkbuy-ok">${gtxt(p)}에 사기</button></div>`, 'mk-sheet');
     let done = false; const fin = (v) => { if (!done) { done = true; res(v); } };
     new MutationObserver((_, ob) => { if (!document.getElementById('mkbuy-ok')) { ob.disconnect(); fin(false); } }).observe(document.getElementById('modal'), { childList: true, subtree: true });
@@ -600,7 +630,7 @@ act('mkStk', (d) => spend(async (pid) => {
   toast(buy ? `${coinName(id)} ${q}주를 샀어요` : `${coinName(id)} ${q}주를 팔았어요`);
 }));
 
-// ---------- 경매장 ----------
+// ---------- 거래장 ----------
 // 물건: item(상점 물건, wallet.inv) · champ(챔피언) · skin(스킨) · shard(가챠 조각) — 가챠 물건은 gacha/{선수}
 const champs = () => Object.fromEntries((S.champs || []).map((c) => [c.id, c]));
 const tile = (id, num = 0) => `https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/${id === 'Fiddlesticks' ? 'FiddleSticks' : id}_${num}.jpg`;
@@ -688,7 +718,7 @@ document.addEventListener('submit', (e) => {
     try { await S.store.put('mlist', lid, { at: now, fv: 2, by: pid, it, start, buy, end: now + dur * H_MS, bid: null, nb: 0, bh: [], st: 'open', bought: null, ann: false, got: false, fin: false, upto: 9e15, deleted: false }); }
     catch (er) { await receive(pid, 'x' + lid, it).catch(() => {}); throw new Error('올리지 못해 물건을 돌려드렸어요: ' + (er.code || er.message)); }
     closeModal(); toast(`'${itName(it)}' 경매를 올렸어요 (${dur}시간)`);
-    if (it.k === 'item' && perm(it.id)) sysChat(`🔔 경매장 · 사이트에 단 하나뿐인 '${itName(it)}'이(가) 올라왔어요! 시작가 ${gtxt(start)}${buy ? ` · 즉시 구매 ${gtxt(buy)}` : ''}`);
+    if (it.k === 'item' && perm(it.id)) sysChat(`🔔 거래장 · 사이트에 단 하나뿐인 '${itName(it)}'이(가) 올라왔어요! 시작가 ${gtxt(start)}${buy ? ` · 즉시 구매 ${gtxt(buy)}` : ''}`);
   });
 });
 act('mkBid', (d) => spend(async (pid) => {
@@ -728,7 +758,7 @@ act('mkCancel', (d) => spend(async (pid) => {
   toast('경매를 내렸어요'); settle();
 }));
 // 채팅 알림(팔렸을 때 한 번): 즉시 구매는 산 사람이, 마감 낙찰은 그 뒤 처음 본 사람이 ann 표시와 함께 올린다
-function announce(l, now) { const s = lstate(l); if (s.k !== 'sold') return; sysChat(`🏷️ 경매장 · ${nameOf(l.by)}님의 '${itName(l.it)}' → ${nameOf(s.p)}님이 ${gtxt(s.v)}에 ${now ? '즉시 구매' : '낙찰'}했어요`); }
+function announce(l, now) { const s = lstate(l); if (s.k !== 'sold') return; sysChat(`🏷️ 거래장 · ${nameOf(l.by)}님의 '${itName(l.it)}' → ${nameOf(s.p)}님이 ${gtxt(s.v)}에 ${now ? '즉시 구매' : '낙찰'}했어요`); }
 // 정산: 내 몫(돈 반영·물건 받기), 끝난 경매 알림·마무리(fin), 등록하다 멈춘 물건 되돌리기. 시장 화면을 볼 때 한 번씩
 const ST = { busy: false, at: 0 };
 export async function settle() {
@@ -775,7 +805,7 @@ export async function settle() {
     for (const l of LST()) {
       if (l.a10 || l.it.k !== 'item' || !perm(l.it.id) || lstate(l, now).k !== 'open' || +l.end - now > 10 * 60e3) continue;
       let ok = false; await S.store.tx('mlist', l.id, (x) => { if (!x || x.a10 || lstate(x).k !== 'open') return null; ok = true; return { ...x, a10: true }; }).catch(() => {});
-      if (ok) sysChat(`⏰ 경매장 · 한정판 '${itName(l.it)}' 마감 10분 전! ${l.bid ? `현재가 ${gtxt(l.bid.v)}` : `시작가 ${gtxt(l.start)} · 아직 입찰 없음`}`);
+      if (ok) sysChat(`⏰ 거래장 · 한정판 '${itName(l.it)}' 마감 10분 전! ${l.bid ? `현재가 ${gtxt(l.bid.v)}` : `시작가 ${gtxt(l.start)} · 아직 입찰 없음`}`);
     }
   } finally { ST.busy = false; }
 }
@@ -789,7 +819,40 @@ async function gEscCheck(pid, ids) {
   if (!stale.length) return;
   await S.store.tx('gacha', pid, (x) => { if (!x) return null; let n = { ...x }; const es = { ...(x.mkEsc || {}) }; let ch = false; for (const [lid, e] of stale) { if (!es[lid]) continue; if (!ids.has(lid) && Date.now() - +e.at < 3 * D_MS) n = gGive(n, e.it); delete es[lid]; ch = true; } return ch ? { ...n, mkEsc: es } : null; }).catch(() => {});
 }
-const recentPrice = (key) => { const xs = LST().filter((l) => itKey(l.it) === key && lstate(l).k === 'sold').map((l) => lstate(l).v / Math.max(1, l.it.n || 1)); return xs.length ? Math.round(xs.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, xs.length) / 10) * 10 : 0; };
+// 팔린 시각(즉시 구매면 산 때, 아니면 마감) · 최근 거래가 = 같은 물건의 가장 최근 5건(팔린 시각 순) 1개당 평균, 10 G 단위
+const soldAt = (l) => +l.bought?.at || +l.end;
+const recentPrice = (key) => { const xs = LST().filter((l) => itKey(l.it) === key && lstate(l).k === 'sold').sort((a, b) => soldAt(a) - soldAt(b)).map((l) => lstate(l).v / Math.max(1, l.it.n || 1)); return xs.length ? Math.round(xs.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, xs.length) / 10) * 10 : 0; };
+// 추첨 상승권 시세(거래장 위 띠·상점 뽑기 칸): 등급마다 최근 거래가(1개당)·마지막 거래·7일 거래 수·판매 중 수·남이 올린 즉시 구매 최저가(1개당) 경매
+export function lbMarket(pid, now = xnow()) {
+  const all = LST();
+  return LBT.map((t) => {
+    const key = 'i:' + t.k, mine = all.filter((l) => itKey(l.it) === key), per = (v, l) => v / Math.max(1, +l.it.n || 1);
+    const sold = mine.filter((l) => lstate(l, now).k === 'sold').sort((a, b) => soldAt(b) - soldAt(a));
+    const open = mine.filter((l) => lstate(l, now).k === 'open');
+    const buyable = open.filter((l) => +l.buy && l.by !== pid).sort((a, b) => per(+a.buy, a) - per(+b.buy, b) || +a.end - +b.end);
+    const bidOnly = open.filter((l) => l.by !== pid).sort((a, b) => per(a.bid ? +a.bid.v : +a.start, a) - per(b.bid ? +b.bid.v : +b.start, b));
+    return { t, avg: recentPrice(key), last: sold[0] ? { v: Math.round(per(lstate(sold[0], now).v, sold[0])), at: soldAt(sold[0]) } : null,
+      n7: sold.filter((l) => now - soldAt(l) < 7 * D_MS).length, open: open.length, best: buyable[0] || null, bestP: buyable[0] ? Math.round(per(+buyable[0].buy, buyable[0])) : 0,
+      low: bidOnly[0] ? Math.round(per(bidOnly[0].bid ? +bidOnly[0].bid.v : +bidOnly[0].start, bidOnly[0])) : 0 };
+  });
+}
+function lbMarketHTML(pid) {
+  const rows = lbMarket(pid);
+  return `<section class="panel mk-lbm" data-k="lbm"><div class="ph"><b>🎲 추첨 상승권 시세</b><small class="mut">최근 거래가 = 최근 5건 평균(1장당) · 뽑기 한 번 ${gtxt(LBX.P)}</small><span class="grow"></span><a class="btn ghost xs" href="#/mshop">뽑기 하러 가기</a></div>
+    <div class="mk-lbmg">${rows.map((r) => `<div class="mk-lbmc" style="--c:${r.t.c}"><div class="mk-lbmh"><b>${r.t.g}</b><span>×${r.t.w}</span><small>${+(r.t.r * 100).toFixed(1)}%</small></div>
+      <dl><div><dt>최근 거래가</dt><dd>${r.avg ? G(r.avg) : '<span class="mut">거래 없음</span>'}</dd></div><div><dt>마지막 거래</dt><dd>${r.last ? `<span class="mono">${r.last.v.toLocaleString()}</span><small> · ${fmtDT(r.last.at)}</small>` : '<span class="mut">—</span>'}</dd></div><div><dt>7일 거래 · 판매 중</dt><dd class="mono">${r.n7}건 · ${r.open}개</dd></div></dl>
+      ${r.best ? `<button class="btn gold xs block" data-a="mkLbBuy" data-k="${r.t.k}">최저가 바로 사기 · <b class="mono">${(+r.best.buy).toLocaleString()}</b> G${(+r.best.it.n || 1) > 1 ? ` <small>(${r.best.it.n}장)</small>` : ''}</button>` : r.low ? `<button class="btn ghost xs block" data-a="mkLbFind" data-k="${r.t.k}">입찰만 가능 · 최저 ${r.low.toLocaleString()} G</button>` : '<button class="btn ghost xs block" disabled>매물 없음</button>'}</div>`).join('')}</div>
+    <p class="hint">보관함의 상승권은 위 '경매 올리기'로 팔 수 있어요. '최저가 바로 사기'는 다른 사람이 올린 즉시 구매가 중 1장당 가장 싼 경매를 사요(내 경매는 빼고).</p></section>`;
+}
+// 최저가 바로 사기: 누른 순간 다시 계산(그사이 팔렸으면 다음 최저가) → 확인 → 즉시 구매
+act('mkLbBuy', (d) => spend(async (pid) => {
+  const r = lbMarket(pid).find((x) => x.t.k === d.k), l = r?.best;
+  if (!l) throw new Error('지금 즉시 구매로 살 수 있는 매물이 없어요');
+  const n = +l.it.n || 1;
+  if (!confirm(`'${itName(l.it)}' 최저가 매물\n${gtxt(+l.buy)}${n > 1 ? ` (${n}장 · 1장당 ${gtxt(r.bestP)})` : ''} · 판매자 ${nameOf(l.by)}${r.avg ? `\n최근 거래가 ${gtxt(r.avg)}` : ''}\n바로 살까요?`)) return;
+  await buyNow(pid, l.id);
+}));
+act('mkLbFind', (d) => { const t = lbtOf(d.k); AU.tab = 'all'; AU.kind = 'all'; AU.bo = false; AU.sort = 'low'; AU.q = t ? lbtName(t) : ''; refresh(); const q = document.getElementById('mkau-q'); if (q) q.value = AU.q; });
 
 // ---------- 화면 공통 ----------
 const PAGES = ['market', 'mshop', 'mauc', 'mbank', 'mstock'];
@@ -801,7 +864,7 @@ function arm() {
   TMR = setInterval(() => { if (S.page !== 'mstock' && S.store.loaded('mkh')) S.store.unneed?.('mkh'); /* 주식 화면을 떠나면 차트 구독을 끊는다(다시 오면 바뀐 것만 받음) */ if (!onMk()) { clearInterval(TMR); TMR = 0; return; } if (document.hidden) return; settle(); stockTick(); refresh(); }, 30e3);
 }
 const closedFor = () => !mkOpen() && !isAdmin();
-const closedHTML = () => `<div class="panel empty mk-closed" data-k="c"><span class="mk-cl-ic">${ic('coin')}</span><small class="mk-k">NAEJEONPOT MARKET</small><h2>시장 준비 중</h2><p class="mut">상점 · 경매장 · 은행 · 주식이 곧 열려요.<br>내전에서 이기고 출석해서 모은 돈으로 꾸미기와 특별한 아이템을 살 수 있어요.</p><div class="row" style="justify-content:center;gap:6px"><button class="btn gold xs" data-a="mkPeek">${ic('lock')}관리자 번호로 미리 보기</button><button class="btn ghost xs" data-a="mkOpen" data-v="1">${ic('shield')}관리자 열기</button></div></div>`;
+const closedHTML = () => `<div class="panel empty mk-closed" data-k="c"><span class="mk-cl-ic">${ic('coin')}</span><small class="mk-k">NAEJEONPOT MARKET</small><h2>시장 준비 중</h2><p class="mut">상점 · 거래장 · 은행 · 주식이 곧 열려요.<br>내전에서 이기고 출석해서 모은 돈으로 꾸미기와 특별한 아이템을 살 수 있어요.</p><div class="row" style="justify-content:center;gap:6px"><button class="btn gold xs" data-a="mkPeek">${ic('lock')}관리자 번호로 미리 보기</button><button class="btn ghost xs" data-a="mkOpen" data-v="1">${ic('shield')}관리자 열기</button></div></div>`;
 // 관리자 PIN을 넣으면 열기 전에도 시장 전체를 미리 본다(다른 사람에겐 계속 '준비 중')
 act('mkPeek', () => needAdmin(() => { toast('관리자 미리 보기 · 다른 사람에겐 아직 준비 중이에요'); refresh(); }));
 const adminBar = () => mkOpen()
@@ -812,14 +875,14 @@ act('mkOpen', (d) => needAdmin(async () => {
   if (!confirm(on ? `시장을 열까요?\n${c.openAt ? '처음 연 시각 이후의 경기 수입은 그대로 이어져요.' : '지금부터 경기 승패·출석으로 돈이 쌓이기 시작해요(모두 0 G에서 시작).'}\n2일 동안 접속하면 시장 안내 공지가 떠요.` : '시장을 다시 비공개로 돌릴까요?\n가진 돈·물건은 그대로고, 다시 열면 이어져요.')) return;
   const now = Date.now();
   await S.store.patch('meta', 'settings', { market: { ...c, open: on, at: now, ...(on && !c.openAt ? { openAt: now } : {}), ...(on ? { popAt: now } : {}) } });
-  if (on) sysChat('🪙 시장이 열렸어요! 메뉴 즐길 거리 > 시장에서 출석 체크하고, 상점·경매장·은행·주식을 둘러보세요');
+  if (on) sysChat('🪙 시장이 열렸어요! 메뉴 즐길 거리 > 시장에서 출석 체크하고, 상점·거래장·은행·주식을 둘러보세요');
   toast(on ? '시장을 열었어요' : '비공개로 돌렸어요'); refresh();
 }));
 // 다음 목표(찜한 상품): 모은 비율 막대 · 남은 돈. 누르면 상점에서 그 상품을 찾아 준다
 function goalChip(pid, avail) {
   const k = wal(pid)?.wish, x = k && shopBy(k); if (!x) return '';
   const p = priceOf(x), have = perm(k) && (owned(pid, k) || equipped(pid, k)), so = !have && soldOut(k), pct = Math.max(0, Math.min(100, (avail / p) * 100)), left = Math.max(0, Math.ceil(p - avail));
-  const st = have ? '이미 가졌어요' : so ? '다른 사람이 샀어요 · 경매장 확인' : left ? `${left.toLocaleString()} G 남음` : '모았어요! 지금 살 수 있어요';
+  const st = have ? '이미 가졌어요' : so ? '다른 사람이 샀어요 · 거래장 확인' : left ? `${left.toLocaleString()} G 남음` : '모았어요! 지금 살 수 있어요';
   return `<button class="mk-goal${!left && !so && !have ? ' ok' : ''}${so ? ' so' : ''}" data-a="${so ? 'mkFindAuc' : 'mkGoal'}" data-k="${k}" data-q="${esc(x.n)}" title="다음 목표 · 누르면 상점에서 찾아요">${artItem(x, 'xs')}<span><small>다음 목표 · ${esc(x.n)}</small><span class="mk-capb"><i style="width:${(so || have ? 100 : pct).toFixed(1)}%"></i></span><em>${st}</em></span></button>`;
 }
 function walletBar() {
@@ -904,7 +967,7 @@ function shopCard(x, k, pid) {
   const p = priceOf(x, k), have = pid && perm(x.k) && (owned(pid, x.k) || equipped(pid, x.k)), n = !perm(x.k) && pid ? +wal(pid)?.inv?.[x.k] || 0 : 0, t = tierOf(x), own = ownersOf(x.k);
   const short = pid ? Math.max(0, p - money(pid).avail) : 0, u = uniq(x.k), so = u && soldOut(x.k), hd = so ? holderOf(x.k) : '', sale = onSale(x), wish = pid && wal(pid)?.wish === x.k;
   const meta = u ? (so ? `<span class="mk-own">${ic('crown')}소유 ${hd ? gname(hd) : '—'}</span>` : '<span class="mk-left1">단 1개 · 아직 주인 없음</span>') : own ? `<span>${ic('users')}${own}명 보유</span>` : '<span class="mut">아직 아무도 없어요</span>';
-  const btn = have ? '<span class="tag ok">보유 중</span>' : so ? `<button class="btn ghost xs" data-a="mkFindAuc" data-q="${esc(x.n)}">${ic('auction')}경매장</button>` : x.cap && !capLeft(x) ? '<button class="btn xs" disabled>오늘 품절</button>' : `<button class="btn gold xs" data-a="mkBuy" data-k="${x.k}" ${short ? `title="${short.toLocaleString()} G 모자라요"` : ''}>${short ? `${ic('lock')}구매` : '구매'}</button>`;
+  const btn = have ? '<span class="tag ok">보유 중</span>' : so ? `<button class="btn ghost xs" data-a="mkFindAuc" data-q="${esc(x.n)}">${ic('auction')}거래장</button>` : x.cap && !capLeft(x) ? '<button class="btn xs" disabled>오늘 품절</button>' : `<button class="btn gold xs" data-a="mkBuy" data-k="${x.k}" ${short ? `title="${short.toLocaleString()} G 모자라요"` : ''}>${short ? `${ic('lock')}구매` : '구매'}</button>`;
   return `<div class="mk-sc t-${t} c-${x.cat}${have ? ' have' : ''}${u ? ' only' : ''}${so ? ' sold' : ''}${sale && !so ? ' sale' : ''}"><em class="mk-tier">${TIER_LB[t]}</em>${u ? `<em class="mk-one">${so ? 'SOLD OUT' : 'ONLY 1'}</em>` : ''}${sale && !so ? '<em class="mk-salet">−20%</em>' : ''}${pid && !have && !so ? `<button class="mk-wish${wish ? ' on' : ''}" data-a="mkWish" data-k="${x.k}" title="${wish ? '찜 풀기' : '다음 목표로 찜하기'}" aria-label="찜">${wish ? '♥' : '♡'}</button>` : ''}${artItem(x, 'lg')}<b>${esc(x.n)}</b><p>${esc(x.d)}</p>${demoOf(x, pid)}
     <div class="mk-scm">${meta}${n ? `<span class="mk-hv">내 보관함 ${n}개</span>` : ''}${x.cap ? `<span class="mk-cap ${capLeft(x) ? '' : 'out'}">오늘 남은 ${capLeft(x)}/${x.cap}</span>` : ''}</div>
     <div class="mk-pr">${so && !have ? `<span class="mk-soldp">${G(p)}</span>` : sale ? `<span class="mk-salep"><s class="mono">${priceOf(x, k, false).toLocaleString()}</s>${G(p)}</span>` : G(p)}${btn}</div></div>`;
@@ -935,7 +998,7 @@ page('mshop', {
         ${showLux ? `<section class="mk-lux"><div class="mk-luxh"><small>NAEJEONPOT</small><b>명품관</b><span>사이트 어디서나 이름 옆에 붙는 한정 브랜드 아이콘</span></div><div class="mk-luxl">${lux.map((x) => `<button class="mk-luxi" data-a="mkCat" data-g="brand" data-c="b_lux"><img src="${esc(x.img)}" alt="" width="56" height="56" loading="lazy"><b>${esc(x.n.replace(' 아이콘', ''))}</b>${G(priceOf(x, k))}</button>`).join('')}</div></section>` : ''}
         <section class="panel mk-shop"><div class="ph"><b>${SH.g === 'all' ? '전체 상품' : esc(SH.c ? CAT_N[SH.c] : TREE.find((t) => t[0] === SH.g)?.[1] || '')}</b><span class="tag">${items.length}</span><span class="grow"></span><small class="mut">시세 지수 <b class="mono ${k > 1 ? 'up' : ''}">×${k.toFixed(2)}</b></small></div>
           ${items.length ? `<div class="mk-shopg">${items.map((x) => shopCard(x, k, pid)).join('')}</div>` : '<p class="mut mk-none">조건에 맞는 상품이 없어요</p>'}
-          <p class="hint">가격 = 기준가 × 한정판 ${MK.UNIQ_X}배(꾸미기) × 이번 주 할인 × 시세 지수(0.9 + 0.1 × 돈이 있는 사람들의 총재산 중앙값 ÷ ${MK.REF.toLocaleString()}, ${MK.IDX_MIN}~${MK.IDX_MAX}). 수입: 승 ${MK.WIN} · 패 ${MK.LOSS} · 출석 ${MK.ATT}. 산 물건은 경매장에서 되팔 수 있어요. ♡를 누르면 지갑 띠에 '다음 목표'로 보여요. 시즌이 바뀌어도 돈·물건·은행·주식은 그대로 이어져요.</p></section>
+          <p class="hint">가격 = 기준가 × 한정판 ${MK.UNIQ_X}배(꾸미기) × 이번 주 할인 × 시세 지수(0.9 + 0.1 × 돈이 있는 사람들의 총재산 중앙값 ÷ ${MK.REF.toLocaleString()}, ${MK.IDX_MIN}~${MK.IDX_MAX}). 수입: 승 ${MK.WIN} · 패 ${MK.LOSS} · 출석 ${MK.ATT}. 산 물건은 거래장에서 되팔 수 있어요. ♡를 누르면 지갑 띠에 '다음 목표'로 보여요. 시즌이 바뀌어도 돈·물건·은행·주식은 그대로 이어져요.</p></section>
       </div></div>`, `<div class="mk-tool" data-k="tool"><label class="mk-srch">${ic('search')}<input class="inp" id="mksh-q" placeholder="상품 찾기" autocomplete="off"></label><select class="inp" id="mksh-sort" aria-label="정렬"><option value="rec">추천순</option><option value="pop">인기순</option><option value="low">낮은 가격</option><option value="high">높은 가격</option></select><button class="btn xs ${SH.mine ? 'gold' : 'ghost'}" data-a="mkShMine" title="보유 숨기기">${ic('eye')}<span class="mk-tt">보유 숨기기</span></button></div>`);
   },
 });
@@ -978,11 +1041,11 @@ function aucDetail(l, now, pid, wl) {
     <div class="mk-adh2"><b>입찰 기록</b>${(l.bh || []).length ? `<ol class="mk-bhl2">${l.bh.map((b, i) => `<li class="${i ? '' : 'top'}"><span>${gname(b.p)}</span><b class="mono">${(+b.v).toLocaleString()}</b><small>${fmtDT(b.at)}</small></li>`).join('')}</ol>` : '<p class="mut sm">아직 입찰이 없어요</p>'}</div></section>`;
 }
 page('mauc', {
-  keyed: true, title: '시장 · 경매장',
+  keyed: true, title: '시장 · 거래장',
   after: (en) => { after(en); const q = document.getElementById('mkau-q'); if (q && !q.value && AU.q) q.value = AU.q; const so = document.getElementById('mkau-sort'); if (so) so.value = AU.sort; },
   render() {
     if (closedFor()) return shell('');
-    if (loading()) return shell('<div class="panel empty" data-k="ld">경매장을 불러오는 중…</div>');
+    if (loading()) return shell('<div class="panel empty" data-k="ld">거래장을 불러오는 중…</div>');
     const now = xnow(), pid = me(), all = LST(), wl = watch(), q = AU.q.trim();
     const inTab = (l) => {
       const s = lstate(l, now);
@@ -1001,10 +1064,11 @@ page('mauc', {
     const sel = AU.sel && all.find((l) => l.id === AU.sel);
     const tabs = [['all', '구매', openN], ['watch', '관심', wl.filter((id) => all.some((l) => l.id === id)).length], ['mine', '내 판매', pid ? myOpen(pid) : 0], ['bids', '내 입찰', myBids.length], ['done', '거래 내역', 0]];
     return shell(`<div class="mk-ah" data-k="ah">
-        <section class="mk-ahero"><div class="mk-aht"><small>NAEJEON AUCTION HOUSE</small><b>${ic('auction')}경매장</b><span>모두가 사고파는 거래소 · 마감 2분 전 입찰 시 2분 연장</span></div>
+        <section class="mk-ahero"><div class="mk-aht"><small>NAEJEON TRADING HALL</small><b>${ic('auction')}거래장</b><span>모두가 사고파는 거래소 · 마감 2분 전 입찰 시 2분 연장</span></div>
           <div class="mk-ahs"><span><small>진행 중</small><b class="mono">${openN}</b></span><span><small>24시간 거래</small><b class="mono">${sold24.length}건</b></span><span><small>24시간 거래액</small><b class="mono">${sold24.reduce((t, l) => t + lstate(l, now).v, 0).toLocaleString()}</b></span>${pid ? `<span><small>내 입찰 · 묶인 돈</small><b class="mono">${myBids.length} · ${held.toLocaleString()}</b></span>` : ''}</div>
           ${pid ? `<button class="btn gold mk-asell" data-a="mkSell">${ic('plus')}경매 올리기 <small>${myOpen(pid)}/${MK.LIST_MAX}</small></button>` : ''}</section>
         <div class="mk-atabs">${tabs.map(([t, n, c]) => `<button class="${AU.tab === t ? 'on' : ''}" data-a="mkAuTab" data-t="${t}">${n}${c ? `<em>${c}</em>` : ''}</button>`).join('')}</div>
+        ${AU.tab === 'all' ? lbMarketHTML(pid) : ''}
         <div class="mk-aw${sel ? ' has' : ''}">
           <aside class="panel mk-tree mk-atree"><div class="ph"><b>${ic('mshop')}분류</b></div>${Object.entries(KIND_N).map(([k, n]) => `<button class="mk-tg ${AU.kind === k ? 'on' : ''}" data-a="mkAuKind" data-k="${k}"><i>${KIND_IC[k]}</i>${n}<em>${cnt(k)}</em></button>`).join('')}
             <button class="mk-tg mk-bo ${AU.bo ? 'on' : ''}" data-a="mkAuBo"><i>${AU.bo ? '☑' : '☐'}</i>즉시 구매 가능만</button></aside>
@@ -1012,9 +1076,9 @@ page('mauc', {
             ${rows.length ? `<div class="mk-ath"><span>물건</span><span>남은 시간</span><span>입찰</span><span>현재가</span><span>즉시 구매</span><span></span></div><div class="mk-acg">${rows.map((l) => aucRow(l, now, pid, wl)).join('')}</div>` : `<p class="mut mk-none">${AU.tab === 'all' ? (q || AU.kind !== 'all' || AU.bo ? '조건에 맞는 물건이 없어요' : '진행 중인 경매가 없어요. 첫 경매를 올려 보세요!') : AU.tab === 'watch' ? '물건을 누른 뒤 ☆를 눌러 관심 목록에 담아 보세요' : '해당하는 경매가 없어요.'}</p>`}</section>
           ${sel ? aucDetail(sel, now, pid, wl) : ''}
         </div></div>
-    <section class="panel mk-rules" data-k="ru"><div class="ph"><b>${ic('scroll')}경매장 규칙</b></div><ul class="mk-ul">
+    <section class="panel mk-rules" data-k="ru"><div class="ph"><b>${ic('scroll')}거래장 규칙</b></div><ul class="mk-ul">
       <li><b>올릴 수 있는 것</b> 상점 물건(꾸미기는 떼어 둔 것만) · 가챠 챔피언 · 스킨 · 조각. 선수 카드에 쓰고 있는 하나뿐인 챔피언·스킨은 못 올려요.</li>
-      <li><b>올리기</b> 시작가 · 즉시 구매가(선택) · 기간 ${MK.DURS.join('/')}시간. 한 사람이 동시에 ${MK.LIST_MAX}개까지. 올리면 물건은 경매장에 맡겨져요.</li>
+      <li><b>올리기</b> 시작가 · 즉시 구매가(선택) · 기간 ${MK.DURS.join('/')}시간. 한 사람이 동시에 ${MK.LIST_MAX}개까지. 올리면 물건은 거래장에 맡겨져요.</li>
       <li><b>입찰</b> 지금 값보다 5%(최소 10 G) 이상 높게. 입찰한 돈은 묶이고, 누가 더 높게 부르면 바로 풀려요. 마감 2분 안에 입찰이 들어오면 2분 늘어나요.</li>
       <li><b>끝나면</b> 가장 높게 부른 사람이 사요. 판매자는 수수료(${FEE_TXT})를 떼고 받아요. 안 팔리면 물건이 돌아와요. 팔리면 채팅창에 알려요.</li>
       <li><b>시세</b> '시세 ±%'는 같은 물건의 최근 거래가(최대 5건 평균, 1개당)와 비교한 값이에요. 관심 목록(☆)은 이 기기에만 저장돼요.</li>
@@ -1373,7 +1437,7 @@ export function guideHTML() {
         <li>가격 = 기준가 × <b>시세 지수</b>(모두의 재산 중앙값에 따라 ${MK.IDX_MIN}~${MK.IDX_MAX}, 지금 ${k.toFixed(2)})</li>
         <li><b>한정판</b>: 아이콘·이름 색·테두리는 사이트에 <b>딱 1개</b>만 있어요(기준가 ×${MK.UNIQ_X}). 팔리면 SOLD OUT — 주인이 경매에 올릴 때만 살 수 있어요</li>
         <li><b>주간 할인</b>: 매주 월요일 한 분류가 ${Math.round((1 - MK.SALE) * 100)}% 할인 · <b>찜(♡)</b>하면 지갑 띠에 모은 비율이 보여요 · 모으면 <b>수집 배지</b>가 선수 카드에 붙어요</li></ul>
-      <h3>🔨 경매장</h3><ul>
+      <h3>🔨 거래장</h3><ul>
         <li>아이템 · 챔피언 · 스킨 · 가챠 조각을 사고팔아요. 동시에 ${MK.LIST_MAX}개, 기간 ${MK.DURS.join('/')}시간</li>
         <li>입찰은 +5%씩, 마감 2분 안에 입찰하면 2분 연장 · 즉시 구매가를 정할 수 있어요</li>
         <li>판매 수수료 ${FEE_TXT} · 한정판이 오르면 채팅에 🔔, 마감 10분 전 ⏰ 알림</li></ul>
@@ -1389,7 +1453,7 @@ export function guideHTML() {
         <li>수수료 살 때 ${pc(MK.BUY_FEE)} · 팔 때 ${pc(MK.SELL_FEE)} · 같은 종목은 한 시간에 한 번 · 산 금액 합 ${g(MK.STK_CAP)}까지</li></ul>
       <h3>🎲 라인 지원 · 추첨 확률 상승권</h3><ul>
         <li>상점의 <b>추첨 상승권 뽑기</b>: 한 번 ${g(LBX.P)} · 꽝 ${Math.round(LBX.MISS * 100)}% · ${LBT.map((t) => `${t.g}(×${t.w}) ${+(t.r * 100).toFixed(1)}%`).join(' · ')}</li>
-        <li>상승권은 상점에서 팔지 않아요 — <b>뽑기로 얻거나 경매장에서 사고팔아요</b></li>
+        <li>상승권은 상점에서 팔지 않아요 — <b>뽑기로 얻거나 거래장에서 사고팔아요</b></li>
         <li>라인 지원 창에서 한 장 쓰면 지망 라인이 몰려 추첨할 때 <b>내 추첨 가중치 ×(등급)</b> — 2명이 한 자리면 50% → ${LBT.map((t) => `${Math.round((t.w / (t.w + 1)) * 100)}%`).join(' · ')}. 추첨이 없으면 돌려받아요 · 모두에게 🎲로 보여요</li>
         <li><b>1지망 보정</b>: 1지망 추첨에서 떨어질 때마다 다음 1지망 가중치 +50%(최대 ×2.5), 상승권과 곱해져요</li>
         <li><b>라인 우선 고정권</b>(상점, 지금 ${lane ? g(priceOf(lane, k)) : '—'}): 추첨 없이 그 라인에 바로 들어가요(1장 소모)</li></ul>
@@ -1414,7 +1478,7 @@ export const giftHTML = () => `<div class="np-pop mk-pop mk-gift lock"><div clas
   <ul class="mkgf-list">
     <li><span>📅</span><div><b>출석 보상 ${MK.ATT} G</b><small>하루 한 번 · ${MK.STREAK}일 연속마다 +${MK.STREAK_BONUS} G</small></div></li>
     <li><span>🎲</span><div><b>추첨 확률 상승권 뽑기</b><small>시장 상점 · 한 번 ${LBX.P.toLocaleString()} G · 꽝 ${Math.round(LBX.MISS * 100)}% · 하·중·상·극 4등급</small></div></li>
-    <li><span>🔨</span><div><b>상승권은 경매장에서 사고팔아요</b><small>상점에선 안 팔아요 · 라인 지원 창에서 한 장 쓰면 몰려서 추첨할 때 가중치가 올라가요</small></div></li>
+    <li><span>🔨</span><div><b>상승권은 거래장에서 사고팔아요</b><small>상점에선 안 팔아요 · 라인 지원 창에서 한 장 쓰면 몰려서 추첨할 때 가중치가 올라가요</small></div></li>
     <li><span>✋</span><div><b>라인 지원 '돈 걸기'는 끝났어요</b><small>이미 걸어 둔 돈은 그 판에만 쓰이고, 추첨이 없으면 돌려받아요</small></div></li>
   </ul>
   <div class="row npp-b"><button class="btn pri" data-a="giftOk">확인</button></div></div>`;
