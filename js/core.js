@@ -1021,4 +1021,19 @@ export const LBX = { P: 800, MISS: 1 - LBT.reduce((a, t) => a + t.r, 0) }; // �
 export const lbtOf = (k) => LBT.find((t) => t.k === k) || null;
 export const lbtName = (t) => `추첨 상승권 · ${t.g}(×${t.w})`;
 // 1,000 G 지급(2026-12-08): 시장이 열려 있으면 모든 선수(새로 온 선수 포함) 돈에 더한다 — 저장하지 않고 계산(market.js money). 공지창은 app.js giftPop
+// 시장 경기 수입(승 50 · 패 15 — market.js MK.WIN·LOSS 가 이 값을 씀)과, 경기를 지우거나 고칠 때 시장 돈이 어떻게 바뀌는지(2026-12-09).
+// 경기 수입은 저장하지 않고 경기 기록에서 매번 계산하므로, 지우거나 승패를 바꾸면 그만큼 지갑 돈이 바로 달라진다(이미 쓴 사람은 마이너스가 될 수 있음).
+// 그 경기로 움직인 주가·배당은 이미 정해진 값이라 그대로다(되돌리지 않음)
+export const MKINC = { WIN: 50, LOSS: 15 };
+// 화폐 연결(2026-12-09): 가챠 조각 ↔ G(파는 값 < 사는 값 → 돈 복사 불가), 크리스마스 아이템 → G(이벤트가 끝난 12/27부터, 희귀할수록 비싸게)
+// 아이템 값은 기본 확률(xevent.js ITEMS.p) 기준 — 0.5% 이하 1,500 · 1% 이하 800 · 3% 이하 400 · 6% 이하 200 · 그 밖 100. 조각 꾸러미는 조각을 판 값보다 싸지 않게
+export const SHARD_G = { SELL: 20, BUY: 50 };
+export const xevG = (p, shard = 0) => Math.max(p <= 0.5 ? 1500 : p <= 1 ? 800 : p <= 3 ? 400 : p <= 6 ? 200 : 100, (+shard || 0) * SHARD_G.SELL);
+const mkIncOf = (m, openAt) => { const r = {}; if (!m || m.deleted || !m.winner || +m.at < openAt) return r; for (const sd of ['blue', 'red']) for (const id of m[sd] || []) if (id) r[id] = (r[id] || 0) + (m.winner === sd ? MKINC.WIN : MKINC.LOSS); return r; };
+export function mkImpact(before, after) {
+  const c = settings().market || {}, at = +c.openAt || 0; if (!c.open || !at) return [];
+  const a = mkIncOf(before, at), b = mkIncOf(after, at);
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].map((id) => ({ id, d: (b[id] || 0) - (a[id] || 0) })).filter((x) => x.d).sort((x, y) => x.d - y.d);
+}
+export const mkImpactTxt = (list) => (list.length ? `\n\n시장 경기 수입이 바뀌어요(${list.length}명): ${list.map((x) => `${S.st?.P[x.id]?.name || S.store.data.players?.[x.id]?.name || '?'} ${x.d > 0 ? '+' : ''}${x.d} G`).join(', ')}\n· 이미 쓴 사람은 쓸 수 있는 돈이 마이너스가 될 수 있어요(다음 수입으로 채워짐)\n· 이 경기로 움직인 주가·배당은 그대로예요` : '');
 export const MKGIFT = [{ id: 'g1', v: 1000, at: Date.UTC(2026, 11, 8, 0) }];

@@ -12,7 +12,7 @@ import './finder.js';
 import './gacha.js';
 import { loginGate } from './login.js';
 import { XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, burst, xnow } from './core.js';
-import { MKGUIDE_V, MKGIFT, loginId } from './core.js';
+import { MKGUIDE_V, MKGIFT, loginId, mkImpact, mkImpactTxt } from './core.js';
 import { ntSync } from './mknote.js'; // 시장 알림(입찰 밀림·낙찰·팔림·주문 체결·G 받음): 내 알림 문서 하나만 구독
 import { lazyPage, lazyCss, preloadCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
 // 자주 안 쓰는 화면은 들어갈 때 받는다(그 화면 전용 스타일 css/p-*.css 도 함께). 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
@@ -643,7 +643,7 @@ act('matchSwap', async (d) => {
 act('editMatch', (d) => go('#/today/edit/' + d.id));
 act('delMatch', (d) => needAdmin(async () => {
   const m = S.store.data.matches[d.id];
-  if (!m || !confirm(`#${S.st.MI[m.id].no} 경기를 삭제할까요? (관리 > 삭제된 경기에서 복구할 수 있습니다)`)) return;
+  if (!m || !confirm(`#${S.st.MI[m.id].no} 경기를 삭제할까요? (관리 > 삭제된 경기에서 복구할 수 있습니다)${mkImpactTxt(mkImpact(m, null))}`)) return;
   await history('match-delete', m);
   await S.store.patch('matches', m.id, { deleted: true });
   toast('삭제했습니다');

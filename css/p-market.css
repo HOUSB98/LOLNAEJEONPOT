@@ -563,3 +563,13 @@
   .mk-nt.none>span{flex-basis:100%;font-size:12px}
   .mk-bar>.btn[data-a=mkLock],.mk-bar>.btn[data-a=mkUnlock]{width:34px;padding:0;justify-content:center}.mk-bar>.btn .mk-lt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.mk-bar>.btn:is([data-a=mkLock],[data-a=mkUnlock]) .ic{margin:0}
 }
+/* 쓸 수 있는 돈이 마이너스일 때 이유 안내(2026-12-09) */
+.mk-bv.neg,.mk-kv .neg,.mk-bv.neg b,.mk-kv .neg b{color:#ff8a8a}
+.mk-negwhy{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:rgba(255,110,110,.08);border:1px solid rgba(255,110,110,.3);font-size:12.5px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+/* 환전소(가챠 조각 ↔ G, 2026-12-09) */
+.mk-xcr{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:flex-end}
+.mk-xcr>span{display:flex;flex-direction:column;line-height:1.2}.mk-xcr small{font-size:11px;color:var(--mut,#9aa)}
+.mk-xcv b{font-size:20px}.mk-xcp b{font-size:15px}
+.mk-xcf{display:flex;gap:6px;align-items:center;margin-top:10px}
+.mk-xcf .inp{width:96px;min-width:0;flex:none}
+.mk-xc .hint{margin:8px 0 0;word-break:keep-all;overflow-wrap:anywhere}

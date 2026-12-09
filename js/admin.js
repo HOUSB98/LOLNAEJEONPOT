@@ -4,7 +4,7 @@ import { xevOn, xevOpen, xevSoon } from './core.js';
 import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, MASTER_G, MASTER_WR } from './stats.js';
 import { guildAdminHTML, GUILD_COLS, smaller, adminSet } from './guild.js';
 import { econAdminHTML } from './guildx.js';
-import { guildOn } from './core.js';
+import { guildOn, mkImpact, mkImpactTxt } from './core.js';
 import { exportMatches } from './app.js';
 import { callWorker, hookOn, USAGE, loadUsage, won, WORKER_VER, workerVer } from './hook.js';
 import { WORKER_URL } from './config.js';
@@ -348,7 +348,8 @@ act('plEdit', (d) => needAdmin(() => {
   };
   const hide = el.querySelector('#plHide');
   if (hide) hide.onclick = async () => {
-    if (!confirm(`${p.name} 선수를 명단에서 숨길까요? 과거 경기 기록은 그대로 남고, 언제든 복구할 수 있습니다.`)) return;
+    const mk = settings().market || {}, pxv = +S.store.data.mkt?.stock?.px?.[p.id]; // 시장이 열려 있으면 이 선수 코인은 지금 값으로 멈추고, 가진 사람은 그 값으로 정산된다
+    if (!confirm(`${p.name} 선수를 명단에서 숨길까요? 과거 경기 기록은 그대로 남고, 언제든 복구할 수 있습니다.${mk.open ? `\n\n시장: ${p.name}코인은 ${pxv ? `지금 값(1주 ${pxv.toLocaleString()} G)` : '지금 값'}에서 멈추고, 가진 사람은 시장 화면을 열 때 그 값으로 돌려받아요(수수료 없음). 복구해도 정산된 주식은 돌아오지 않아요.` : ''}`)) return;
     await S.store.patch('players', p.id, { deleted: true }); closeModal(); toast('숨겼습니다');
   };
 }));
@@ -427,7 +428,11 @@ act('plTalk', async (d, el) => {
 act('admUnlock', () => needAdmin(() => { toast('관리자 모드가 켜졌습니다'); refresh(); }));
 act('admLock', () => { S.admin = false; sessionStorage.removeItem('naejeon:admin:' + S.key); toast('잠갔습니다'); refresh(); });
 act('plRestore',(d) => needAdmin(() => S.store.patch('players', d.id, { deleted: false })));
-act('mRestore', (d) => needAdmin(() => S.store.patch('matches', d.id, { deleted: false }).then(() => toast('복구했습니다'))));
+act('mRestore', (d) => needAdmin(() => {
+  const m = S.store.data.matches[d.id], imp = m ? mkImpact(m, { ...m, deleted: false }) : []; // 복구하면 그 경기 수입이 다시 생긴다
+  if (imp.length && !confirm(`이 경기를 복구할까요?${mkImpactTxt(imp)}`)) return;
+  return S.store.patch('matches', d.id, { deleted: false }).then(() => toast('복구했습니다'));
+}));
 // 관리자 PIN 변경: 이미 관리자 상태여도 현재 PIN을 다시 적어야 하고, 새 PIN은 두 번 입력받는다. 바꾼 사람의 브라우저는 관리자 상태가 유지된다.
 act('pinChange', () => {
   const has = !!settings().pinHash;
