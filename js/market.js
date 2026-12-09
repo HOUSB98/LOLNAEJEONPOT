@@ -1,4 +1,5 @@
 // 시장(#/market 내 지갑 · #/mshop 상점 · #/mauc 거래장 · #/mbank 은행 · #/mstock 주식). 관리자가 열기 전에는 '준비 중'(관리자는 미리 보기)
+// 파일 나눔(2026-12-10): 관리 > 시장 = js/mkadmin.js · 접속 창(안내·지급·출석) = js/mkpop.js · 알림 = js/mknote.js · 빈 시간 주가·만기 = worker/worker.js mkStockTick·mkPayout
 // ── 돈(골드, G) ──────────────────────────────────────────────────────────────────────────────────────────
 //  · 보유 현금 = 경기 수입(시장을 처음 연 시각 openAt 이후 경기: 승 WIN · 패 LOSS, 저장 안 함 — 경기 기록에서 계산)
 //               + 지갑 증감 wallet/{선수}.adj(출석·구매·은행·주식·관리자 조정, 거래로 바뀜)
@@ -32,7 +33,9 @@
 import { loginId, S, page, act, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, uid, fmtDT, xnow, loadChamps, pickPlayer, gname, burst, MKBD, MKGUIDE_V, LBT, LBX, lbtOf, lbtName, MKGIFT, MKINC, SHARD_G, xevG, XEV } from './core.js';
 import { pinHash } from './gacha.js';
 import { sysChat } from './social.js';
-import { ntPush, ntList, ntRead, ntUnread, NT_KIND } from './mknote.js';
+import { softErr } from './hook.js';
+const soft = (w) => softErr(w, import.meta.url); // 돈·물건 뒤처리 실패는 조용히 넘기지 않고 오류 보고(2026-12-09)
+import { ntPush, ntList, ntRead, ntSeen, ntItem, NT_MARKET } from './mknote.js';
 
 // ---------- 규칙(숫자) ----------
 export const MK = {
@@ -63,7 +66,7 @@ const wal = (pid) => W()[pid] || null;
 const blankW = (pid) => ({ pid, adj: 0, att: {}, inv: {}, bank: { a: 0, d: 0 }, stk: {}, sth: {}, done: {}, rcv: {}, esc: {}, log: [], deleted: false });
 const LST = () => Object.values(S.store.data.mlist || {}).filter((l) => l && !l.deleted && l.it);
 const LOG_MAX = 100; // 지갑 기록은 최근 100개(2026-12-09 40 → 100: 이번 주 요약·이번 주 번 돈 순위가 이 기록으로 계산)
-const logPush = (w, e) => [{ at: Date.now(), ...e }, ...(w.log || [])].slice(0, LOG_MAX);
+const logPush = (w, e) => [{ at: xnow(), ...e }, ...(w.log || [])].slice(0, LOG_MAX);
 const prune = (m, keep = 60) => { const d = dayNo(), o = {}; for (const [k, v] of Object.entries(m || {})) if (d - (+v || 0) <= keep) o[k] = v; return o; };
 
 // ---------- 상점 물건 ----------
@@ -116,7 +119,7 @@ const saleLeft = () => (weekNo() + 1) * 7 - 3 - dayNo(); // 다음 월요일까�
 const soldToday = (k) => { const s = S.store.data.mkt?.shop; return s && +s.d === dayNo() ? +s.sold?.[k] || 0 : 0; };
 const capLeft = (x) => (x.cap ? Math.max(0, x.cap - soldToday(x.k)) : Infinity);
 const capTake = (k, cap) => S.store.tx('mkt', 'shop', (r) => { const d = dayNo(), sold = r && +r.d === d ? { ...(r.sold || {}) } : {}; if ((+sold[k] || 0) >= cap) throw new Error('오늘 판매 수량이 모두 팔렸어요. 내일(한국 자정) 다시 들어와요'); sold[k] = (+sold[k] || 0) + 1; return { ...(r || {}), d, sold }; });
-const capBack = (k) => S.store.tx('mkt', 'shop', (r) => (r && +r.d === dayNo() && +r.sold?.[k] > 0 ? { ...r, sold: { ...r.sold, [k]: +r.sold[k] - 1 } } : null)).catch(() => {});
+const capBack = (k) => S.store.tx('mkt', 'shop', (r) => (r && +r.d === dayNo() && +r.sold?.[k] > 0 ? { ...r, sold: { ...r.sold, [k]: +r.sold[k] - 1 } } : null)).catch(soft('한정 수량 되돌리기'));
 const baseP = (x) => { const o = ovOf(x.k); return o && +o.p > 0 ? +o.p : x.p; };
 const onSale = (x) => !!saleCat() && x.cat === saleCat();
 // 가격 = 기준가(관리자가 바꿨으면 그 값) × 한정판 1.5 × 주간 할인 0.8 × 시세 지수, 10 G 단위
@@ -150,7 +153,7 @@ const FEE_TXT = '1만 G까지 5% · 1만~3만 7% · 3만 넘는 부분 10%';
 const feeOf = (l, v) => (+l.fv >= 2 ? progFee(v) : Math.floor(v * MK.FEE));
 // 구매 주문(mkt/ord): 열린 주문은 1장당 가격 × 남은 장 수만큼 돈을 묶는다(입찰처럼 쓸 수 있는 돈에서 빠짐)
 const ordDoc = () => S.store.data.mkt?.ord?.o || {};
-const ORDS = () => Object.entries(ordDoc()).map(([id, o]) => ({ id, ...o })).filter((o) => o.st === 'open' && +o.n > 0 && o.by && lbtOf(o.k));
+const ORDS = () => Object.entries(ordDoc()).map(([id, o]) => ({ id, ...o })).filter((o) => o.st === 'open' && +o.n > 0 && o.by && lbtOf(o.k) && !pDel(o.by)); // 지운 선수의 주문은 체결·표시하지 않음(복구하면 다시)
 const ordHold = (pid) => ORDS().filter((o) => o.by === pid).reduce((a, o) => a + +o.p * +o.n, 0);
 export function money(pid) {
   const w = wal(pid) || {}, done = w.done || {}, now = xnow();
@@ -296,7 +299,7 @@ document.addEventListener('submit', (e) => {
     try {
       await S.store.tx('wallet', to, (w0) => { const w = { ...blankW(to), ...(w0 || {}) }; if (w.gin?.[tid]) return null; return { ...w, adj: r2((+w.adj || 0) + v), gin: { ...prune(w.gin, 30), [tid]: dayNo() }, log: logPush(w, { k: 'rcv', v, n: `${nameOf(pid)}님이 보냄${mt}` }) }; });
     } catch (er) {
-      await wtx(pid, (w) => ({ ...w, adj: r2((+w.adj || 0) + v + fee), snd: { d: dayNo(), v: Math.max(0, sentToday(w) - v) }, log: logPush(w, { k: 'sendback', v: v + fee, n: `${nameOf(to)}님에게 못 보내 돌려받음` }) })).catch(() => {});
+      await wtx(pid, (w) => ({ ...w, adj: r2((+w.adj || 0) + v + fee), snd: { d: dayNo(), v: Math.max(0, sentToday(w) - v) }, log: logPush(w, { k: 'sendback', v: v + fee, n: `${nameOf(to)}님에게 못 보내 돌려받음` }) })).catch(soft('G 보내기 돌려받기'));
       throw new Error('보내지 못해 돌려드렸어요: ' + (er.code || er.message));
     }
     ntPush(to, 'gift', `${nameOf(pid)}님이 ${gtxt(v)}을(를) 보냈어요${mt}`);
@@ -337,7 +340,7 @@ act('mkBuy', (d) => spend(async (pid) => {
   if (uniq(x.k) ? !(await askBuy(x, p, pid)) : !confirm(`'${x.n}'을(를) ${gtxt(p)}에 살까요?\n(지금 시세 지수 ${idx().toFixed(2)}${onSale(x) ? ' · 이번 주 20% 할인' : ''})${x.cap ? `\n오늘 남은 수량 ${capLeft(x)}/${x.cap} (모두 합쳐)` : ''}`)) return;
   if (x.cap) await capTake(x.k, x.cap);
   if (uniq(x.k)) await S.store.tx('mkt', 'uniq', (r) => { if (r?.sold?.[x.k] || holderOf(x.k)) throw new Error('방금 다른 사람이 샀어요. 사이트에 단 하나뿐인 한정판이에요'); return { ...(r || {}), sold: { ...(r?.sold || {}), [x.k]: pid } }; });
-  const uBack = () => (uniq(x.k) ? S.store.tx('mkt', 'uniq', (r) => (r?.sold?.[x.k] === pid ? (() => { const sold = { ...r.sold }; delete sold[x.k]; return { ...r, sold }; })() : null)).catch(() => {}) : null);
+  const uBack = () => (uniq(x.k) ? S.store.tx('mkt', 'uniq', (r) => (r?.sold?.[x.k] === pid ? (() => { const sold = { ...r.sold }; delete sold[x.k]; return { ...r, sold }; })() : null)).catch(soft('한정판 주인 되돌리기')) : null);
   let ok = false;
   try { ok = await wtx(pid, (w, can) => { if (!can(p)) throw new Error('돈이 모자라요'); if (perm(x.k) && (+w.inv?.[x.k] || 0) > 0) throw new Error('이미 가지고 있어요'); const inv = { ...w.inv, [x.k]: (+w.inv?.[x.k] || 0) + 1 }; return { ...w, adj: (+w.adj || 0) - p, inv, log: logPush(w, { k: 'buy', v: -p, n: x.n }) }; }); } catch (e) { if (x.cap) await capBack(x.k); await uBack(); throw e; }
   if (!ok) { if (x.cap) await capBack(x.k); await uBack(); }
@@ -374,7 +377,7 @@ const lbxBase = (w) => {
   for (const e of w.log || []) if (e?.k === 'lbx') { const k = +(/×(\d+)/.exec(e.n || '') || [])[1] || 1, h = +(/· (\d+)장/.exec(e.n || '') || [])[1] || 0; n += k; hit += h; }
   return { n, m: n - hit, c: {}, old: hit, g: n * LBX.P, s: 0, ms: 0, h: [] };
 };
-function lbxAdd(w, got, cost, at = Date.now()) {
+function lbxAdd(w, got, cost, at = xnow()) {
   const x = lbxBase(w);
   for (const k of got) { x.n++; if (k) { x.c[k] = (+x.c[k] || 0) + 1; x.s = 0; } else { x.m++; x.s++; x.ms = Math.max(x.ms, x.s); } }
   x.g += cost; x.h = [{ at, r: got.map((k) => k || '-').join(',') }, ...x.h].slice(0, 20);
@@ -451,27 +454,27 @@ act('mkEquip', (d) => spend(async (pid) => {
 }));
 // 사용 아이템
 const take = (pid, k) => wtx(pid, (w) => { if ((+w.inv?.[k] || 0) < 1) throw new Error('아이템이 없어요'); return { ...w, inv: { ...w.inv, [k]: +w.inv[k] - 1 }, log: logPush(w, { k: 'use', n: shopBy(k)?.n || k }) }; });
-const giveBack = (pid, k) => S.store.tx('wallet', pid, (w0) => { const w = { ...blankW(pid), ...(w0 || {}) }; return { ...w, inv: { ...w.inv, [k]: (+w.inv?.[k] || 0) + 1 }, log: logPush(w, { k: 'refund', n: shopBy(k)?.n || k }) }; }).catch(() => {});
+const giveBack = (pid, k) => S.store.tx('wallet', pid, (w0) => { const w = { ...blankW(pid), ...(w0 || {}) }; return { ...w, inv: { ...w.inv, [k]: (+w.inv?.[k] || 0) + 1 }, log: logPush(w, { k: 'refund', n: shopBy(k)?.n || k }) }; }).catch(soft('아이템 돌려주기'));
 act('mkUse', (d) => spend(async (pid) => {
   const k = d.k, cur = mkOf(pid); if (!owned(pid, k)) throw new Error('아이템이 없어요');
   const run = async (fn) => { await take(pid, k); try { await fn(); } catch (e) { await giveBack(pid, k); throw new Error('실패해서 아이템을 돌려드렸어요: ' + (e.code || e.message)); } };
   if (k === 'title') {
     const t = (prompt('칭호를 적어 주세요 (8자까지, 30일 동안 표시)', '') || '').replace(/[<>&"'`\n\r]/g, '').trim().slice(0, 8);
     if (!t) return;
-    await run(() => S.store.patch('players', pid, { mk: { ...cur, t, tu: Date.now() + 30 * D_MS } }));
+    await run(() => S.store.patch('players', pid, { mk: { ...cur, t, tu: xnow() + 30 * D_MS } }));
     sysChat(`🏷️ ${nameOf(pid)}님이 칭호 「${t}」을(를) 달았어요`);
     toast(`칭호 「${t}」을(를) 달았어요 (30일)`);
   } else if (k === 'rival') {
     const to = await new Promise((r) => pickPlayer({ title: '라이벌 고르기 (14일)', exclude: [pid], onPick: (id) => r(id) }));
     if (!to) return;
     if (!confirm(`${nameOf(to)}님을 14일 동안 라이벌로 지정할까요?`)) return;
-    await run(() => S.store.patch('players', pid, { mk: { ...cur, rv: to, ru: Date.now() + 14 * D_MS } }));
+    await run(() => S.store.patch('players', pid, { mk: { ...cur, rv: to, ru: xnow() + 14 * D_MS } }));
     sysChat(`⚔️ ${nameOf(pid)}님이 ${nameOf(to)}님을 라이벌로 지목했어요!`);
     toast(`${nameOf(to)}님을 라이벌로 지정했어요`);
   } else if (k === 'wr') {
     const s = S.st.P[pid];
     if (!confirm(`승률을 초기화할까요?\n지금 승률 ${s?.wr ?? '—'}% (${s?.rg || 0}판) → 쓴 뒤의 경기만 승률로 계산해요.\n되돌릴 수 없어요.`)) return;
-    await run(() => S.store.patch('players', pid, { wrAt: Date.now() }));
+    await run(() => S.store.patch('players', pid, { wrAt: xnow() }));
     toast('승률을 초기화했어요. 다음 경기부터 새로 쌓여요');
   } else if (k === 'mega') {
     const t = (prompt('확성기로 외칠 말 (60자까지)', '') || '').replace(/[\n\r]/g, ' ').trim().slice(0, 60);
@@ -570,7 +573,7 @@ export const fairWr = (wr) => Math.round(Math.max(MK.FAIR[0], Math.min(MK.FAIR[1
 export const fairOf = (id) => { const s = S.st?.P?.[id]; if (!s || xnow() - (+s.lastAt || 0) > MK.IDLE * D_MS) return MK.BASE; const r = (s.results || []).slice(-MK.FORM_N); return fairWr(r.length >= 5 ? r.filter(Boolean).length / r.length : 0.5); };
 // 아직 주가에 반영하지 않은 경기(시장을 연 뒤 · 최근 7일 · ap에 없음) → 선수별 bias·이긴 판 수. 이 기능을 처음 켤 때(ap 없음)는 지난 경기를 반영하지 않고 표시만 한다
 function gameEvents(r, H) {
-  const ap0 = r?.ap || {}, ap = {}, cut = Date.now() - 7 * D_MS, openAt = +cfg().openAt || 0, bias = {}, wins = {};
+  const ap0 = r?.ap || {}, ap = {}, cut = xnow() - 7 * D_MS, openAt = +cfg().openAt || 0, bias = {}, wins = {};
   for (const [k, v] of Object.entries(ap0)) if (+v * H_MS >= cut) ap[k] = +v;
   for (const m of S.st?.matches || []) {
     if (!m.winner || !m.id || m.at < openAt || m.at < cut || ap0[m.id]) continue;
@@ -605,7 +608,9 @@ async function stockTick() {
       for (const id of ids) if (!P[id]) { P[id] = MK.BASE; add[id] = [MK.BASE]; }
       out = { H, add, rs, sx, low: Object.fromEntries(rs.map((id) => [id, dl[id].p])), old: r?.hist ? { hist: r.hist, vol: r.vol || {}, tr: r.tr || [] } : null };
       const { hist, vol, tr, ...rest } = r || {}; // 차트 기록은 mkh/stock 으로 옮김
-      return { ...rest, h: H, px: P, dps, dl, ap: ev.ap, sx: [...sx.map(({ id, h, r }) => ({ id, h, r })), ...(r?.sx || [])].slice(0, 10), at: Date.now() };
+      // fair = 종목별 기준값(fairOf). 아무도 접속하지 않은 시간에는 연동 서버(Worker)가 이 값으로 대신 한 시간씩 움직인다(지운 선수는 빠짐 → 멈춤)
+      const fair = Object.fromEntries(ids.filter((id) => !pDel(id)).map((id) => [id, fairOf(id)]));
+      return { ...rest, h: H, px: P, dps, dl, ap: ev.ap, sx: [...sx.map(({ id, h, r }) => ({ id, h, r })), ...(r?.sx || [])].slice(0, 10), fair, at: xnow() };
     });
     if (out) { await histPush(out); for (const x of out.sx) sysChat(`${x.r > 0 ? '🚀 급등' : '💥 급락'} · ${coinName(x.id)} ${x.r > 0 ? '+' : ''}${(x.r * 100).toFixed(1)}% (${x.a.toLocaleString()} → ${x.b.toLocaleString()} G)`); for (const id of out.rs) sysChat(`📉 상장폐지 · ${coinName(id)}이(가) ${gtxt(out.low[id])}까지 떨어져 상장폐지됐어요. 가진 주식은 사라지고 ${gtxt(MK.BASE)}로 새로 시작해요`); }
   } catch (e) { console.warn('[market] 주가 갱신 실패', e); } finally { TICK.busy = false; }
@@ -694,7 +699,7 @@ async function gbGive(pid, id, n) {
 export async function shardTrade(pid, t, n) {
   n = Math.floor(+n || 0); if (n <= 0) throw new Error('개수를 넣어 주세요');
   if (n > 1000) throw new Error('한 번에 1,000개까지만 돼요');
-  const id = uid(), at = Date.now();
+  const id = uid(), at = xnow();
   if (t === 'sell') {
     const v = n * SHARD_G.SELL; let ok = false;
     await S.store.tx('gacha', pid, (g) => { ok = false; if (!g || (+g.shards || 0) < n) return null; ok = true; return { ...g, shards: (+g.shards || 0) - n, gs: { ...(g.gs || {}), [id]: { n, v, at } } }; });
@@ -722,14 +727,14 @@ export async function xmasConv(pid, force) {
       const items = Object.entries(x.inv || {}).filter(([k, n]) => +n > 0 && P[k]); if (!items.length) return null;
       const inv = { ...x.inv }, keep = {}; let g = 0, n = 0;
       for (const [k, c] of items) { g += P[k] * +c; n += +c; keep[k] = +c; inv[k] = 0; }
-      cv = { id: uid(), at: Date.now(), g, n, inv: keep, paid: false };
+      cv = { id: uid(), at: xnow(), g, n, inv: keep, paid: false };
       return { ...x, inv, cv };
     });
   }
   if (!cv || cv.paid) return 0;
   let got = 0;
   await S.store.tx('wallet', pid, (w0) => { got = 0; const w = { ...blankW(pid), ...(w0 || {}) }; if (w.xcv === cv.id) return null; got = cv.g; return { ...w, adj: r2((+w.adj || 0) + cv.g), xcv: cv.id, log: logPush(w, { k: 'xconv', v: cv.g, n: `크리스마스 아이템 ${cv.n}개` }) }; });
-  await S.store.patch('xev', pid, { cv: { ...cv, paid: true } }).catch(() => {});
+  await S.store.patch('xev', pid, { cv: { ...cv, paid: true } }).catch(soft('크리스마스 환전 완료 표시'));
   if (got) toast(`🎄 크리스마스 아이템 ${cv.n}개를 ${gtxt(got)}로 바꿨어요`);
   return got;
 }
@@ -755,9 +760,9 @@ function xcHTML(pid) {
 // ---------- 라인 추첨에 돈 걸기(2026-12-09, 라인 지원 창 board.js) ----------
 // 가중치 = 1 + √(건 돈 ÷ 6,400), 최대 ×3 (1,600 G ×1.5 · 6,400 G ×2 · 25,600 G ×3) — 많이 걸수록 1%p당 값이 비싸진다(고정권 40,000 G가 상한)
 // 걸면 지갑에서 빠져 wallet.lbh(판)·lbv(G)로 맡김. 추첨이 끝나면: 몰려서 추첨(roll)에 안 들어감 → 돌려받음 · 추첨에서 뽑힘 → 그 추첨에서 떨어진 사람들에게 똑같이 나눔 · 추첨에서 떨어짐 → 사라짐
-export const laneBetBack = (pid, rid) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, adj: r2((+w.adj || 0) + (+w.lbv || 0)), lbh: '', lbv: 0, ...(+w.lbv ? { log: logPush(w, { k: 'lback', v: +w.lbv }) } : {}) } : null)).catch(() => {});
-export const laneBetSpend = (pid, rid, n) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, lbh: '', lbv: 0, log: logPush(w, { k: 'lspent', v: 0, n }) } : null)).catch(() => {});
-export const lanePay = (pid, rid, v, n) => S.store.tx('wallet', pid, (w0) => { const w = { ...blankW(pid), ...(w0 || {}) }; if (w.lpd?.[rid] || !(v > 0)) return null; return { ...w, adj: r2((+w.adj || 0) + v), lpd: { ...prune(w.lpd, 30), [rid]: dayNo() }, log: logPush(w, { k: 'lpay', v, n }) }; }).catch(() => {});
+export const laneBetBack = (pid, rid) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, adj: r2((+w.adj || 0) + (+w.lbv || 0)), lbh: '', lbv: 0, ...(+w.lbv ? { log: logPush(w, { k: 'lback', v: +w.lbv }) } : {}) } : null)).catch(soft('라인 추첨 건 돈 돌려주기'));
+export const laneBetSpend = (pid, rid, n) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, lbh: '', lbv: 0, log: logPush(w, { k: 'lspent', v: 0, n }) } : null)).catch(soft('라인 추첨 건 돈 쓰기'));
+export const lanePay = (pid, rid, v, n) => S.store.tx('wallet', pid, (w0) => { const w = { ...blankW(pid), ...(w0 || {}) }; if (w.lpd?.[rid] || !(v > 0)) return null; return { ...w, adj: r2((+w.adj || 0) + v), lpd: { ...prune(w.lpd, 30), [rid]: dayNo() }, log: logPush(w, { k: 'lpay', v, n }) }; }).catch(soft('라인 추첨 보상'));
 act('mkStk', (d) => spend(async (pid) => {
   await stockTick();
   const id = d.id, buy = d.t === 'buy', q = Math.floor(+document.getElementById('mkstk-q')?.value || 0), H = hrNo(), sd = stockDoc();
@@ -785,7 +790,7 @@ act('mkStk', (d) => spend(async (pid) => {
     return { ...w, adj: r2((+w.adj || 0) + amt - f + pd), stk, sth, sr, log: logPush({ log }, { k: 'ssell', v: amt - f, f, n: `${coinName(id)} ${q}주` }) };
   });
   // 거래량(시간별)·체결 내역(최근 30건): 모두가 보는 주식 문서에. 실패해도 거래는 그대로
-  S.store.tx('mkh', 'stock', (r) => { if (!r) return null; const vol = { ...(r.vol || {}) }, v = { ...(vol[id] || {}) }; v[H] = (+v[H] || 0) + q; for (const k of Object.keys(v)) if (+k < H - MK.HIST) delete v[k]; vol[id] = v; return { ...r, vol, tr: [{ id, t: buy ? 'b' : 's', q, p, at: Date.now(), by: pid }, ...(r.tr || [])].slice(0, 30) }; }).catch(() => {});
+  S.store.tx('mkh', 'stock', (r) => { if (!r) return null; const vol = { ...(r.vol || {}) }, v = { ...(vol[id] || {}) }; v[H] = (+v[H] || 0) + q; for (const k of Object.keys(v)) if (+k < H - MK.HIST) delete v[k]; vol[id] = v; return { ...r, vol, tr: [{ id, t: buy ? 'b' : 's', q, p, at: xnow(), by: pid }, ...(r.tr || [])].slice(0, 30) }; }).catch(soft('주식 거래량 기록'));
   toast(buy ? `${coinName(id)} ${q}주를 샀어요` : `${coinName(id)} ${q}주를 팔았어요`);
 }));
 
@@ -818,8 +823,8 @@ function gGive(d, it) {
 }
 // 물건 꺼내기(등록) · 넣기(낙찰·되돌림). 표시(esc·rcv)로 두 번 하지 않는다
 async function escrow(pid, lid, it) {
-  if (it.k === 'item') return wtx(pid, (w) => { if ((+w.inv?.[it.id] || 0) < it.n) throw new Error('물건이 모자라요'); if (equipped(pid, it.id) && +w.inv[it.id] <= it.n) throw new Error('달고 있는 꾸미기는 먼저 떼어 주세요'); return { ...w, inv: { ...w.inv, [it.id]: +w.inv[it.id] - it.n }, esc: { ...w.esc, [lid]: { it, at: Date.now() } } }; });
-  return S.store.tx('gacha', pid, (d) => { if (!d) throw new Error('가챠 보관함이 없어요'); const n = gTake(d, it); if (!n) throw new Error('물건이 모자라요'); return { ...n, mkEsc: { ...(d.mkEsc || {}), [lid]: { it, at: Date.now() } } }; });
+  if (it.k === 'item') return wtx(pid, (w) => { if ((+w.inv?.[it.id] || 0) < it.n) throw new Error('물건이 모자라요'); if (equipped(pid, it.id) && +w.inv[it.id] <= it.n) throw new Error('달고 있는 꾸미기는 먼저 떼어 주세요'); return { ...w, inv: { ...w.inv, [it.id]: +w.inv[it.id] - it.n }, esc: { ...w.esc, [lid]: { it, at: xnow() } } }; });
+  return S.store.tx('gacha', pid, (d) => { if (!d) throw new Error('가챠 보관함이 없어요'); const n = gTake(d, it); if (!n) throw new Error('물건이 모자라요'); return { ...n, mkEsc: { ...(d.mkEsc || {}), [lid]: { it, at: xnow() } } }; });
 }
 async function receive(pid, lid, it) {
   if (it.k === 'item') return S.store.tx('wallet', pid, (w0) => { const w = { ...blankW(pid), ...(w0 || {}) }; if (w.rcv?.[lid]) return null; return { ...w, inv: { ...w.inv, [it.id]: (+w.inv?.[it.id] || 0) + it.n }, rcv: { ...prune(w.rcv), [lid]: dayNo() } }; });
@@ -849,7 +854,7 @@ act('mkSell', () => spend(async (pid) => {
 const SELL = { list: [], i: -1, q: '' };
 // 팔 때 추천 가격(2026-12-09): 같은 물건의 최근 거래가(1개당) · 남이 올린 즉시 구매 최저가(1개당) · 상승권이면 가장 비싼 구매 주문
 //  추천 즉시 구매가(1개당) = 최저가가 있으면 최저가 − 10 G(최근 거래가가 더 낮으면 최근 거래가), 없으면 최근 거래가 · 추천 시작가 = 그 70%(10 G 단위)
-const lowBuy = (key, pid) => { const xs = LST().filter((l) => itKey(l.it) === key && l.by !== pid && +l.buy && lstate(l).k === 'open').map((l) => +l.buy / Math.max(1, +l.it.n || 1)); return xs.length ? Math.round(Math.min(...xs)) : 0; };
+const lowBuy = (key, pid) => { const xs = LST().filter((l) => itKey(l.it) === key && l.by !== pid && !pDel(l.by) && +l.buy && lstate(l).k === 'open').map((l) => +l.buy / Math.max(1, +l.it.n || 1)); return xs.length ? Math.round(Math.min(...xs)) : 0; };
 const r10 = (v) => Math.max(MK.MIN_START, Math.round(v / 10) * 10);
 function sellRec(it, pid = me()) {
   const key = itKey(it), avg = recentPrice(key), low = lowBuy(key, pid), ob = it.k === 'item' ? ordBest(it.id, pid) : null;
@@ -905,7 +910,7 @@ document.addEventListener('submit', (e) => {
     await escrow(pid, lid, it);
     const fill = await ordFill(pid, it, buy); // 맞는 구매 주문이 있으면 올리자마자 그 주문에 팔림
     try { await S.store.put('mlist', lid, { at: now, fv: 2, by: pid, it, nm: itName(it), start, buy, end: now + dur * H_MS, bid: null, nb: 0, bh: [], st: 'open', bought: fill ? { p: fill.by, v: buy, at: now, ord: fill.oid } : null, ann: !!fill, got: false, fin: false, upto: 9e15, deleted: false }); }
-    catch (er) { if (fill) await ordUndo(fill.oid, n, buy); await receive(pid, 'x' + lid, it).catch(() => {}); throw new Error('올리지 못해 물건을 돌려드렸어요: ' + (er.code || er.message)); }
+    catch (er) { if (fill) await ordUndo(fill.oid, n, buy); await receive(pid, 'x' + lid, it).catch(soft('거래장 물건 돌려주기')); throw new Error('올리지 못해 물건을 돌려드렸어요: ' + (er.code || er.message)); }
     closeModal();
     if (fill) {
       announce({ by: pid, it, bought: { p: fill.by, v: buy } }, true);
@@ -920,6 +925,7 @@ document.addEventListener('submit', (e) => {
 act('mkBid', (d) => spend(async (pid) => {
   const l = S.store.data.mlist?.[d.id]; if (!l) throw new Error('없는 경매예요');
   if (l.by === pid) throw new Error('내 경매에는 입찰할 수 없어요');
+  if (pDel(l.by)) throw new Error('명단에서 빠진 선수의 물건이라 입찰할 수 없어요');
   if (l.bid?.p === pid) throw new Error('이미 최고 입찰자예요');
   const min = minBid(l), v = d.v ? Math.max(min, Math.floor(+d.v)) : Math.floor(+prompt(`입찰 금액 (최소 ${gtxt(min)}${+l.buy ? ` · 즉시 구매가 ${gtxt(l.buy)}` : ''})`, String(min)) || 0);
   if (!v) return;
@@ -942,6 +948,7 @@ act('mkBuyNow', (d) => spend(async (pid) => { const l = S.store.data.mlist?.[d.i
 async function buyNow(pid, id) {
   const l = S.store.data.mlist?.[id]; if (!l || !+l.buy) throw new Error('즉시 구매가 없는 경매예요');
   if (l.by === pid) throw new Error('내 경매는 살 수 없어요');
+  if (pDel(l.by)) throw new Error('명단에서 빠진 선수의 물건이라 살 수 없어요');
   const holdHere = l.bid?.p === pid ? +l.bid.v : 0;
   if (money(pid).avail + holdHere < +l.buy) throw new Error('쓸 수 있는 돈이 모자라요');
   let prev = null;
@@ -986,24 +993,24 @@ export async function settle() {
     for (const l of LST()) {
       if (l.fin) continue; const s = lstate(l, now); if (s.k === 'open') continue;
       const ok = s.k === 'sold' ? l.got && !!wal(l.by)?.done?.[l.id] && !!wal(s.p)?.done?.[l.id] : l.got;
-      if (ok) await S.store.tx('mlist', l.id, (x) => (x && !x.fin ? { ...x, fin: true, upto: Date.now() } : null)).catch(() => {});
+      if (ok) await S.store.tx('mlist', l.id, (x) => (x && !x.fin ? { ...x, fin: true, upto: xnow() } : null)).catch(() => {});
     }
     // 등록하다 멈춘 물건(경매 문서가 안 생김): 3분 지나면 되돌림. 경매 문서가 있으면 표시만 지움(3일 넘은 표시는 되돌리지 않고 지움)
     if (pid) {
       const w = wal(pid), ids = new Set(Object.keys(S.store.data.mlist || {}));
-      const es0 = Object.entries(w?.esc || {}).filter(([lid, e]) => ids.has(lid) || Date.now() - +e.at > 180e3);
+      const es0 = Object.entries(w?.esc || {}).filter(([lid, e]) => ids.has(lid) || xnow() - +e.at > 180e3);
       if (es0.length) await S.store.tx('wallet', pid, (w0) => {
         if (!w0?.esc) return null; const es = { ...w0.esc }, inv = { ...(w0.inv || {}) }; let ch = false;
-        for (const [lid, e] of es0) { if (!es[lid]) continue; if (!ids.has(lid) && Date.now() - +e.at < 3 * D_MS) inv[e.it.id] = (+inv[e.it.id] || 0) + e.it.n; delete es[lid]; ch = true; }
+        for (const [lid, e] of es0) { if (!es[lid]) continue; if (!ids.has(lid) && xnow() - +e.at < 3 * D_MS) inv[e.it.id] = (+inv[e.it.id] || 0) + e.it.n; delete es[lid]; ch = true; }
         return ch ? { ...w0, inv, esc: es } : null;
-      }).catch(() => {});
+      }).catch(soft('등록 멈춘 물건 되돌리기'));
       await gEscCheck(pid, ids);
       await dlClaim(pid);
-      { const bw = wal(pid), bd = S.store.data.meta?.board; if (bw?.lbh && bd && (bd.rid !== bw.lbh || bd.status === 'closed')) { if (+bw.lbv) await laneBetBack(pid, bw.lbh); else await S.store.tx('wallet', pid, (w) => { if (!w || w.lbh !== bw.lbh) return null; const k = lbtOf(w.lbk) ? w.lbk : 'lb'; return { ...w, lbh: '', lbk: '', inv: { ...w.inv, [k]: (+w.inv?.[k] || 0) + 1 }, log: logPush(w, { k: 'refund', n: lbtName(lbtOf(k)) }) }; }).catch(() => {}); } } // 추첨 없이 닫힌 판에 건 돈·쓴 상승권은 돌려준다
+      { const bw = wal(pid), bd = S.store.data.meta?.board; if (bw?.lbh && bd && (bd.rid !== bw.lbh || bd.status === 'closed')) { if (+bw.lbv) await laneBetBack(pid, bw.lbh); else await S.store.tx('wallet', pid, (w) => { if (!w || w.lbh !== bw.lbh) return null; const k = lbtOf(w.lbk) ? w.lbk : 'lb'; return { ...w, lbh: '', lbk: '', inv: { ...w.inv, [k]: (+w.inv?.[k] || 0) + 1 }, log: logPush(w, { k: 'refund', n: lbtName(lbtOf(k)) }) }; }).catch(soft('상승권 돌려주기')); } } // 추첨 없이 닫힌 판에 건 돈·쓴 상승권은 돌려준다
       await divClaim(pid);
-      for (const [id, x] of Object.entries(wal(pid)?.gxb || {})) await gbGive(pid, id, +x.n || 0).catch(() => {}); // 조각 사기가 중간에 끊긴 것 마무리
+      for (const [id, x] of Object.entries(wal(pid)?.gxb || {})) await gbGive(pid, id, +x.n || 0).catch(soft('조각 사기 마무리')); // 조각 사기가 중간에 끊긴 것 마무리
       await xmasConv(pid).catch((e) => console.warn('[market] 크리스마스 아이템 환전 실패', e));
-      for (const x of fdList(wal(pid))) if (xnow() >= fdDue(x)) { await fdOut(pid, x.id, false).catch(() => {}); toast(`정기예금 만기 · ${gtxt(fdVal(x))}가 들어왔어요`); }
+      for (const x of fdList(wal(pid))) if (xnow() >= fdDue(x)) { await fdOut(pid, x.id, false).catch(soft('정기예금 만기')); toast(`정기예금 만기 · ${gtxt(fdVal(x))}가 들어왔어요`); }
     }
     // 화제 알림: 한정판 경매 마감 10분 전(한 번, 처음 본 사람이)
     for (const l of LST()) {
@@ -1019,9 +1026,9 @@ async function gEscCheck(pid, ids) {
   if (GE[pid] && Date.now() - GE[pid] < 30 * 60e3) return;
   GE[pid] = Date.now();
   const d = await S.store.get('gacha', pid).catch(() => null); if (!d?.mkEsc) return;
-  const stale = Object.entries(d.mkEsc).filter(([lid, e]) => ids.has(lid) || Date.now() - +e.at > 180e3);
+  const stale = Object.entries(d.mkEsc).filter(([lid, e]) => ids.has(lid) || xnow() - +e.at > 180e3);
   if (!stale.length) return;
-  await S.store.tx('gacha', pid, (x) => { if (!x) return null; let n = { ...x }; const es = { ...(x.mkEsc || {}) }; let ch = false; for (const [lid, e] of stale) { if (!es[lid]) continue; if (!ids.has(lid) && Date.now() - +e.at < 3 * D_MS) n = gGive(n, e.it); delete es[lid]; ch = true; } return ch ? { ...n, mkEsc: es } : null; }).catch(() => {});
+  await S.store.tx('gacha', pid, (x) => { if (!x) return null; let n = { ...x }; const es = { ...(x.mkEsc || {}) }; let ch = false; for (const [lid, e] of stale) { if (!es[lid]) continue; if (!ids.has(lid) && xnow() - +e.at < 3 * D_MS) n = gGive(n, e.it); delete es[lid]; ch = true; } return ch ? { ...n, mkEsc: es } : null; }).catch(soft('가챠 물건 되돌리기'));
 }
 // 팔린 시각(즉시 구매면 산 때, 아니면 마감) · 최근 거래가 = 같은 물건의 가장 최근 5건(팔린 시각 순) 1개당 평균, 10 G 단위
 const soldAt = (l) => +l.bought?.at || +l.end;
@@ -1038,7 +1045,7 @@ const ordMine = (pid) => ORDS().filter((o) => o.by === pid).sort((a, b) => +b.at
 async function ordTx(fn) {
   let out = null;
   await S.store.tx('mkt', 'ord', (r) => {
-    const o = {}, now = Date.now();
+    const o = {}, now = xnow();
     for (const [id, x] of Object.entries(r?.o || {})) if (x && (x.st === 'open' || now - (+x.end || +x.at || 0) < 14 * D_MS)) o[id] = { ...x };
     out = fn(o); return out ? { ...(r || {}), o, deleted: false } : null;
   });
@@ -1056,7 +1063,7 @@ function ordFormHTML(pid, k) {
 }
 // 걸면 바로 살 수 있는 경매(남의 것 · 즉시 구매가 1장당 ≤ 주문가 · 장 수 안에서 싼 것부터)
 function ordNow(pid, k, p, n) {
-  const xs = LST().filter((l) => l.it.k === 'item' && l.it.id === k && l.by !== pid && +l.buy && lstate(l).k === 'open' && +l.buy / Math.max(1, +l.it.n || 1) <= p).sort((a, b) => +a.buy / (+a.it.n || 1) - +b.buy / (+b.it.n || 1));
+  const xs = LST().filter((l) => l.it.k === 'item' && l.it.id === k && l.by !== pid && !pDel(l.by) && +l.buy && lstate(l).k === 'open' && +l.buy / Math.max(1, +l.it.n || 1) <= p).sort((a, b) => +a.buy / (+a.it.n || 1) - +b.buy / (+b.it.n || 1));
   const out = []; let left = n;
   for (const l of xs) { const m = Math.max(1, +l.it.n || 1); if (m <= left) { out.push(l); left -= m; } if (!left) break; }
   return { now: out, left, cost: out.reduce((a, l) => a + +l.buy, 0) };
@@ -1089,7 +1096,7 @@ document.addEventListener('submit', (e) => {
       if (av0 - spent < v.p * left) { toast(got ? `${got}장을 샀어요. 남은 ${left}장은 돈이 모자라 주문하지 않았어요` : '쓸 수 있는 돈이 모자라요'); return; }
       if (ordMine(pid).length >= ORD.MAX) { toast(`${got}장을 샀어요. 주문은 동시에 ${ORD.MAX}개까지라 남은 ${left}장은 걸지 않았어요`); return; }
       const oid = uid();
-      await ordTx((o) => { if (Object.values(o).filter((z) => z.by === pid && z.st === 'open' && +z.n > 0).length >= ORD.MAX) throw new Error(`구매 주문은 동시에 ${ORD.MAX}개까지 걸 수 있어요`); o[oid] = { by: pid, k: v.k, p: v.p, n: left, q: left, f: 0, fv: 0, at: Date.now(), st: 'open', end: 0 }; return true; });
+      await ordTx((o) => { if (Object.values(o).filter((z) => z.by === pid && z.st === 'open' && +z.n > 0).length >= ORD.MAX) throw new Error(`구매 주문은 동시에 ${ORD.MAX}개까지 걸 수 있어요`); o[oid] = { by: pid, k: v.k, p: v.p, n: left, q: left, f: 0, fv: 0, at: xnow(), st: 'open', end: 0 }; return true; });
     }
     closeModal();
     toast(left > 0 ? `${got ? `${got}장을 바로 샀고, ` : ''}${left}장 구매 주문을 걸었어요 (1장당 최대 ${gtxt(v.p)})` : `${got}장을 바로 샀어요`);
@@ -1098,7 +1105,7 @@ document.addEventListener('submit', (e) => {
 act('mkOrdX', (d) => spend(async (pid) => {
   const o = ordDoc()[d.id]; if (!o || o.by !== pid) throw new Error('내 주문이 아니에요');
   if (!confirm(`'${lbtName(lbtOf(o.k))}' 구매 주문(남은 ${o.n}장)을 취소할까요? 묶인 ${gtxt(+o.p * +o.n)}이 풀려요`)) return;
-  await ordTx((m) => { const z = m[d.id]; if (!z || z.by !== pid || z.st !== 'open') throw new Error('이미 끝난 주문이에요'); m[d.id] = { ...z, st: 'cancel', end: Date.now() }; return true; });
+  await ordTx((m) => { const z = m[d.id]; if (!z || z.by !== pid || z.st !== 'open') throw new Error('이미 끝난 주문이에요'); m[d.id] = { ...z, st: 'cancel', end: xnow() }; return true; });
   toast('구매 주문을 취소했어요');
 }));
 // 경매를 올릴 때: 상승권 · 즉시 구매가가 있으면 맞는 주문을 찾아 그 주문의 장 수를 줄이고 산 사람(주문자)을 돌려준다(없으면 null)
@@ -1108,12 +1115,12 @@ async function ordFill(pid, it, buy) {
   for (let i = 0; i < 3; i++) {
     const o = ORDS().filter((z) => z.k === it.id && z.by !== pid && +z.p >= per && +z.n >= n).sort((a, b) => +b.p - +a.p || +a.at - +b.at)[0];
     if (!o) return null;
-    const ok = await ordTx((m) => { const z = m[o.id]; if (!z || z.st !== 'open' || +z.n < n || +z.p < per) return null; const left = +z.n - n; m[o.id] = { ...z, n: left, f: (+z.f || 0) + n, fv: (+z.fv || 0) + buy, st: left ? 'open' : 'done', end: left ? 0 : Date.now() }; return true; }).catch(() => null);
+    const ok = await ordTx((m) => { const z = m[o.id]; if (!z || z.st !== 'open' || +z.n < n || +z.p < per) return null; const left = +z.n - n; m[o.id] = { ...z, n: left, f: (+z.f || 0) + n, fv: (+z.fv || 0) + buy, st: left ? 'open' : 'done', end: left ? 0 : xnow() }; return true; }).catch(() => null);
     if (ok) return { oid: o.id, by: o.by };
   }
   return null;
 }
-const ordUndo = (oid, n, buy) => ordTx((m) => { const z = m[oid]; if (!z) return null; m[oid] = { ...z, n: +z.n + n, f: Math.max(0, (+z.f || 0) - n), fv: Math.max(0, (+z.fv || 0) - buy), st: z.st === 'cancel' ? 'cancel' : 'open', end: z.st === 'cancel' ? z.end : 0 }; return true; }).catch(() => {});
+const ordUndo = (oid, n, buy) => ordTx((m) => { const z = m[oid]; if (!z) return null; m[oid] = { ...z, n: +z.n + n, f: Math.max(0, (+z.f || 0) - n), fv: Math.max(0, (+z.fv || 0) - buy), st: z.st === 'cancel' ? 'cancel' : 'open', end: z.st === 'cancel' ? z.end : 0 }; return true; }).catch(soft('구매 주문 되돌리기'));
 
 // 추첨 상승권 시세(거래장 위 띠·상점 뽑기 칸): 등급마다 최근 거래가(1개당)·마지막 거래·7일 거래 수·판매 중 수·남이 올린 즉시 구매 최저가(1개당) 경매
 export function lbMarket(pid, now = xnow()) {
@@ -1168,7 +1175,7 @@ const adminBar = () => mkOpen()
 act('mkOpen', (d) => needAdmin(async () => {
   const on = d.v === '1', c = cfg();
   if (!confirm(on ? `시장을 열까요?\n${c.openAt ? '처음 연 시각 이후의 경기 수입은 그대로 이어져요.' : '지금부터 경기 승패·출석으로 돈이 쌓이기 시작해요(모두 0 G에서 시작).'}\n2일 동안 접속하면 시장 안내 공지가 떠요.` : '시장을 다시 비공개로 돌릴까요?\n가진 돈·물건은 그대로고, 다시 열면 이어져요.')) return;
-  const now = Date.now();
+  const now = xnow();
   await S.store.patch('meta', 'settings', { market: { ...c, open: on, at: now, ...(on && !c.openAt ? { openAt: now } : {}), ...(on ? { popAt: now } : {}) } });
   if (on) sysChat('🪙 시장이 열렸어요! 메뉴 즐길 거리 > 시장에서 출석 체크하고, 상점·거래장·은행·주식을 둘러보세요');
   toast(on ? '시장을 열었어요' : '비공개로 돌렸어요'); refresh();
@@ -1191,14 +1198,20 @@ function walletBar() {
     <button class="btn xs ${un ? 'mk-un' : ''}" data-a="${un ? 'mkLock' : 'mkUnlock'}" title="${un ? '누르면 지갑을 잠가요' : '돈을 쓰려면 PIN으로 지갑을 열어요(10분)'}">${ic(un ? 'unlock' : 'lock')}<span class="mk-lt">${un ? '지갑 열림' : '지갑 잠김'}</span></button></div>`;
 }
 const shell = (body, tool = '') => { needData(); arm(); return closedFor() ? closedHTML() : adminBar() + walletBar() + tool + body + '<div class="mk-fabpad" data-k="fp" aria-hidden="true"></div>'; }; // 맨 아래 여백: 떠 있는 채팅 버튼이 마지막 줄 버튼을 가리지 않게
-const after = (entering) => { if (closedFor()) return; settle(); stockTick(); bdSync(me()); if (entering) loadChamps().then(() => onMk() && refresh()).catch(() => {}); };
+// 시장에 들어올 때 서버 시계를 먼저 맞춘다(30분에 한 번, 쓰기 1·읽기 1, 최대 2초 기다림): 기기 시계가 틀려도 경매 마감·정산·출석 날짜가 모두 같은 기준(2026-12-09)
+const after = (entering) => {
+  if (closedFor()) return;
+  const go = () => { if (!onMk() || closedFor()) return; settle(); stockTick(); bdSync(me()); };
+  if (entering && S.store.clockSoon) S.store.clockSoon(2000).then(go, go); else go();
+  if (entering) loadChamps().then(() => onMk() && refresh()).catch(() => {});
+};
 const loading = () => !S.store.loaded('wallet') || !S.store.loaded('mlist') || !S.store.loaded('mkt');
 const LOG_N = { send: 'G 보냄', rcv: 'G 받음', sendback: 'G 돌려받음', lbx: '상승권 뽑기', lbet: '라인 추첨에 걸기', lback: '라인 추첨 돌려받음', lspent: '라인 추첨에 씀', lpay: '라인 추첨 보상', lconv: '가산권 환불', sdl: '상장폐지', sdel: '코인 정리(선수 삭제)', xconv: '크리스마스 아이템 환전', shsell: '가챠 조각 팖', shbuy: '가챠 조각 삼', back: '복귀 보상', div: '주식 배당', fd: '정기예금 가입', fdout: '정기예금 만기', fdcut: '정기예금 해지', att: '출석', buy: '상점 구매', use: '아이템 사용', refund: '아이템 돌려받음', bank: '은행 맡김', bankout: '은행 찾음', sbuy: '주식 매수', ssell: '주식 매도', asell: '경매 판매', abuy: '경매 낙찰', adm: '관리자 조정' };
 
 // ---------- 내 지갑 ----------
 page('market', {
   keyed: true, title: '시장 · 내 지갑',
-  after: (en) => { after(en); if (me() && ntUnread()) setTimeout(() => ntRead(), 1500); }, // 알림 목록을 본 뒤 읽음(이 기기)
+  after: (en) => { after(en); const un = me() ? ntList().filter((n) => +n.at > ntSeen()) : []; if (un.length && un.every((n) => NT_MARKET.has(n.k))) setTimeout(() => ntRead(), 1500); }, // 알림 목록을 본 뒤 읽음(이 기기)
   render() {
     if (closedFor()) return shell('');
     const pid = me();
@@ -1218,10 +1231,10 @@ page('market', {
       </section>
       ${xcHTML(pid)}
       <section class="panel mk-deco" data-k="deco"><div class="ph"><b>${ic('star')}내 꾸미기</b><small class="mut">모두에게 보여요</small></div>
-        <div class="mk-prev">${gname(pid)}${mk.t && +mk.tu > Date.now() ? `<em class="mk-ttl">${esc(mk.t)}</em>` : ''}</div>
+        <div class="mk-prev">${gname(pid)}${mk.t && +mk.tu > xnow() ? `<em class="mk-ttl">${esc(mk.t)}</em>` : ''}</div>
         <ul class="mk-eq">${[['ic', '이름 아이콘'], ['nc', '이름 색'], ['fr', '카드 테두리']].map(([sl, n]) => { const k = mk[sl] ? `${sl}:${mk[sl]}` : '', x = k && shopBy(k); return `<li><small>${n}</small><span>${x ? esc(x.n) : '<span class="mut">없음</span>'}</span>${x ? `<button class="btn ghost xs" data-a="mkEquip" data-k="${k}" data-off="1">떼기</button>` : ''}</li>`; }).join('')}
-          <li><small>칭호</small><span>${mk.t && +mk.tu > Date.now() ? `「${esc(mk.t)}」 <small class="mut">~${fmtDT(+mk.tu)}</small>` : '<span class="mut">없음</span>'}</span></li>
-          <li><small>라이벌</small><span>${mk.rv && +mk.ru > Date.now() ? `${gname(mk.rv)} <small class="mut">~${fmtDT(+mk.ru)}</small>` : '<span class="mut">없음</span>'}</span></li></ul>
+          <li><small>칭호</small><span>${mk.t && +mk.tu > xnow() ? `「${esc(mk.t)}」 <small class="mut">~${fmtDT(+mk.tu)}</small>` : '<span class="mut">없음</span>'}</span></li>
+          <li><small>라이벌</small><span>${mk.rv && +mk.ru > xnow() && !pDel(mk.rv) ? `${gname(mk.rv)} <small class="mut">~${fmtDT(+mk.ru)}</small>` : '<span class="mut">없음</span>'}</span></li></ul>
       </section>
       <section class="panel mk-inv" data-k="inv"><div class="ph"><b>${ic('gacha')}보관함</b><span class="tag">${inv.length}종</span><span class="grow"></span><a class="btn xs" href="#/mshop">상점 가기</a></div>
         ${inv.length ? `<div class="mk-items">${[...permI, ...useI].map(([k, n]) => { const x = shopBy(k), eq = equipped(pid, k); return `<div class="mk-it">${artItem(x)}<div><b>${esc(x.n)}${perm(k) ? '' : ` <em class="mono">×${n}</em>`}</b><p>${esc(x.d)}</p></div>${perm(k) ? (eq ? '<span class="tag ok">달고 있음</span>' : `<button class="btn gold xs" data-a="mkEquip" data-k="${k}">달기</button>`) : k === 'lane' || lbtOf(k) ? '<span class="tag">라인 지원 창에서 써요</span>' : `<button class="btn gold xs" data-a="mkUse" data-k="${k}">쓰기</button>`}</div>`; }).join('')}</div>` : '<p class="mut sm">아직 산 물건이 없어요.</p>'}
@@ -1308,11 +1321,11 @@ function wkHTML(pid) {
 }
 // ---------- 시장 알림 목록(내 지갑) ----------
 function ntHTML() {
-  const l = ntList(); if (!me()) return '';
-  let s0 = 0; try { s0 = +localStorage.getItem('naejeon:ntseen:' + me()) || 0; } catch {}
+  if (!me()) return '';
+  const l = ntList().filter((n) => NT_MARKET.has(n.k)), s0 = ntSeen(), un = l.filter((n) => +n.at > s0).length; // 시장 일만(전체는 오른쪽 위 종)
   if (!l.length) return `<section class="panel mk-nt none" data-k="nt">${ic('bell')}<b>시장 알림</b><span class="mut">아직 없어요 · 입찰이 밀리거나 물건이 팔리면 어느 화면에서든 알려 드려요</span></section>`; // 비어 있으면 한 줄만(2026-12-09)
-  return `<section class="panel mk-nt" data-k="nt"><div class="ph"><b>${ic('bell')}시장 알림</b><small class="mut">입찰 밀림 · 낙찰 · 팔림 · 주문 체결 · 받은 G</small>${ntUnread() ? `<span class="tag">${ntUnread()} 새 알림</span>` : ''}</div>
-    ${l.length ? `<ul class="mk-ntl">${l.slice(0, 12).map((n) => `<li class="${+n.at > s0 ? 'new' : ''}"><i>${NT_KIND[n.k] || '🔔'}</i><a href="${esc(n.h || '#/market')}">${esc(n.t)}</a><small>${fmtDT(+n.at)}</small></li>`).join('')}</ul>` : '<p class="mut sm">아직 알림이 없어요. 내 입찰이 밀리거나 물건이 팔리면 어느 화면에 있어도 알려 드려요.</p>'}</section>`;
+  return `<section class="panel mk-nt" data-k="nt"><div class="ph"><b>${ic('bell')}시장 알림</b><small class="mut">입찰 밀림 · 낙찰 · 팔림 · 주문 체결 · 받은 G · 예금 만기</small>${un ? `<span class="tag">${un} 새 알림</span>` : ''}</div>
+    <ul class="mk-ntl">${l.slice(0, 12).map((n) => ntItem(n, s0)).join('')}</ul></section>`;
 }
 document.addEventListener('mknote', () => { if (S.page === 'market') refresh(); });
 
@@ -1414,7 +1427,7 @@ page('mauc', {
   render() {
     if (closedFor()) return shell('');
     if (loading()) return shell('<div class="panel empty" data-k="ld">거래장을 불러오는 중…</div>');
-    const now = xnow(), pid = me(), all = LST(), wl = watch(), q = AU.q.trim();
+    const now = xnow(), pid = me(), all = LST().filter((l) => l.by === pid || !pDel(l.by) || lstate(l, now).k !== 'open'), wl = watch(), q = AU.q.trim(); // 지운 선수가 올린 진행 중 물건은 숨김(끝난 것은 기록으로 남김)
     const inTab = (l) => {
       const s = lstate(l, now);
       if (AU.tab === 'all') return s.k === 'open';
@@ -1675,207 +1688,6 @@ page('mstock', {
   },
 });
 
-// ---------- 관리 > 시장 ----------
-const AD = { img: '', busy: false };
-export function marketAdminHTML() {
-  needData();
-  const c = cfg(), icons = S.store.data.meta?.mkicons?.list || [], ready = !loading();
-  const rows = ready ? (S.st?.list || []).map((s) => ({ s, w: wealth(s.id) })).sort((a, b) => b.w.total - a.w.total) : [];
-  return `<div class="adm-2"><div class="adm-col">
-    <div class="panel mk-adp"><div class="ph"><b>${ic('coin')}시장</b><span class="tag ${c.open ? 'ok' : ''}">${c.open ? '공개 중' : '비공개(준비 중)'}</span><span class="grow"></span><button class="btn ${c.open ? 'ghost' : 'gold'} xs" data-a="mkOpen" data-v="${c.open ? 0 : 1}">${c.open ? '비공개로' : '시장 열기'}</button><a class="btn xs" href="#/market">시장 보기</a></div>
-      <p class="sm">${c.openAt ? `수입 계산 시작: <b>${fmtDT(+c.openAt)}</b>(처음 연 시각, 다시 열어도 그대로)` : '아직 한 번도 열지 않았어요. 열면 그 순간부터 경기 승패·출석으로 돈이 쌓여요(모두 0 G에서 시작).'}</p>
-      <p class="sm">${ic('shield')} <b>시즌 정책</b>: 시즌이 바뀌어도 돈·물건·은행·정기예금·주식은 <b>그대로 이어져요</b>(초기화·회수 없음).</p>
-      <p class="hint">규칙: 승 ${MK.WIN} · 패 ${MK.LOSS} · 출석 ${MK.ATT}(7일 연속 +${MK.STREAK_BONUS}) · 상점 기준가 약 20일치 × 시세 지수(지금 ${ready ? idx().toFixed(2) : '…'}) · 경매 수수료 ${FEE_TXT} · 한정판 ×${MK.UNIQ_X} · 복귀 보상 ${MK.BACK[0]}일 이상 비우면 하루 ${MK.BACK[1]}(최대 ${MK.BACK[2]}) · 은행 하루 ${(MK.BANK_R * 100).toFixed(1)}% · 주식 한 시간 ±${MK.LIM * 100}% · 승 +${MK.G_WIN * 100}% · 패 −${MK.G_LOSS * 100}% · 상장폐지 ${MK.DL}. 숫자는 js/market.js 맨 위 MK.</p></div>
-    <div class="panel mk-adp"><div class="ph"><b>${ic('star')}이름 아이콘 만들기</b><small class="mut">그림을 올리면 상점에 아이콘 아이템이 생겨요</small></div>
-      <form id="mkicf" class="fgrid">
-        <label class="fld wide"><span>그림 <small class="mut">(PNG·JPG·WEBP·GIF, 정사각형이 좋아요. 64×64로 줄여 저장)</small></span><input class="inp" type="file" id="mkic-file" accept="image/*"></label>
-        <div class="fld"><span>미리 보기</span><span class="mk-icprev">${AD.img ? `<img src="${AD.img}" alt="" width="64" height="64"><span class="mk-demo">${esc(nameOf(me()) || '이름')} <img class="mki" src="${AD.img}" alt=""></span>` : '<span class="mut sm">그림을 고르면 보여요</span>'}</span></div>
-        <label class="fld"><span>이름</span><input class="inp" name="n" maxlength="12" placeholder="예: 황금 용" required></label>
-        <label class="fld"><span>기준 가격 <small class="mut">(시세 지수가 곱해짐)</small></span><input class="inp" name="p" type="number" min="100" step="100" value="4000" required></label>
-        <label class="fld"><span>&nbsp;</span><button class="btn pri">아이콘 만들기</button></label></form>
-      ${icons.length ? `<div class="mk-iclist">${icons.map((x) => `<div class="${x.off ? 'off' : ''}"><img src="${esc(x.img)}" alt="" width="32" height="32"><b>${esc(x.n)}</b><span class="mono">${(+x.p).toLocaleString()}</span><button class="btn ghost xs" data-a="mkIcOff" data-id="${x.id}">${x.off ? '다시 팔기' : '판매 중지'}</button></div>`).join('')}</div><p class="hint">판매 중지해도 이미 산 사람은 계속 쓸 수 있어요. 지우지는 않아요.</p>` : ''}</div>
-    ${ready ? priceToolHTML() : ''}
-  </div><div class="adm-col">
-    ${ready ? econHTML(rows) : ''}
-    <div class="panel mk-adp"><div class="ph"><b>${ic('users')}선수별 자산</b><small class="mut">시장 화면을 열 때 받는 지갑 기준</small></div>
-      ${ready ? `<div class="tw"><table class="tbl mk-adt"><thead><tr><th class="l">선수</th><th>현금</th><th>은행</th><th>주식</th><th>예금</th><th>총재산</th></tr></thead><tbody>${rows.map(({ s, w }) => `<tr><td class="l">${esc(s.name)}</td><td class="mono">${Math.floor(w.cash).toLocaleString()}</td><td class="mono">${Math.floor(w.bank).toLocaleString()}</td><td class="mono">${Math.floor(w.stock).toLocaleString()}</td><td class="mono">${Math.floor(w.fd).toLocaleString()}</td><td class="mono"><b>${Math.floor(w.total).toLocaleString()}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="mut sm">불러오는 중…</p>'}
-      <form id="mkadj" class="fgrid"><label class="fld"><span>선수</span><select class="inp" name="pid">${(S.st?.list || []).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
-        <label class="fld"><span>더하거나 뺄 돈 <small class="mut">(빼려면 −)</small></span><input class="inp" name="v" type="number" step="1" required></label>
-        <label class="fld wide"><span>사유 <small class="mut">(그 선수 기록에 남음)</small></span><input class="inp" name="why" maxlength="30" placeholder="예: 오류 보상"></label>
-        <label class="fld"><span>&nbsp;</span><button class="btn">잔액 조정</button></label></form></div>
-  </div></div>`;
-}
-// 경제 현황판(관리 > 시장): 돈의 양 · 쏠림 · 한정판 남은 수 · 최근 7일 들어온 돈/나간 돈
-function econHTML(rows) {
-  const sum = (f) => rows.reduce((a, r) => a + f(r.w), 0), tot = sum((w) => w.total), pos = rows.map((r) => r.w.total).filter((t) => t > 0).sort((a, b) => b - a);
-  const top3 = pos.slice(0, 3).reduce((a, b) => a + b, 0), U = allShop().filter((x) => perm(x.k)), sold = U.filter((x) => soldOut(x.k)).length;
-  const d0 = dayNo(), days = Array.from({ length: 7 }, (_, i) => d0 - i), at = +cfg().openAt || 0, F = {};
-  for (const d of days) F[d] = { inc: 0, att: 0, div: 0, adm: 0, buy: 0, afee: 0, sfee: 0 };
-  for (const m of S.st?.matches || []) { if (!m.winner || m.at < at) continue; const f = F[dayNo(m.at)]; if (!f) continue; for (const side of ['blue', 'red']) f.inc += (m[side] || []).length * (m.winner === side ? MK.WIN : MK.LOSS); }
-  for (const w of Object.values(W())) for (const l of w?.log || []) { const f = F[dayNo(l.at)]; if (!f) continue; if (l.k === 'att' || l.k === 'back') f.att += +l.v || 0; else if (l.k === 'div') f.div += +l.v || 0; else if (l.k === 'adm') f.adm += +l.v || 0; else if (l.k === 'buy') f.buy -= +l.v || 0; else if (l.k === 'sbuy' || l.k === 'ssell') f.sfee += +l.f || 0; }
-  for (const l of LST()) { const st = lstate(l); if (st.k !== 'sold') continue; const f = F[dayNo(l.bought?.at || +l.end)]; if (f) f.afee += feeOf(l, st.v); }
-  const interest = Object.values(W()).reduce((a, w) => a + Math.min(bankVal(w?.bank), MK.BANK_CAP) * MK.BANK_R, 0);
-  const n = (v) => Math.round(v).toLocaleString();
-  return `<div class="panel mk-adp mk-econ"><div class="ph"><b>${ic('scores')}경제 현황판</b><small class="mut">시장 화면을 열 때 받는 지갑 기준</small></div>
-    <div class="mk-ekpi"><span><small>총 통화량</small><b class="mono">${n(tot)}</b></span><span><small>현금</small><b class="mono">${n(sum((w) => w.cash))}</b></span><span><small>은행</small><b class="mono">${n(sum((w) => w.bank))}</b></span><span><small>정기예금</small><b class="mono">${n(sum((w) => w.fd))}</b></span><span><small>주식</small><b class="mono">${n(sum((w) => w.stock))}</b></span>
-      <span><small>총재산 중앙값</small><b class="mono">${n(median(pos))}</b></span><span><small>평균</small><b class="mono">${n(pos.length ? pos.reduce((a, b) => a + b, 0) / pos.length : 0)}</b></span><span title="돈이 있는 사람 중 상위 3명이 가진 몫"><small>상위 3명 비중</small><b class="mono ${tot > 0 && top3 / tot > 0.6 ? 'dn' : ''}">${tot > 0 ? Math.round((top3 / tot) * 100) : 0}%</b></span><span><small>한정판 팔림</small><b class="mono">${sold}/${U.length}</b></span><span><small>시세 지수</small><b class="mono">×${idx().toFixed(2)}</b></span><span><small>은행 이자(하루)</small><b class="mono">+${n(interest)}</b></span></div>
-    <div class="tw"><table class="tbl mk-etb"><thead><tr><th class="l">날짜</th><th>경기 수입</th><th>출석</th><th>배당</th><th>관리자</th><th>상점 구매</th><th>경매 수수료</th><th>주식 수수료</th><th>순증감</th></tr></thead><tbody>
-      ${days.map((d) => { const f = F[d], net = f.inc + f.att + f.div + f.adm - f.buy - f.afee - f.sfee; return `<tr><td class="l">${(() => { const t = new Date(d * D_MS); return `${t.getUTCMonth() + 1}/${t.getUTCDate()}${d === d0 ? ' 오늘' : ''}`; })()}</td><td class="mono up">${n(f.inc)}</td><td class="mono up">${n(f.att)}</td><td class="mono up">${n(f.div)}</td><td class="mono">${n(f.adm)}</td><td class="mono dn">${n(f.buy)}</td><td class="mono dn">${n(f.afee)}</td><td class="mono dn">${n(f.sfee)}</td><td class="mono ${net > 0 ? 'up' : net < 0 ? 'dn' : ''}"><b>${net > 0 ? '+' : ''}${n(net)}</b></td></tr>`; }).join('')}</tbody></table></div>
-    <p class="hint">들어온 돈: 경기 승패·출석·배당·관리자 지급(은행 이자·정기예금 이자는 따로) · 나간 돈: 상점 구매·경매 수수료·주식 수수료. 출석·구매·배당은 선수마다 최근 40개 기록에서 세서 오래된 날은 빠질 수 있어요. 상위 3명 비중이 60%를 넘으면 빨갛게 보여요.</p></div>`;
-}
-// 상점 가격·판매 관리: 기준가를 바꾸거나 판매를 멈춘다(settings.market.ov). 주간 할인 분류도 고를 수 있다
-function priceToolHTML() {
-  const c = cfg(), ov = c.ov || {}, all = allShop(), k = idx(), nOv = Object.values(ov).filter((o) => o && (+o.p > 0 || o.off)).length;
-  return `<div class="panel mk-adp"><div class="ph"><b>${ic('mshop')}상점 가격·판매 관리</b><small class="mut">${nOv ? `${nOv}개 바꿈` : '바꾼 것 없음'}</small></div>
-    <div class="row mk-salectl"><label class="fld grow"><span>주간 할인(20%)</span><select class="inp" id="mksale"><option value="" ${!c.sale ? 'selected' : ''}>자동 · 매주 월요일에 바뀜</option>${SALE_CATS.map((x) => `<option value="${x}" ${c.sale === x ? 'selected' : ''}>${esc(CAT_N[x] || x)}</option>`).join('')}<option value="off" ${c.sale === 'off' ? 'selected' : ''}>할인 끄기</option></select></label><button class="btn xs" data-a="mkSaleSet">저장</button></div>
-    <p class="hint">지금 할인 중: <b>${saleCat() ? esc(CAT_N[saleCat()]) : '없음'}</b></p>
-    <details class="mk-ovd"><summary>물건별 기준가 · 판매 중지 (${all.length}개)</summary>
-      <div class="tw"><table class="tbl mk-ovt"><thead><tr><th class="l">물건</th><th>기본</th><th>바꾼 기준가</th><th>중지</th><th>지금 판매가</th><th></th></tr></thead><tbody>
-      ${all.map((x) => { const o = ov[x.k] || {}; return `<tr class="${x.off ? 'off' : ''}"><td class="l">${esc(x.n)}${perm(x.k) ? ` <small class="mut">${soldOut(x.k) ? `팔림 · ${esc(nameOf(holderOf(x.k)))}` : '한정 1'}</small>` : ''}</td><td class="mono">${x.p.toLocaleString()}</td><td><input class="inp mono sm" type="number" min="0" step="100" data-ovp="${x.k}" value="${+o.p > 0 ? +o.p : ''}" placeholder="그대로" aria-label="기준가"></td><td><input type="checkbox" data-ovo="${x.k}" ${o.off ? 'checked' : ''} aria-label="판매 중지"></td><td class="mono">${priceOf(x, k).toLocaleString()}</td><td><button class="btn ghost xs" data-a="mkOvSave" data-k="${x.k}">저장</button></td></tr>`; }).join('')}</tbody></table></div>
-      <p class="hint">기준가를 비우면 원래 값. 판매가 = 기준가 × 한정판 ${MK.UNIQ_X}배(꾸미기) × 할인 × 시세 지수. 판매를 멈춰도 이미 산 사람은 그대로 써요.</p></details></div>`;
-}
-act('mkOvSave', (d) => needAdmin(async () => {
-  const k = d.k, inp = document.querySelector(`[data-ovp="${CSS.escape(k)}"]`), ck = document.querySelector(`[data-ovo="${CSS.escape(k)}"]`);
-  const p = Math.max(0, Math.floor(+inp?.value || 0)), off = !!ck?.checked, c = cfg();
-  await S.store.patch('meta', 'settings', { market: { ...c, ov: { ...(c.ov || {}), [k]: { p, off } } } });
-  toast(`'${shopBy(k)?.n || k}' ${p ? `기준가 ${p.toLocaleString()}` : '기준가 그대로'}${off ? ' · 판매 중지' : ''} 저장했어요`); refresh();
-}));
-act('mkSaleSet', () => needAdmin(async () => {
-  const v = document.getElementById('mksale')?.value || '';
-  await S.store.patch('meta', 'settings', { market: { ...cfg(), sale: v } });
-  toast(v === 'off' ? '주간 할인을 껐어요' : v ? `이번 할인: ${CAT_N[v]}` : '주간 할인을 자동으로 돌렸어요'); refresh();
-}));
-document.addEventListener('change', (e) => {
-  if (e.target.id !== 'mkic-file') return;
-  const f = e.target.files?.[0]; if (!f) return;
-  if (f.size > 5e6) return toast('5MB 이하 그림만 올릴 수 있어요');
-  const img = new Image(), url = URL.createObjectURL(f);
-  img.onload = () => {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-    const s = Math.min(img.width, img.height), sx = (img.width - s) / 2, sy = (img.height - s) / 2;
-    x.imageSmoothingQuality = 'high'; x.drawImage(img, sx, sy, s, s, 0, 0, 64, 64);
-    AD.img = c.toDataURL('image/png'); URL.revokeObjectURL(url);
-    if (AD.img.length > 60000) { AD.img = c.toDataURL('image/webp', 0.9); }
-    refresh();
-  };
-  img.onerror = () => { URL.revokeObjectURL(url); toast('그림을 읽지 못했어요'); };
-  img.src = url;
-});
-document.addEventListener('submit', (e) => {
-  if (e.target.id === 'mkicf') {
-    e.preventDefault(); const f = new FormData(e.target), n = String(f.get('n') || '').trim().slice(0, 12), p = Math.max(100, Math.floor(+f.get('p') || 0));
-    if (!AD.img) return toast('그림을 먼저 골라 주세요');
-    if (!n) return toast('이름을 넣어 주세요');
-    needAdmin(async () => {
-      const id = uid(), img = AD.img;
-      try { await S.store.tx('meta', 'mkicons', (d) => ({ ...(d || {}), list: [...(d?.list || []), { id, n, img, p, off: false, at: Date.now() }] })); } catch (er) { return toast('저장 실패: ' + (er.code || er.message)); }
-      AD.img = ''; toast(`'${n} 아이콘'을 상점에 올렸어요`); refresh();
-    });
-  } else if (e.target.id === 'mkadj') {
-    e.preventDefault(); const f = new FormData(e.target), pid = String(f.get('pid')), v = Math.trunc(+f.get('v') || 0), why = String(f.get('why') || '').trim().slice(0, 30);
-    if (!pid || !v) return toast('선수와 금액을 넣어 주세요');
-    needAdmin(async () => {
-      if (!confirm(`${nameOf(pid)}님의 지갑에 ${v > 0 ? '+' : ''}${v.toLocaleString()} G를 할까요?`)) return;
-      try { await S.store.tx('wallet', pid, (w0) => { const w = { ...blankW(pid), ...(w0 || {}) }; return { ...w, adj: (+w.adj || 0) + v, log: logPush(w, { k: 'adm', v, why }) }; }); } catch (er) { return toast('실패: ' + (er.code || er.message)); }
-      toast('조정했어요'); refresh();
-    });
-  }
-});
-act('mkIcOff', (d) => needAdmin(async () => {
-  await S.store.tx('meta', 'mkicons', (x) => (x ? { ...x, list: (x.list || []).map((i) => (i.id === d.id ? { ...i, off: !i.off } : i)) } : null));
-  refresh();
-}));
-
-// ---------- 시장 안내 창(2026-12-09) ----------
-// 시장이 열려 있으면 접속할 때 띄운다. 맨 아래 '모두 확인했어요'에 체크해야 닫히고, 체크한 사람(이 기기 + 로그인했으면 players.mkg)에게는 다시 안 뜬다.
-// 내용(규칙)을 크게 바꾸면 GUIDE_V 를 올려 모두에게 다시 보여 준다. 숫자는 MK·LBT·LBX 에서 바로 읽는다
-export const GUIDE_V = MKGUIDE_V; // core.js(app.js 가 시장 코드 없이 확인)
-const GKEY = 'naejeon:mkguide';
-export function guideSeen() {
-  try { if (+localStorage.getItem(GKEY) >= GUIDE_V) return true; } catch {}
-  const pid = me(); return !!pid && +S.store.data.players?.[pid]?.mkg >= GUIDE_V;
-}
-export function guideDone() {
-  try { localStorage.setItem(GKEY, String(GUIDE_V)); } catch {}
-  const pid = me(); if (pid) S.store.patch('players', pid, { mkg: GUIDE_V }).catch(() => {});
-}
-export function guideHTML() {
-  const pc = (v) => `${+(v * 100).toFixed(2)}%`, g = (v) => `${Math.round(v).toLocaleString()} G`;
-  const lane = shopBy('lane'), k = idx();
-  return `<div class="np-pop mk-pop mk-guide lock"><div class="mkp-top"><span class="mkp-coin">G</span></div><small class="npp-k">NOTICE · 시장 안내</small>
-    <h2>NAEJEONPOT 시장 · 라인 지원 안내</h2>
-    <p class="mkg-lead">내전으로 <b>돈(G)</b>을 모아 꾸미기·아이템을 사고, 주식·은행으로 불리고, <b>라인 추첨</b>에도 쓸 수 있어요. 끝까지 읽고 맨 아래에 체크해 주세요.</p>
-    <div class="mkg-body">
-      <h3>💰 돈 버는 법</h3><ul>
-        <li>내전 <b>승리 ${MK.WIN} G · 패배 ${MK.LOSS} G</b>(사이트에 안 들어와도 자동으로 쌓여요)</li>
-        <li>매일 <b>출석 ${MK.ATT} G</b>, ${MK.STREAK}일 연속마다 +${MK.STREAK_BONUS} G</li>
-        <li><b>복귀 보상</b>: ${MK.BACK[0]}일 이상 안 들어왔다가 출석하면 지난 날 × ${MK.BACK[1]} G(최대 ${MK.BACK[2]} G)</li>
-        <li>주식 배당·은행 이자·정기예금·경매 판매로도 늘어요</li></ul>
-      <h3>🔒 지갑 · PIN</h3><ul>
-        <li>돈을 쓸 때(구매·입찰·은행·주식·라인 추첨)는 <b>가챠 PIN</b>으로 지갑을 열어요. ${MK.UNLOCK / 60e3}분 동안 아무것도 안 하면 다시 잠겨요</li>
-        <li>'쓸 수 있는 돈' = 가진 돈 − 지금 최고가로 입찰 중인 돈</li></ul>
-      <h3>🛍️ 상점</h3><ul>
-        <li>이름 아이콘 · 브랜드 아이콘 · 이름 색 · 카드 테두리(영구, 언제든 바꿔 달기) · 칭호권 · 라이벌권 · 승률 초기화권 · 확성기 · 라인 우선 고정권</li>
-        <li>가격 = 기준가 × <b>시세 지수</b>(모두의 재산 중앙값에 따라 ${MK.IDX_MIN}~${MK.IDX_MAX}, 지금 ${k.toFixed(2)})</li>
-        <li><b>한정판</b>: 아이콘·이름 색·테두리는 사이트에 <b>딱 1개</b>만 있어요(기준가 ×${MK.UNIQ_X}). 팔리면 SOLD OUT — 주인이 경매에 올릴 때만 살 수 있어요</li>
-        <li><b>주간 할인</b>: 매주 월요일 한 분류가 ${Math.round((1 - MK.SALE) * 100)}% 할인 · <b>찜(♡)</b>하면 지갑 띠에 모은 비율이 보여요 · 모으면 <b>수집 배지</b>가 선수 카드에 붙어요</li></ul>
-      <h3>🔨 거래장</h3><ul>
-        <li>아이템 · 챔피언 · 스킨 · 가챠 조각을 사고팔아요. 동시에 ${MK.LIST_MAX}개, 기간 ${MK.DURS.join('/')}시간</li>
-        <li>입찰은 +5%씩, 마감 2분 안에 입찰하면 2분 연장 · 즉시 구매가를 정할 수 있어요</li>
-        <li>판매 수수료 ${FEE_TXT} · 한정판이 오르면 채팅에 🔔, 마감 10분 전 ⏰ 알림</li></ul>
-      <h3>🏦 은행 · 정기예금</h3><ul>
-        <li>은행: 하루 ${pc(MK.BANK_R)} 복리, ${g(MK.BANK_CAP)}까지만 이자 · 언제든 넣고 빼기</li>
-        <li>정기예금: ${MK.FD.map(([d, r]) => `${d}일 +${pc(r)}`).join(' · ')}(만기에 한 번) · 원금 합 ${g(MK.FD_CAP)}·동시에 ${MK.FD_MAX}개 · <b>중도 해지는 원금만</b></li></ul>
-      <h3>📈 주식</h3><ul>
-        <li>선수마다 'ㅇㅇ코인'(처음 ${g(MK.BASE)}). 값은 <b>매시 정각</b>에 바뀌고 보통 ±1% 안팎, 한 시간 최대 ±${MK.LIM * 100}%</li>
-        <li><b>경기 연동</b>: 이긴 판 +${MK.G_WIN * 100}% · <b>진 판 −${MK.G_LOSS * 100}%</b>. 값은 기준값(최근 ${MK.FORM_N}판 승률: 30% ${fairWr(0.3).toLocaleString()} · 50% 1,000 · 70% ${fairWr(0.7).toLocaleString()}) 쪽으로 천천히 끌려가요. ${MK.IDLE}일 넘게 경기가 없으면 기준값 1,000</li>
-        <li>가끔 악재 −5~10% · 호재 +3~6%, 아주 가끔 <b>🚀 급등 / 💥 급락 ±12~15%</b>(채팅 알림)</li>
-        <li><b>배당</b>: 선수가 이길 때마다 1주당 값의 ${pc(MK.DIV_R)} · <b>내 종목은 살 수 없어요</b>(가진 건 팔 수 있음)</li>
-        <li><b>상장폐지</b>: ${g(MK.DL)} 아래로 떨어지면 <b>가진 주식이 모두 사라져요</b>(종목은 ${g(MK.BASE)}로 새로 시작)</li>
-        <li>수수료 살 때 ${pc(MK.BUY_FEE)} · 팔 때 ${pc(MK.SELL_FEE)} · 같은 종목은 한 시간에 한 번 · 산 금액 합 ${g(MK.STK_CAP)}까지</li></ul>
-      <h3>🎲 라인 지원 · 추첨 확률 상승권</h3><ul>
-        <li>상점의 <b>추첨 상승권 뽑기</b>: 한 번 ${g(LBX.P)} · 꽝 ${Math.round(LBX.MISS * 100)}% · ${LBT.map((t) => `${t.g}(×${t.w}) ${+(t.r * 100).toFixed(1)}%`).join(' · ')}</li>
-        <li>상승권은 상점에서 팔지 않아요 — <b>뽑기로 얻거나 거래장에서 사고팔아요</b></li>
-        <li>라인 지원 창에서 한 장 쓰면 지망 라인이 몰려 추첨할 때 <b>내 추첨 가중치 ×(등급)</b> — 2명이 한 자리면 50% → ${LBT.map((t) => `${Math.round((t.w / (t.w + 1)) * 100)}%`).join(' · ')}. 추첨이 없으면 돌려받아요 · 모두에게 🎲로 보여요</li>
-        <li><b>1지망 보정</b>: 1지망 추첨에서 떨어질 때마다 다음 1지망 가중치 +50%(최대 ×2.5), 상승권과 곱해져요</li>
-        <li><b>라인 우선 고정권</b>(상점, 지금 ${lane ? g(priceOf(lane, k)) : '—'}): 추첨 없이 그 라인에 바로 들어가요(1장 소모)</li></ul>
-      <h3>📅 시즌</h3><ul><li>시즌이 바뀌어도 돈·물건·은행·예금·주식은 <b>그대로 이어져요</b>(초기화 없음)</li></ul>
-    </div>
-    <label class="mkg-ok"><input type="checkbox" id="mkg-ck"> <span>위 내용을 <b>모두 확인했어요</b></span></label>
-    <div class="row npp-b"><button class="btn" data-a="mkgClose" disabled>닫기</button><button class="btn pri" data-a="mkgGo" disabled>시장 가 보기</button></div></div>`;
-}
-// ---------- 접속할 때 뜨는 창(app.js): 1,000 G 지급 공지 · 출석 바로가기 ----------
-const GIFT = MKGIFT[MKGIFT.length - 1];
-export function giftSeen() {
-  try { if (localStorage.getItem('naejeon:gift:' + GIFT.id)) return true; } catch {}
-  const pid = me(); return !!pid && S.store.data.players?.[pid]?.gft === GIFT.id;
-}
-export function giftDone() {
-  try { localStorage.setItem('naejeon:gift:' + GIFT.id, '1'); } catch {}
-  const pid = me(); if (pid) S.store.patch('players', pid, { gft: GIFT.id }).catch(() => {});
-}
-export const giftHTML = () => `<div class="np-pop mk-pop mk-gift lock"><div class="mkp-top"><span class="mkp-coin">G</span></div><small class="npp-k">NOTICE · 운영 공지</small>
-  <h2>개인 돈 <b class="mono">${GIFT.v.toLocaleString()} G</b> 지급</h2>
-  <p class="mkgf-lead">모든 선수에게 <b>${GIFT.v.toLocaleString()} G</b>를 드렸어요. 시장 <b>내 지갑</b>의 보유 현금에 이미 들어가 있어요.</p>
-  <ul class="mkgf-list">
-    <li><span>📅</span><div><b>출석 보상 ${MK.ATT} G</b><small>하루 한 번 · ${MK.STREAK}일 연속마다 +${MK.STREAK_BONUS} G</small></div></li>
-    <li><span>🎲</span><div><b>추첨 확률 상승권 뽑기</b><small>시장 상점 · 한 번 ${LBX.P.toLocaleString()} G · 꽝 ${Math.round(LBX.MISS * 100)}% · 하·중·상·극 4등급</small></div></li>
-    <li><span>🔨</span><div><b>상승권은 거래장에서 사고팔아요</b><small>상점에선 안 팔아요 · 라인 지원 창에서 한 장 쓰면 몰려서 추첨할 때 가중치가 올라가요</small></div></li>
-    <li><span>✋</span><div><b>라인 지원 '돈 걸기'는 끝났어요</b><small>이미 걸어 둔 돈은 그 판에만 쓰이고, 추첨이 없으면 돌려받아요</small></div></li>
-  </ul>
-  <div class="row npp-b"><button class="btn pri" data-a="giftOk">확인</button></div></div>`;
-// 오늘 아직 출석 안 했으면 { s(이어지는 연속 일수) } · 했거나 알 수 없으면 null(지갑 문서 한 번만 읽음)
-export async function attPending(pid) {
-  if (!live() || !pid) return null;
-  const w = await S.store.get('wallet', pid).catch(() => undefined); if (w === undefined) return null;
-  const a = w?.att || {}, d = dayNo(); if (+a.d === d) return null;
-  return { s: +a.d === d - 1 ? (+a.s || 0) + 1 : 1, back: backOf(a).back };
-}
-export const attHTML = (o) => { const got = MK.ATT + (o.s % MK.STREAK === 0 ? MK.STREAK_BONUS : 0);
-  return `<div class="np-pop mk-pop mk-attp"><div class="mkp-top"><span class="mkp-coin">✓</span></div><small class="npp-k">DAILY · 출석 체크</small>
-  <h2>오늘 출석하고 <b class="mono">${got.toLocaleString()} G</b> 받기</h2>
-  <p class="mkgf-lead">${o.s > 1 ? `<b>${o.s}일 연속</b> 출석이에요. ` : ''}${MK.STREAK}일 연속마다 +${MK.STREAK_BONUS} G${o.back ? ` · 오랜만이라 <b>복귀 보상 +${o.back} G</b>` : ''}</p>
-  <div class="row npp-b"><button class="btn ghost" data-a="close">나중에</button><button class="btn pri" data-a="attPopGo">✓ 출석하기</button></div></div>`; };
 // 라인 지원 창에 보여 줄 우선 고정권 지금 값(상점에서 팔 때만, 아직 데이터가 없으면 null)
 export function lanePrice() {
   const x = shopBy('lane'); if (!live() || !x || x.off) return null;
@@ -1888,3 +1700,6 @@ export function availOf(pid) {
   S.store.need('wallet'); S.store.need('mlist');
   return S.store.loaded('wallet') && S.store.loaded('mlist') ? Math.floor(money(pid).avail) : null;
 }
+
+// 관리 > 시장(js/mkadmin.js) · 접속 창(js/mkpop.js)이 쓰는 내부 함수(2026-12-10 파일 나눔)
+export { CAT_N, FEE_TXT, LST, W, allShop, cfg, dayNo, feeOf, holderOf, loading, logPush, me, nameOf, needData, perm, priceOf, shopBy, soldOut, SALE_CATS, G, live, D_MS };

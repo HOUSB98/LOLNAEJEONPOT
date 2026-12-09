@@ -183,6 +183,7 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   ok(be.db.mknt?.[P]?.n?.[0]?.k === 'sold' && /즉시 구매로 팔렸어요/.test(be.db.mknt[P].n[0].t), `판 사람에게 알림 → ${JSON.stringify(be.db.mknt?.[P]?.n?.[0])}`);
   for (let i = 0; i < 40 && !(await A.evaluate(() => import('/js/mknote.js').then((m) => m.ntUnread()))); i++) await A.waitForTimeout(500);
   ok(await A.evaluate(() => import('/js/mknote.js').then((m) => m.ntUnread() >= 1)), '판 사람 화면: 안 읽은 시장 알림(구독)');
+  ok(await A.evaluate(() => { const b = document.getElementById('nt-top'); return !!b && !b.hidden && b.offsetWidth > 0 && /^[1-9]/.test(b.querySelector('.nt-n')?.textContent || '') && !b.querySelector('.nt-n').hidden; }), '오른쪽 위 종 버튼: 안 읽은 수 표시(어느 화면이든)');
   // 한정판: 영구 꾸미기는 사이트에 단 1개 — 이미 팔린 왕관은 다른 사람이 못 삼(거래장으로 안내)
   await nav(B, 'mshop', 1500); await B.click('[data-a=mkCat][data-g=all]').catch(() => {}); await B.waitForTimeout(600);
   ok(be.db.mkt?.uniq?.sold?.['ic:crown'] === P && await B.evaluate(() => { const c = [...document.querySelectorAll('.mk-sc')].find((x) => /왕관/.test(x.innerText)); return !!c && c.classList.contains('sold') && /SOLD OUT/.test(c.innerText) && !c.querySelector('[data-a=mkBuy]') && !!c.querySelector('[data-a=mkFindAuc]'); }), '한정판: 팔린 왕관은 SOLD OUT · 주인 표시 · 구매 대신 거래장 버튼');
@@ -190,6 +191,7 @@ const snap = async (p, n, sel) => { if (!process.env.SHOT) return; for (const [w
   await nav(A, 'market', 2500);
   ok(await A.evaluate(() => /즉시 구매로 팔렸어요/.test(document.querySelector('.mk-nt')?.innerText || '')), '내 지갑: 시장 알림 목록');
   ok(await A.evaluate(() => import('/js/mknote.js').then((m) => m.ntUnread() === 0)), '알림 목록을 보면 읽음(이 기기)');
+  ok(await A.evaluate(() => document.querySelector('#nt-top .nt-n')?.hidden === true), '읽으면 종 버튼 숫자 사라짐');
   ok(be.db.wallet[P].done?.[L.id] !== undefined, '판 사람: 시장 화면에서 돈 정산(수수료 5% 뺀 475 G)');
   const av = await A.evaluate((id) => import('/js/market.js').then((m) => m.money(id)), P);
   ok(av.pend === 0 || av.pend === undefined, `정산 뒤 대기 금액 없음 (${JSON.stringify(av)})`);

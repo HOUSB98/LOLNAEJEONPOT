@@ -6,6 +6,7 @@
 // 선수 카드 적용: players/{id}.champ + skin{champ,num,name,tier}
 // 데이터: gacha/{선수id} = { starter(처음 고른 기본 챔피언 id), daily{day,champ,skin}(오늘 쓴 출석권), pinHash, used{champ,skin}, bought{champ,skin}, shards, champs{챔피언id:개수}, skins{스킨id:{n,c,num,name,tier}}, log[] }
 //         (구독하지 않는 컬렉션이라 접속자 화면에 퍼지지 않는다. 가챠 화면에서만 한 번씩 읽는다)
+import { xnow } from './core.js';
 import { loginId, S, page, act, go, esc, refresh, toast, sha, needAdmin, ic, burst, settings, modal, closeModal, mh, pickChamp, sigChamp, canPickChamp, DEFAULT_CHAMP, SPECIAL_ART, specialFor, specialBase, tileUrl, presetCard, fmtDT, PIN_NOTE } from './core.js';
 import { notify } from './hook.js';
 import { sysChat } from './social.js';
@@ -71,11 +72,11 @@ export async function confirmPin(pid, why) {
 // 크리스마스 이벤트 보관함 xev/{선수}.inv{아이템: 개수} 꺼내기·돌려주기(라인 지원 창의 우선 고정권도 같이 씀). 모자라면 false
 export async function xevTake(pid, k, n = 1) {
   let ok = false;
-  await S.store.tx('xev', pid, (d) => { const inv = { ...(d?.inv || {}) }; if ((+inv[k] || 0) < n) return null; inv[k] = (+inv[k] || 0) - n; const used = { ...(d.used || {}) }; used[k] = (+used[k] || 0) + n; ok = true; return { ...d, inv, used, log: [{ at: Date.now(), k, u: n }, ...(d.log || [])].slice(0, 40) }; });
+  await S.store.tx('xev', pid, (d) => { const inv = { ...(d?.inv || {}) }; if ((+inv[k] || 0) < n) return null; inv[k] = (+inv[k] || 0) - n; const used = { ...(d.used || {}) }; used[k] = (+used[k] || 0) + n; ok = true; return { ...d, inv, used, log: [{ at: xnow(), k, u: n }, ...(d.log || [])].slice(0, 40) }; });
   return ok;
 }
 export async function xevGive(pid, k, n = 1, note = '') {
-  await S.store.tx('xev', pid, (d) => { const cur = d || { pid, spent: 0, recv: 0, bonus: 0, inv: {}, used: {}, log: [], deleted: false }, inv = { ...(cur.inv || {}) }; inv[k] = (+inv[k] || 0) + n; const used = { ...(cur.used || {}) }; if (note === 'refund') used[k] = Math.max(0, (+used[k] || 0) - n); return { ...cur, inv, used, log: [{ at: Date.now(), k, g: n, ...(note ? { why: note } : {}) }, ...(cur.log || [])].slice(0, 40) }; });
+  await S.store.tx('xev', pid, (d) => { const cur = d || { pid, spent: 0, recv: 0, bonus: 0, inv: {}, used: {}, log: [], deleted: false }, inv = { ...(cur.inv || {}) }; inv[k] = (+inv[k] || 0) + n; const used = { ...(cur.used || {}) }; if (note === 'refund') used[k] = Math.max(0, (+used[k] || 0) - n); return { ...cur, inv, used, log: [{ at: xnow(), k, g: n, ...(note ? { why: note } : {}) }, ...(cur.log || [])].slice(0, 40) }; });
 }
 // 이벤트 아이템 '챔피언·스킨 가챠권 n장': gacha/{선수}.xm{champ,skin} 에 더한다(뽑기권 계산에 포함)
 export async function gachaAdd(pid, k, n) {
@@ -93,7 +94,7 @@ const blankDoc = (pid) => ({ pid, pinHash: '', used: { champ: 0, skin: 0 }, boug
 
 // ---------- 뽑기권 계산 (경기 기록 기준) ----------
 // 오늘 날짜(한국 시간). 출석 뽑기권은 날짜가 바뀌면 새로 생긴다
-const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const kstDay = () => new Date(xnow() + 9 * 3600e3).toISOString().slice(0, 10);
 // left = 출석권 + 보유권(경기·오픈 기념·조각 교환). 뽑을 때는 출석권부터 쓴다
 function tickets(pid, doc) {
   const st = S.st, s = st.P[pid]; let g = 0, off = 0;
@@ -270,7 +271,7 @@ document.addEventListener('submit', async (e) => {
     res = await S.store.tx('gacha', G.pid, (doc) => {
       const cur = doc || blankDoc(G.pid);
       if (cur.pinHash) return cur.pinHash === h ? null : null; // 이미 있으면 바꾸지 않고 아래에서 비교만
-      return { ...cur, pinHash: h, at: Date.now() };
+      return { ...cur, pinHash: h, at: xnow() };
     });
   } catch (err) { return toast('실패: ' + (err.code || err.message)); }
   await loadDoc();
@@ -325,7 +326,7 @@ act('gcDraw', async (d) => {
     if (tier === 'miss') res = { t: 'miss' };
     else { const pool = G.cat.filter((x) => x[4] === tier), x = pool[Math.floor(rand() * pool.length)]; res = { t: tier, sid: String(x[0]), c: x[1], num: x[2], n: x[3] }; }
   }
-  const drawAt = Date.now();
+  const drawAt = xnow();
   G.busy = true; refresh();
   let dup = 0, ok = false;
   try {

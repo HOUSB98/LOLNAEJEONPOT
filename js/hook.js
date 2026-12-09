@@ -8,7 +8,7 @@ export const hookOn = () => !!WORKER_URL && S.store?.mode === 'firebase';
 const base = () => WORKER_URL.replace(/\/+$/, '');
 
 // 연동 서버 버전: worker/worker.js 의 WORKER_VER 와 같아야 한다(Worker를 고치면 둘 다 올린다). 관리 화면이 비교해서 '옛 버전' 경고를 띄운다.
-export const WORKER_VER = '2026-12-09a';
+export const WORKER_VER = '2026-12-10a';
 const VER = { at: 0, p: null };
 // 배포된 연동 서버의 버전을 확인한다(주소 GET /, Firestore 사용 없음). 10분 동안은 다시 묻지 않는다. { ver } 또는 { error }
 export function workerVer(force) {
@@ -42,6 +42,9 @@ function ownPlace(file, stack) {
   for (const x of m) { const k = x.match(/^(.*):(\d+):(\d+)$/); const g = k && pick(k[1]); if (g) return { file: g, line: +k[2], col: +k[3] }; }
   return null;
 }
+// 돈·물건이 걸린 뒤처리(환불·되돌리기·정산 마무리)가 실패했을 때: 사이트는 그대로 두고 콘솔에 남긴 뒤 위와 같은 길로 보고한다(2026-12-09)
+// where = 무슨 일이었는지(한국어 짧게), url = 부른 파일의 import.meta.url. 연결 끊김 같은 일시적 오류는 report 가 거른다
+export const softErr = (where, url) => (e) => { console.warn(`[실패] ${where}`, e); report('soft', `${where}: ${e?.message || e}`, url, 0, 0, e?.stack, e); };
 function report(kind, msg, file, line, col, stack, err) {
   try {
     if (!hookOn() || !S.key || ERR.n >= 3) return;

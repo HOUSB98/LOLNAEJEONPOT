@@ -6,7 +6,9 @@ import { confirmPin, xevTake, xevGive } from './gacha.js';
 import { recruitIds } from './recruit.js'; // 오늘 내전 모집 참가자(라인 지원 참가자로 미리 골라 둠)
 import { setDraftTeams, placedIds } from './today.js';
 import { aiBalance } from './stats.js';
-import { notify } from './hook.js';
+import { notify, softErr } from './hook.js';
+import { ntPush } from './mknote.js'; // 라인 추첨 결과 알림
+const soft = (w) => softErr(w, import.meta.url); // 상승권·고정권 돌려주기 실패는 오류 보고(2026-12-09)
 import { sysChat, nick, cid } from './social.js';
 import { betW, LBT, LBX, lbtOf, lbtName } from './core.js';
 const MKT = () => import('./market.js'); // 돈 거래는 시장 코드(필요할 때만 받음)
@@ -45,7 +47,7 @@ const talkRow = (d) => {
 };
 const BD = { me: localStorage.getItem('naejeon:bdme:' + S.key) || '', sel: [], playing: '', timers: [], muted: localStorage.getItem('naejeon:bdmute') === '1', prev: {} };
 const cur = () => { const d = S.store?.data?.meta?.board; return d && d.rid ? d : null; };
-const nm = (id) => S.st.P[id]?.name || '?';
+const nm = (id) => S.st.P[id]?.name || (S.store.data.players?.[id]?.name ? `${S.store.data.players[id].name}(지운 선수)` : '?'); // 지운 선수가 참가자로 남아 있으면 이름 옆에 표시(방장이 명단에서 뺄 수 있음, 2026-12-09)
 // 진행 중 판단: 지원 중이면 마지막 움직임(열기·지원)부터 2시간, 추첨 중이면 시작부터 10분이 지나면 끝난 것으로 본다.
 // 시간이 지나면 버튼의 '진행 중' 표시가 꺼지고, 다음에 누르면 새로 열 수 있다.
 const OPEN_TTL = 2 * 3600e3, PLAY_TTL = 10 * 60e3;
@@ -113,7 +115,7 @@ async function lbTake(pid, rid, k) {
   await S.store.tx('wallet', pid, (w) => { if (!w || (+w.inv?.[k] || 0) < 1 || w.lbh) return null; ok = true; return { ...w, inv: { ...w.inv, [k]: +w.inv[k] - 1 }, lbh: rid, lbk: k, log: [{ at: Date.now(), k: 'use', n: lbtName(t) }, ...(w.log || [])].slice(0, 40) }; }).catch(() => {});
   return ok;
 }
-const lbBack = (pid, rid, refund) => S.store.tx('wallet', pid, (w) => { if (!w || w.lbh !== rid) return null; const k = lbtOf(w.lbk) ? w.lbk : 'lb'; return { ...w, lbh: '', lbk: '', ...(refund ? { inv: { ...w.inv, [k]: (+w.inv?.[k] || 0) + 1 }, log: [{ at: Date.now(), k: 'refund', n: lbtName(lbtOf(k)) }, ...(w.log || [])].slice(0, 40) } : {}) }; }).catch(() => {});
+const lbBack = (pid, rid, refund) => S.store.tx('wallet', pid, (w) => { if (!w || w.lbh !== rid) return null; const k = lbtOf(w.lbk) ? w.lbk : 'lb'; return { ...w, lbh: '', lbk: '', ...(refund ? { inv: { ...w.inv, [k]: (+w.inv?.[k] || 0) + 1 }, log: [{ at: Date.now(), k: 'refund', n: lbtName(lbtOf(k)) }, ...(w.log || [])].slice(0, 40) } : {}) }; }).catch(soft('상승권 돌려주기·소모'));
 export const usedBoost = (d, id) => (d.steps || []).some((s) => s.kind === 'roll' && s.cands.includes(id));
 const settleBoost = (d) => Promise.all(Object.keys(d.boost || {}).map((id) => lbBack(id, d.rid, !usedBoost(d, id))));
 // 건 돈 결과(정산·최종 라인업 표시가 같은 규칙을 쓴다): 추첨(roll)에 안 들어감 → back(돌려줌) · 뽑힌 추첨이 있으면 → won(그 추첨에서 떨어진 사람들에게 똑같이, 나머지는 사라짐) · 다 떨어짐 → lost(사라짐)
@@ -354,7 +356,7 @@ function openHTML(d) {
       : `<div class="lp-sec"><div class="lp-sh"><b>참가자</b><small>${isMe ? `<b>${esc(nm(BD.me))}</b>(으)로 지원 중 · 다른 이름을 누르면 대리 지원` : '본인 이름을 눌러 주세요'}</small></div>
       <div class="lp-roster">${d.ids.map(mem).join('')}</div></div>`}
     ${own && BD.edit ? `<div class="lp-sec lp-edit"><div class="lp-sh"><b>참가자 편집</b><small>누르면 추가 ↔ 제외 · 빠진 사람의 지망은 지워져요 · ${d.ids.length}명</small><span class="grow"></span><button class="btn ghost xs" data-a="bdEditOpen">닫기</button></div>
-      <div class="lp-roster">${S.st.list.map((s) => `<button class="lp-mem ${d.ids.includes(s.id) ? 'done' : ''}" data-a="bdEdit" data-id="${s.id}" style="--lc:${d.ids.includes(s.id) ? '#4fd08b' : '#5a6a84'}">${d.ids.includes(s.id) ? '<i>✓</i>' : '<i class="dot"></i>'}${gname(s.id, s.name)}</button>`).join('')}</div></div>` : ''}
+      <div class="lp-roster">${S.st.list.map((s) => `<button class="lp-mem ${d.ids.includes(s.id) ? 'done' : ''}" data-a="bdEdit" data-id="${s.id}" style="--lc:${d.ids.includes(s.id) ? '#4fd08b' : '#5a6a84'}">${d.ids.includes(s.id) ? '<i>✓</i>' : '<i class="dot"></i>'}${gname(s.id, s.name)}</button>`).join('')}${d.ids.filter((id) => !S.st.P[id]).map((id) => `<button class="lp-mem done gone" data-a="bdEdit" data-id="${esc(id)}" style="--lc:#ff8a8a" title="명단에서 지운 선수 — 눌러서 빼기"><i>✕</i>${esc(nm(id))}</button>`).join('')}</div></div>` : ''}
     <div class="lp-grid">${OPTS.map((o) => card(d, o)).join('')}</div>
     ${luckTable()}
     <div class="lp-foot"><div class="lp-count"><b class="mono">${doneN}</b> / <span class="mono">${d.ids.length}</span> 완료<span class="lp-prog"><i style="width:${d.ids.length ? (doneN / d.ids.length) * 100 : 0}%"></i></span><small class="lp-ttl">모두 완료하면 자동으로 추첨이 시작돼요${d.by ? ` · 연 사람 ${esc(d.by)}` : ''}</small></div>
@@ -601,7 +603,7 @@ act('bdPriGo', async (x) => {
         return { ...next, status: 'play', startAt: S.store.serverNow() + 1800, ...plan(next), runner: nick() || '익명' };
       });
     } catch (e) { res = null; toast('실패: ' + (e.code || e.message)); }
-    if (!res) { await laneGive(me, src).catch(() => {}); XT[me] = null; if (full) toast(`${NAME[x.o]}에는 이미 2명이 우선 고정했어요 (고정권은 돌려받았어요)`); return; }
+    if (!res) { await laneGive(me, src).catch(soft('우선 고정권 돌려주기')); XT[me] = null; if (full) toast(`${NAME[x.o]}에는 이미 2명이 우선 고정했어요 (고정권은 돌려받았어요)`); return; }
     XT[me] = null;
     BD.prifix = false; sfx('lock'); toast(`📌 ${NAME[x.o]} 라인으로 우선 고정했어요`);
     const r = S.store.mode === 'local' ? cur() : res;
@@ -896,6 +898,17 @@ async function finishRun(d) { // 'play'→'done'을 먼저 바꾼 한 사람만 
   if (S.page === 'today') refresh();
   await applyLuck(d);
   sysChat('라인 지원 결과 · ' + LANES.map((l) => `${LANE_NAME[l]} ${d.result[l].map(nm).join('/') || '-'}`).join(' · '));
+  laneNotes(d);
+}
+// 추첨(roll)에 들어갔던 사람에게 결과 알림(내 알림 종). 직접 배정만 된 사람은 화면에서 바로 보이므로 생략. 실패해도 결과는 그대로
+export function laneNotes(d) {
+  const rolls = (d.steps || []).filter((s) => s.kind === 'roll'), ids = [...new Set(rolls.flatMap((s) => s.cands || []))];
+  ids.forEach((id) => {
+    const parts = rolls.filter((s) => s.cands.includes(id)).map((s) => `${LANE_NAME[s.lane]} ${s.pick.includes(id) ? '당첨' : '탈락'}`);
+    const fin = LANES.find((l) => (d.result?.[l] || []).includes(id));
+    const last = parts[parts.length - 1] || '';
+    ntPush(id, 'lane', `라인 추첨 결과 · ${parts.join(' → ')}${fin && last !== `${LANE_NAME[fin]} 당첨` ? ` · 최종 ${LANE_NAME[fin]}` : ''}`, '#/today');
+  });
 }
 
 // ---------- 다른 사람의 게시판 받기 ----------

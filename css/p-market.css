@@ -532,10 +532,7 @@
 .mk-wkg li.in b{color:var(--gold2)}.mk-wkg li.out b{color:#a9b8d3}.mk-wkg li.mut{background:none;color:var(--mut)}
 .mk-wk .hint{margin:0}
 .mk-grid>.mk-nt{grid-column:1/-1}
-.mk-ntl{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:260px;overflow:auto}
-.mk-ntl li{display:flex;align-items:baseline;gap:8px;padding:7px 8px;border-radius:9px;border:1px solid var(--line);font-size:12.5px;line-height:1.45}
-.mk-ntl li.new{border-color:rgba(240,204,122,.5);background:rgba(217,164,65,.09)}
-.mk-ntl li>i{font-style:normal;flex:none}.mk-ntl li>a{flex:1;min-width:0;color:var(--text);text-decoration:none;overflow-wrap:anywhere}.mk-ntl li>small{flex:none;color:var(--mut);font-size:11px}
+/* .mk-ntl(알림 목록)은 종 창에서도 쓰여 style.css로 옮김 */
 .mk-sg{margin-bottom:12px;border-color:rgba(240,204,122,.4);background:radial-gradient(120% 160% at 0 0,rgba(217,164,65,.12),transparent 60%),var(--panel)}
 .mk-sgl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
 .mk-sgl li{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}
@@ -545,7 +542,6 @@
 @media (max-width:640px){
   .mk-wkt{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mk-wkg{grid-template-columns:minmax(0,1fr)}
-  .mk-ntl li{flex-wrap:wrap}.mk-ntl li>small{width:100%;padding-left:24px}
 }
 .mk-sellf .mk-stip{grid-column:1/-1}
 @media (max-width:640px){.mk-lbmc dl>div.ob{grid-column:1/-1;flex-direction:row;align-items:baseline;justify-content:space-between}.mk-lbmc dl>div.ob dd small{display:inline}}

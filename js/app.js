@@ -13,7 +13,7 @@ import './gacha.js';
 import { loginGate } from './login.js';
 import { XEV, xevOn, xevOpen, xevSoon, cdFmt, cdStart, burst, xnow } from './core.js';
 import { MKGUIDE_V, MKGIFT, loginId, mkImpact, mkImpactTxt } from './core.js';
-import { ntSync } from './mknote.js'; // 시장 알림(입찰 밀림·낙찰·팔림·주문 체결·G 받음): 내 알림 문서 하나만 구독
+import { ntSync } from './mknote.js'; // 내 알림(시장·라인 추첨·선물·문파 이동): 내 알림 문서 하나만 구독, 오른쪽 위 종 버튼
 import { lazyPage, lazyCss, preloadCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
 // 자주 안 쓰는 화면은 들어갈 때 받는다(그 화면 전용 스타일 css/p-*.css 도 함께). 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
 const LAZY_GET = [
@@ -1085,7 +1085,7 @@ async function pqTick() {
   const fn = PQ.q.shift(); if (!fn) { clearInterval(PQ.t); PQ.t = 0; return; }
   PQ.busy = true; try { await fn(); } catch {} finally { PQ.busy = false; }
 }
-const mkMod = () => Promise.all([import('./market.js').catch(() => null), lazyCss('market')]).then(([m]) => m);
+const mkMod = () => Promise.all([import('./mkpop.js').catch(() => null), lazyCss('market')]).then(([m]) => m); // 접속 창(market.js 도 함께 받음)
 function mkPops() {
   const m = settings().market || {};
   if (!m.open || !+m.openAt) return false;
@@ -1107,9 +1107,9 @@ function mkPops() {
   });
   return true;
 }
-act('giftOk', async () => { (await import('./market.js')).giftDone(); closeModal(); });
+act('giftOk', async () => { (await import('./mkpop.js')).giftDone(); closeModal(); });
 act('attPopGo', async (d, b) => { if (b) b.disabled = true; const ok = await (await import('./market.js')).attend(); closeModal(); if (ok && S.page === 'market') refresh(); });
-const mkgDone = async () => { if (!document.getElementById('mkg-ck')?.checked) return false; (await import('./market.js')).guideDone(); return true; };
+const mkgDone = async () => { if (!document.getElementById('mkg-ck')?.checked) return false; (await import('./mkpop.js')).guideDone(); return true; };
 act('mkgClose', async () => { if (await mkgDone()) closeModal(); });
 act('mkgGo', async () => { if (await mkgDone()) { closeModal(); go('#/market'); } });
 function noticePop() {

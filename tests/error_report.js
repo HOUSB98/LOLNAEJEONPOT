@@ -62,6 +62,13 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const C = await mk('체험'); await C.goto('https://site.test/?demo#/rank'); await C.waitForFunction(() => window.NP_OK); await C.waitForTimeout(800);
   const n0 = W.reports.length; await C.evaluate(async () => { const m = await import('/js/stats.js'); setTimeout(() => m.compute(null), 0); }); await C.waitForTimeout(600);
   ok(W.reports.length === n0, '체험 모드: 보내지 않음');
+  // 9) 조용히 넘기던 실패(되돌리기·돌려주기 등)도 보고: softErr(어디, 파일) → kind 'soft' · 화면 동작은 그대로
+  const D = await mk('기기D'); await open(D, 'rank'); await D.waitForTimeout(400);
+  const n1 = W.reports.length;
+  await D.evaluate(async () => { const h = await import('/js/hook.js'); const m = await import('/js/market.js'); await Promise.reject(new Error('시험 실패')).catch(h.softErr('한정 수량 되돌리기', new URL('/js/market.js', location.href).href)); });
+  await D.waitForTimeout(600);
+  const rs = W.reports[n1];
+  ok(W.reports.length === n1 + 1 && rs?.kind === 'soft' && /한정 수량 되돌리기: 시험 실패/.test(rs.msg) && /js\/market\.js/.test(rs.file), `조용한 실패 보고(kind soft) → ${JSON.stringify(rs || {}).slice(0, 160)}`);
   console.log('페이지 오류(시험으로 일부러 낸 것 제외):', [B].flatMap((p) => p.errs).join(' | ') || '없음');
   await b.close();
 })();

@@ -2064,6 +2064,25 @@ b.cn.gtint{display:block}
   #side #presence{margin-right:88px}.brand-img{max-width:118px}
   .hero-logo .hero-lg{width:min(150px,42%)} /* 휴대폰: 챔피언 얼굴(오른쪽 가운데)을 가리지 않게 왼쪽 위에 작게 */
 }
+/* 내 알림 종(js/mknote.js): 검색 버튼 바로 왼쪽. --fdw = 검색 버튼 너비(JS가 잼). 로그인했을 때만 보임 */
+.nt-top{position:absolute;top:14px;right:calc(28px + var(--fdw,118px) + 8px);z-index:5;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line2);border-radius:10px;background:rgba(11,17,28,.85);color:#8592a8;cursor:pointer;transition:border-color .15s,color .15s}
+.nt-top[hidden]{display:none}.nt-top .ic{width:17px;height:17px}
+.nt-top:hover,.nt-top.on{border-color:rgba(217,164,65,.45);color:var(--gold2)}
+.nt-top .nt-n{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#e5484d;color:#fff;font:700 10px/17px var(--sans);text-align:center;box-shadow:0 0 0 2px #070b13}
+.nt-top .nt-n[hidden]{display:none}
+@media (min-width:861px){.nt-top{z-index:9}}body.bare .nt-top{display:none}
+@media (min-width:861px) and (max-width:1280px){body:not(.chat-closed) .nt-top{z-index:6}}
+@media (min-width:1281px){body:not(.chat-closed) .nt-top{right:calc(var(--cw) + 28px + var(--fdw,118px) + 8px)}}
+@media (max-width:860px){
+  .nt-top{position:fixed;top:calc(max(6px, env(safe-area-inset-top)) + 3px);right:98px;z-index:10;width:38px;height:38px;border-radius:12px}
+  body.has-nt #side #presence{margin-right:132px}
+}
+.mk-ntl{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:260px;overflow:auto}
+.mk-ntl li{display:flex;align-items:baseline;gap:8px;padding:7px 8px;border-radius:9px;border:1px solid var(--line);font-size:12.5px;line-height:1.45}
+.mk-ntl li.new{border-color:rgba(240,204,122,.5);background:rgba(217,164,65,.09)}
+.mk-ntl li>i{font-style:normal;flex:none}.mk-ntl li>a{flex:1;min-width:0;color:var(--text);text-decoration:none;overflow-wrap:anywhere}.mk-ntl li>small{flex:none;color:var(--mut);font-size:11px}
+@media (max-width:640px){.mk-ntl li{flex-wrap:wrap}.mk-ntl li>small{width:100%;padding-left:24px}}
+.nt-sheet .nt-sub{margin:0 0 10px}.nt-sheet .nt-all{max-height:min(62vh,520px)}.nt-sheet .nt-empty{margin:6px 0 4px}
 /* 합친 화면 위쪽 탭(문파·랭킹·경기 기록) */
 .subnav{display:flex;gap:4px;margin:0 0 14px;padding:3px;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none;border:1px solid var(--line2);border-radius:11px;background:var(--panel)}.subnav::-webkit-scrollbar{display:none}
 .subnav a{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;border-radius:8px;color:var(--mut);font:700 13px var(--sans);text-decoration:none;white-space:nowrap}
