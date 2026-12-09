@@ -19,7 +19,7 @@
 //   + 주간 결산(매주 금요일 저녁 8시)도 30분 예약 실행에서 시간이 됐는지 확인해 보낸다(Cron 추가 설정 필요 없음)
 
 // 버전: 이 파일을 고칠 때마다 올리고, 사이트 js/hook.js 의 WORKER_VER 도 같은 값으로 바꾼다(관리 화면이 비교해 '옛 버전' 경고를 띄움)
-const WORKER_VER = '2026-12-10a';
+const WORKER_VER = '2026-12-10b';
 const PROJECT = 'lolnaejeonpot';
 const API_KEY = 'AIzaSyBx9DdwpagQTZqFqkISJLPpRe7zHYKOgC0'; // Firebase 웹 API 키(공개값). 접근 권한은 LEAGUE_KEY와 Firestore 규칙이 정한다
 const LANES = ['top', 'jg', 'mid', 'adc', 'sup'];
@@ -414,11 +414,11 @@ async function reports(env) {
 }
 // ---------- 시장 거래장 마감 정리(2026-12-09) ----------
 // 마감으로 끝난 경매(입찰 있음)는 지금까지 누군가 시장 화면을 열어야 채팅 알림·낙찰/팔림 알림이 갔다(밤에 끝나면 아침까지 조용함).
-// 30분 예약 실행마다: 마감 시각이 최근 3일 안에 지난 경매만 질의(end 단일 필드 색인, 없으면 읽기 1건) →
+// 30분 예약 실행마다: 마감 시각이 최근 6시간 안에 지난 경매만 질의(end 단일 필드 색인, 없으면 읽기 1건) →
 //   입찰이 있고 · 즉시 구매(bought)가 아니고 · 알림 표시(ann)가 없고 · 이름(nm, 2026-12-09부터 올린 경매에 저장)이 있는 것만
 //   ann:true 를 '읽은 뒤 아무도 안 고쳤을 때만'(updateTime 전제) 저장 → 성공한 것만 채팅 🏷️ 알림 + mknt/{산 사람} 'won' · mknt/{판 사람} 'sold'.
 //   사이트가 같은 순간 정리해도(시장 화면의 settle) 둘 중 하나만 성공하므로 알림은 한 번. 돈·물건은 지금처럼 각자 시장 화면을 열 때(돈은 계산으로 이미 잡혀 있음)
-const MK_WIN = 3 * 864e5;
+const MK_WIN = 6 * 3600e3; // 끝난 지 6시간 안의 물건만 본다(2026-12-10 3일 → 6시간: 30분마다 이미 알린 물건까지 다시 읽던 낭비를 없앰. 더 지난 건 사이트가 열릴 때 정리)
 const mkMoney = (v) => `${String(Math.floor(+v || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} G`;
 async function mkEnded(env, from, to) {
   const r = await fetch(`${docBase(env)}:runQuery?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: {

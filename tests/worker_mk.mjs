@@ -62,13 +62,13 @@ L('x_bought', { bought: { p: 'pB', v: 3000, at: NOW - 2 * H }, ann: true }); // 
 L('x_ann', { ann: true });                                      // 사이트가 이미 정리
 L('x_old', { nm: '' });                                         // 이름 없는 옛 경매 → 사이트에 맡김
 L('x_cancel', { st: 'cancel', bid: null });                     // 내린 경매
-L('x_far', { end: NOW - 5 * 24 * H });                          // 3일보다 오래됨(질의 밖)
+L('x_far', { end: NOW - 7 * H });                               // 6시간보다 오래됨(질의 밖, 사이트가 정리)
 L('x_fin', { fin: true });
 put('mknt/pB', { pid: 'pB', deleted: false, n: [{ id: 'old', k: 'gift', t: '예전 알림', at: NOW - 9 * H, h: '#/market' }] });
 r = await mkSettle(env, NOW);
 const chats = Object.entries(db).filter(([k]) => k.startsWith('chat/')).map(([, d]) => d).sort((a, b) => a.at - b.at);
 ok(r.done === 2 && db['mlist/a1'].ann === true && db['mlist/a2'].ann === true, `끝난 경매 2개 정리(대상 ${r.done}개, 조회 ${r.checked}개)`);
-ok(['x_open', 'x_nobid', 'x_old', 'x_far', 'x_fin'].every((id) => db['mlist/' + id].ann === false), '진행 중·유찰·이름 없음·3일 넘음·마무리된 경매는 그대로');
+ok(['x_open', 'x_nobid', 'x_old', 'x_far', 'x_fin'].every((id) => db['mlist/' + id].ann === false), '진행 중·유찰·이름 없음·6시간 넘음·마무리된 경매는 그대로');
 ok(chats.length === 2 && chats[0].k === 'sys' && chats[0].cid === 'worker' && /🏷️ 거래장 · 판매자님의 '추첨 상승권 · 극' → 구매자님이 2,500 G에 낙찰했어요/.test(chats.map((c) => c.t).join('\n')) && chats[0].at < chats[1].at, '채팅 알림 2개(사이트와 같은 문구 · 시각 겹치지 않음)');
 const nB = db['mknt/pB'].n, nA = db['mknt/pA'].n, nC = db['mknt/pC'].n;
 ok(nB[0].k === 'won' || nB[1].k === 'won', '산 사람(pB): won 알림');
