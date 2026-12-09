@@ -44,10 +44,10 @@ page('maker', {
         <h1 class="mk-decl"><span class="mk-type"><span class="k">const</span> <span class="v">제작자</span> <span class="o">=</span> <span class="s">"${MAKER}"</span><span class="o">;</span></span><i class="mk-caret"></i></h1>
         <p><span class="c">/* NAEJEONPOT — designed &amp; coded by</span> <span class="mk-nw"><b>${MAKER}</b> <span class="c">*/</span></span></p></div>
       <div class="mk-grid">
-        <div class="mk-win"><div class="mk-bar"><i></i><i></i><i></i><span>${ic('maker')}naejeonpot / creator.ts</span><em>TypeScript</em></div>
+        <div class="mk-win"><div class="mkr-bar"><i></i><i></i><i></i><span>${ic('maker')}naejeonpot / creator.ts</span><em>TypeScript</em></div>
           <pre class="mk-code">${lines.map((l, i) => `<div style="--d:${i}"><u>${i + 1}</u><span>${hl(l) || ' '}</span></div>`).join('')}</pre></div>
         <div class="mk-side">
-          <div class="mk-term"><div class="mk-bar"><i></i><i></i><i></i><span>terminal</span></div>
+          <div class="mk-term"><div class="mkr-bar"><i></i><i></i><i></i><span>terminal</span></div>
             <pre><span class="p">$</span> git log --author=<span class="s">"${MAKER}"</span> --oneline
 <span class="n">cd60f36</span> 초상화 정렬 통일, 승률 공개 연출
 <span class="n">804489a</span> 경기 카드 윗줄 버튼 정렬
