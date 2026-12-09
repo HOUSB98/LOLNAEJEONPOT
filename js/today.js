@@ -1,5 +1,5 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
-import { mkImpact, mkImpactTxt } from './core.js';
+import { mkImpact, mkImpactTxt, fmtDT } from './core.js';
 import { gname, gOf, gem, guildOn, pureWar, mkRival, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
 import { evalLineup, commentary, bestDuo, aiBalance, todayG, adjWr } from './stats.js';
@@ -408,14 +408,27 @@ function mkWarn(dr) {
   const at = dr.at ? new Date(dr.at).getTime() : Date.now(), imp = mkImpact(old, { ...old, blue: dr.blue, red: dr.red, winner: dr.winner, at });
   return imp.length ? `<p class="tsv-mk">💰 ${esc(mkImpactTxt(imp).trim()).replace(/\n/g, '<br>')}</p>` : '';
 }
+// 같은 경기 두 번 저장 방지(2026-12-10): 같은 팀 구성으로 여러 판 하는 일은 흔하므로, 열 명의 챔피언까지 모두 같은 경기가
+// 12시간 안에 이미 있을 때만 저장 확인 창에 경고를 띄운다(진영이 바뀐 경우도 같은 경기로 본다). 챔피언을 다 안 적었으면 묻지 않는다. 새 기록일 때만
+const DUP_MS = 12 * 3600e3;
+function dupOf(dr) {
+  if (edit) return null;
+  const cmap = (blue, red, cb, cr) => { const o = {}; blue.forEach((p, i) => (o[p] = cb?.[i] || '')); red.forEach((p, i) => (o[p] = cr?.[i] || '')); return o; };
+  const mine = cmap(dr.blue, dr.red, dr.champs.blue, dr.champs.red), ids = Object.keys(mine);
+  if (ids.length !== 10 || !ids.every((p) => mine[p])) return null;
+  const team = (a) => [...a].sort().join(), tb = team(dr.blue), tr = team(dr.red), at = dr.at ? new Date(dr.at).getTime() : Date.now();
+  return Object.values(S.store.data.matches || {}).filter((m) => m && !m.deleted && Math.abs(+m.at - at) < DUP_MS && ((team(m.blue) === tb && team(m.red) === tr) || (team(m.blue) === tr && team(m.red) === tb)))
+    .find((m) => { const c = cmap(m.blue, m.red, m.champs?.blue, m.champs?.red); return ids.every((p) => c[p] === mine[p]); }) || null;
+}
 act('tSave', async (d, btn) => {
   const dr = D(), all = [...dr.blue, ...dr.red];
   if (!all.every(Boolean) || new Set(all).size !== 10) return toast('양 팀 10명을 모두 배치해 주세요');
   if (!dr.winner) return toast('승리팀을 선택해 주세요');
   if (!d.ok) { // 잘못 누름 방지: 이긴 팀과 명단을 한 번 더 보여 주고 저장
+    const dup = dupOf(dr);
     const nm = (ids) => ids.map((p, i) => `<li><small>${LANE_NAME[LANES[i]]}</small>${esc(S.st.P[p]?.name || '?')}</li>`).join('');
     modal(`${mh(edit ? '수정 내용 저장' : '경기 결과 저장')}<div class="tsv"><p class="tsv-h ${dr.winner}"><b>${dr.winner === 'blue' ? '블루' : '레드'} 승리</b>로 저장할까요?</p><div class="tsv-t"><ol class="blue ${dr.winner === 'blue' ? 'win' : ''}"><h4>BLUE${dr.winner === 'blue' ? ' 🏆' : ''}</h4>${nm(dr.blue)}</ol><ol class="red ${dr.winner === 'red' ? 'win' : ''}"><h4>RED${dr.winner === 'red' ? ' 🏆' : ''}</h4>${nm(dr.red)}</ol></div>
-      ${mkWarn(dr)}<div class="row tsv-b"><button class="btn" data-a="close">취소</button><button class="btn pri" id="tsv-ok" data-a="tSave" data-ok="1">저장</button></div></div>`, 'tsv-sheet');
+      ${mkWarn(dr)}${dup ? `<p class="tsv-dup">⚠️ <b>같은 팀·같은 챔피언 경기가 이미 있어요</b><br>${fmtDT(dup.at)} · ${dup.winner === 'blue' ? '블루' : '레드'} 승리로 저장된 경기와 열 명의 챔피언이 모두 같아요. 같은 판을 두 번 저장하는 건 아닌지 확인해 주세요.</p>` : ''}<div class="row tsv-b"><button class="btn" data-a="close">취소</button><button class="btn pri" id="tsv-ok" data-a="tSave" data-ok="1">${dup ? '그래도 저장' : '저장'}</button></div></div>`, 'tsv-sheet');
     return;
   }
   if (document.getElementById('tsv-ok')) closeModal();
