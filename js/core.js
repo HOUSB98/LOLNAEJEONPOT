@@ -256,9 +256,9 @@ export const NAV = [
   ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['market', '시장'], ['talk', '익명 게시판'],
 ]; // 투표는 2026-12-09부터 익명 게시판 위쪽 탭(SUBS.talk)
 // 합친 화면: 메뉴에는 대표 한 칸만, 들어가면 위쪽 탭으로 오간다(주소는 예전 그대로 열림). 연말 결산은 홈 띠로
-export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], market: [['market', '내 지갑'], ['mshop', '상점'], ['mauc', '경매장'], ['mbank', '은행'], ['mstock', '주식']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']], talk: [['talk', '익명 게시판'], ['vote', '투표']] };
+export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], market: [['market', '내 지갑'], ['mshop', '상점'], ['mauc', '거래장'], ['mbank', '은행'], ['mstock', '주식']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']], talk: [['talk', '익명 게시판'], ['vote', '투표']] };
 export const PARENT = Object.fromEntries(Object.entries(SUBS).flatMap(([r, l]) => l.map(([p]) => [p, r])));
-const NAV_SUB = [['mshop', '시장 상점'], ['mauc', '시장 경매장'], ['mbank', '시장 은행'], ['mstock', '시장 주식'], ['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점'], ['recap', '연말 결산'], ['xmasbag', '크리스마스 내 아이템'], ['xmasset', '크리스마스 확률 설정'], ['vote', '투표']];
+const NAV_SUB = [['mshop', '시장 상점'], ['mauc', '시장 거래장'], ['mbank', '시장 은행'], ['mstock', '시장 주식'], ['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점'], ['recap', '연말 결산'], ['xmasbag', '크리스마스 내 아이템'], ['xmasset', '크리스마스 확률 설정'], ['vote', '투표']];
 const navOn = (p) => p === S.page || p === PARENT[S.page];
 const subnav = () => { const r = PARENT[S.page]; return r ? `<nav class="subnav" data-k="subnav">${SUBS[r].map(([p, t]) => `<a href="#/${p}" class="${p === S.page ? 'on' : ''}">${navIc(p)}<span>${t}</span></a>`).join('')}</nav>` : ''; };
 // 거의 안 쓰는 화면: PC는 왼쪽 메뉴 맨 아래 작은 버튼 줄, 휴대폰은 메뉴 창 맨 아래 묶음
@@ -1009,7 +1009,7 @@ export const LBET = { MIN: 400, MAX: 25600, K: 6400, WMAX: 3, PRE: [1600, 6400, 
 export const betW = (v) => ((+v || 0) >= LBET.MIN ? Math.min(LBET.WMAX, 1 + Math.sqrt(+v / LBET.K)) : 1);
 // 시장 안내 창 판(market.js guideHTML) — 내용을 크게 바꾸면 올려서 모두에게 다시 보여 준다
 export const MKGUIDE_V = 1;
-// 추첨 확률 상승권(2026-12-09, 라인 지원에 돈 걸기를 대신함): 시장 상점의 뽑기(LBX.P G, 꽝 LBX.MISS)에서만 나오고 경매장에서 사고판다.
+// 추첨 확률 상승권(2026-12-09, 라인 지원에 돈 걸기를 대신함): 시장 상점의 뽑기(LBX.P G, 꽝 LBX.MISS)에서만 나오고 거래장에서 사고판다.
 // 라인 지원 창에서 한 장 쓰면 그 판 몰려서 추첨할 때 가중치 ×w(1지망 보정과 곱함). 키 'lb'는 옛 '라인 추첨 가산권'(×1.5)과 같은 물건
 export const LBT = [
   { k: 'lb1', g: '하', w: 1.25, r: 0.06, c: '#9fb4c8' },
