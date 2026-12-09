@@ -7,7 +7,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
   const H = await client(b, be, 'WORK', 'H'); H.on('dialog', (d) => d.accept()); await H.setViewportSize({ width: 1280, height: 900 }); await open(H, 'home', 500);
   // 문파 창설 + 대장 둘을 정파·마교로
-  const ids = await H.evaluate(async () => { const { S } = await import('/js/core.js'); const g = await import('/js/guild.js'); S.admin = true; const ids = S.st.list.slice(0, 12).map((s) => s.id); await g.createGuilds(g.balance(Object.keys(S.store.data.players))); await S.store.patch('players', ids[0], { guild: 'j' }); await S.store.patch('players', ids[1], { guild: 'm' }); localStorage.setItem('naejeon:pop:guild-open2', '1'); return ids; });
+  const ids = await H.evaluate(async () => { const { S } = await import('/js/core.js'); const g = await import('/js/guild.js'); S.admin = true; const ids = S.st.list.slice(0, 12).map((s) => s.id); await g.createGuilds(g.balance(Object.keys(S.store.data.players))); await S.store.patch('players', ids[0], { guild: 'j' }); await S.store.patch('players', ids[1], { guild: 'm' }); return ids; });
   await H.evaluate(() => (location.hash = '#/auction')); await H.waitForTimeout(900);
   for (const id of ids.slice(0, 2)) await H.click(`[data-a=auRole][data-id="${id}"][data-r="2"]`);
   for (const id of ids.slice(2, 12)) await H.click(`[data-a=auRole][data-id="${id}"][data-r="1"]`);

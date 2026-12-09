@@ -172,7 +172,7 @@ function pixie() {
   dustOff = () => { removeEventListener('pointerdown', burst); removeEventListener('resize', fit); cancelAnimationFrame(raf); cv.remove(); dustOff = null; };
 }
 
-// ---------- 산타 썰매(시작 화면·가끔 지나가는 썰매가 함께 씀) ----------
+// ---------- 산타 썰매(가끔 지나가는 썰매) ----------
 const REINDEER = `<symbol id="xsRd" viewBox="0 0 64 44"><path d="M8 24c2-7 20-9 30-6l6-7c2-4 6-5 9-3l4 1-2 3h-4l-3 8c-1 5-5 8-11 8H20c-5 0-10-1-12-4z"/><path d="M38 27l11 7 2-2-10-6zM33 28l9 9 2-2-8-8zM12 27 2 33l-1-2 9-6zM17 28l-8 9-2-1 7-9z"/><path d="M8 23l-6-3 1-2 6 3z"/><path d="M52 9l-3-7M52 6l-5-2M55 9l3-7M57 5l4-1" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" fill="none"/></symbol>`;
 const SLEIGH = `<symbol id="xsSl" viewBox="0 0 110 60"><path d="M6 50c10 6 70 6 92-2l4-6c-2 7-6 10-14 12-24 4-62 4-84-2z"/><path d="M14 48l2-6M40 50v-6M66 50v-6M88 47l-1-5" stroke="currentColor" stroke-width="2"/><path d="M10 42c0-12 6-20 18-20h40c10 0 16-6 22-12l4 3c-5 9-10 16-14 23-3 4-8 6-14 6z"/><circle cx="52" cy="14" r="7"/><path d="M45 12c2-10 12-12 18-6l6 6-3 1c-3-4-8-5-12-2z"/><circle cx="71" cy="13" r="2.400"/><path d="M42 32c-2-10 2-16 10-16s12 6 10 16z"/><path d="M58 20l12-8 2 2-11 9z"/><path d="M20 26c-6-10 2-20 12-18 4 1 6 4 6 8l-2 10z"/></symbol>`;
 function sleighSVG(c = '#16203a', rein = '#2a3552') {
@@ -187,34 +187,7 @@ function sleighSVG(c = '#16203a', rein = '#2a3552') {
     </g>
     <circle class="xs-nose" cx="408" cy="21" r="9" fill="url(#xsNose)"/></svg>`;
 }
-// ---------- 시작(로딩) 화면: 평소 배경 그림 위로 금빛 썰매만 ----------
-// 성능 원칙: 금빛 꼬리는 처음 한 번만 캔버스에 그리고, 그 뒤 움직임은 전부 CSS의 투명도·위치(transform)만 바꾼다.
-// 매 프레임 돌아가는 JS가 하나도 없어서, 사이트가 DB 연결·화면 준비로 바쁜 순간에도 그래픽 카드가 움직임을 끊김 없이 이어 간다.
 const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // 같은 씨앗 → 늘 같은 모양
-const DPR = () => Math.min(2, devicePixelRatio || 1);
-function paintTrail(fly) {
-  const w = fly.offsetWidth * 0.95, h = fly.offsetWidth * 0.34, d = DPR(), r = rng(41);
-  fly.querySelectorAll('.sk-trail').forEach((cv, half) => {
-    cv.width = Math.round(w * d); cv.height = Math.round(h * d); const g = cv.getContext('2d'); g.scale(d, d); g.globalCompositeOperation = 'lighter';
-    for (let i = half; i < 260; i += 2) {
-      const t = Math.pow(r(), 0.7), x = w * t, y = h * (0.15 + (1 - t) * 0.55 + (r() - 0.5) * (0.12 + (1 - t) * 0.5)), rad = (0.5 + r() * 1.6) * (0.5 + t * 0.7);
-      const c = r() < 0.7 ? '255,224,140' : '255,255,255', a = (0.15 + t * 0.85) * (0.5 + r() * 0.5);
-      const q = g.createRadialGradient(x, y, 0, x, y, rad * 3); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(0.35, `rgba(${c},${a * 0.45})`); q.addColorStop(1, `rgba(${c},0)`);
-      g.fillStyle = q; g.fillRect(x - rad * 3, y - rad * 3, rad * 6, rad * 6);
-    }
-  });
-}
-// 반짝이(별 모양): 썰매 둘레에서 커졌다 작아지며 깜빡인다(투명도·크기만 바뀌어 가볍다)
-const sparkles = (n) => { const r = rng(11); return Array.from({ length: n }, () => `<i class="xs-spk" style="left:${(r() * 100).toFixed(0)}%;top:${(r() * 90 - 10).toFixed(0)}%;--s:${(8 + r() * 10).toFixed(0)}px;--t:${(1.1 + r() * 1.2).toFixed(2)}s;--d:${(-r() * 2).toFixed(2)}s"></i>`).join(''); };
-export function splashScene(splash) {
-  if (!xmasOn()) return;
-  splash.classList.add('xs'); // 배경은 평소 시작 화면 그림 그대로, 산타 썰매·루돌프만 금빛으로 반짝이며 날아간다
-  const sc = document.createElement('div'); sc.className = 'xs-scene';
-  sc.innerHTML = `<div class="xs-fly"><canvas class="sk-trail a"></canvas><canvas class="sk-trail b"></canvas>${sleighSVG('#1b1030', '#3a2a55')}${sparkles(9)}</div>`;
-  splash.prepend(sc);
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) paintTrail(sc.querySelector('.xs-fly')); // 가벼운 모드에서도 썰매는 날아간다(반짝임만 멈춤, css)
-}
-
 // ---------- 가끔 화면 위쪽을 지나가는 산타 썰매(금빛 가루와 함께) ----------
 export function flyBy() { // export: 시험(perf_rest.js)에서 바로 부르려고
   const b = document.body.classList;

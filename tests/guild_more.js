@@ -10,7 +10,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const G = await A.evaluate(async () => {
     const { S } = await import('/js/core.js'); const g = await import('/js/guild.js');
     await g.createGuilds(g.balance(Object.keys(S.store.data.players))); await S.store.patch('meta', 'guild', { aq: { [g.curQ()]: { j: 300000, m: 300000 } } });
-    localStorage.setItem('naejeon:pop:guild-open', '1'); localStorage.setItem('naejeon:pop:guild-open2', '1'); S.admin = true;
+    S.admin = true;
     const P = Object.values(S.store.data.players); return { j: P.filter((p) => p.guild === 'j').map((p) => p.id), m: P.filter((p) => p.guild === 'm').map((p) => p.id), t0: S.store.data.meta.guild.at };
   });
   // 창설 뒤 정마대전 42판(정파 40승·마교 2승). 정파는 매판 10킬 0데스·딜 7.5만·시야 50 → 이번 주 퀘스트를 모두 깰 만큼

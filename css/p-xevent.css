@@ -140,13 +140,6 @@ body.lite .xv-snow,body.lite .xv-rays{display:none}
 .xv-mc.t-leg{border-color:#ffd56b;box-shadow:0 0 18px rgba(255,200,90,.4)}.xv-mc.t-leg small{color:#ffd56b}.xv-mc.t-epi{border-color:#c9a8ff}.xv-mc.t-epi small{color:#c9a8ff}.xv-mc.t-miss{opacity:.7}
 @media (max-width:560px){.xv-mg{grid-template-columns:repeat(3,1fr)}}
 /* 19시 자동 오픈 전 '준비 중' 화면: 시계 위에 남은 시간(공지 창과 같은 그림·글자) */
-.xv-closed.soon{padding:26px 16px 34px;background:radial-gradient(90% 70% at 50% 0,rgba(160,24,24,.55),transparent 70%),var(--panel);border-color:rgba(233,196,106,.5)}
-.xv-closed.soon .xv-clock{margin:0 auto;width:300px;max-width:80%}
-.xv-closed.soon .xv-clock img{opacity:1}
-.xv-closed.soon .xv-clock b{font-size:clamp(24px,8vw,38px)}
-.xv-ck{letter-spacing:3px;font-weight:800;color:#e9c46a;font-size:12px}
-.xv-closed.soon h2{font-size:30px;font-weight:900;letter-spacing:-1px;color:#fff;text-shadow:0 0 18px rgba(255,90,60,.7)}
-.xv-closed.soon p{margin:0;color:#ffd9c9}.xv-closed.soon p b{color:#ffd25a}
 /* 선물 목록 · 확률: 좁은 휴대폰은 한 줄에 하나(이름이 잘리거나 세 줄로 접히지 않게), 개수 표시(×30)는 한 줄로 */
 .xv-art b{white-space:nowrap}
 @media (max-width:520px){.xv-ol{grid-template-columns:1fr}.xv-o b{font-size:13px}}

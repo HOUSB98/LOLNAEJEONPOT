@@ -7,7 +7,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
   const A = await client(b, be, 'WORK', 'A'); A.on('dialog', (d) => d.accept());
   await open(A, 'rank', 900);
-  await A.evaluate(async () => { const { S } = await import('/js/core.js'); const g = await import('/js/guild.js'); await g.createGuilds(g.balance(Object.keys(S.store.data.players))); await S.store.patch('meta', 'guild', { aq: { [g.curQ()]: { j: 200000, m: 2000 } } }); localStorage.setItem('naejeon:pop:guild-open', '1'); S.admin = true; });
+  await A.evaluate(async () => { const { S } = await import('/js/core.js'); const g = await import('/js/guild.js'); await g.createGuilds(g.balance(Object.keys(S.store.data.players))); await S.store.patch('meta', 'guild', { aq: { [g.curQ()]: { j: 200000, m: 2000 } } }); S.admin = true; });
   await A.waitForTimeout(600);
   const bal = () => A.evaluate(async () => (await import('/js/guild.js')).treasury().j.bal);
   const b0 = await bal();
@@ -32,7 +32,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(j.chal && Object.values(be.db.chat).some((m) => /정마대전 도전장/.test(m.t)), '도전장: 채팅 공지 + 대항전 칸에 표시');
   ok(/영약 10승/.test(j.realm), '영약: 경지 게이지에 +10승: ' + j.realm);
   const B = await client(b, be, 'WORK', 'B');
-  await open(B, 'home', 1500); await B.evaluate(() => { document.querySelector('#modal.on [data-a=nppClose]')?.click(); });
+  await open(B, 'home', 1500);
   ok((await B.$eval('.gd-ban.g-j', (e) => e.innerText).catch(() => '')).includes('정파는 꺾이지 않는다'), '포고문: 다른 기기 홈 맨 위에도 보임');
   await open(A, 'guilds', 1500);
   const it = await A.$eval('[data-k=it] .wl-h.gd-j', (e) => e.innerText);

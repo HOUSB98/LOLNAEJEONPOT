@@ -54,7 +54,6 @@ export const GEM = {
   m: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .7 15.300 8 8 15.300.7 8z" fill="#030604" stroke="#a065e4" stroke-width="1.100" stroke-linejoin="round"/><path d="M8 3.200c1.600 1.900 2.500 3 2.500 4.600a2.500 2.500 0 0 1-5 0c0-1.200.6-2 1.400-2.600.1.900.5 1.400 1 1.600-.3-1.300-.2-2.500.1-3.600z" fill="#a065e4"/><path d="M5.900 10.600h1.500M8.600 10.600h1.500" stroke="#ff2a3c" stroke-width="1.100" stroke-linecap="round"/></svg>',
 };
 export const gem = (g) => (GUILDS[g] ? `<i class="gem g-${g}" title="${GUILDS[g].n}">${GEM[g]}</i>` : '');
-export const gmark = (id) => gem(gOf(id));
 // 왼쪽 메뉴·메뉴 창: 정파·마교는 색이 있는 문파 엠블럼(한눈에 구분)
 export const navIc = (p) => (p === 'jeongpa' ? gem('j').replace('class="gem', 'class="gem nvg') : p === 'magyo' ? gem('m').replace('class="gem', 'class="gem nvg') : ic(p));
 // 이름 + 엠블럼 + 밑줄. name을 주면 그 글자(이미 화면에 쓰던 이름), 없으면 선수 이름
@@ -77,24 +76,8 @@ export const XEV = { start: Date.parse('2026-12-01T00:00:00+09:00'), end: Date.p
 export const xnow = () => S.store?.serverNow?.() ?? Date.now();
 export const xevOn = (t = xnow()) => t >= XEV.start && t < XEV.end;
 // 12/1 19시(XEV.open)에 저절로 열린다. 그 전에 관리자가 '이벤트 오픈'을 누르면 바로 열리고(meta/settings.xev.open·at),
-// 19시 뒤에 관리자가 '비공개'로 돌리면 그 결정(at ≥ 19시)을 따른다. 닫혀 있어도 메뉴·빠른 이동에는 보이고, 누르면 '준비 중'(남은 시간)
+// 19시 뒤에 관리자가 '비공개'로 돌리면 그 결정(at ≥ 19시)을 따른다. 닫혀 있어도 메뉴·빠른 이동에는 보이고, 누르면 '준비 중'
 export const xevOpen = () => { if (!xevOn()) return false; const x = settings().xev || {}; return +x.at >= XEV.open ? !!x.open : !!x.open || xnow() >= XEV.open; };
-// 자동 오픈 전(남은 시간을 보여 줄 때): 아직 안 열렸고 19시 전
-export const xevSoon = () => xevOn() && !xevOpen() && xnow() < XEV.open && !(+settings().xev?.at >= XEV.open); // 19시 뒤 결정으로 닫아 둔 경우는 '준비 중'만
-// 카운트다운 글자(data-cd = 목표 시각 ms): 1초마다 글자만 바꾸고(다시 그리지 않음), 0이 되는 순간 한 번 화면을 다시 그리고 'np:cd'를 알린다.
-// 화면에 카운트다운이 없으면 타이머를 멈춘다. 읽기·쓰기 없음
-export const cdFmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((v) => String(v).padStart(2, '0')).join(':'); };
-let cdT = 0;
-export function cdStart() {
-  if (cdT) return;
-  cdT = setInterval(() => {
-    const els = document.querySelectorAll('[data-cd]');
-    if (!els.length) { clearInterval(cdT); cdT = 0; return; }
-    let hit = false;
-    els.forEach((e) => { const left = +e.dataset.cd - xnow(); e.textContent = cdFmt(left); if (left <= 0) { hit = true; e.removeAttribute('data-cd'); } });
-    if (hit) { refresh(); document.dispatchEvent(new Event('np:cd')); }
-  }, 1000);
-}
 const xmTitle = (id) => { const x = +S.store.data.players?.[id]?.xmt; return x && Date.now() < x ? '<i class="xmt" title="크리스마스 칭호 (12/26까지)">🎄</i>' : ''; };
 // 문파 상점 효과: 현상금이 걸린 사람(48시간) · 문파 칭호(7일, 문파원 모두)
 export const bountyOn = (id) => { const fx = guildMeta()?.fx; if (!fx) return false; for (const g of GK) { const b = fx[g]?.bounty; if (b?.id === id && +b.exp > Date.now()) return true; } return false; };
@@ -719,21 +702,7 @@ export function presetCard(s) {
 export const cardChamp = (s) => sigChamp(s); // 예전 이름 호환
 // players/{id}.skin = {champ, num, name}: 관리자가 "카드 수정"에서 고른 스킨. 그 챔피언이 대표일 때만 쓴다(선수가 직접 고르면 기본 스킨으로 초기화)
 const chosenSkin = (s, name) => { const k = s.p?.skin; return k && k.champ === name && +k.num && !isBad(name, +k.num) ? skinAlias(name, +k.num, k.name) : name; };
-// 특별 카드 그림(챔피언 일러스트가 아닌 그림): players/{id}.skin.art 로 적용(가챠 보관함 스킨 탭), 다른 챔피언·스킨을 적용하면 해제.
-// 정해진 선수만 쓸 수 있다. 통계·챔피언 기준은 그대로 바탕 챔피언(base)을 따른다
-export const SPECIAL_ART = {}; // 예: { 키: { name, player, tile, art } }. 지금은 없음(예전 적용 기록 skin.art는 무시되고 원래 챔피언 그림)
-export const specialFor = (s) => Object.entries(SPECIAL_ART).filter(([, a]) => !!s?.name?.includes(a.player));
-export const specialBase = (s) => (S.champBy[s?.p?.champ] ? s.p.champ : presetCard(s)?.champ || DEFAULT_CHAMP);
-function specialAlias(s) {
-  const k = s?.p?.skin?.art, a = k && SPECIAL_ART[k]; if (!a || !s.name?.includes(a.player)) return '';
-  const base = specialBase(s), c = S.champBy[base]; // 챔피언 목록을 아직 못 받았어도 그림은 보인다(그림 주소가 이 사이트 파일)
-  if (S.champBy[a.name] && !S.champBy[a.name].id && c) S.champBy[a.name].id = c.id;
-  const abs = (u) => new URL(u, location.href).href; // CSS 변수(--img)로 쓰이면 스타일 파일 기준으로 풀리므로 전체 주소로
-  S.champBy[a.name] ||= { id: c?.id || '', name: a.name, base, skin: 0, img: abs(a.tile), local: { tiles: abs(a.tile), centered: abs(a.art), splash: abs(a.art) } };
-  return a.name;
-}
 export function sigChamp(s) {
-  const sp = specialAlias(s); if (sp) return sp;
   if (S.champBy[s.p?.champ]) return chosenSkin(s, s.p.champ); // 선수(가챠 페이지)나 관리자가 고른 챔피언 — 혜나도 관리자가 정하면 따른다
   const pre = presetCard(s); if (!pre) return DEFAULT_CHAMP;
   return +pre.num && !isBad(pre.champ, +pre.num) ? skinAlias(pre.champ, +pre.num, pre.name) : pre.champ; // 처음부터 가진 챔피언·스킨(혜나: 불꽃놀이 유미)
