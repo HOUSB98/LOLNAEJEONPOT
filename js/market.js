@@ -540,7 +540,7 @@ export async function housekeep() {
       const bw = wal(pid), bd = S.store.data.meta?.board;
       if (bw?.lbh && bd && (bd.rid !== bw.lbh || bd.status === 'closed')) {
         if (+bw.lbv) await laneBetBack(pid, bw.lbh);
-        else await S.store.tx('wallet', pid, (w) => (w && w.lbh === bw.lbh ? { ...w, lbh: '', lbk: '', adj: r2((+w.adj || 0) + 800), log: logPush(w, { k: 'cvit', v: 800, n: '라인 지원에 쓴 추첨 상승권(추첨 없음)', x: 1 }) } : null)).catch(soft('상승권 돌려주기')); // 개편 전에 쓴 상승권: 추첨 없이 닫혔으면 800 G로
+        else await S.store.tx('wallet', pid, (w) => (w && w.lbh === bw.lbh ? { ...w, lbh: '', lbk: '', adj: r2((+w.adj || 0) + 800), log: logPush(w, { k: 'lback', v: 800, n: '라인 지원에 쓴 추첨 상승권(추첨 없음) → 800 G' }) } : null)).catch(soft('상승권 돌려주기')); // 개편 전에 쓴 상승권: 추첨 없이 닫혔으면 800 G로
       }
       await xmasConv(pid).catch((e) => console.warn('[coin] 크리스마스 아이템 환전 실패', e));
     }
