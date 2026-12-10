@@ -134,7 +134,11 @@ const near = (a, b, e = 0.02) => Math.abs(+a - +b) <= e;
   const bd = be.db.meta.board, wb = be.db.wallet[P];
   ok(+bd.bid?.[P] === want[2] && near(bd.bidw?.[P], 2, 0.011) && wb.lbh === 'rb1' && +wb.lbv === want[2] && near(wb.adj, adj3 - want[2]) && wb.log[0].k === 'lbet', `돈 지원: 판에 bid·bidw · 지갑에서 빠져 맡김 → ${JSON.stringify({ bid: bd.bid, bidw: bd.bidw, lbh: wb.lbh })}`);
   await A.evaluate((id) => document.querySelector(`#modal [data-a=bdMe][data-id="${id}"]`)?.click(), P); await A.waitForTimeout(800);
-  ok(await A.evaluate(() => /돈 지원:/.test(document.querySelector('#modal .lp-lbl')?.innerText || '') && !!document.querySelector('#modal .lp-lbrow.on [data-a=bdBetOff]')), '모두에게 💰 돈 지원 표시 · 거두기 버튼');
+  ok(await A.evaluate(() => !document.querySelector('#modal .lp-lbl') && /지원 · 가중치/.test(document.querySelector('#modal .lp-lbrow.on')?.innerText || '') && !!document.querySelector('#modal .lp-lbrow.on [data-a=bdBetOff]')), '내 돈 지원 칸에만 금액 · 거두기 버튼 · 모두에게 보이는 금액 줄 없음');
+  { const amt = want[2].toLocaleString(); await A.evaluate(() => document.querySelector('#modal [data-a=bdRoster]')?.click()); await A.waitForTimeout(300); await A.evaluate((id) => document.querySelector(`#modal [data-a=bdMe][data-id="${id}"]`)?.click(), o1); await A.waitForTimeout(700);
+    const oth = await A.evaluate(([pid, a, o]) => ({ who: Object.keys(localStorage).some((k) => k.startsWith('naejeon:bdme:') && localStorage.getItem(k) === o), badge: !!document.querySelector(`#modal [data-a=bdMe][data-id="${pid}"] .lp-lb`), amt: (() => { const c = document.querySelector('#modal .lp')?.cloneNode(true); c?.querySelectorAll('.lp-money').forEach((x) => x.remove()); return (c?.textContent || '').includes(a + ' G'); })() }), [P, amt, o1]); // 금액 버튼(×2 1,800 G)이 있는 내 돈 지원 칸은 빼고
+    ok(oth.who && !oth.badge && !oth.amt, `다른 사람 화면: 누가 얼마 냈는지 안 보임(🎲 표시·금액 없음) → ${JSON.stringify(oth)}`);
+    await A.evaluate(() => document.querySelector('#modal [data-a=bdRoster]')?.click()); await A.waitForTimeout(300); await A.evaluate((id) => document.querySelector(`#modal [data-a=bdMe][data-id="${id}"]`)?.click(), P); await A.waitForTimeout(700); }
   const wB = await A.evaluate(() => document.querySelector('#modal .lp-pc b')?.textContent || '');
   ok(wB === '×2', `돈을 내면 내 가중치가 오름 ×1 → ${wB}`);
   // 다른 사람이 같은 라인으로 와도 내 화면 숫자는 그대로(누가 어디 지원했는지 알 수 없음)
