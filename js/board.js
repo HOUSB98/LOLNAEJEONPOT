@@ -58,6 +58,10 @@ const shuffle = (a, R) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) {
 export const boardLive = () => live(cur());
 // 지망: picks[선수] = ['top','mid','any'] 처럼 1~3지망 목록(예전 문서의 문자열 한 개도 1지망으로 읽는다)
 const myPrefs = (d) => (BD.opt && BD.opt.rid === d.rid ? BD.opt.p : prefs(d, BD.me)); // 내가 방금 누른 지망을 저장이 끝나기 전에도 바로 보여 줌
+// 대리 지원으로 남의 이름을 고르면 그 사람이 다른 기기에서 고른 지망·고정은 가린다(누가 어느 라인에 갔는지 짐작 못 하게, 2026-12-10).
+// who[선수] = 마지막으로 그 사람 지망을 저장한 기기. 이 기기가 아니고 고른 게 있으면 가림 → '새로 고르기'(bdReset)로 지우고 다시 고를 수만 있다
+const hidOf = (d, id = BD.me) => !!(d && id && d.ids.includes(id) && d.who?.[id] && d.who[id] !== cid && (prefs(d, id).length || fixOf(d, id)));
+const hidMsg = () => { if (!hidOf(cur())) return false; toast(`${nm(BD.me)} 님이 다른 기기에서 고른 지망은 가려져 있어요 · 대신 고르려면 '새로 고르기'를 눌러 주세요`); return true; };
 const prefs = (d, id) => { const v = d.picks?.[id]; return Array.isArray(v) ? v.filter(Boolean) : v ? [v] : []; };
 const RANK = ['1지망', '2지망', '3지망'];
 // 완료: done[선수] = true. 모두 완료하면 마지막으로 누른 사람의 쓰기에서 바로 추첨 단계로 넘어간다.
@@ -105,7 +109,6 @@ const boostW = (d, id) => (!d.ids.includes(id) || fixOf(d, id) ? 1 : +d.bid?.[id
 const boostTxt = (d, id) => (+d.bid?.[id] ? `${(+d.bid[id]).toLocaleString()} G` : lbtOf(d.boost?.[id]) ? `상승권 ${lbtOf(d.boost[id]).g}` : '가산권');
 const boostOf = (d, id) => boostW(d, id) > 1;
 const wx = (w) => `×${(Math.round(w * 100) / 100).toString()}`;
-const p2 = (w) => `${Math.round((w / (w + 1)) * 100)}%`; // 2명이 한 자리를 두고 뽑을 때 내 확률
 // 개편 전에 쓴 상승권: 소모(refund=false)면 맡김만 풀고, 안 쓰였으면 800 G로 돌려준다(상승권은 개편으로 없어짐)
 const lbBack = (pid, rid, refund) => S.store.tx('wallet', pid, (w) => { if (!w || w.lbh !== rid || +w.lbv) return null; const k = lbtOf(w.lbk) ? w.lbk : 'lb'; return { ...w, lbh: '', lbk: '', ...(refund ? { adj: Math.round(((+w.adj || 0) + 800) * 100) / 100, log: [{ at: Date.now(), k: 'lback', v: 800, n: `${lbtName(lbtOf(k))} → 800 G(코인 개편)` }, ...(w.log || [])].slice(0, 100) } : {}) }; }).catch(soft('상승권 돌려주기·소모'));
 export const usedBoost = (d, id) => (d.steps || []).some((s) => s.kind === 'roll' && s.cands.includes(id));
@@ -138,26 +141,30 @@ function betResult(d) {
 const boostList = (d) => { const ids = d.ids.filter((id) => boostOf(d, id)); return ids.length ? `<p class="lp-lbl">💰 돈 지원: ${ids.map((id) => `<b>${esc(nm(id))}</b> ${boostTxt(d, id)} <small>(${wx(boostW(d, id))})</small>`).join(' · ')} <small>몰려서 추첨할 때 가중치</small></p>` : ''; };
 const BM = { v: 0 }; // 돈 지원 칸에 넣고 있는 금액(이 기기만)
 const r2w = (w) => Math.round(w * 100) / 100;
-function bidPrev(info) { // 금액에 따른 가중치 미리 보기(다시 그리지 않고 글자만)
-  const v = Math.max(0, Math.floor(BM.v || 0)), w = r2w(laneW(v, info.k)), el = document.querySelector('.lp-mw'); if (!el) return;
-  el.innerHTML = v > 0 && w > 1 ? `가중치 <b>${wx(w)}</b> <small>· 2명이 한 자리를 두고 뽑으면 50% → ${p2(w)}</small>` : `<small>${info.min.toLocaleString()} G부터 가중치가 올라가요</small>`;
-  el.classList.toggle('bad', v > info.avail);
+// 금액에 따른 가중치만 보여 준다. 확률(예시 포함)·지망별 미리 보기는 두지 않는다 —
+// 라인 지원 단계에서 '누가 내 라인에 왔는지' 짐작할 거리를 없애기 위해(2026-12-10)
+const bidPrevHTML = (info, v) => { const w = r2w(laneW(v, info.k)); return v > 0 && w > 1 ? `가중치 <b>${wx(w)}</b>${v > info.avail ? ' <small>· 돈이 모자라요</small>' : ''}` : `<small>${info.min.toLocaleString()} G부터 가중치가 올라가요</small>`; };
+function bidPrev(info) { // 다시 그리지 않고 글자만 바꾼다
+  const v = Math.max(0, Math.floor(BM.v || 0)), el = document.querySelector('.lp-mw'); if (!el) return;
+  el.innerHTML = bidPrevHTML(info, v); el.classList.toggle('bad', v > info.avail);
 }
+// 낸 돈이 어떻게 되는지(정산 규칙 settleBid·bidFate와 같음) 한눈에(2026-12-10)
+const fateHTML = (old) => `<span class="lp-fate"><span class="bk"><i>↩</i><b>돌려받음</b><small>추첨 없이 자리가 정해지면${old ? ' (800 G로)' : ''} · 판이 추첨 없이 닫히면</small></span><span class="us"><i>✓</i><b>쓰임</b><small>추첨에 들어가 뽑히면</small></span><span class="us"><i>✕</i><b>쓰임</b><small>추첨에 들어가 떨어지면</small></span></span>`;
 function boostRow(d) {
   const me = BD.me, v = +d.bid?.[me] || 0, done = isDone(d, me);
   const lockTxt = '<small class="lp-lk">🔒 선택 완료해서 잠겼어요 · 바꾸려면 아래 \'다시 고르기\'</small>';
-  if (v) return `<div class="lp-lbrow on${done ? ' lock' : ''}">💰 <b>${v.toLocaleString()} G 지원 · 가중치 ${wx(boostW(d, me))}</b><small>몰려서 추첨할 때(1·2·3지망) 쓰여요 · 추첨에 안 들어가면 돌려받아요 · 모두에게 보여요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdBetOff">거두기</button>'}</div>`;
-  if (d.boost?.[me]) { const t = lbtOf(d.boost[me]); return `<div class="lp-lbrow on${done ? ' lock' : ''}">🎲 <b>${t ? lbtName(t) : '추첨 가산권'} 사용 중</b><small>개편 전에 쓴 상승권 · 몰려서 추첨할 때 가중치 ${wx(boostW(d, me))} · 추첨이 없으면 800 G로 돌려받아요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdLbOff">거두기</button>'}</div>`; }
+  if (v) return `<div class="lp-lbrow on${done ? ' lock' : ''}">💰 <b>${v.toLocaleString()} G 지원 · 가중치 ${wx(boostW(d, me))}</b><small>몰려서 추첨할 때(1·2·3지망) 가중치로 쓰여요 · 모두에게 보여요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdBetOff">거두기</button>'}${fateHTML()}</div>`;
+  if (d.boost?.[me]) { const t = lbtOf(d.boost[me]); return `<div class="lp-lbrow on${done ? ' lock' : ''}">🎲 <b>${t ? lbtName(t) : '추첨 가산권'} 사용 중</b><small>개편 전에 쓴 상승권 · 몰려서 추첨할 때 가중치 ${wx(boostW(d, me))} </small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdLbOff">거두기</button>'}${fateHTML(true)}</div>`; }
   if (!mkLaneOn()) return '';
   if (done) return '';
   const info = myInfo(me);
   if (!info) return '<div class="lp-lbrow bet none"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지갑을 불러오는 중…</small></div>';
   if (info.lbh && info.lbh !== d.rid) return '<div class="lp-lbrow bet none"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지난 판에 낸 돈을 정리하는 중이에요 · 잠시 뒤 다시 열어 주세요</small></div>';
   const top = Math.min(info.max, Math.max(0, info.avail)), val = Math.min(BM.v || 0, Math.max(top, 0));
-  return `<div class="lp-lbrow bet lp-money"><span class="lp-bt"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지망이 몰려 추첨할 때 가중치가 올라가요(1·2·3지망 모두) · 추첨에 안 들어가면 돌려받고, 들어가면 뽑히든 떨어지든 쓰여요 · 모두에게 보여요 · 선택 완료를 누르면 바꿀 수 없어요</small></span>
+  return `<div class="lp-lbrow bet lp-money"><span class="lp-bt"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지망이 몰려 추첨할 때 가중치가 올라가요(1·2·3지망 모두) · 모두에게 보여요 · 선택 완료를 누르면 바꿀 수 없어요</small></span>${fateHTML()}
     <div class="lp-bets">${info.pre.map(([w, g]) => `<button class="btn xs lp-lbt" data-a="bdBidSet" data-v="${g}" ${g > info.avail ? 'disabled title="쓸 수 있는 돈이 모자라요"' : ''}><b>×${w}</b> <small class="mono">${g.toLocaleString()} G</small></button>`).join('')}</div>
     <div class="lp-mrow"><input type="range" id="lp-mr" min="0" max="${top}" step="10" value="${val}" aria-label="지원할 돈" ${top < info.min ? 'disabled' : ''}><label class="lp-mv"><input class="inp mono" id="lp-mv" type="number" min="0" max="${top}" step="10" value="${val || ''}" placeholder="0" inputmode="numeric" aria-label="지원할 돈"><em>G</em></label><button class="btn gold xs" data-a="bdBid" ${top < info.min ? 'disabled' : ''}>지원하기</button></div>
-    <span class="lp-mw"></span>
+    <span class="lp-mw${val > info.avail ? ' bad' : ''}">${bidPrevHTML(info, val)}</span>
     <small class="lp-betx">쓸 수 있는 돈 <b class="mono">${info.avail.toLocaleString()}</b> G · 시장가 ×${info.k.toFixed(2)}(사람들 총재산 중앙값에 맞춰 움직여요) · 최대 ×${LMON.WMAX} = ${info.max.toLocaleString()} G</small></div>`;
 }
 document.addEventListener('input', (e) => {
@@ -169,6 +176,7 @@ document.addEventListener('input', (e) => {
 act('bdBidSet', (x) => { BM.v = +x.v || 0; ['lp-mr', 'lp-mv'].forEach((i) => { const el = document.getElementById(i); if (el) el.value = String(BM.v); }); const info = MKM?.laneInfo(BD.me); if (info) bidPrev(info); });
 const lockMsg = () => toast('선택 완료한 뒤에는 내거나 거둘 수 없어요 · 아래 \'다시 고르기\'를 누르면 바꿀 수 있어요');
 act('bdBid', async () => {
+  if (hidMsg()) return;
   const d = cur(); if (!d || d.status !== 'open' || BD.lbBusy) return;
   const me = BD.me;
   if (!d.ids.includes(me)) return toast('위쪽 참가자 목록에서 본인 이름을 먼저 눌러 주세요');
@@ -181,7 +189,7 @@ act('bdBid', async () => {
   if (v > info.avail) return toast('쓸 수 있는 돈이 모자라요');
   if (v > info.max) return toast(`최대 ×${LMON.WMAX}(${info.max.toLocaleString()} G)까지만 낼 수 있어요`);
   const w = r2w(laneW(v, info.k));
-  if (!confirm(`${v.toLocaleString()} G를 내고 가중치 ${wx(w)}로 지원할까요?\n지망 라인이 몰려 추첨할 때(1·2·3지망) 가중치로 곱해져요(2명이 한 자리면 50% → ${p2(w)}).\n추첨에 들어가면 뽑히든 떨어지든 쓰이고, 추첨이 없으면 돌려받아요. 모두에게 💰로 보여요.`)) return;
+  if (!confirm(`${v.toLocaleString()} G를 내고 가중치 ${wx(w)}로 지원할까요?\n지망 라인이 몰려 추첨할 때(1·2·3지망) 가중치로 곱해져요.\n추첨에 들어가면 뽑히든 떨어지든 쓰이고, 추첨이 없으면 돌려받아요. 모두에게 💰로 보여요.`)) return;
   const pinOk = await confirmPin(me, '돈 지원은 본인만 할 수 있어요.');
   if (!view() && cur()) openBoard(); // PIN 창이 라인 지원 창을 덮었으므로 다시 연다
   if (!pinOk) return;
@@ -197,6 +205,7 @@ act('bdBid', async () => {
   } finally { BD.lbBusy = false; }
 });
 act('bdLbOff', async () => {
+  if (hidMsg()) return;
   const d = cur(); if (!d || d.status !== 'open') return;
   const me = BD.me; if (!d.boost?.[me]) return;
   if (isDone(d, me)) return lockMsg();
@@ -206,6 +215,7 @@ act('bdLbOff', async () => {
   await lbBack(me, d.rid, true); XT[me] = null; toast('상승권을 거두고 800 G로 돌려받았어요'); draw();
 });
 act('bdBetOff', async () => {
+  if (hidMsg()) return;
   const d = cur(); if (!d || d.status !== 'open') return;
   const me = BD.me; if (!d.bid?.[me]) return;
   if (isDone(d, me)) return lockMsg();
@@ -270,6 +280,8 @@ const allDone = (d) => d.ids.length > 0 && d.ids.every((id) => isDone(d, id));
 let AC = null;
 const ac = () => { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; } catch { return null; } };
 document.addEventListener('pointerdown', () => { if (AC?.state === 'suspended') AC.resume(); }, { passive: true });
+// 효과음 켜고 끄기: 라인 지원·추첨 창 머리에 글자로 상태를 보여 준다(2026-12-10)
+function sndBtn() { return `<button class="btn ghost xs lp-snd${BD.muted ? ' off' : ''}" data-a="bdMute" aria-pressed="${BD.muted ? 'false' : 'true'}" title="효과음 ${BD.muted ? '켜기' : '끄기'}">${ic(BD.muted ? 'mute' : 'sound')}<span>${BD.muted ? '소리 꺼짐' : '소리 켜짐'}</span></button>`; }
 function sfx(kind) {
   if (BD.muted) return;
   const a = ac(); if (!a) return;
@@ -296,9 +308,9 @@ function sfx(kind) {
 // 라인 고정 인원만 모두에게 보인다(몰래 고정한 사람이 없게). 대신 카드에 내 그 라인 기록(판수·승률·라인 점수)과 최근 배정 기록을 보여 준다(나에게만)
 function card(d, o) {
   const fx = o === 'any' ? 0 : fixN(d, o), full = o !== 'any' && 2 - fx <= 0;
-  const myRank = BD.me ? myPrefs(d).indexOf(o) : -1;
+  const myRank = BD.me && !hidOf(d) ? myPrefs(d).indexOf(o) : -1;
   const state = full ? '<span class="lp-st fix">고정으로 마감</span>' : '';
-  return `<button class="lp-card ${myRank >= 0 ? 'mine' : ''} ${o === 'any' ? 'any' : ''} ${full ? 'full' : ''}" data-a="bdPick" data-o="${o}" style="--lc:${COLOR[o]}" ${d.status !== 'open' || (BD.me && isDone(d, BD.me)) ? 'disabled' : ''}>
+  return `<button class="lp-card ${myRank >= 0 ? 'mine' : ''} ${o === 'any' ? 'any' : ''} ${full ? 'full' : ''}" data-a="bdPick" data-o="${o}" style="--lc:${COLOR[o]}" ${d.status !== 'open' || (BD.me && (isDone(d, BD.me) || hidOf(d))) ? 'disabled' : ''}>
     <span class="lp-ch"><i class="lp-ico">${icon(o)}</i><b>${NAME[o]}</b>${myRank >= 0 ? `<em class="r${myRank + 1}">${RANK[myRank]}</em>` : ''}</span>
     <span class="lp-meta">${o === 'any' ? '빈 자리에 배치' : '모집 2명'}${o === 'any' ? '' : `<span class="lp-fx${fx ? ' on' : ''}" title="이 라인을 고정한 사람 수(모두에게 보여요)">${ic('lock', 'ie')}고정 ${fx}/2</span>`}${state}</span>
     ${myLane(o)}<i class="lp-big" aria-hidden="true">${icon(o)}</i>
@@ -343,27 +355,29 @@ function tixBtn() {
   return n > 0 ? `<button class="btn xs lp-xpri" data-a="bdPri" title="그 라인에 이미 2명이 고정했어도 추첨 없이 들어가요(1장 소모, 되돌릴 수 없음)">📌 우선 고정권 <b>${n}장</b> · 쓰기</button>` : '';
 }
 function openHTML(d) {
-  const doneN = d.ids.filter((id) => isDone(d, id)).length, isMe = d.ids.includes(BD.me), mine = isMe ? myPrefs(d) : [], meDone = isMe && isDone(d, BD.me), own = isOwner(d);
-  const myFix = isMe ? fixOf(d, BD.me) : '';
+  const doneN = d.ids.filter((id) => isDone(d, id)).length, isMe = d.ids.includes(BD.me), hid = hidOf(d), mine = isMe && !hid ? myPrefs(d) : [], meDone = isMe && isDone(d, BD.me), own = isOwner(d);
+  const myFix = isMe && !hid ? fixOf(d, BD.me) : '';
   const mem = (id) => {
     const p = prefs(d, id)[0], me = id === BD.me, ok = isDone(d, id);
     const st = ok ? 'done' : p ? 'ok' : '';
-    return `<button class="lp-mem ${me ? 'me' : ''} ${st}" data-a="bdMe" data-id="${id}" style="--lc:${ok ? '#4fd08b' : p ? '#d9a441' : '#5a6a84'}" title="${ok ? '선택 완료' : p ? '고르는 중 (아직 완료 안 누름)' : '아직 안 고름'}">${ok ? '<i>✓</i>' : p ? `<i>${me ? icon(p) : '…'}</i>` : '<i class="dot"></i>'}${esc(nm(id))}${boostOf(d, id) ? `<b class="lp-lb" title="${+d.bid?.[id] ? `${(+d.bid[id]).toLocaleString()} G 걸음` : '라인 추첨 가산권'} (가중치 ${wx(boostW(d, id))})">🎲</b>` : ''}${missOf(id) ? `<b class="lp-luck" title="1지망 추첨에서 ${missOf(id)}번 연속 떨어져 1지망 당첨 가중치 ${xw(weightOf(missOf(id)))}">${xw(weightOf(missOf(id)))}</b>` : ''}</button>`;
+    return `<button class="lp-mem ${me ? 'me' : ''} ${st}" data-a="bdMe" data-id="${id}" style="--lc:${ok ? '#4fd08b' : p ? '#d9a441' : '#5a6a84'}" title="${ok ? '선택 완료' : p ? '고르는 중 (아직 완료 안 누름)' : '아직 안 고름'}">${ok ? '<i>✓</i>' : p ? `<i>${me && !hid ? icon(p) : '…'}</i>` : '<i class="dot"></i>'}${esc(nm(id))}${boostOf(d, id) ? `<b class="lp-lb" title="${+d.bid?.[id] ? `${(+d.bid[id]).toLocaleString()} G 걸음` : '라인 추첨 가산권'} (가중치 ${wx(boostW(d, id))})">🎲</b>` : ''}${missOf(id) ? `<b class="lp-luck" title="1지망 추첨에서 ${missOf(id)}번 연속 떨어져 1지망 당첨 가중치 ${xw(weightOf(missOf(id)))}">${xw(weightOf(missOf(id)))}</b>` : ''}</button>`;
   };
   const myBtn = !isMe ? '<span class="lp-wait">본인 이름을 먼저 눌러 주세요</span>'
+    : hid ? (fixOf(d, BD.me) ? '<span class="lp-wait">라인 고정한 사람이라 대신 바꿀 수 없어요</span>' : `<button class="btn ghost" data-a="bdReset">${ic('edit')}새로 고르기</button>`)
     : myFix ? `<button class="btn ghost" data-a="bdUnfix">${ic('unlock')}고정 해제</button>`
     : meDone ? `<button class="btn ghost" data-a="bdUndo">${ic('edit')}다시 고르기</button>`
     : `<button class="btn pri lp-done" data-a="bdDone" ${mine.length ? '' : 'disabled title="라인을 하나 이상 고르세요 (상관없음도 가능)"'}>✓ 선택 완료</button>`;
   const waiting = d.ids.filter((id) => !isDone(d, id));
   const ownBtns = own ? `<div class="lp-own">${waiting.length ? `<button class="btn ghost xs" data-a="bdNudge" title="공용 채팅에 남은 사람 이름을 올려 알려요">${ic('bell')}남은 ${waiting.length}명 부르기</button>` : ''}<button class="btn ghost xs" data-a="bdEditOpen">${ic('users')}참가자 편집</button><button class="btn ghost xs" data-a="bdShut">취소하기</button><button class="btn ghost xs" data-a="bdGo" ${d.ids.some((id) => prefs(d, id).length) ? '' : 'disabled'}>${ic('dice')}강제 마감</button></div>` : '';
   return `<div class="lp-h"><div><small><i class="live"></i>LIVE · 모두 같은 화면</small><h2>${ic('users')}라인 지원</h2></div><span class="grow"></span>
-      <button class="btn ghost xs" data-a="bdMute" title="효과음">${ic(BD.muted ? 'mute' : 'sound')}</button><button class="btn ghost xs" data-a="bdHide" title="닫기 (라인 지원은 계속 열려 있음)">${ic('x')}</button></div>
+      ${sndBtn()}<button class="btn ghost xs" data-a="bdHide" title="닫기 (라인 지원은 계속 열려 있음)">${ic('x')}</button></div>
     <ol class="lp-steps"><li class="${isMe ? 'done' : 'on'}">내 이름 선택</li><li class="${isMe ? (mine.length ? 'done' : 'on') : ''}">라인 1~3지망 선택</li><li class="${meDone ? 'done' : isMe && mine.length ? 'on' : ''}">선택 완료 누르기</li><li>모두 완료 → 자동 추첨</li></ol>
-    ${isMe && !myFix && !meDone && d.bumped?.[BD.me] ? `<p class="lp-bump">📌 ${NAME[d.bumped[BD.me]] || ''} 고정이 <b>우선 고정권</b>에 밀려 풀렸어요. 다시 골라 주세요</p>` : ''}
+    ${isMe && !hid && !myFix && !meDone && d.bumped?.[BD.me] ? `<p class="lp-bump">📌 ${NAME[d.bumped[BD.me]] || ''} 고정이 <b>우선 고정권</b>에 밀려 풀렸어요. 다시 골라 주세요</p>` : ''}
+    ${hid ? `<div class="lp-my locked lp-hid"><b>${esc(nm(BD.me))}</b><span class="lp-rk on" style="--lc:#5a6a84"><small>🔒</small>가려짐</span><small class="mut">다른 기기에서 고른 ${fixOf(d, BD.me) ? '라인 고정은' : '지망은'} 보이지 않아요(누가 어느 라인에 갔는지 모르게) · ${fixOf(d, BD.me) ? '고정한 사람은 대신 바꿀 수 없어요' : "대신 고르려면 아래 '새로 고르기' — 그 사람이 고른 지망은 지워져요"}</small></div>` : ''}
     ${isMe && myFix ? `<div class="lp-my locked"><b>${esc(nm(BD.me))}</b><span class="lp-rk on" style="--lc:${COLOR[myFix]}"><small>${ic('lock', 'ie')}${priOf(d, BD.me) ? '우선 고정' : '고정'}</small>${icon(myFix)}${NAME[myFix]}</span><small class="mut">이 라인으로 고정돼 추첨 없이 배치돼요 · 다른 사람에게는 '고정 1'처럼 숫자만 보여요</small></div>` : ''}
-    ${isMe && !myFix && !meDone ? `<div class="lp-fixrow">${BD.fixing ? `<span class="lp-fxq">${ic('lock', 'ie')}고정할 라인</span>${LANES.map((l) => `<button class="btn xs lp-fxb" data-a="bdFix" data-o="${l}" style="--lc:${COLOR[l]}" ${fixN(d, l) >= 2 ? 'disabled title="이미 2명이 고정했어요"' : ''}>${icon(l)}${NAME[l]}</button>`).join('')}<button class="btn ghost xs" data-a="bdFixOpen">취소</button>` : BD.prifix ? `<span class="lp-fxq xpri">📌 우선 고정할 라인</span>${LANES.map((l) => `<button class="btn xs lp-fxb" data-a="bdPriGo" data-o="${l}" style="--lc:${COLOR[l]}" ${priN(d, l) >= 2 ? 'disabled title="이미 2명이 우선 고정했어요"' : ''}>${icon(l)}${NAME[l]}</button>`).join('')}<button class="btn ghost xs" data-a="bdPri">취소</button>` : '<button class="btn ghost xs lp-fxopen" data-a="bdFixOpen" title="오늘 이 라인으로 가기로 정해졌으면 고정하세요">' + ic('lock') + '라인 고정</button>' + tixBtn()}</div>` : ''}
-    ${isMe && !myFix ? `<div class="lp-my ${meDone ? 'locked sealed' : ''}"><b>${esc(nm(BD.me))}</b>의 지망${[0, 1, 2].map((r) => `<span class="lp-rk ${mine[r] ? 'on' : ''}" style="--lc:${mine[r] ? COLOR[mine[r]] : '#3a4a64'}"><small>${RANK[r]}</small>${mine[r] ? `${icon(mine[r])}${NAME[mine[r]]}` : '—'}</span>`).join('')}<small class="mut">${meDone ? '완료했어요 · 바꾸려면 아래 \'다시 고르기\'' : '카드를 누른 순서대로 1·2·3지망 · 다시 누르면 빠져요'}</small>${chanceHTML(d, BD.me)}</div>` : ''}
-    ${isMe && !myFix ? boostRow(d) : ''}${boostList(d)}
+    ${isMe && !hid && !myFix && !meDone ? `<div class="lp-fixrow">${BD.fixing ? `<span class="lp-fxq">${ic('lock', 'ie')}고정할 라인</span>${LANES.map((l) => `<button class="btn xs lp-fxb" data-a="bdFix" data-o="${l}" style="--lc:${COLOR[l]}" ${fixN(d, l) >= 2 ? 'disabled title="이미 2명이 고정했어요"' : ''}>${icon(l)}${NAME[l]}</button>`).join('')}<button class="btn ghost xs" data-a="bdFixOpen">취소</button>` : BD.prifix ? `<span class="lp-fxq xpri">📌 우선 고정할 라인</span>${LANES.map((l) => `<button class="btn xs lp-fxb" data-a="bdPriGo" data-o="${l}" style="--lc:${COLOR[l]}" ${priN(d, l) >= 2 ? 'disabled title="이미 2명이 우선 고정했어요"' : ''}>${icon(l)}${NAME[l]}</button>`).join('')}<button class="btn ghost xs" data-a="bdPri">취소</button>` : '<button class="btn ghost xs lp-fxopen" data-a="bdFixOpen" title="오늘 이 라인으로 가기로 정해졌으면 고정하세요">' + ic('lock') + '라인 고정</button>' + tixBtn()}</div>` : ''}
+    ${isMe && !hid && !myFix ? `<div class="lp-my ${meDone ? 'locked sealed' : ''}"><b>${esc(nm(BD.me))}</b>의 지망${[0, 1, 2].map((r) => `<span class="lp-rk ${mine[r] ? 'on' : ''}" style="--lc:${mine[r] ? COLOR[mine[r]] : '#3a4a64'}"><small>${RANK[r]}</small>${mine[r] ? `${icon(mine[r])}${NAME[mine[r]]}` : '—'}</span>`).join('')}<small class="mut">${meDone ? '완료했어요 · 바꾸려면 아래 \'다시 고르기\'' : '카드를 누른 순서대로 1·2·3지망 · 다시 누르면 빠져요'}</small>${chanceHTML(d, BD.me)}</div>` : ''}
+    ${isMe && !hid && !myFix ? boostRow(d) : ''}${boostList(d)}
     ${isMe && !BD.roster ? `<div class="lp-sec lp-mini"><span>${ic('user')}<b>${esc(nm(BD.me))}</b>(으)로 지원 중</span><button class="btn ghost xs" data-a="bdRoster">참가자 현황 · 대리 지원</button></div>`
       : `<div class="lp-sec"><div class="lp-sh"><b>참가자</b><small>${isMe ? `<b>${esc(nm(BD.me))}</b>(으)로 지원 중 · 다른 이름을 누르면 대리 지원` : '본인 이름을 눌러 주세요'}</small></div>
       <div class="lp-roster">${d.ids.map(mem).join('')}</div></div>`}
@@ -473,10 +487,21 @@ act('bdOpen', async () => {
 act('bdMe', (x) => {
   // 이미 다른 기기에서 이 이름으로 고르고 있으면 한 번 확인(실수로 남의 지망을 덮어쓰지 않게). 대리 지원은 확인 후 그대로 가능
   const d = cur(), other = d?.who?.[x.id];
-  if (x.id !== BD.me && other && other !== cid && !confirm(`${nm(x.id)} 님은 다른 기기에서 이미 지원 중이에요.\n이 이름으로 대리 지원할까요? (그 사람이 고른 지망을 바꿀 수 있어요)`)) return;
+  if (x.id !== BD.me && other && other !== cid && !confirm(`${nm(x.id)} 님은 다른 기기에서 이미 지원 중이에요.\n이 이름으로 대리 지원할까요? (그 사람이 고른 지망은 보이지 않고, 새로 고르면 지워져요)`)) return;
   BD.me = x.id; BD.roster = false; BD.fixing = false; BD.prifix = false; localStorage.setItem('naejeon:bdme:' + S.key, x.id); draw(); });
 act('bdRoster', () => { BD.roster = true; draw(); });
+act('bdReset', async () => { // 대리 지원: 가려진 남의 지망을 지우고 이 기기에서 새로 고르기(고정한 사람은 안 됨)
+  const d = cur(); if (!d || d.status !== 'open' || !hidOf(d)) return;
+  const me = BD.me;
+  if (fixOf(d, me)) return toast('라인 고정한 사람은 대신 바꿀 수 없어요');
+  if (!confirm(`${nm(me)} 님이 고른 지망을 지우고 새로 고를까요?\n(지운 지망은 볼 수 없고 되돌릴 수 없어요)`)) return;
+  let res = null;
+  try { res = await S.store.tx('meta', 'board', (r) => { if (!r || r.rid !== d.rid || r.status !== 'open' || !r.ids.includes(me) || r.fixed?.[me]) return null; const picks = { ...(r.picks || {}) }, done = { ...(r.done || {}) }; delete picks[me]; delete done[me]; return { ...r, picks, done, who: { ...(r.who || {}), [me]: cid }, upd: S.store.serverNow() }; }); } catch { res = null; }
+  if (!res) return toast('지우지 못했어요 · 잠시 뒤 다시 눌러 주세요');
+  toast(`${nm(me)} 님 지망을 지웠어요 · 새로 골라 주세요`); draw();
+});
 act('bdPick', async (x) => {
+  if (hidMsg()) return;
   const d = cur(); if (!d || d.status !== 'open') return;
   if (!live(d)) { toast('2시간 동안 움직임이 없어 라인 지원이 닫혔어요. 다시 열어 주세요'); closeModal(); if (S.page === 'today') refresh(); return; }
   if (!d.ids.includes(BD.me)) { toast('위쪽 참가자 목록에서 본인 이름을 먼저 눌러 주세요'); view()?.querySelector('.lp-roster')?.classList.add('nudge'); setTimeout(() => view()?.querySelector('.lp-roster')?.classList.remove('nudge'), 900); return; }
@@ -529,6 +554,7 @@ async function pickTx(x, me, rid) {
   } catch (e) { toast('지원 실패: ' + (e.code || e.message)); }
 }
 act('bdDone', async () => {
+  if (hidMsg()) return;
   const d = cur(); if (!d || d.status !== 'open') return;
   if (!live(d)) { toast('2시간 동안 움직임이 없어 라인 지원이 닫혔어요. 다시 열어 주세요'); closeModal(); if (S.page === 'today') refresh(); return; }
   const me = BD.me;
@@ -550,8 +576,9 @@ act('bdDone', async () => {
   if (r?.status === 'play' && r.rid === d.rid) { BD.runner = r.rid; bseen = r.rid + r.status; play(r); }
 });
 // 라인 고정/해제: 고정하면 지망을 지우고 완료로 친다(모두 완료되면 바로 추첨). 해제하면 미완료로 돌아간다.
-act('bdFixOpen', () => { BD.fixing = !BD.fixing; BD.prifix = false; draw(); });
+act('bdFixOpen', () => { if (hidMsg()) return; BD.fixing = !BD.fixing; BD.prifix = false; draw(); });
 act('bdFix', async (x) => {
+  if (hidMsg()) return;
   const d = cur(); if (!d || d.status !== 'open' || !LANES.includes(x.o)) return;
   if (!live(d)) { toast('2시간 동안 움직임이 없어 라인 지원이 닫혔어요. 다시 열어 주세요'); closeModal(); if (S.page === 'today') refresh(); return; }
   const me = BD.me; if (!d.ids.includes(me)) return toast('위쪽 참가자 목록에서 본인 이름을 먼저 눌러 주세요');
@@ -573,8 +600,9 @@ act('bdFix', async (x) => {
   const r = S.store.mode === 'local' ? cur() : res;
   if (r?.status === 'play' && r.rid === d.rid) { BD.runner = r.rid; bseen = r.rid + r.status; play(r); } else draw();
 });
-act('bdPri', () => { BD.prifix = !BD.prifix; BD.fixing = false; draw(); });
+act('bdPri', () => { if (hidMsg()) return; BD.prifix = !BD.prifix; BD.fixing = false; draw(); });
 act('bdPriGo', async (x) => {
+  if (hidMsg()) return;
   const d = cur(); if (!d || d.status !== 'open' || !LANES.includes(x.o) || BD.priBusy) return;
   if (!live(d)) { toast('2시간 동안 움직임이 없어 라인 지원이 닫혔어요. 다시 열어 주세요'); closeModal(); if (S.page === 'today') refresh(); return; }
   const me = BD.me; if (!d.ids.includes(me)) return toast('위쪽 참가자 목록에서 본인 이름을 먼저 눌러 주세요');
@@ -609,6 +637,7 @@ act('bdPriGo', async (x) => {
   } finally { BD.priBusy = false; }
 });
 act('bdUnfix', async () => {
+  if (hidMsg()) return;
   const d = cur(); if (!d || d.status !== 'open') return;
   const me = BD.me;
   if (priOf(d, me)) return toast('우선 고정권으로 고정한 라인은 되돌릴 수 없어요');
@@ -621,6 +650,7 @@ act('bdUnfix', async () => {
   } catch (e) { toast('실패: ' + (e.code || e.message)); }
 });
 act('bdUndo', async () => {
+  if (hidMsg()) return;
   const d = cur(); if (!d || d.status !== 'open') return;
   const me = BD.me;
   try {
@@ -668,7 +698,7 @@ act('bdNudge', () => {
   sysChat(`🔔 라인 지원: ${w.map(nm).join(', ')} 님의 선택을 기다리고 있어요`);
   toast('공용 채팅으로 불렀어요');
 });
-act('bdMute', () => { BD.muted = !BD.muted; localStorage.setItem('naejeon:bdmute', BD.muted ? '1' : '0'); document.querySelectorAll('.lp [data-a="bdMute"]').forEach((x) => (x.innerHTML = ic(BD.muted ? 'mute' : 'sound'))); });
+act('bdMute', () => { BD.muted = !BD.muted; try { localStorage.setItem('naejeon:bdmute', BD.muted ? '1' : '0'); } catch {} document.querySelectorAll('.lp [data-a="bdMute"]').forEach((x) => (x.outerHTML = sndBtn())); if (!BD.muted) sfx('tick'); });
 act('bdShut', async () => {
   const d = cur(); if (!d) return;
   if (!isOwner(d)) return toast('라인 지원을 연 사람만 취소할 수 있어요');
@@ -774,7 +804,7 @@ const nmTag = (id) => `<b class="dr-nm${meCls(id)}">${esc(nm(id))}</b>`;
 function drawHTML(d, tl) {
   const fixed = LANES.map((l) => d.ids.filter((id) => fixOf(d, id) === l && (d.result?.[l] || []).includes(id)));
   return `<div class="lp-h"><div><small><i class="live"></i>LIVE · 추첨 중<em class="ld-proto" aria-hidden="true">天命抽籤 · DRAW PROTOCOL</em></small><h2>${ic('dice')}라인 추첨</h2></div><span class="grow"></span>
-      <button class="btn ghost xs" data-a="bdMute" title="효과음">${ic(BD.muted ? 'mute' : 'sound')}</button><button class="btn xs" data-a="bdSkip">건너뛰기 ▸▸</button></div>
+      ${sndBtn()}<button class="btn xs" data-a="bdSkip">건너뛰기 ▸▸</button></div>
     <ol class="dr-tl" aria-label="라인 진행">${tl.ev.filter((e) => e.kind !== 'fill').map((e, i) => `<li class="dr-ch ${e.kind}" data-i="${i}" style="--lc:${COLOR[e.s.lane]}"><i class="lp-ico">${LANE_ICON[e.s.lane]}</i><span><b>${LANE_NAME[e.s.lane]}</b><small>${RANK[(e.s.round || 1) - 1]}${e.kind === 'roll' ? ` · ${e.s.cands.length}명→${e.s.pick.length}` : ''}</small></span><em class="dr-st">대기</em></li>`).join('')}${tl.ev.some((e) => e.kind === 'fill') ? '<li class="dr-ch fillc" data-i="fill"><span><b>빈 자리</b><small>배치</small></span><em class="dr-st">대기</em></li>' : ''}</ol>
     <p class="lp-cap">지망 순서대로 정해요 · 경쟁 없는 라인은 바로 확정, 몰린 라인만 추첨 · 라인 순서는 무작위</p>
     <div class="dr-main"><section class="dr-stage" aria-live="polite"><div class="dr-idle"><b>${ic('dice')}곧 추첨을 시작합니다</b><small>참가 ${d.ids.length}명 · 추첨할 라인 ${tl.ev.filter((e) => e.kind === 'roll').length}곳</small></div></section>
