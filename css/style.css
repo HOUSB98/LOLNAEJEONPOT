@@ -2599,3 +2599,7 @@ body.lite .dr-rvr,body.lite .dr-slot.new,body.lite .dr-stage.tense::after{animat
 .lp.drawing .dr-sh .lp-ico .lic{display:none}
 .lp.drawing .dr-sh .lp-ico::before{content:"";position:absolute;inset:-8px;background:url(../img/draw/ring.webp) center/contain no-repeat;opacity:.8;animation:ldspin 6s linear infinite;z-index:-1}
 @media (prefers-reduced-motion:reduce){.lp.drawing .dr-sh .lp-ico::before{animation:none}}
+/* 돈 지원 기준 버튼 4개: 같은 너비 칸(PC 한 줄 4칸, 휴대폰 2×2) */
+.lp-money .lp-bets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.lp-money .lp-bets>.lp-lbt{justify-content:center;gap:6px;min-width:0;white-space:nowrap}.lp-money .lp-bets>.lp-lbt small{flex:none;min-width:0}
+@media (max-width:520px){.lp-money .lp-bets{grid-template-columns:repeat(2,minmax(0,1fr))}}
