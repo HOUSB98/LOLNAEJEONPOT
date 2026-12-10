@@ -2607,3 +2607,39 @@ body.lite .dr-rvr,body.lite .dr-slot.new,body.lite .dr-stage.tense::after{animat
 @media (max-width:600px){.sl-wrap{padding:2px 0}.sl-lever{display:none}.sl-mac{padding:8px 10px 12px}.sl-title{font-size:21px}.sl-win{height:190px}.sl-c{padding:0 10px 0 16px}.sl-bulbs i{width:6px;height:6px}.sl-bulbs i:nth-child(n+15){display:none}.sl-ban b{font-size:22px}}
 @media (prefers-reduced-motion:reduce){.sl-bulbs i,.sl-c.hit::after,.dr-stage.slot.slow .sl-mac,.dr-stage.slot .sl-mac.win{animation:none}}
 body.lite .sl-bulbs i,body.lite .sl-c.hit::after{animation:none}
+/* 슬롯머신 고급화(2026-12-10 2차): 기둥 · 붉은 벨벳 간판 · 보석 · 유리 반사 · 받침 · 속도 따라 빨라지는 전구 · 내 칸 번쩍 · 마지막 암전 · 빛살 · 역전 */
+.sl-mac{overflow:visible}
+.sl-pil{position:absolute;top:64px;bottom:40px;width:14px;border-radius:7px;z-index:1;
+  background:repeating-linear-gradient(180deg,#f3cf6b 0 6px,#9b1426 6px 18px),linear-gradient(90deg,#000,transparent);box-shadow:0 0 0 2px #6e4410,0 0 14px rgba(255,190,80,.35)}
+.sl-pil.l{left:-9px}.sl-pil.r{right:-9px}
+.sl-mac.spin .sl-pil{animation:slpil .6s linear infinite}.sl-mac.fast .sl-pil{animation-duration:.25s}
+@keyframes slpil{to{background-position:0 18px,0 0}}
+.sl-top{margin:0 6px 8px;padding:10px 0 12px;border-radius:18px 18px 10px 10px;background:radial-gradient(120% 90% at 50% 0%,#a3162e,#4a0815 70%);box-shadow:inset 0 0 0 2px #f3cf6b,inset 0 0 0 4px #6e4410,inset 0 -8px 20px rgba(0,0,0,.45)}
+.sl-title{position:relative;font-size:30px}
+.sl-title::before,.sl-title::after{content:"";position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;transform:rotate(45deg);background:linear-gradient(135deg,#bff6ff,#2fd3ff 45%,#0a6b8a);box-shadow:0 0 10px #2fd3ff,0 0 0 2px #f3cf6b;-webkit-text-fill-color:initial}
+.sl-title::before{left:-30px}.sl-title::after{right:-30px}
+.sl-glass{position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(160deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.04) 22%,transparent 23%,transparent 70%,rgba(255,255,255,.05) 71%,transparent 80%)}
+.sl-mac.fast .sl-bulbs i{animation-duration:.22s}
+.sl-mac.mine .sl-win{animation:slmine .25s ease-out}
+@keyframes slmine{0%{box-shadow:inset 0 0 0 2px #2a1a08,inset 0 0 0 4px #fff2b0,0 0 34px rgba(255,213,107,.9)}100%{box-shadow:inset 0 0 0 2px #2a1a08,inset 0 0 0 4px #b8862e}}
+.dr-stage.slot::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(60% 70% at 50% 55%,transparent 30%,rgba(0,0,0,.78));opacity:0;transition:opacity .9s}
+.dr-stage.slot.slow::before{opacity:1}
+.dr-stage.slot>*{position:relative;z-index:1}
+.sl-rays{position:absolute;left:50%;top:50%;width:260%;aspect-ratio:1;margin:-130% 0 0 -130%;z-index:2;pointer-events:none;opacity:0;
+  background:repeating-conic-gradient(from 0deg,rgba(255,220,120,.32) 0 8deg,transparent 8deg 20deg);-webkit-mask:radial-gradient(circle,#000 10%,transparent 55%);mask:radial-gradient(circle,#000 10%,transparent 55%)}
+.sl-mac.win .sl-rays{animation:slrays 4s linear forwards}
+@keyframes slrays{0%{opacity:0;transform:rotate(0)}12%{opacity:1}100%{opacity:.85;transform:rotate(90deg)}}
+.sl-mac.rare .sl-rays{background:repeating-conic-gradient(from 0deg,rgba(255,70,90,.35) 0 8deg,rgba(255,220,120,.25) 8deg 12deg,transparent 12deg 20deg)}
+.sl-mac.rare .sl-ban{background:linear-gradient(180deg,#fff0f0,#ff6b7d 45%,#a3162e);box-shadow:0 0 0 2px #4a0010,0 10px 30px rgba(0,0,0,.6),0 0 46px rgba(255,70,90,.9)}
+.sl-mac.rare .sl-ban small,.sl-mac.rare .sl-ban b{color:#fff;text-shadow:0 2px 0 #5a0010}
+.sl-ban small{font-size:12px}
+.sl-tray{position:relative;margin:8px 22px 0;height:26px;border-radius:0 0 14px 14px;background:linear-gradient(180deg,#1a0a06,#3b1a0a);box-shadow:inset 0 0 0 2px #b8862e,inset 0 6px 10px rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center}
+.sl-tray span{font:700 11px/1 "Nanum Myeongjo",serif;letter-spacing:.5em;color:#d9a441;opacity:.75}
+.sl-lever b{transition:filter .2s}.sl-wrap.pull .sl-lever b{filter:brightness(1.4) drop-shadow(0 0 8px #ff3b4e)}
+@media (max-width:600px){.sl-pil{display:none}.sl-title{font-size:23px}.sl-title::before{left:-24px}.sl-title::after{right:-24px}.sl-tray{margin:6px 14px 0;height:20px}}
+@media (prefers-reduced-motion:reduce){.sl-mac.spin .sl-pil,.sl-mac.win .sl-rays,.sl-mac.mine .sl-win{animation:none}}
+body.lite .sl-rays,body.lite .dr-stage.slot::before{display:none}
+.sl-top .sl-title{font-size:32px;line-height:1.05}.sl-top .sl-title span{font-size:28px}
+.sl-win .sl-ban{padding:10px 34px 12px}.sl-win .sl-ban b{font-size:34px}.sl-win .sl-ban small{font-size:13px}
+.sl-rays{background:repeating-conic-gradient(from 0deg,rgba(255,225,130,.5) 0 7deg,transparent 7deg 18deg)}
+@media (max-width:600px){.sl-top .sl-title{font-size:24px}.sl-top .sl-title span{font-size:21px}.sl-win .sl-ban b{font-size:26px}}

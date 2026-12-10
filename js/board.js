@@ -285,6 +285,7 @@ function sfx(kind) {
   else if (kind === 'win') { tone(784, 0, 0.25, 0.1); tone(1046, 0.1, 0.3, 0.09); tone(1568, 0.2, 0.45, 0.06, 'triangle'); }
   else if (kind === 'beat') { tone(70, 0, 0.16, 0.22); tone(60, 0.2, 0.2, 0.16); } // 심장 소리(접전 마지막 0.5초)
   else if (kind === 'lever') { tone(140, 0, 0.12, 0.2, 'square'); tone(90, 0.1, 0.2, 0.18); [300, 420, 560].forEach((f, i) => tone(f, 0.18 + i * 0.05, 0.08, 0.05, 'triangle')); } // 레버 '철컥' + 릴 출발
+  else if (kind === 'tickme') { tone(1760, 0, 0.08, 0.08, 'triangle'); tone(2349, 0.03, 0.08, 0.05, 'triangle'); } // 내 칸이 지날 때 더 높은 소리
   else if (kind === 'jackpot') { [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.06 + i * 0.07, 0.3, 0.07, 'square')); tone(1568, 0.5, 0.6, 0.06, 'triangle'); } // 확정 팡파르
   else if (kind === 'stamp') { tone(95, 0, 0.18, 0.28); tone(190, 0, 0.06, 0.12, 'square'); } // 낙관 '탁'
   else if (kind === 'start') { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.09, 0.35, 0.07, 'triangle')); }
@@ -818,10 +819,12 @@ function slotGeo(s, p, k) {
   return { tot, n, hs, C, tops, loops, y0, D: yT - y0, over: Math.min(hs[ti] * 0.3, 22) };
 }
 const slEase = (u) => 1 - Math.pow(1 - u, 4.2); // 빠르게 돌다 길게 느려짐
+const SL_KICK = 300; // 출발 직전 릴이 살짝 뒤로 젖혀졌다 튀어 나감
 function slotPos(g, t, run) { // t: 시작부터 ms → 릴 위의 결승선 위치(px)
-  const sp = Math.max(1, run - SL_SETTLE);
+  const sp = Math.max(SL_KICK + 1, run - SL_SETTLE);
   if (t <= 0) return g.y0;
-  if (t < sp) return g.y0 + (g.D + g.over) * slEase(t / sp);
+  if (t < SL_KICK) return g.y0 - 18 * Math.sin((Math.PI * t) / SL_KICK);
+  if (t < sp) return g.y0 + (g.D + g.over) * slEase((t - SL_KICK) / (sp - SL_KICK));
   const u = Math.min(1, (t - sp) / SL_SETTLE), b = 1 - Math.pow(1 - u, 3);
   return g.y0 + g.D + g.over * (1 - b);
 }
@@ -830,11 +833,11 @@ function slotHTML(s, p, k) {
   const cells = Array.from({ length: g.loops + 4 }, () => p.pool.map((id, i) => `<div class="sl-c${meCls(id)}" data-id="${id}" style="--h:${g.hs[i].toFixed(1)}px;--cc:${col(id)}"><b>${esc(nm(id))}</b><em class="mono">${pctTxt(p.ws[i] / g.tot)}</em></div>`).join('')).join('');
   const bulbs = Array.from({ length: 22 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
   return `${stHead(s, `${s.cands.length}명 중 ${s.pick.length}명 · ${k + 1}번째 자리`)}<div class="sl-wrap">
-    <div class="sl-mac">
+    <div class="sl-mac"><i class="sl-pil l" aria-hidden="true"></i><i class="sl-pil r" aria-hidden="true"></i>
       <div class="sl-top"><span class="sl-bulbs">${bulbs}</span><b class="sl-title">天命 <span>JACKPOT</span></b><small>${LANE_NAME[s.lane]} · ${k + 1}번째 자리${done.length ? ` · 확정 ${done.map((id) => esc(nm(id))).join(', ')}` : ''}</small></div>
-      <div class="sl-win"><div class="sl-strip">${cells}</div><i class="sl-shade"></i><i class="sl-line"></i><i class="sl-ar l"></i><i class="sl-ar r"></i><div class="sl-ban"><small>확정</small><b></b></div></div>
+      <div class="sl-win"><div class="sl-strip">${cells}</div><i class="sl-shade"></i><i class="sl-glass"></i><i class="sl-line"></i><i class="sl-ar l"></i><i class="sl-ar r"></i><i class="sl-rays" aria-hidden="true"></i><div class="sl-ban"><small>확정</small><b></b></div></div>
       <div class="sl-area" aria-label="확률 영역">${p.pool.map((id, i) => `<span class="${meCls(id).trim()}" data-id="${id}" style="--w:${((p.ws[i] / g.tot) * 100).toFixed(2)}%;--cc:${col(id)}"><b>${esc(nm(id))}</b><em class="mono">${pctTxt(p.ws[i] / g.tot)}</em></span>`).join('')}</div>
-      <span class="sl-bulbs b">${bulbs}</span>
+      <span class="sl-bulbs b">${bulbs}</span><div class="sl-tray" aria-hidden="true"><span>天 命 抽 籤</span></div>
     </div>
     <div class="sl-lever" aria-hidden="true"><i></i><b></b></div>
   </div>`;
@@ -857,11 +860,13 @@ async function race(el, p, late, alive, s, k) {
       strip.style.transform = `translate3d(0,${(-(y - wh / 2)).toFixed(1)}px,0)`;
       const pt = performance.now(), v = Math.abs(y - prevY) / Math.max(1, pt - prevT); prevY = y; prevT = pt; // px/ms
       if (!lite) strip.style.filter = v > 0.35 ? `blur(${Math.min(5, v * 1.6).toFixed(1)}px)` : '';
+      mac.classList.toggle('fast', v > 0.9);
       const ci = at(y);
       if (ci !== last) {
-        last = ci; const id = cells[ci]?.dataset.id;
+        last = ci; const id = cells[ci]?.dataset.id, mine = !!BD.me && id === BD.me;
         areas.forEach((a) => a.classList.toggle('hl', a.dataset.id === id));
-        if (pt - lastTick > 45) { lastTick = pt; sfx('tick'); }
+        mac.classList.toggle('mine', mine && v < 0.9); // 느려진 뒤 내 칸이 결승선을 지나면 금빛 번쩍
+        if (pt - lastTick > 45) { lastTick = pt; sfx(mine && v < 0.9 ? 'tickme' : 'tick'); }
       }
       const remain = run - t;
       if (!slow && remain < 1500) { slow = true; mac.classList.add('slow'); sg?.classList.add('slow'); }
@@ -875,10 +880,14 @@ async function race(el, p, late, alive, s, k) {
   if (!alive()) return;
   strip.style.filter = '';
   const hit = cells[at(slotPos(g, run, run))];
-  mac.classList.remove('spin', 'slow'); sg?.classList.remove('slow'); mac.classList.add('win'); hit?.classList.add('hit');
-  const ban = el.querySelector('.sl-ban b'); if (ban) ban.textContent = nm(p.id);
+  const q = p.ws[p.pool.indexOf(p.id)] / (p.ws.reduce((a, b) => a + b, 0) || 1), rare = q < 0.3, me = p.id === BD.me; // 30% 미만이 뽑히면 '역전!'
+  mac.classList.remove('spin', 'slow', 'fast', 'mine'); sg?.classList.remove('slow'); mac.classList.add('win'); mac.classList.toggle('rare', rare); hit?.classList.add('hit');
+  const ban = el.querySelector('.sl-ban b'), bs = el.querySelector('.sl-ban small'); if (ban) ban.textContent = nm(p.id); if (bs) bs.textContent = me ? '당첨!' : rare ? '역전!' : '확정';
   sfx('stamp'); sfx('jackpot');
-  if (!lite) { const r = win.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 90, [col0(s, p.id), '#ffd56b', '#fff4c2']); }
+  if (!lite) {
+    const r = win.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, cs = [col0(s, p.id), '#ffd56b', '#fff4c2'];
+    burst(cx, cy, 90, cs); BD.timers.push(setTimeout(() => alive() && burst(cx, cy - 20, rare || me ? 120 : 50, rare ? ['#ff3b4e', '#ffd56b', '#fff'] : cs), 320));
+  }
   await wait(Math.min(HOLD, p.at + p.dur + HOLD - now()));
 }
 const col0 = (s, id) => SL_COL[Math.max(0, s.cands.indexOf(id)) % SL_COL.length];
