@@ -51,7 +51,7 @@ const dist = (i, j) => Math.hypot(REGIONS[i][3] - REGIONS[j][3], REGIONS[i][4] -
 const hh = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 
 // 요새: fx[g].forts = [{ r, at }] (예전 형식인 글자 항목은 무시)
-export const fortsOf = (g) => (guildMeta()?.fx?.[g]?.forts || []).filter((f) => f && typeof f === 'object' && RI[f.r] !== undefined);
+export const fortsOf = () => []; // 요새(상점)는 상점과 함께 없앰(2026-12-10) — 영역전은 요새 없이 계산
 
 // ---------- 정마대전 순서대로 다시 따지기 ----------
 // wars = [{ m, wg }] 오래된 것부터. 결과: owner[지역 번호] = 'j'|'m'|'', ev = [{ n, at, g, r, from, kind: 'take'|'seize'|'hold', m }]

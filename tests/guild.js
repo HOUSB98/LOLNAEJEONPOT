@@ -133,14 +133,10 @@ const crypto = require('crypto');
   ok(!(await D2.$('#gbf')), '틀린 비밀번호면 글쓰기 안 열림');
   await D2.fill('#gbl-p', 'dragon77'); await D2.click('#gbl .btn.pri'); await D2.waitForSelector('#gbf-t', { timeout: 8000 });
   ok(true, '맞는 비밀번호 → 글쓰기 열림');
-  // 관리 > 문파: 분기 결과 보관 + 금고 분기 초기화
+  // 관리 > 문파: 금고 기준·분기 금고 보관은 금고와 함께 없앰(2026-12-10)
   await A.evaluate(async () => { const { S } = await import('/js/core.js'); S.admin = true; });
   await open(A, 'admin/guild', 1200);
-  const arc = await A.evaluate(() => ({ rows: document.querySelectorAll('.ga-arc tbody tr').length, now: !!document.querySelector('.ga-arc tr.now') }));
-  const nq = await A.evaluate(async () => Object.keys((await import('/js/guild.js')).ledger()).length);
-  ok(arc.rows === nq && arc.now && nq >= 1, `분기 결과 보관: 창설 이후 분기 ${nq}개 표(이번 분기 '진행 중')`);
-  const reset = await A.evaluate(async () => { const g = await import('/js/guild.js'); const L = g.ledger(); return Object.values(L).reduce((a, x) => a + x.j.bal, 0) === g.treasury().j.bal; });
-  ok(reset, '금고 = 창설 이후 모든 분기 합(분기마다 초기화하지 않음)');
+  ok(await A.evaluate(() => !document.querySelector('.ga-arc') && !document.getElementById('ge-win') && !/문파 금고/.test(document.body.innerText)), '관리 > 문파: 금고 기준·분기 금고 보관 없음');
   // 들어갈 때 효과: 정파 꽃잎 / 마교 어두운 기운, 잠깐 뒤 사라짐
   await open(A, 'rank', 800); await A.evaluate(() => { document.body.classList.remove('lite'); location.hash = '#/magyo'; }); await A.waitForTimeout(250); // 시험 도구는 가벼운 모드라 잠깐 끔(가벼운 모드에서는 효과 없음)
   const fx1 = await A.evaluate(() => document.getElementById('gd-fx')?.className || '');
@@ -169,36 +165,20 @@ const crypto = require('crypto');
   await open(A, 'jeongpa', 1200);
   const rk = await A.evaluate(async () => { const { S } = await import('/js/core.js'); const g = await import('/js/guild.js'); const id = Object.keys(S.store.data.players).find((x) => S.store.data.players[x].guild === 'j' && g.rankOf('j', x).lv < 5); const n = S.st.P[id].g, r = g.rankOf('j', id); const want = [...g.RANKS.j].reverse().find((x) => n >= x[0])[1]; return { ok: r.n === want && g.RANKS.j.map((x) => x[0]).join() === '0,180,300,500,900' && g.RANKS.m.map((x) => x[0]).join() === '0,180,300,500,900', chips: document.querySelectorAll('.gm-c .gd-rk').length, n, r: r.n, want }; });
   ok(rk.ok && rk.chips >= 5, `문파 직위(기준 0·180·300·500·900판): 통산 ${rk.n}판 → ${rk.r}(기대 ${rk.want}), 길드원 카드마다 직위 표시`);
-  const tw = (() => { const e = { win: 10, lose: 5, gwWin: 100, gwLose: 50 }, t0 = G().at, T = { j: 0, m: 0 };
-    const at = (id, t) => { const lg = P()[id].glog || []; let g = ''; for (const x of lg) if (x.at <= t) g = x.g; return g || (lg.length ? '' : P()[id].guild); };
-    const qk = (t) => { const d = new Date(t - 6 * 3600e3); return d.getFullYear() + 'Q' + Math.ceil((d.getMonth() + 1) / 3); }, cq = qk(Date.now());
-    for (const m of Object.values(be.db.matches)) { if (m.deleted || !m.winner || m.at < t0) continue; const gs = { blue: m.blue.map((id) => at(id, m.at)), red: m.red.map((id) => at(id, m.at)) }; const one = (a) => (a.every((v) => v && v === a[0]) ? a[0] : ''); const bj = one(gs.blue), rj = one(gs.red);
-      if (bj && rj && bj !== rj) { const w = m.winner === 'blue' ? bj : rj; T[w] += e.gwWin; T[w === 'j' ? 'm' : 'j'] -= e.gwLose; continue; }
-      for (const sd of ['blue', 'red']) gs[sd].forEach((g) => { if (g) T[g] += m.winner === sd ? e.win : -e.lose; }); }
-    return T; })();
-  const tg = await A.evaluate(async () => { const t = (await import('/js/guild.js')).treasury(); return { j: t.j.bal, m: t.m.bal, qj: t.j.quest, qm: t.m.quest }; }); // 퀘스트 보상(2026-11-30)은 guild_more.js에서 따로 확인
-  ok(tg.j - tg.qj === tw.j && tg.m - tg.qm === tw.m, `금고: 일반 내전 승 +10·패 −5(1인당), 정마대전 승 +100·패 −50 = 따로 계산(+ 퀘스트 보상 정파 ${tg.qj}·마교 ${tg.qm}): 정파 ${tg.j} · 마교 ${tg.m}`);
   await open(A, 'guilds', 1500);
   const gxv = await A.evaluate(() => ({ rows: document.querySelectorAll('.wl-row').length, halves: [...document.querySelectorAll('.wl-row')].every((r) => r.querySelector('.wl-h.gd-j .gem, .wl-h.gd-j .wl-seal') && r.querySelector('.wl-h.gd-m .gem, .wl-h.gd-m .wl-seal')), gold: document.querySelector('[data-k=gold]')?.innerText || '', nav: [...document.querySelectorAll('.subnav a')].map((a) => a.getAttribute('href').slice(2)).join() }));
-  ok(gxv.rows >= 8 && gxv.halves && gxv.gold.includes('냥') && /guilds,jeongpa,magyo,gterr,gshop/.test(gxv.nav), `천하정세: 구역 ${gxv.rows}개 모두 왼쪽 정파·오른쪽 마교(엠블럼), 금고(냥) 공개, 위쪽 탭 순서 천하정세·정파·마교·영역전·상점`);
+  ok(gxv.rows >= 8 && gxv.halves && !gxv.gold && /guilds,jeongpa,magyo,gterr$/.test(gxv.nav), `천하정세: 구역 ${gxv.rows}개 모두 왼쪽 정파·오른쪽 마교(엠블럼), 금고 없음, 위쪽 탭 천하정세·정파·마교·영역전(상점 없음) → ${gxv.nav}`);
   ok(await A.evaluate(() => !!document.querySelector('.subnav a[href="#/jeongpa"] .gem.nvg') && !!document.querySelector('.subnav a[href="#/magyo"] .gem.nvg')), '문파 위쪽 탭 정파·마교에 문파 엠블럼');
-  await A.evaluate(async () => { const { S } = await import('/js/core.js'); await S.store.patch('meta', 'guild', { aq: { [(await import('/js/guild.js')).curQ()]: { j: 100000, m: 0 } } }); S.admin = true; }); await A.waitForTimeout(500);
+  // 문파 상점·금고 없앰(2026-12-10): 옛 주소는 천하정세로, DB에 남은 상점 효과(연회·칭호·현상금·포고문·영약·요새)는 화면에 안 보임
+  const tgt = Object.keys(P()).find((id) => P()[id].guild === 'm');
+  await A.evaluate(async (id) => { const { S } = await import('/js/core.js'); const far = Date.now() + 864e5; await S.store.patch('meta', 'guild', { fx: { j: { feast: { exp: far }, dojo: 2, pill: 3, title: { t: '천하제일', exp: far }, banner: { t: '포고문 시험', exp: far }, forts: [{ r: 'r1', at: 1 }] }, m: { bounty: { id, exp: far } } } }); }, tgt); await A.waitForTimeout(600);
   await open(A, 'gshop', 1500);
-  const b0 = await A.evaluate(async () => (await import('/js/guild.js')).treasury().j.bal);
-  await A.evaluate(() => document.querySelector('[data-a=gsBuy][data-i=feast][data-g=j]').click()); // 열린 채팅창이 오른쪽 열을 덮어서 직접 누름
-  await A.waitForFunction(async () => (await import('/js/guild.js')).fxOn('j', 'feast'), null, { timeout: 8000 }).catch(() => {}); await A.waitForTimeout(1500);
-  const b1 = await A.evaluate(async () => { const g = await import('/js/guild.js'); return { bal: g.treasury().j.bal, feast: g.fxOn('j', 'feast') }; });
-  ok(b1.bal === b0 - 6000 && b1.feast && Object.values(be.db.gshop || {}).some((x) => x.item === 'feast' && x.g === 'j'), `상점: 관리자가 연회(6,000냥) 구매 → 금고 ${b0} → ${b1.bal}, 효과 켜짐, 구매 기록`);
+  ok(await A.evaluate(() => location.hash === '#/guilds'), '옛 주소 #/gshop → 천하정세');
   await open(A, 'jeongpa', 1200);
-  ok(!!(await A.$('.gd-hero.feast .gd-lant')), '연회 효과: 정파 현판에 등불');
-  const buyer = Object.keys(P()).find((id) => P()[id].guild === 'm');
-  const bh = require('crypto').createHash('sha256').update(`naejeon:gacha:${buyer}:7777`).digest('hex'); be.seed('gacha', [{ id: buyer, pid: buyer, pinHash: bh }]);
-  await A.evaluate(async (id) => { const { S } = await import('/js/core.js'); await S.store.patch('meta', 'guild', { lead: { m: id }, aq: { [(await import('/js/guild.js')).curQ()]: { j: 100000, m: 100000 } } }); S.admin = false; sessionStorage.clear(); localStorage.setItem('naejeon:me:' + S.key, id); }, buyer); await A.waitForTimeout(500);
-  await open(A, 'gshop', 1500);
-  ok(await A.evaluate(() => document.querySelector('[data-a=gsBuy][data-i=pill][data-g=j]').disabled && !document.querySelector('[data-a=gsBuy][data-i=pill][data-g=m]').disabled), '천마는 마교 금고만 쓸 수 있음(정파 버튼 잠김)');
-  // 1280px에서는 열린 채팅창이 오른쪽을 덮어서 버튼을 직접 누름
-  await A.evaluate(() => document.querySelector('[data-a=gsBuy][data-i=pill][data-g=m]').click()); await A.waitForSelector('#gpin-i');  await A.fill('#gpin-i', '7777'); await A.click('#gpin .btn'); await A.waitForTimeout(1500);
-  ok(await A.evaluate(async () => (await import('/js/guild.js')).pill('m') === 1), '천마가 본인 PIN으로 영약 구매 → 마교 경지 보너스');
+  ok(await A.evaluate(() => !document.querySelector('.gd-hero.feast, .gd-hero[class*=dojo], .gd-lant, .gd-gold, .gttl, .gbty')), '정파 화면: 연회·수련장·금고·칭호·현상금 표시 없음');
+  ok(await A.evaluate(async () => (await import('/js/guild.js')).pill('j') === 0), '영약 경지 보너스 없음');
+  await open(A, 'home', 1000);
+  ok(!(await A.$('.gd-ban')), '홈에 포고문 없음');
   // 채팅 길드 탭 테마(크리스마스 장식 대신 문파 테마)
   if (await A.evaluate(() => document.body.classList.contains('chat-closed'))) { await A.click('#chatfab'); await A.waitForTimeout(900); }
   await A.evaluate(() => document.querySelector('#ch-tabs [data-t=m]').click()); await A.waitForTimeout(500);
@@ -219,7 +199,7 @@ const crypto = require('crypto');
   ok(af1 > 0 && af1 !== Infinity, '관리자가 더 배정해 3명이 되면 그 순간부터 기록 시작');
   // 휴대폰
   const Mo = await client(b, be, 'WORK', 'Mo', { ctx: await device(b, be, 'WORK', 'Mo', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
-  for (const h of ['guilds', 'jeongpa', 'magyo', 'gshop', 'admin/guild', 'me']) { await open(Mo, h, 1300); const w = await Mo.evaluate(() => document.documentElement.scrollWidth); ok(w <= 361, `휴대폰(360px) ${h} 가로 넘침 없음(${w})`); }
+  for (const h of ['guilds', 'jeongpa', 'magyo', 'gterr', 'admin/guild', 'me']) { await open(Mo, h, 1300); const w = await Mo.evaluate(() => document.documentElement.scrollWidth); ok(w <= 361, `휴대폰(360px) ${h} 가로 넘침 없음(${w})`); }
   const errs = [...A.errs, ...B.errs, ...Mo.errs, ...C.errs, ...D2.errs]; console.log('오류:', errs.join(' | ') || '없음'); ok(!errs.length, '페이지 오류 없음');
   await b.close();
 })();

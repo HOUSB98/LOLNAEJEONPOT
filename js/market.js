@@ -468,13 +468,21 @@ async function legacySettle(pid) {
 
 // ---------- 크리스마스 아이템 → G(이벤트가 끝난 12/27부터, 본인이 코인 화면을 열 때 한 번에) ----------
 const XC = { pid: '' };
+// 아이템 1개 값(G): 기본 확률로 정한 값 ÷ 한 번에 받는 개수(천운 복권은 5장이 한 번에 나와서 1장 = ÷5)
+export const xevUnitG = (x) => Math.round(xevG(x.p, x.shard) / (+x.give || 1));
+// 이벤트 중 바로 G로 바꾸기(문파 금고·천운 복권 — 문파 금고가 없어져서, 2026-12-10). 보관함에서 뺀 뒤 부른다
+export async function xmasCash(pid, g, n, name) {
+  if (!pid || !(g > 0)) return 0;
+  await S.store.tx('wallet', pid, (w0) => { const w = { ...blankW(pid), ...(w0 || {}) }; return { ...w, adj: r2((+w.adj || 0) + g), log: logPush(w, { k: 'xconv', v: g, n: `${name} ${n}개` }) }; });
+  return g;
+}
 export async function xmasConv(pid, force) {
   if (!pid || xnow() < XEV.end || (!force && XC.pid === pid)) return 0;
   XC.pid = pid;
   const d = await S.store.get('xev', pid).catch(() => null); if (!d) return 0;
   let cv = d.cv || null;
   if (!cv) {
-    const { xevItems } = await import('./xevent.js'), P = Object.fromEntries(xevItems().map((x) => [x.k, xevG(x.p, x.shard)]));
+    const { xevItems } = await import('./xevent.js'), P = Object.fromEntries(xevItems().map((x) => [x.k, xevUnitG(x)]));
     await S.store.tx('xev', pid, (x) => {
       cv = null; if (!x || x.cv) { cv = x?.cv || null; return null; }
       const items = Object.entries(x.inv || {}).filter(([k, n]) => +n > 0 && P[k]); if (!items.length) return null;

@@ -1,6 +1,6 @@
 // 로그인: 사이트를 열면(어느 화면 주소로 들어와도) 등록된 선수 이름을 고르고 그 선수의 본인 PIN을 넣어야 들어온다.
 // - 선수 목록에 없는 사람은 들어올 수 없다(관리자가 관리 > 선수 관리에서 추가해야 이름이 생김). 지운 선수(deleted)도 못 들어옴
-// - PIN은 가챠·크리스마스 이벤트·문파 금고와 같은 본인 PIN(gacha/{선수}.pinHash, js/gacha.js pinHash). PIN이 없는 선수는 이름을 누르면 새로 정한다
+// - PIN은 가챠·크리스마스 이벤트와 같은 본인 PIN(gacha/{선수}.pinHash, js/gacha.js pinHash). PIN이 없는 선수는 이름을 누르면 새로 정한다
 // - 로그인하면 가챠·이벤트도 그 선수로 열린 상태(gmeSet)가 되고, 내 페이지는 그 선수가 먼저 보인다(js/me.js)
 // - 접속 유지: 화면을 보고 있는 동안은 계속 유지하고, 떠난(탭을 닫거나 숨긴) 뒤 30분이 지나면 다시 묻는다
 // - 관리자 PIN으로도 들어올 수 있다(선수가 아닌 관리자가 선수를 추가할 수 있게)
@@ -42,7 +42,7 @@ let armed = false;
 function begin(s) {
   write({ ...s, exp: Date.now() + TTL });
   if (!s.adm) {
-    gmeSet(s.pid, s.h); // 가챠·크리스마스 이벤트·문파 금고도 이 선수로 열린 상태
+    gmeSet(s.pid, s.h); // 가챠·크리스마스 이벤트도 이 선수로 열린 상태
     try { localStorage.setItem(LAST(), s.pid); } catch {} // 다음 로그인 창에서 맨 위에 보여 줄 '지난번 선수'
     try {
       localStorage.setItem('naejeon:me:' + S.key, s.pid); // 내 페이지·문파 등 '나'
@@ -122,7 +122,7 @@ async function pick(pid) {
   if (doc?.cached && !doc.pinHash) { try { doc = await S.store.get('gacha', pid); } catch {} } // 저장된 값에 PIN이 없으면 새로 정하기 전에 서버로 꼭 확인
   L.busy = false; L.pid = pid; L.doc = doc; L.has = !!doc?.pinHash;
   inner().innerHTML = `<h1 id="lg-h">${esc(p?.name || '?')}</h1>
-    <p class="mut">${L.has ? '본인 PIN을 넣어 주세요.' : '처음이네요! 앞으로 쓸 PIN(숫자 4~8자리)을 정해 주세요.'}<br><small>가챠·크리스마스 이벤트·문파 금고와 같은 PIN이에요.</small></p>
+    <p class="mut">${L.has ? '본인 PIN을 넣어 주세요.' : '처음이네요! 앞으로 쓸 PIN(숫자 4~8자리)을 정해 주세요.'}<br><small>가챠·크리스마스 이벤트와 같은 PIN이에요.</small></p>
     <form id="lg-f" class="lg-f"><input class="inp" id="lg-p" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="${L.has ? 'PIN' : '새 PIN (4~8자리)'}" aria-label="PIN">
       ${L.has ? '' : '<input class="inp" id="lg-p2" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN 한 번 더" aria-label="PIN 한 번 더">'}
       <button class="btn pri">${L.has ? '들어가기' : 'PIN 정하고 들어가기'}</button></form>
@@ -172,12 +172,12 @@ async function submit(e) {
 }
 
 // ---------- 내 PIN 바꾸기(내 페이지) ----------
-// 지금 PIN을 맞게 넣어야 바뀐다. 같은 gacha/{선수}.pinHash라 가챠·크리스마스 이벤트·문파 금고 PIN도 같이 바뀌고, 이 기기는 로그인을 그대로 유지
+// 지금 PIN을 맞게 넣어야 바뀐다. 같은 gacha/{선수}.pinHash라 가챠·크리스마스 이벤트 PIN도 같이 바뀌고, 이 기기는 로그인을 그대로 유지
 // 그사이 다른 기기에서 PIN이 바뀌었으면(관리자 초기화 등) 바꾸지 않는다
 act('myPinChange', () => {
   const pid = loginPid(); if (!pid) return toast('로그인한 선수만 바꿀 수 있어요');
   const nm = esc(S.store.data.players?.[pid]?.name || '');
-  const el = modal(`${mh('PIN 바꾸기')}<p class="mut sm"><b>${nm}</b>님의 PIN을 바꿔요. 가챠·크리스마스 이벤트·문파 금고 PIN도 같이 바뀌어요.</p>
+  const el = modal(`${mh('PIN 바꾸기')}<p class="mut sm"><b>${nm}</b>님의 PIN을 바꿔요. 가챠·크리스마스 이벤트 PIN도 같이 바뀌어요.</p>
     <form id="pcf" class="lg-f pc-f"><input class="inp" id="pc-o" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="지금 PIN" aria-label="지금 PIN">
       <input class="inp" id="pc-n" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="새 PIN (4~8자리)" aria-label="새 PIN">
       <input class="inp" id="pc-n2" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="새 PIN 한 번 더" aria-label="새 PIN 한 번 더">
