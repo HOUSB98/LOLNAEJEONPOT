@@ -102,6 +102,7 @@ async function laneTake(pid) {
 // 옛 boost[선수] = 상승권 키(개편 전에 쓴 것, ×w)와 옛 boost = true(가산권 ×1.5)도 그대로 읽는다(걸려 있던 판 정산용 — 안 쓰이면 800 G로 돌려받음)
 export const LB_W = 1.5;
 const boostW = (d, id) => (!d.ids.includes(id) || fixOf(d, id) ? 1 : +d.bid?.[id] ? +d.bidw?.[id] || betW(+d.bid[id]) : d.boost?.[id] ? lbtOf(d.boost[id])?.w || LB_W : 1);
+const boostTxt = (d, id) => (+d.bid?.[id] ? `${(+d.bid[id]).toLocaleString()} G` : lbtOf(d.boost?.[id]) ? `상승권 ${lbtOf(d.boost[id]).g}` : '가산권');
 const boostOf = (d, id) => boostW(d, id) > 1;
 const wx = (w) => `×${(Math.round(w * 100) / 100).toString()}`;
 const p2 = (w) => `${Math.round((w / (w + 1)) * 100)}%`; // 2명이 한 자리를 두고 뽑을 때 내 확률
@@ -134,7 +135,7 @@ function betResult(d) {
   const txt = (o) => (o.kind === 'back' ? '<em class="bk">추첨 없음 · 돌려받음</em>' : o.lane ? `<em class="wn">${LANE_NAME[o.lane]} 추첨 당첨</em><span class="lfb-to">· 쓰임</span>` : `<em class="ls">${LANE_NAME[o.last]} 추첨에서 떨어짐</em><span class="lfb-to">· 쓰임</span>`);
   return `<div class="lf-bets"><div class="lfb-h">💰 <b>돈 지원 결과</b></div>${rows.map((o) => `<div class="lfb-r"><span class="lfb-n"><b>${esc(nm(o.id))}</b><span class="mono">${o.v.toLocaleString()} G · ${wx(o.w)}</span></span><span class="lfb-o">${txt(o)}</span></div>`).join('')}</div>`;
 }
-const boostList = () => ''; // 2026-12-10: 누가 얼마를 냈는지는 라인 지원 창에서 숨기고 추첨 화면(확률 공개 표)·최종 라인업에서만 공개(내 금액은 내 돈 지원 칸에만)
+const boostList = (d) => { const ids = d.ids.filter((id) => boostOf(d, id)); return ids.length ? `<p class="lp-lbl">💰 돈 지원: ${ids.map((id) => `<b>${esc(nm(id))}</b> ${boostTxt(d, id)} <small>(${wx(boostW(d, id))})</small>`).join(' · ')} <small>몰려서 추첨할 때 가중치</small></p>` : ''; };
 const BM = { v: 0 }; // 돈 지원 칸에 넣고 있는 금액(이 기기만)
 const r2w = (w) => Math.round(w * 100) / 100;
 function bidPrev(info) { // 금액에 따른 가중치 미리 보기(다시 그리지 않고 글자만)
@@ -145,7 +146,7 @@ function bidPrev(info) { // 금액에 따른 가중치 미리 보기(다시 그�
 function boostRow(d) {
   const me = BD.me, v = +d.bid?.[me] || 0, done = isDone(d, me);
   const lockTxt = '<small class="lp-lk">🔒 선택 완료해서 잠겼어요 · 바꾸려면 아래 \'다시 고르기\'</small>';
-  if (v) return `<div class="lp-lbrow on${done ? ' lock' : ''}">💰 <b>${v.toLocaleString()} G 지원 · 가중치 ${wx(boostW(d, me))}</b><small>몰려서 추첨할 때(1·2·3지망) 쓰여요 · 추첨에 안 들어가면 돌려받아요 · 금액은 추첨 화면에서 공개돼요(지금은 나만 보여요)</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdBetOff">거두기</button>'}</div>`;
+  if (v) return `<div class="lp-lbrow on${done ? ' lock' : ''}">💰 <b>${v.toLocaleString()} G 지원 · 가중치 ${wx(boostW(d, me))}</b><small>몰려서 추첨할 때(1·2·3지망) 쓰여요 · 추첨에 안 들어가면 돌려받아요 · 모두에게 보여요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdBetOff">거두기</button>'}</div>`;
   if (d.boost?.[me]) { const t = lbtOf(d.boost[me]); return `<div class="lp-lbrow on${done ? ' lock' : ''}">🎲 <b>${t ? lbtName(t) : '추첨 가산권'} 사용 중</b><small>개편 전에 쓴 상승권 · 몰려서 추첨할 때 가중치 ${wx(boostW(d, me))} · 추첨이 없으면 800 G로 돌려받아요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdLbOff">거두기</button>'}</div>`; }
   if (!mkLaneOn()) return '';
   if (done) return '';
@@ -153,7 +154,7 @@ function boostRow(d) {
   if (!info) return '<div class="lp-lbrow bet none"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지갑을 불러오는 중…</small></div>';
   if (info.lbh && info.lbh !== d.rid) return '<div class="lp-lbrow bet none"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지난 판에 낸 돈을 정리하는 중이에요 · 잠시 뒤 다시 열어 주세요</small></div>';
   const top = Math.min(info.max, Math.max(0, info.avail)), val = Math.min(BM.v || 0, Math.max(top, 0));
-  return `<div class="lp-lbrow bet lp-money"><span class="lp-bt"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지망이 몰려 추첨할 때 가중치가 올라가요(1·2·3지망 모두) · 추첨에 안 들어가면 돌려받고, 들어가면 뽑히든 떨어지든 쓰여요 · 금액은 추첨 화면에서 공개돼요 · 선택 완료를 누르면 바꿀 수 없어요</small></span>
+  return `<div class="lp-lbrow bet lp-money"><span class="lp-bt"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지망이 몰려 추첨할 때 가중치가 올라가요(1·2·3지망 모두) · 추첨에 안 들어가면 돌려받고, 들어가면 뽑히든 떨어지든 쓰여요 · 모두에게 보여요 · 선택 완료를 누르면 바꿀 수 없어요</small></span>
     <div class="lp-bets">${info.pre.map(([w, g]) => `<button class="btn xs lp-lbt" data-a="bdBidSet" data-v="${g}" ${g > info.avail ? 'disabled title="쓸 수 있는 돈이 모자라요"' : ''}><b>×${w}</b> <small class="mono">${g.toLocaleString()} G</small></button>`).join('')}</div>
     <div class="lp-mrow"><input type="range" id="lp-mr" min="0" max="${top}" step="10" value="${val}" aria-label="지원할 돈" ${top < info.min ? 'disabled' : ''}><label class="lp-mv"><input class="inp mono" id="lp-mv" type="number" min="0" max="${top}" step="10" value="${val || ''}" placeholder="0" inputmode="numeric" aria-label="지원할 돈"><em>G</em></label><button class="btn gold xs" data-a="bdBid" ${top < info.min ? 'disabled' : ''}>지원하기</button></div>
     <span class="lp-mw"></span>
@@ -327,7 +328,7 @@ function chanceHTML(d, id) {
   const mine = myPrefs(d);
   if (!mine.length) return '<span class="lp-chance lp-pct"><small>라인을 고르면 지망별 내 추첨 가중치가 보여요</small></span>';
   const wl = weightOf(missOf(id, luckDoc())), wb = boostW(d, id);
-  return `<span class="lp-chance lp-pct">${mine.map((l, r) => (l === 'any' ? `<span class="lp-pc any"><small>${RANK[r]}</small><b>상관없음</b><em>빈 자리</em></span>` : `<span class="lp-pc" style="--lc:${COLOR[l]}"><small>${RANK[r]}</small>${icon(l)}<b class="mono">${xw(r2w((r === 0 ? wl : 1) * wb))}</b></span>`)).join('')}<small>몰려서 추첨할 때 내 가중치(기본 ×1) · 1지망 보정 ${xw(wl)} · 돈 지원 ${xw(wb)} · 누가 어느 라인에 지원했는지·누가 얼마를 냈는지는 추첨 창에서 공개돼요</small></span>`;
+  return `<span class="lp-chance lp-pct">${mine.map((l, r) => (l === 'any' ? `<span class="lp-pc any"><small>${RANK[r]}</small><b>상관없음</b><em>빈 자리</em></span>` : `<span class="lp-pc" style="--lc:${COLOR[l]}"><small>${RANK[r]}</small>${icon(l)}<b class="mono">${xw(r2w((r === 0 ? wl : 1) * wb))}</b></span>`)).join('')}<small>몰려서 추첨할 때 내 가중치(기본 ×1) · 1지망 보정 ${xw(wl)} · 돈 지원 ${xw(wb)} · 누가 어느 라인에 지원했는지는 추첨 창에서 공개돼요</small></span>`;
 }
 // 보정 현황(모두에게 보인다): 누가 어느 라인을 골랐는지는 없고 떨어진 횟수와 가중치만
 function luckTable() {
@@ -347,7 +348,7 @@ function openHTML(d) {
   const mem = (id) => {
     const p = prefs(d, id)[0], me = id === BD.me, ok = isDone(d, id);
     const st = ok ? 'done' : p ? 'ok' : '';
-    return `<button class="lp-mem ${me ? 'me' : ''} ${st}" data-a="bdMe" data-id="${id}" style="--lc:${ok ? '#4fd08b' : p ? '#d9a441' : '#5a6a84'}" title="${ok ? '선택 완료' : p ? '고르는 중 (아직 완료 안 누름)' : '아직 안 고름'}">${ok ? '<i>✓</i>' : p ? `<i>${me ? icon(p) : '…'}</i>` : '<i class="dot"></i>'}${esc(nm(id))}${me && boostOf(d, id) ? `<b class="lp-lb" title="${+d.bid?.[id] ? `${(+d.bid[id]).toLocaleString()} G 걸음` : '라인 추첨 가산권'} (가중치 ${wx(boostW(d, id))})">🎲</b>` : ''}${missOf(id) ? `<b class="lp-luck" title="1지망 추첨에서 ${missOf(id)}번 연속 떨어져 1지망 당첨 가중치 ${xw(weightOf(missOf(id)))}">${xw(weightOf(missOf(id)))}</b>` : ''}</button>`;
+    return `<button class="lp-mem ${me ? 'me' : ''} ${st}" data-a="bdMe" data-id="${id}" style="--lc:${ok ? '#4fd08b' : p ? '#d9a441' : '#5a6a84'}" title="${ok ? '선택 완료' : p ? '고르는 중 (아직 완료 안 누름)' : '아직 안 고름'}">${ok ? '<i>✓</i>' : p ? `<i>${me ? icon(p) : '…'}</i>` : '<i class="dot"></i>'}${esc(nm(id))}${boostOf(d, id) ? `<b class="lp-lb" title="${+d.bid?.[id] ? `${(+d.bid[id]).toLocaleString()} G 걸음` : '라인 추첨 가산권'} (가중치 ${wx(boostW(d, id))})">🎲</b>` : ''}${missOf(id) ? `<b class="lp-luck" title="1지망 추첨에서 ${missOf(id)}번 연속 떨어져 1지망 당첨 가중치 ${xw(weightOf(missOf(id)))}">${xw(weightOf(missOf(id)))}</b>` : ''}</button>`;
   };
   const myBtn = !isMe ? '<span class="lp-wait">본인 이름을 먼저 눌러 주세요</span>'
     : myFix ? `<button class="btn ghost" data-a="bdUnfix">${ic('unlock')}고정 해제</button>`
