@@ -28,6 +28,21 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const nm1 = await A.evaluate(async (id) => (await import('/js/core.js')).S.st.P[id].name, ids[1]);
   ok(!asked && new RegExp(nm1 + '\\s*\\(으\\)로 지원 중').test(await A.$eval('#modal.on .lp', (e) => e.innerText)), '아무도 안 고른 이름은 확인 없이 선택');
   A.removeAllListeners('dialog');
+  // 대리 지원: 남이 다른 기기에서 고른 지망은 가림 → '새로 고르기'로 지우고 다시 고를 수만 있음(2026-12-10)
+  A.on('dialog', (d) => d.accept());
+  if (await A.$('#modal.on [data-a=bdRoster]')) { await A.click('#modal.on [data-a=bdRoster]'); await A.waitForTimeout(300); }
+  await A.click(`#modal.on [data-a=bdMe][data-id="${ids[0]}"]`); await A.waitForTimeout(500);
+  const hv = await A.evaluate(() => ({ hid: !!document.querySelector('#modal.on .lp-hid'), mine: document.querySelectorAll('#modal.on .lp-card.mine').length, rk: [...document.querySelectorAll('#modal.on .lp-card em')].map((e) => e.textContent), dis: [...document.querySelectorAll('#modal.on .lp-card')].every((c) => c.disabled), reset: !!document.querySelector('#modal.on [data-a=bdReset]'), done: !!document.querySelector('#modal.on [data-a=bdDone]'), chip: document.querySelector('#modal.on .lp-mem.me i')?.textContent || '', chance: !!document.querySelector('#modal.on .lp-chance') }));
+  ok(hv.hid && hv.mine === 0 && hv.rk.length === 0 && hv.dis && hv.reset && !hv.done && (hv.chip === '…' || hv.chip === '') && !hv.chance, `대리 지원: 남의 지망 가림(카드 표시·지망 칸·가중치 없음, 카드 잠김, 새로 고르기만) → ${JSON.stringify(hv)}`);
+  await A.click('#modal.on [data-a=bdReset]'); await A.waitForTimeout(900);
+  const aCid = await A.evaluate(() => localStorage.getItem('naejeon:cid'));
+  ok(!D().picks?.[ids[0]] && D().who?.[ids[0]] === aCid && !(await A.$('#modal.on .lp-hid')), '새로 고르기: 그 사람 지망 지움 · 이 기기가 고르는 것으로');
+  await A.click('#modal.on [data-a=bdPick][data-o="jungle"], #modal.on [data-a=bdPick][data-o="jg"]'); await A.waitForTimeout(800);
+  ok((D().picks?.[ids[0]] || []).length === 1, `지운 뒤 대신 고르기 → ${JSON.stringify(D().picks?.[ids[0]])}`);
+  ok(!!(await B.$('#modal.on .lp-hid')) && (await B.$$('#modal.on .lp-card.mine')).length === 0, 'B 화면에선 이제 A가 고른 지망이 가려짐');
+  if (await A.$('#modal.on [data-a=bdRoster]')) { await A.click('#modal.on [data-a=bdRoster]'); await A.waitForTimeout(300); }
+  await A.click(`#modal.on [data-a=bdMe][data-id="${ids[1]}"]`); await A.waitForTimeout(400);
+  A.removeAllListeners('dialog');
   // 참가자 편집: 추가
   await A.click('#modal.on [data-a=bdEditOpen]'); await A.waitForTimeout(300);
   ok(!!(await A.$('#modal.on .lp-edit')), '연 사람에게 참가자 편집');
