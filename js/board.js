@@ -105,7 +105,6 @@ const boostW = (d, id) => (!d.ids.includes(id) || fixOf(d, id) ? 1 : +d.bid?.[id
 const boostTxt = (d, id) => (+d.bid?.[id] ? `${(+d.bid[id]).toLocaleString()} G` : lbtOf(d.boost?.[id]) ? `상승권 ${lbtOf(d.boost[id]).g}` : '가산권');
 const boostOf = (d, id) => boostW(d, id) > 1;
 const wx = (w) => `×${(Math.round(w * 100) / 100).toString()}`;
-const p2 = (w) => `${Math.round((w / (w + 1)) * 100)}%`; // 2명이 한 자리를 두고 뽑을 때 내 확률
 // 개편 전에 쓴 상승권: 소모(refund=false)면 맡김만 풀고, 안 쓰였으면 800 G로 돌려준다(상승권은 개편으로 없어짐)
 const lbBack = (pid, rid, refund) => S.store.tx('wallet', pid, (w) => { if (!w || w.lbh !== rid || +w.lbv) return null; const k = lbtOf(w.lbk) ? w.lbk : 'lb'; return { ...w, lbh: '', lbk: '', ...(refund ? { adj: Math.round(((+w.adj || 0) + 800) * 100) / 100, log: [{ at: Date.now(), k: 'lback', v: 800, n: `${lbtName(lbtOf(k))} → 800 G(코인 개편)` }, ...(w.log || [])].slice(0, 100) } : {}) }; }).catch(soft('상승권 돌려주기·소모'));
 export const usedBoost = (d, id) => (d.steps || []).some((s) => s.kind === 'roll' && s.cands.includes(id));
@@ -138,18 +137,10 @@ function betResult(d) {
 const boostList = (d) => { const ids = d.ids.filter((id) => boostOf(d, id)); return ids.length ? `<p class="lp-lbl">💰 돈 지원: ${ids.map((id) => `<b>${esc(nm(id))}</b> ${boostTxt(d, id)} <small>(${wx(boostW(d, id))})</small>`).join(' · ')} <small>몰려서 추첨할 때 가중치</small></p>` : ''; };
 const BM = { v: 0 }; // 돈 지원 칸에 넣고 있는 금액(이 기기만)
 const r2w = (w) => Math.round(w * 100) / 100;
-// 금액에 따른 미리 보기: 내 지망별 가중치 지금 → 낸 뒤, 그리고 '나 말고 1명·2명과 한 자리를 두고 뽑을 때' 확률 예시.
-// 실제 확률은 남의 지망에 따라 달라지고, 보여 주면 누가 내 라인에 왔는지 짐작되므로(chanceHTML 참고) 예시만 보여 준다(2026-12-10)
-const pOf = (w, n) => `${Math.round((w / (w + n)) * 100)}%`; // 가중치 1인 n명과 한 자리를 두고 뽑을 때 내 확률
-function bidPrevHTML(info, v) {
-  const w = r2w(laneW(v, info.k));
-  if (!(v > 0 && w > 1)) return `<small>${info.min.toLocaleString()} G부터 가중치가 올라가요 · 금액을 고르면 지망별로 얼마나 오르는지 미리 보여요</small>`;
-  const d = cur(), mine = d ? myPrefs(d) : [], wl = weightOf(missOf(BD.me, luckDoc()));
-  const rows = mine.map((l, r) => (l === 'any' ? '' : `<span class="lp-pv" style="--lc:${COLOR[l]}"><small>${RANK[r]}</small>${icon(l) || ""}<s class="mono">${xw(r2w(r === 0 ? wl : 1))}</s>→<b class="mono">${xw(r2w((r === 0 ? wl : 1) * w))}</b></span>`)).join('');
-  return `<span class="lp-pvh">낸 뒤 가중치 <b>${wx(w)}</b>${v > info.avail ? ' <em>· 돈이 모자라요</em>' : ''}</span>${rows ? `<span class="lp-pvs">${rows}</span>` : '<small>라인을 고르면 지망별로 보여요</small>'}
-    <span class="lp-pvx"><span>1명과 한 자리 <s>50%</s>→<b>${pOf(w, 1)}</b></span><span>2명과 한 자리 <s>33%</s>→<b>${pOf(w, 2)}</b></span><span>3명과 한 자리 <s>25%</s>→<b>${pOf(w, 3)}</b></span><small>예시 · 상대도 돈을 내거나 1지망 보정이 있으면 달라져요</small></span>`;
-}
-function bidPrev(info) { // 다시 그리지 않고 미리 보기 칸만 바꾼다
+// 금액에 따른 가중치만 보여 준다. 확률(예시 포함)·지망별 미리 보기는 두지 않는다 —
+// 라인 지원 단계에서 '누가 내 라인에 왔는지' 짐작할 거리를 없애기 위해(2026-12-10)
+const bidPrevHTML = (info, v) => { const w = r2w(laneW(v, info.k)); return v > 0 && w > 1 ? `가중치 <b>${wx(w)}</b>${v > info.avail ? ' <small>· 돈이 모자라요</small>' : ''}` : `<small>${info.min.toLocaleString()} G부터 가중치가 올라가요</small>`; };
+function bidPrev(info) { // 다시 그리지 않고 글자만 바꾼다
   const v = Math.max(0, Math.floor(BM.v || 0)), el = document.querySelector('.lp-mw'); if (!el) return;
   el.innerHTML = bidPrevHTML(info, v); el.classList.toggle('bad', v > info.avail);
 }
@@ -193,7 +184,7 @@ act('bdBid', async () => {
   if (v > info.avail) return toast('쓸 수 있는 돈이 모자라요');
   if (v > info.max) return toast(`최대 ×${LMON.WMAX}(${info.max.toLocaleString()} G)까지만 낼 수 있어요`);
   const w = r2w(laneW(v, info.k));
-  if (!confirm(`${v.toLocaleString()} G를 내고 가중치 ${wx(w)}로 지원할까요?\n지망 라인이 몰려 추첨할 때(1·2·3지망) 가중치로 곱해져요(2명이 한 자리면 50% → ${p2(w)}).\n추첨에 들어가면 뽑히든 떨어지든 쓰이고, 추첨이 없으면 돌려받아요. 모두에게 💰로 보여요.`)) return;
+  if (!confirm(`${v.toLocaleString()} G를 내고 가중치 ${wx(w)}로 지원할까요?\n지망 라인이 몰려 추첨할 때(1·2·3지망) 가중치로 곱해져요.\n추첨에 들어가면 뽑히든 떨어지든 쓰이고, 추첨이 없으면 돌려받아요. 모두에게 💰로 보여요.`)) return;
   const pinOk = await confirmPin(me, '돈 지원은 본인만 할 수 있어요.');
   if (!view() && cur()) openBoard(); // PIN 창이 라인 지원 창을 덮었으므로 다시 연다
   if (!pinOk) return;

@@ -127,7 +127,7 @@ const near = (a, b, e = 0.02) => Math.abs(+a - +b) <= e;
   await A.evaluate(() => document.querySelector('#modal [data-a=bdBidSet]:nth-of-type(3)')?.click()); await A.waitForTimeout(200);
   ok(await A.evaluate(() => /가중치 ×2/.test(document.querySelector('#modal .lp-mw')?.innerText || '')), '금액을 고르면 가중치 미리 보기(×2)');
   const pv = await A.evaluate(() => ({ rows: [...document.querySelectorAll('#modal .lp-mw .lp-pv')].map((x) => x.innerText.replace(/\s+/g, '')), ex: document.querySelector('#modal .lp-mw .lp-pvx')?.innerText.replace(/\s+/g, ' ') || '', fate: document.querySelector('#modal .lp-money .lp-fate')?.innerText.replace(/\s+/g, ' ') || '', snd: document.querySelector('#modal [data-a=bdMute]')?.innerText || '' }));
-  ok(pv.rows.length === 3 && pv.rows.every((x) => /×1→×2/.test(x)) && /50%→67%/.test(pv.ex.replace(/\s/g, '')) && /33%→50%/.test(pv.ex.replace(/\s/g, '')), `미리 보기: 지망별 ×1 → ×2 · 1명·2명과 한 자리 예시 확률 → ${JSON.stringify(pv.rows)} ${pv.ex}`);
+  ok(pv.rows.length === 0 && !/%/.test(pv.ex + (await A.evaluate(() => document.querySelector('#modal .lp-money')?.innerText || ''))), '돈 지원 칸에 확률(예시 포함)·지망별 미리 보기 없음(누가 내 라인에 왔는지 짐작 못 하게)');
   ok(/돌려받음.*추첨 없이 자리가 정해지면/.test(pv.fate) && /쓰임.*뽑히면/.test(pv.fate) && /쓰임.*떨어지면/.test(pv.fate), `낸 돈 결과 안내(돌려받음·쓰임·쓰임) → ${pv.fate}`);
   ok(/소리 (켜짐|꺼짐)/.test(pv.snd), `소리 버튼에 상태 글자 → ${pv.snd}`);
   await snap(A, 'lane', '#modal .lp-money');
