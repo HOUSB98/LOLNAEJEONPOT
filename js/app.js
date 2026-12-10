@@ -11,7 +11,7 @@ import './players.js';
 import './finder.js';
 import './gacha.js';
 import { loginGate } from './login.js';
-import { MKGUIDE_V, MKGIFT, loginId, mkImpact, mkImpactTxt } from './core.js';
+import { loginId, mkImpact, mkImpactTxt } from './core.js';
 import { ntSync } from './mknote.js'; // 내 알림(시장·라인 추첨·선물·문파 이동): 내 알림 문서 하나만 구독, 오른쪽 위 종 버튼
 import { lazyPage, lazyCss, preloadCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
 // 자주 안 쓰는 화면은 들어갈 때 받는다(그 화면 전용 스타일 css/p-*.css 도 함께). 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
@@ -29,7 +29,7 @@ const LAZY_GET = [
   lazyPage('guilds', () => import('./guildx.js')),
   lazyPage('gshop', () => import('./guildx.js')),
   lazyPage('gterr', () => import('./guildx.js')),
-  ...['market', 'mshop', 'mauc', 'mbank', 'mstock'].map((p) => lazyPage(p, () => Promise.all([import('./market.js'), lazyCss('market')]).then(([m]) => m))),
+  ...['coin', 'ctrade', 'cwallet', 'cflow', 'crich', 'market', 'mshop', 'mauc', 'mbank', 'mstock'].map((p) => lazyPage(p, () => Promise.all([import('./coin.js'), lazyCss('market')]).then(([m]) => m))), // 코인(옛 시장 주소는 코인 화면으로 옮김)
   ...['xmas', 'xmasbag', 'xmasset'].map((p) => lazyPage(p, () => Promise.all([import('./xevent.js'), lazyCss('xevent')]).then(([m]) => m))),
 ];
 setTimeout(() => (window.requestIdleCallback || setTimeout)(() => LAZY_GET.forEach((g) => g().catch(() => {}))), 6000);
@@ -791,7 +791,7 @@ function onStore(c) {
   if (c === 'chat') return renderChat();
   if (c === 'presence') return renderPresence();
   if (c === 'auctions') { if (S.page === 'auction') refresh(); return; }
-  if (c === 'wallet' || c === 'mlist' || c === 'mkt' || c === 'mkh') { if (['market', 'mshop', 'mauc', 'mbank', 'mstock', 'admin'].includes(S.page)) refresh(); return; } // 시장 데이터는 시장·관리 화면만
+  if (c === 'wallet' || c === 'mlist' || c === 'mkt' || c === 'mkh') { if (['coin', 'ctrade', 'cwallet', 'cflow', 'crich', 'admin'].includes(S.page)) refresh(); return; } // 코인 데이터는 코인·관리 화면만
   if (c === 'meta') {
     if (closedCheck()) return;
     const ch = metaDiff();
@@ -1026,12 +1026,8 @@ function giftCheck() {
     modal(`<div class="gift-pop"><img src="img/xmas/gift-g.webp${window.NP_V ? '?v=' + window.NP_V : ''}" alt="" width="120" height="109"><h2>🎁 선물 도착!</h2><p><b>${esc(x.from || '누군가')}</b>님이 크리스마스 가챠권을 보냈어요${n > 1 ? ` <small>(그동안 ${n}장)</small>` : ''}</p><div class="row"><button class="btn" data-a="close">닫기</button><a class="btn gold" href="#/xmas" data-a="close">뽑으러 가기</a></div></div>`, 'gift-popw');
   }, 500);
 }
-// 시장 안내 창(2026-12-09): 시장이 열려 있으면 접속할 때마다(탭마다 한 번) 띄운다. 맨 아래 '모두 확인했어요' 체크 뒤에만 닫히고(바깥·Esc·뒤로 가기로 안 닫힘 — .lock),
-// 체크한 사람(이 기기 localStorage + 로그인했으면 players.mkg)에게는 다시 안 뜬다. 내용·숫자는 market.js guideHTML(시장 코드는 이때만 받음)
-// 시장이 열려 있으면 접속할 때 차례로: ① 1,000 G 지급 공지(확인 눌러야 닫힘) ② 시장 안내(체크해야 닫힘) ③ 오늘 출석 안 했으면 출석 바로가기
-// 앞 창이 닫혀야 다음 창이 뜬다(PQ). 각 창은 이미 본 사람에게는 시장 코드도 받지 않고 건너뛴다
-// 출석 창(2026-12-09 정리): 창이 연달아 뜨지 않게 ①·② 중 하나라도 뜨는 접속에서는 띄우지 않고, 한 번 띄우면 2시간 동안 다시 안 띄움
-// (이 기기·선수별 naejeon:attpop:<선수> = 마지막으로 띄운 시각). 출석하면 그날은 당연히 안 뜸(attPending이 확인)
+// 출석 바로가기 창: 코인 시장이 열려 있고 오늘 출석 안 했으면 접속할 때 띄운다(2026-12-10 코인 개편: 지급 공지·시장 안내 창은 없앰).
+// 한 번 띄우면 2시간 동안 다시 안 띄움(이 기기·선수별 naejeon:attpop:<선수> = 마지막으로 띄운 시각). 출석하면 그날은 당연히 안 뜸(attPending이 확인)
 const ATT_GAP = 2 * 3600e3;
 const PQ = { q: [], t: 0, busy: false };
 function popQ(fn) { PQ.q.push(fn); if (!PQ.t) PQ.t = setInterval(pqTick, 500); }
@@ -1044,26 +1040,14 @@ const mkMod = () => Promise.all([import('./mkpop.js').catch(() => null), lazyCss
 function mkPops() {
   const m = settings().market || {};
   if (!m.open || !+m.openAt) return false;
-  const pid = loginId(), P = S.store.data.players?.[pid];
-  let gseen = false; try { gseen = !!localStorage.getItem('naejeon:gift:' + MKGIFT[MKGIFT.length - 1].id) || P?.gft === MKGIFT[MKGIFT.length - 1].id; } catch {}
-  let mseen = false; try { mseen = +localStorage.getItem('naejeon:mkguide') >= MKGUIDE_V || +P?.mkg >= MKGUIDE_V; } catch {}
-  let aseen = !pid || !gseen || !mseen; try { aseen = aseen || Date.now() - (+localStorage.getItem('naejeon:attpop:' + pid) || 0) < ATT_GAP; } catch {}
-  if (gseen && mseen && aseen) return false;
-  if (!gseen) popQ(async () => { const mk = await mkMod(); if (!mk || mk.giftSeen() || document.getElementById('modal').classList.contains('on')) return; modal(mk.giftHTML(), 'np-popw mk-giftw'); });
-  if (!mseen) popQ(async () => {
-    const mk = await mkMod(); if (!mk || mk.guideSeen() || document.getElementById('modal').classList.contains('on')) return;
-    const el = modal(mk.guideHTML(), 'np-popw mk-guidew');
-    el.querySelector('#mkg-ck')?.addEventListener('change', (e) => el.querySelectorAll('[data-a=mkgClose],[data-a=mkgGo]').forEach((b) => (b.disabled = !e.target.checked)));
-  });
-  if (!aseen) popQ(async () => {
+  const pid = loginId();
+  let aseen = !pid; try { aseen = aseen || Date.now() - (+localStorage.getItem('naejeon:attpop:' + pid) || 0) < ATT_GAP; } catch {}
+  if (aseen) return false;
+  popQ(async () => {
     const mk = await mkMod(); const o = mk && (await mk.attPending(loginId())); if (!o || document.getElementById('modal').classList.contains('on')) return;
     try { localStorage.setItem('naejeon:attpop:' + loginId(), String(Date.now())); } catch {} // 띄운 시각 — 2시간 안에는 다시 안 띄움('나중에'를 눌러도)
     modal(mk.attHTML(o), 'np-popw mk-attw');
   });
   return true;
 }
-act('giftOk', async () => { (await import('./mkpop.js')).giftDone(); closeModal(); });
-act('attPopGo', async (d, b) => { if (b) b.disabled = true; const ok = await (await import('./market.js')).attend(); closeModal(); if (ok && S.page === 'market') refresh(); });
-const mkgDone = async () => { if (!document.getElementById('mkg-ck')?.checked) return false; (await import('./mkpop.js')).guideDone(); return true; };
-act('mkgClose', async () => { if (await mkgDone()) closeModal(); });
-act('mkgGo', async () => { if (await mkgDone()) { closeModal(); go('#/market'); } });
+act('attPopGo', async (d, b) => { if (b) b.disabled = true; const ok = await (await import('./market.js')).attend(); closeModal(); if (ok && ['coin', 'ctrade', 'cwallet', 'cflow', 'crich'].includes(S.page)) refresh(); });

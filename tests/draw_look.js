@@ -27,10 +27,12 @@ const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now()
   const L = ['top', 'top', 'top', 'top', 'mid', 'mid', 'mid', 'jg', 'adc', 'sup'];
   await A.evaluate(async ({ ids, L }) => { const c = await import('/js/core.js'); await c.S.store.tx('meta', 'board', (r) => { const picks = { ...r.picks }, done = { ...(r.done || {}) }; ids.forEach((id, i) => { if (i) { picks[id] = [L[i], 'any']; done[id] = 1; } }); return { ...r, picks, done }; }); }, { ids, L });
   await A.waitForTimeout(500); await A.click('#modal.on [data-a=bdDone]');
-  await A.waitForSelector('#modal.on .lp.drawing .ld-row', { timeout: 8000 });
-  const look = await A.evaluate(() => { const s = document.querySelector('#modal.on .sheet.lp-sheet'), ico = document.querySelector('.lp.drawing .ld-lane .lp-ico'); return { bg: getComputedStyle(s).backgroundImage, emb: getComputedStyle(ico).backgroundImage }; });
-  ok(/img\/draw\/bg-pc\.webp/.test(look.bg) && /img\/draw\/(top|jg|mid|adc|sup)\.webp/.test(look.emb), '추첨 창: 배경 그림·라인 문장 그림');
-  ok(await until(async () => A.evaluate(() => !!document.querySelector('#modal.on .ld-row.nx .ld-slash') && !!document.querySelector('#modal.on .ld-c.won.fresh .ld-sel') && !document.querySelector('#modal.on .ld-row.flash')), 12000), "확정 순간 '일섬': 줄을 가로지르는 실선·SELECTED(줄 번쩍임 없음)");
+  await A.waitForSelector('#modal.on .lp.drawing .dr-tl', { timeout: 8000 });
+  ok(await until(async () => !!(await A.$('#modal.on .dr-sh .lp-ico')), 9000), '추첨 무대 머리 표시');
+  const look = await A.evaluate(() => { const s = document.querySelector('#modal.on .sheet.lp-sheet'), ico = document.querySelector('.lp.drawing .dr-sh .lp-ico'); return { bg: getComputedStyle(s).backgroundImage, emb: getComputedStyle(ico).backgroundImage }; });
+  ok(/img\/draw\/bg-pc\.webp/.test(look.bg) && /img\/draw\/(top|jg|mid|adc|sup)\.webp/.test(look.emb), '추첨 창: 배경 그림·라인 문장 그림 → ' + look.emb.slice(-30));
+  ok(await A.$$eval('#modal.on .dr-board .dr-slot', (x) => x.length === 10), '확정 보드 10칸(5라인 × 2)');
+  ok(await until(async () => A.evaluate(() => !!document.querySelector('#modal.on .dr-race .dr-bar.won') || !!document.querySelector('#modal.on .dr-slot.on')), 15000), '확률 막대 경주 → 뽑힌 막대 강조 · 보드 칸 채움');
   await A.click('#modal.on [data-a=bdSkip]');
   ok(await until(async () => !!(await A.$('#modal.on .lf'))), '건너뛰기 → 최종 라인업 그대로');
   // 휴대폰: ⋯ 메뉴 안에 AI·진영 교체·비우기

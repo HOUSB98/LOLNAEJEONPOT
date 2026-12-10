@@ -1,7 +1,7 @@
 // 내전 기록실 연동 서버 (Cloudflare Worker, 무료 플랜)
 // 하는 일: ① 디스코드 알림(라인 지원 열림·경기 결과) ② Firebase 사용량 조회 ③ 라이엇 솔랭 티어·전적 자동 갱신(하루 한 번)
 //          ④ 진행 중인 내전 게임의 챔피언·밴 불러오기(라이엇 관전 API, /live) ⑤ 사이트 오류를 디스코드로 알리기(/report)
-//          ⑥ 시장 거래장 마감 정리(30분 예약 실행: 끝난 경매의 채팅 알림 + 산 사람·판 사람 알림, mkSettle)
+//          ⑥ 코인 시간 작업(30분 예약 실행: 아무도 접속하지 않아도 코인 값이 움직이고, 하루 한 번 배당이 들어온다)
 // 설치·설정 방법은 같은 폴더의 README.md 참고. 이 파일을 Cloudflare 대시보드의 Worker 편집기에 통째로 붙여 넣으면 된다.
 //
 // 비밀값(Settings > Variables and Secrets 에서 "Secret"으로 추가):
@@ -19,7 +19,7 @@
 //   + 주간 결산(매주 금요일 저녁 8시)도 30분 예약 실행에서 시간이 됐는지 확인해 보낸다(Cron 추가 설정 필요 없음)
 
 // 버전: 이 파일을 고칠 때마다 올리고, 사이트 js/hook.js 의 WORKER_VER 도 같은 값으로 바꾼다(관리 화면이 비교해 '옛 버전' 경고를 띄움)
-const WORKER_VER = '2026-12-10b';
+const WORKER_VER = '2026-12-10c';
 const PROJECT = 'lolnaejeonpot';
 const API_KEY = 'AIzaSyBx9DdwpagQTZqFqkISJLPpRe7zHYKOgC0'; // Firebase 웹 API 키(공개값). 접근 권한은 LEAGUE_KEY와 Firestore 규칙이 정한다
 const LANES = ['top', 'jg', 'mid', 'adc', 'sup'];
@@ -56,11 +56,6 @@ export default {
         MEM.weeklyAt = Date.now();
         return json(await weeklyReport(env), 200, cors);
       }
-      if (url.pathname === '/mksettle') { // 거래장 마감 정리를 지금 한 번(확인용, 1분에 한 번)
-        if (Date.now() - (MEM.mkAt || 0) < 60e3) return json({ error: '1분 뒤에 다시 눌러 주세요' }, 429, cors);
-        MEM.mkAt = Date.now();
-        return json(await mkSettle(env), 200, cors);
-      }
       if (url.pathname === '/report') return json(await errorReport(env, body), 200, cors); // 사이트 오류 보고(같은 오류는 하루 한 번만 디스코드로)
       if (url.pathname === '/live') { // 오늘의 내전 '밴픽 시작'(진행 중인 게임에서 챔피언·밴 불러오기)(라이엇 관전 API, Firestore는 읽지 않음)
         if (Date.now() - (MEM.liveAt || 0) < 2000) return json({ error: '방금 다른 사람이 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요' }, 429, cors);
@@ -84,7 +79,6 @@ export default {
     else {
       ctx.waitUntil(watchUsage(env).catch((e) => console.error('[usage]', e)));
       ctx.waitUntil(reports(env).catch((e) => console.error('[report]', e)));
-      ctx.waitUntil(mkSettle(env).catch((e) => console.error('[market]', e)));
       ctx.waitUntil(mkStockTick(env).catch((e) => console.error('[stock]', e)));
       { const [h, m] = kstHM(Date.now()); if (h === 0 && m < 30) ctx.waitUntil(mkPayout(env).catch((e) => console.error('[payout]', e))); } // 한국 시간 0시 첫 실행만
     }
@@ -412,25 +406,8 @@ async function reports(env) {
   await commit(env, [{ update: { name: docName(env, 'ops', 'reports'), fields: enc({ week: day }).mapValue.fields }, updateMask: { fieldPaths: ['week'] } }]);
   return out;
 }
-// ---------- 시장 거래장 마감 정리(2026-12-09) ----------
-// 마감으로 끝난 경매(입찰 있음)는 지금까지 누군가 시장 화면을 열어야 채팅 알림·낙찰/팔림 알림이 갔다(밤에 끝나면 아침까지 조용함).
-// 30분 예약 실행마다: 마감 시각이 최근 6시간 안에 지난 경매만 질의(end 단일 필드 색인, 없으면 읽기 1건) →
-//   입찰이 있고 · 즉시 구매(bought)가 아니고 · 알림 표시(ann)가 없고 · 이름(nm, 2026-12-09부터 올린 경매에 저장)이 있는 것만
-//   ann:true 를 '읽은 뒤 아무도 안 고쳤을 때만'(updateTime 전제) 저장 → 성공한 것만 채팅 🏷️ 알림 + mknt/{산 사람} 'won' · mknt/{판 사람} 'sold'.
-//   사이트가 같은 순간 정리해도(시장 화면의 settle) 둘 중 하나만 성공하므로 알림은 한 번. 돈·물건은 지금처럼 각자 시장 화면을 열 때(돈은 계산으로 이미 잡혀 있음)
-const MK_WIN = 6 * 3600e3; // 끝난 지 6시간 안의 물건만 본다(2026-12-10 3일 → 6시간: 30분마다 이미 알린 물건까지 다시 읽던 낭비를 없앰. 더 지난 건 사이트가 열릴 때 정리)
+// 돈 글자(코인 알림용)
 const mkMoney = (v) => `${String(Math.floor(+v || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} G`;
-async function mkEnded(env, from, to) {
-  const r = await fetch(`${docBase(env)}:runQuery?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: {
-    from: [{ collectionId: 'mlist' }],
-    where: { compositeFilter: { op: 'AND', filters: [
-      { fieldFilter: { field: { fieldPath: 'end' }, op: 'GREATER_THAN', value: { integerValue: String(Math.floor(from)) } } },
-      { fieldFilter: { field: { fieldPath: 'end' }, op: 'LESS_THAN_OR_EQUAL', value: { integerValue: String(Math.floor(to)) } } },
-    ] } }, limit: 200,
-  } }) });
-  if (!r.ok) throw new Error(`Firestore 질의 실패 (${r.status}) ${(await r.text()).slice(0, 200)}`);
-  return (await r.json()).filter((x) => x.document).map((x) => ({ ...decFields(x.document.fields), id: x.document.name.split('/').pop(), _ut: x.document.updateTime }));
-}
 // 문서를 읽은 그대로일 때만 쓴다(없던 문서면 '없을 때만'). 실패하면 false(누가 먼저 고침)
 // mask: 고칠 필드 이름 목록(주면 그 필드만, 안 주면 문서 전체를 data로)
 async function commitIf(env, col, id, data, ut, mask) {
@@ -449,39 +426,9 @@ async function getDocUt(env, col, id) {
   const j = await r.json();
   return { d: decFields(j.fields), ut: j.updateTime };
 }
-// 사이트 js/mknote.js ntPush 와 같은 모양(최근 30개). 동시에 쓰면 다시 읽어 3번까지
-async function mkNote(env, pid, k, t, h) {
-  if (!pid) return false;
-  for (let i = 0; i < 3; i++) {
-    const { d, ut } = await getDocUt(env, 'mknt', pid);
-    const n = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), k, t: String(t).slice(0, 120), at: Date.now(), h };
-    if (await commitIf(env, 'mknt', pid, { pid, deleted: false, n: [n, ...((d && Array.isArray(d.n)) ? d.n : [])].slice(0, 30) }, ut)) return true;
-  }
-  return false;
-}
-async function mkSettle(env, now = Date.now()) {
-  const ended = await mkEnded(env, now - MK_WIN, now);
-  const due = ended.filter((l) => !l.deleted && !l.fin && !l.ann && !l.bought && l.st !== 'cancel' && l.bid && l.bid.p && +l.bid.v > 0 && l.by && l.nm);
-  if (!due.length) return { checked: ended.length, done: 0 };
-  const st = (await getDoc(env, 'meta', 'settings')) || {};
-  if (!st.market?.open) return { checked: ended.length, done: 0, skipped: 'market closed' };
-  const ps = (await listDocs(env, 'players', { fields: ['name', 'deleted'] })).docs;
-  const nm = (id) => ps.find((p) => p.id === id)?.name || '?';
-  let done = 0, lastAt = 0;
-  for (const l of due) {
-    if (!(await commitIf(env, 'mlist', l.id, { ann: true }, l._ut, ['ann']))) continue; // 사이트가 먼저 정리함(ann 만 고침)
-    done++;
-    const v = +l.bid.v, buyer = l.bid.p;
-    const at = Math.max(now, lastAt + 1); lastAt = at;
-    await commit(env, [{ update: { name: docName(env, 'chat', at.toString(36) + Math.random().toString(36).slice(2, 6)), fields: enc({ at, cid: 'worker', nick: '거래장', k: 'sys', t: `🏷️ 거래장 · ${nm(l.by)}님의 '${l.nm}' → ${nm(buyer)}님이 ${mkMoney(v)}에 낙찰했어요`.slice(0, 200) }).mapValue.fields }, currentDocument: { exists: false } }]);
-    await mkNote(env, buyer, 'won', `'${l.nm}' 낙찰! ${mkMoney(v)} · 시장 화면을 열면 보관함에 들어와요`, '#/mauc');
-    await mkNote(env, l.by, 'sold', `'${l.nm}'이(가) ${nm(buyer)}님에게 ${mkMoney(v)}에 낙찰됐어요`, '#/mauc');
-  }
-  return { checked: ended.length, done };
-}
-// ---------- 시장 시간 작업(2026-12-10): 아무도 접속하지 않아도 주가가 움직이고 정기예금 만기가 들어온다 ----------
+// ---------- 코인 시간 작업(2026-12-10): 아무도 접속하지 않아도 코인 값이 움직이고 배당이 들어온다(2026-12-10 코인 개편: 거래장·정기예금 없앰) ----------
 // 사이트 js/market.js 와 같은 규칙(값을 바꾸면 양쪽 다). 사이트가 이번 정각을 이미 처리했으면 아무것도 안 함(읽기 1번)
-const MKS = { BASE: 1000, LIM: 0.1, HIST: 168, G_WIN: 0.04, G_LOSS: 0.05, DIV_R: 0.0015, DL: 300, SHOCK_P: 1 / 1440, SHOCK: [0.12, 0.15], LOG_MAX: 100 };
+const MKS = { BASE: 1000, LIM: 0.1, HIST: 720, G_WIN: 0.04, G_LOSS: 0.05, DIV_R: 0.0015, DL: 300, SHOCK_P: 1 / 1440, SHOCK: [0.12, 0.15], LOG_MAX: 100 };
 const H_MS = 3600e3, D_MS = 864e5;
 const r2 = (v) => Math.round(v * 100) / 100;
 const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
@@ -494,7 +441,7 @@ function stepPrice(p, bias = 0, base = MKS.BASE, R = Math.random, N = gauss) { /
 async function sysChatW(env, items) { // items: [문구] → 채팅 시스템 글(사이트 sysChat 과 같은 모양)
   let lastAt = 0;
   for (const t of items) { const at = Math.max(Date.now(), lastAt + 1); lastAt = at;
-    await commit(env, [{ update: { name: docName(env, 'chat', at.toString(36) + Math.random().toString(36).slice(2, 6)), fields: enc({ at, cid: 'worker', nick: '시장', k: 'sys', t: String(t).slice(0, 200) }).mapValue.fields } }]); }
+    await commit(env, [{ update: { name: docName(env, 'chat', at.toString(36) + Math.random().toString(36).slice(2, 6)), fields: enc({ at, cid: 'worker', nick: '코인', k: 'sys', t: String(t).slice(0, 200) }).mapValue.fields } }]); }
 }
 // 주가 한 시간씩: mkt/stock.fair(사이트가 정각마다 적어 둔 기준값)에 있는 종목만 움직인다(fair 에 없는 = 지운 선수 → 그 값에서 멈춤)
 // 경기 결과(이긴 판 +4% · 진 판 −5% · 배당)는 마지막 갱신 6시간 전부터 끝난 경기만 본다(그보다 늦게 적힌 경기는 사이트가 나중에 반영 — ap 에 없으므로)
@@ -543,9 +490,9 @@ async function mkStockTick(env, now = Date.now(), rnd = {}) {
     }
   } catch (e) { console.error('[market] 차트 기록', e); }
   if (sx.length || rs.length) {
-    const ps = (await listDocs(env, 'players', { fields: ['name'] })).docs, coin = (id) => `${ps.find((p) => p.id === id)?.name || '?'}코인`;
+    const ps = (await listDocs(env, 'players', { fields: ['name'] })).docs, coin = (id) => `${ps.find((p) => p.id === id)?.name || '?'} 코인`;
     await sysChatW(env, [...sx.map((x) => `${x.r > 0 ? '🚀 급등' : '💥 급락'} · ${coin(x.id)} ${x.r > 0 ? '+' : ''}${(x.r * 100).toFixed(1)}% (${x.a.toLocaleString('en-US')} → ${x.b.toLocaleString('en-US')} G)`),
-      ...rs.map((id) => `📉 상장폐지 · ${coin(id)}이(가) ${mkMoney(low[id])}까지 떨어져 상장폐지됐어요. 가진 주식은 사라지고 ${mkMoney(MKS.BASE)}로 새로 시작해요`)]);
+      ...rs.map((id) => `📉 상장폐지 · ${coin(id)}이(가) ${mkMoney(low[id])}까지 떨어져 상장폐지됐어요. 가진 코인은 사라지고 ${mkMoney(MKS.BASE)}로 새로 시작해요`)]);
   }
   return { steps, games: Object.keys(ap).length - Object.keys(ap0).filter((k) => ap[k]).length, sx: sx.length, rs: rs.length };
 }
@@ -562,23 +509,19 @@ async function listUt(env, col, fields) {
   } while (token && calls < 5);
   return out;
 }
-// 하루 한 번(한국 시간 0시 첫 실행): 만기된 정기예금을 지갑에 넣고(알림), 쌓인 배당을 지갑에 넣는다. 사이트 fdOut·divClaim 과 같은 계산.
+// 하루 한 번(한국 시간 0시 첫 실행): 쌓인 배당을 지갑에 넣는다. 사이트 divClaim 과 같은 계산(정기예금은 코인 개편으로 없어져 사이트가 현금으로 옮김).
 // 이미 받은 것은 지갑에서 빠져 있으므로 두 번 받지 않음. 그사이 사이트가 지갑을 고쳤으면(updateTime 다름) 그 사람은 건너뜀(시장 화면을 열면 사이트가 처리)
 async function mkPayout(env, now = Date.now()) {
   const st = (await getDoc(env, 'meta', 'settings')) || {};
   if (!st.market?.open || !+st.market?.openAt) return { skip: 'market closed' };
   const sd = (await getDoc(env, 'mkt', 'stock')) || {};
-  const ws = await listUt(env, 'wallet', ['pid', 'adj', 'fd', 'stk', 'log', 'deleted']);
+  const ws = await listUt(env, 'wallet', ['pid', 'adj', 'stk', 'log', 'deleted']);
   let paid = 0;
   for (const w of ws) {
     if (w.deleted) continue;
-    const pid = w.pid || w.id, fd = { ...(w.fd || {}) }, stk = { ...(w.stk || {}) }, notes = [];
+    const stk = { ...(w.stk || {}) };
     let adj = +w.adj || 0, log = Array.isArray(w.log) ? w.log : [];
     const push = (e) => { log = [{ at: now, ...e }, ...log].slice(0, MKS.LOG_MAX); };
-    for (const [id, x] of Object.entries(w.fd || {})) {
-      if (!(+x?.a > 0) || now < +x.at + +x.days * D_MS) continue;
-      const v = r2(+x.a * (1 + +x.r)); delete fd[id]; adj = r2(adj + v); push({ k: 'fdout', v, n: `${x.days}일` }); notes.push([x.days, v]);
-    }
     let dv = 0;
     for (const [id, x] of Object.entries(w.stk || {})) {
       if (!(+x?.q > 0) || (+x.e || 0) !== (+sd.dl?.[id]?.n || 0)) continue; // 상장폐지된 회차는 사이트가 정리(dlClaim)
@@ -586,10 +529,9 @@ async function mkPayout(env, now = Date.now()) {
       if (g > 0) { dv = r2(dv + g); stk[id] = { ...x, d: cur }; }
     }
     if (dv >= 0.01) { adj = r2(adj + dv); push({ k: 'div', v: dv }); }
-    if (!notes.length && dv < 0.01) continue;
-    if (!(await commitIf(env, 'wallet', w.id, { adj, fd, stk, log }, w._ut, ['adj', 'fd', 'stk', 'log']))) continue;
+    if (dv < 0.01) continue;
+    if (!(await commitIf(env, 'wallet', w.id, { adj, stk, log }, w._ut, ['adj', 'stk', 'log']))) continue;
     paid++;
-    for (const [days, v] of notes) await mkNote(env, pid, 'fd', `정기예금 만기 · ${days}일 예금 ${mkMoney(v)}가 지갑에 들어왔어요`, '#/mbank');
   }
   return { wallets: ws.length, paid };
 }
