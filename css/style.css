@@ -2365,11 +2365,11 @@ body.lite .lp-card.mine .lp-ch em,body.lite .lp-my.sealed::after{animation:none!
 .lp-big{opacity:.06;right:-18px;bottom:-24px}.lp-card.mine .lp-big{opacity:.15}
 /* 추첨 창 그림(2026-12-07, img/draw): 배경 PC·휴대폰, 라인 문장 5개, 확정 낙관, 라인 문장 뒤 고리. 추첨 중일 때만 내려받는다 */
 .sheet.lp-sheet:has(.lp.drawing){--ld-bg:linear-gradient(180deg,rgba(4,8,14,.35),rgba(4,8,14,.7)),url(../img/draw/bg-pc.webp);--ld-bg-m:linear-gradient(180deg,rgba(4,8,14,.3),rgba(4,8,14,.72)),url(../img/draw/bg-m.webp)}
-.ld-row[data-lane=top],.lp-card[data-o=top]{--emb:url(../img/draw/top.webp)}
-.ld-row[data-lane=jg],.lp-card[data-o=jg]{--emb:url(../img/draw/jg.webp)}
-.ld-row[data-lane=mid],.lp-card[data-o=mid]{--emb:url(../img/draw/mid.webp)}
-.ld-row[data-lane=adc],.lp-card[data-o=adc]{--emb:url(../img/draw/adc.webp)}
-.ld-row[data-lane=sup],.lp-card[data-o=sup]{--emb:url(../img/draw/sup.webp)}
+.ld-row[data-lane=top],.dr-sh[data-lane=top],.lp-card[data-o=top]{--emb:url(../img/draw/top.webp)}
+.ld-row[data-lane=jg],.dr-sh[data-lane=jg],.lp-card[data-o=jg]{--emb:url(../img/draw/jg.webp)}
+.ld-row[data-lane=mid],.dr-sh[data-lane=mid],.lp-card[data-o=mid]{--emb:url(../img/draw/mid.webp)}
+.ld-row[data-lane=adc],.dr-sh[data-lane=adc],.lp-card[data-o=adc]{--emb:url(../img/draw/adc.webp)}
+.ld-row[data-lane=sup],.dr-sh[data-lane=sup],.lp-card[data-o=sup]{--emb:url(../img/draw/sup.webp)}
 .lp.drawing .ld-lane .lp-ico{position:relative;width:58px;height:58px;clip-path:none;background:var(--emb) center/82% no-repeat;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--lc) 60%,transparent))}
 .lp.drawing .ld-lane .lp-ico .lic{display:none}
 .lp.drawing .ld-row.on .ld-lane .lp-ico::before{content:"";position:absolute;inset:-9px;background:url(../img/draw/ring.webp) center/contain no-repeat;opacity:.85;animation:ldspin 6s linear infinite;z-index:-1}
@@ -2594,3 +2594,8 @@ body.lite .mkn.nc-aurora,body.lite .mkf-blaze,body.lite .mkf-blaze .holo{animati
   .dr-rvh,.dr-rvr{grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,.8fr)) minmax(0,.8fr);gap:4px;padding:6px;font-size:12px}.dr-bar{grid-template-columns:minmax(56px,90px) minmax(0,1fr) 50px;gap:6px}}
 @media (prefers-reduced-motion:reduce){.dr-rvr,.dr-slot.new,.dr-dn,.dr-idle.fin b,.dr-stage.tense::after,.dr-bar.hl .dr-light,.dr-ch.on .dr-st{animation:none}}
 body.lite .dr-rvr,body.lite .dr-slot.new,body.lite .dr-stage.tense::after{animation:none!important}
+/* 추첨 무대 머리: 라인 문장 그림 + 회전 고리(옛 추첨 창의 무림 문장을 이어 씀) */
+.lp.drawing .dr-sh .lp-ico{position:relative;width:56px;height:56px;clip-path:none;background:var(--emb) center/82% no-repeat;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--lc) 60%,transparent));isolation:isolate;animation:none}
+.lp.drawing .dr-sh .lp-ico .lic{display:none}
+.lp.drawing .dr-sh .lp-ico::before{content:"";position:absolute;inset:-8px;background:url(../img/draw/ring.webp) center/contain no-repeat;opacity:.8;animation:ldspin 6s linear infinite;z-index:-1}
+@media (prefers-reduced-motion:reduce){.lp.drawing .dr-sh .lp-ico::before{animation:none}}

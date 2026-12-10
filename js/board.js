@@ -802,7 +802,7 @@ function chState(el, i, st) {
 }
 const cap = (el, h) => { const c = el.querySelector('.lp-cap'); if (c) { c.innerHTML = h; c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); } };
 const stage = (el, h, cls = '') => { const s = el.querySelector('.dr-stage'); if (s) { s.className = 'dr-stage ' + cls; s.style.setProperty('--lc', ''); s.innerHTML = h; } return s; };
-const stHead = (s, sub) => `<div class="dr-sh" style="--lc:${COLOR[s.lane]}"><i class="lp-ico">${LANE_ICON[s.lane]}</i><div><b>${LANE_NAME[s.lane]}</b><small>${RANK[(s.round || 1) - 1]} · ${sub}</small></div>${(s.pre || []).length ? `<span class="dr-pre">먼저 확정 ${(s.pre || []).map(nmTag).join(' ')}</span>` : ''}</div>`;
+const stHead = (s, sub) => `<div class="dr-sh" data-lane="${s.lane}" style="--lc:${COLOR[s.lane]}"><i class="lp-ico">${LANE_ICON[s.lane]}</i><div><b>${LANE_NAME[s.lane]}</b><small>${RANK[(s.round || 1) - 1]} · ${sub}</small></div>${(s.pre || []).length ? `<span class="dr-pre">먼저 확정 ${(s.pre || []).map(nmTag).join(' ')}</span>` : ''}</div>`;
 // ⑥ 확률 공개 표
 function revealHTML(s) {
   const { wl, wb, w } = stepW(s), pr = inclusion(w, s.pick.length), ord = s.cands.map((id, i) => i).sort((a, b) => pr[b] - pr[a]);

@@ -139,11 +139,11 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await M.evaluate(async (mids) => { const { S } = await import('/js/core.js'); await S.store.tx('meta', 'board', (d) => { d.picks = Object.fromEntries(mids.map((id, i) => [id, [i === 9 ? 'adc' : i % 2 ? 'top' : 'mid']])); return d; }); }, mids);
   M.on('dialog', (d) => d.accept());
   await M.waitForTimeout(500); await M.tap('#modal.on [data-a=bdGo]').catch((e) => console.log('   (강제 마감 못 누름)', e.message.slice(0, 80))); await M.waitForTimeout(300);
-  await M.waitForSelector('.lp.drawing .ld-row.on', { timeout: 15000 }).catch(() => {});
-  await M.waitForTimeout(600);
-  const lay = await M.evaluate(() => { const rows = [...document.querySelectorAll('.ld-row')]; const on = document.querySelector('.ld-row.on'); const top = Math.min(...rows.map((r) => r.getBoundingClientRect().top)); const other = rows.find((r) => r !== on); return { n: rows.length, onTop: on && on.getBoundingClientRect().top === top, otherH: other?.getBoundingClientRect().height, onH: on?.getBoundingClientRect().height, hidden: other ? getComputedStyle(other.querySelector('.ld-cands')).display : '' }; });
-  ok(lay.n >= 2 && lay.onTop, `휴대폰 추첨: 지금 라인이 맨 위(추첨 줄 ${lay.n}개)`);
-  ok(lay.otherH < lay.onH * 0.6 && lay.hidden === 'none', `남은 라인은 한 줄로 접힘(높이 ${Math.round(lay.otherH)} vs ${Math.round(lay.onH)})`);
+  await M.waitForSelector('.lp.drawing .dr-tl', { timeout: 15000 }).catch(() => {});
+  await M.waitForSelector('.lp.drawing .dr-sh', { timeout: 9000 }).catch(() => {});
+  const lay = await M.evaluate(() => { const st = document.querySelector('.dr-stage'), bd = document.querySelector('.dr-board'), tl = document.querySelector('.dr-tl'); const r = (e) => e?.getBoundingClientRect(); return { n: document.querySelectorAll('.dr-tl .dr-ch').length, st: r(st), bd: r(bd), tlw: tl ? tl.scrollWidth >= tl.clientWidth : false, over: document.documentElement.scrollWidth - innerWidth }; });
+  ok(lay.n >= 2 && lay.st && lay.st.width > 300, `휴대폰 추첨: 진행 줄 ${lay.n}칸 · 무대가 화면 너비에 맞음(${Math.round(lay.st?.width || 0)})`);
+  ok(lay.bd && lay.bd.top >= lay.st.bottom - 2 && lay.over <= 0, `확정 보드는 무대 아래 · 가로 넘침 없음(${lay.over})`);
   errs.push(...M.errs);
   console.log('오류:', errs.join(' | ') || '없음'); ok(!errs.length, '페이지 오류 없음');
   await b.close();

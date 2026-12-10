@@ -5,13 +5,13 @@
 //   -j 2                                  동시에 돌릴 개수(기본 3, 1이면 하나씩)
 // 각 시험의 ✓/✗ 개수를 모아 보여 준다. 실패한 시험은 끝에 혼자 한 번 더 돌린다(동시 실행 부하로 가끔 늦는 시험 구분)
 const { spawn, execSync } = require('child_process'); const path = require('path');
-const ALL = ['worker_live.mjs', 'worker_report.mjs', 'worker_upd.mjs', 'write_fuse.js', 'error_report.js', 'chat_posts_limit.js', 'chat_pc_open.js', 'chat_keyboard.js', 'reads.js', 'reads_sync.js', 'swap_and_edit.js', 'replay_flip.js', 'me_account.js', 'scores_presence.js', 'board_select.js', 'today_fav.js', 'today_pick.js', 'today_gw.js', 'finder.js', 'champ_search.js', 'stats_pairs.js', 'swipe.js', 'xmas_chat.js', 'nav_detail.js', 'perf_motion.js', 'polish.js', 'kakao_share.js', 'recruit.js', 'recap_year.js', 'calib.js', 'key_rotate.js', 'board_hide.js', 'maint.js', 'guild.js', 'gshop.js', 'guild_more.js', 'home_more.js', 'perf_rest.js', 'season.js', 'auction_flow.js', 'auction_more.js', 'auction_time.js', 'auction_view.js', 'auction_blind.js', 'auction_sect.js', 'kick_perm.js', 'board_more.js', 'board_talk.js', 'vote.js', 'draw_look.js', 'highlights.js', 'auction_clock.js', 'multi_device.js', 'xmas_event.js', 'login.js', 'market.js', 'worker_mk.mjs', 'worker_stock.mjs', 'system_links.js', 'quality.js', 'doze.js'];
+const ALL = ['worker_live.mjs', 'worker_report.mjs', 'worker_upd.mjs', 'write_fuse.js', 'error_report.js', 'chat_posts_limit.js', 'chat_pc_open.js', 'chat_keyboard.js', 'reads.js', 'reads_sync.js', 'swap_and_edit.js', 'replay_flip.js', 'me_account.js', 'scores_presence.js', 'board_select.js', 'today_fav.js', 'today_pick.js', 'today_gw.js', 'finder.js', 'champ_search.js', 'stats_pairs.js', 'swipe.js', 'xmas_chat.js', 'nav_detail.js', 'perf_motion.js', 'polish.js', 'kakao_share.js', 'recruit.js', 'recap_year.js', 'calib.js', 'key_rotate.js', 'board_hide.js', 'maint.js', 'guild.js', 'gshop.js', 'guild_more.js', 'home_more.js', 'perf_rest.js', 'season.js', 'auction_flow.js', 'auction_more.js', 'auction_time.js', 'auction_view.js', 'auction_blind.js', 'auction_sect.js', 'kick_perm.js', 'board_more.js', 'board_talk.js', 'vote.js', 'draw_look.js', 'highlights.js', 'auction_clock.js', 'multi_device.js', 'xmas_event.js', 'login.js', 'market.js', 'worker_stock.mjs', 'system_links.js', 'quality.js', 'doze.js'];
 // 바뀐 파일 → 돌릴 시험(이름 앞부분). 여기 없는 js/css는 CORE 묶음, tests/ 파일은 그 시험 자체
 const CORE = ['reads', 'write_fuse', 'nav_detail', 'polish', 'home_more', 'perf_motion', 'swipe', 'login', 'today_pick', 'draw_look'];
 const MAP = {
   'js/store.js': [...CORE, 'reads_sync', 'multi_device', 'doze'], 'js/app.js': [...CORE, 'doze'],
   'js/auction.js': ['auction', 'highlights'], 'css/p-auction.css': ['auction'],
-  'js/board.js': ['board_', 'draw_look', 'quality'], 'js/dice.js': ['today_', 'board_select'], 'js/today.js': ['today_', 'board_', 'draw_look', 'polish'], 'css/p-today.css': ['today_', 'board_', 'draw_look'],
+  'js/board.js': ['board_', 'draw_look', 'auction_view', 'market', 'quality'], 'js/dice.js': ['today_', 'board_select'], 'js/today.js': ['today_', 'board_', 'draw_look', 'polish'], 'css/p-today.css': ['today_', 'board_', 'draw_look'],
   'js/talk.js': ['chat_posts_limit', 'swap_and_edit', 'draw_look', 'multi_device'], 'js/vote.js': ['vote'],
   'js/gacha.js': ['xmas_event', 'nav_detail', 'login', 'system_links'], 'css/p-gacha.css': ['xmas_event'],
   'js/players.js': ['nav_detail', 'gshop'], 'css/p-players.css': ['nav_detail'],
@@ -24,7 +24,7 @@ const MAP = {
   'js/maker.js': ['polish'], 'css/p-maker.css': ['polish'], 'js/recap.js': ['recap_year'], 'css/p-recap.css': ['recap_year'],
   'js/finder.js': ['finder', 'champ_search'], 'js/stats.js': ['stats_pairs', 'calib', 'season', 'today_pick', 'error_report'], 'js/season.js': ['season', 'xmas_chat', 'perf_rest'],
   'js/guild.js': ['guild', 'gshop', 'auction_sect', 'quality'], 'js/guildart.js': ['guild'], 'js/gchat.js': ['guild'], 'js/guildx.js': ['guild_more'], 'js/guildq.js': ['guild_more'], 'js/gmap.js': ['guild_more'], 'css/guild.css': ['guild', 'gshop'],
-  'js/market.js': ['market', 'system_links', 'quality'], 'js/mkadmin.js': ['market'], 'js/mkpop.js': ['market'], 'js/mknote.js': ['market', 'quality'], 'css/p-market.css': ['market', 'system_links'],
+  'js/market.js': ['market', 'system_links', 'quality'], 'js/coin.js': ['market', 'system_links', 'quality'], 'js/mkadmin.js': ['market'], 'js/mkpop.js': ['market'], 'js/mknote.js': ['market', 'quality'], 'css/p-market.css': ['market', 'system_links'],
   'js/xmas.js': ['xmas_', 'perf_rest'], 'js/xevent.js': ['xmas_event', 'system_links'], 'css/p-xevent.css': ['xmas_event'], 'css/season.css': ['xmas_', 'perf_rest'], 'js/newyear.js': ['season'],
 };
 const args = process.argv.slice(2); let J = 3, changed = false; const names = [];

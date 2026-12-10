@@ -1,6 +1,6 @@
-// Worker 시장 시간 작업 시험(2026-12-10) — 가짜 Firestore(REST)
+// Worker 코인 시간 작업 시험(2026-12-10, 코인 개편 반영) — 가짜 Firestore(REST)
 //  · mkStockTick: 아무도 접속하지 않은 시간의 주가(사이트가 적어 둔 기준값 fair로) · 경기 결과·배당 · 지운 선수 멈춤 · 급락·상장폐지 채팅 · 차트 기록 · 사이트와 동시 처리
-//  · mkPayout: 하루 한 번 정기예금 만기·배당 지급 + 만기 알림 · 두 번 지급 안 함
+//  · mkPayout: 하루 한 번 배당 지급(정기예금은 코인 개편으로 없앰 — 남은 예금은 사이트가 현금으로 옮김) · 두 번 지급 안 함
 import fs from 'fs';
 import os from 'os'; import path from 'path'; import { fileURLToPath } from 'url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); const dir = os.tmpdir();
@@ -97,7 +97,7 @@ let k = 0; const shock = { R: () => [0.0001, 0.9, 0.5][k++] ?? 0.5, N: () => 0 }
 r = await mkStockTick(env, NOW, shock);
 const st3 = db['mkt/stock'], chats = Object.entries(db).filter(([key]) => key.startsWith('chat/')).map(([, d]) => d.t);
 ok(r.sx === 1 && r.rs === 1 && st3.px.pA === 1000 && st3.dl.pA?.n === 1 && st3.dl.pA.p < 300, `급락으로 300 G 아래 → 상장폐지(1,000 G로 새로 시작·회차 +1) → ${JSON.stringify(st3.dl)}`);
-ok(chats.some((t) => /💥 급락 · 가나코인 -1[2-5]\.\d%/.test(t)) && chats.some((t) => /📉 상장폐지 · 가나코인이\(가\) \d+ G까지 떨어져/.test(t)), `채팅 알림 → ${chats.join(' / ')}`);
+ok(chats.some((t) => /💥 급락 · 가나 코인 -1[2-5]\.\d%/.test(t)) && chats.some((t) => /📉 상장폐지 · 가나 코인이\(가\) \d+ G까지 떨어져/.test(t)), `채팅 알림 → ${chats.join(' / ')}`);
 ok(JSON.stringify(db['mkh/stock'].hist.pA) === '[1000]', '상장폐지된 종목 차트는 새로 시작');
 
 // ---------- 4. 사이트와 동시에: 사이트가 먼저 쓰면 Worker는 물러남 ----------
@@ -107,7 +107,7 @@ globalThis.fetch = async (url, opt) => { if (once && String(url).includes(':runQ
 r = await mkStockTick(env, NOW, seq); globalThis.fetch = real;
 ok(r.skip === 'site first' && db['mkt/stock'].px.pB === 4321, '그사이 사이트가 먼저 갱신: 덮어쓰지 않음');
 
-// ---------- 5. 하루 한 번 지급: 정기예금 만기 · 배당 ----------
+// ---------- 5. 하루 한 번 지급: 배당만(예금 fd 는 건드리지 않음) ----------
 const D = 864e5;
 put('mkt/stock', { ...db['mkt/stock'], dps: { pA: 5, pB: 2 }, dl: { pB: { n: 1 } } });
 put('wallet/pA', { pid: 'pA', adj: 100, fd: { f1: { a: 1000, r: 0.02, days: 7, at: NOW - 8 * D }, f2: { a: 500, r: 0.1, days: 30, at: NOW - 3 * D } }, stk: { pA: { q: 10, c: 9000, d: 3, e: 0 }, pB: { q: 4, c: 4000, d: 0, e: 0 } }, log: [{ at: 1, k: 'att', v: 100 }], deleted: false });
@@ -115,12 +115,12 @@ put('wallet/pB', { pid: 'pB', adj: 50, fd: {}, stk: {}, log: [], deleted: false 
 put('wallet/pD', { pid: 'pD', adj: 0, fd: { f9: { a: 100, r: 0.02, days: 7, at: NOW - 9 * D } }, stk: {}, log: [], deleted: true });
 s0 = { ...stats }; r = await mkPayout(env, NOW);
 const wA = db['wallet/pA'];
-ok(r.paid === 1 && Math.abs(wA.adj - (100 + 1020 + 20)) < 1e-9, `만기 예금 1,020 + 배당 10주×(5−3)=20 → 지갑 ${wA.adj}`);
-ok(!wA.fd.f1 && wA.fd.f2?.a === 500 && wA.stk.pA.d === 5 && wA.stk.pB.d === 0, '만기된 예금만 빠지고 · 배당 받은 시점 기록 · 상장폐지된 회차 주식은 건드리지 않음(사이트가 정리)');
-ok(wA.log[0].k === 'div' && wA.log[1].k === 'fdout' && wA.log[1].v === 1020 && wA.log[1].n === '7일' && wA.log[2].k === 'att', `지갑 기록 → ${JSON.stringify(wA.log.slice(0, 2))}`);
-ok(db['mknt/pA']?.n?.[0]?.k === 'fd' && /정기예금 만기 · 7일 예금 1,020 G/.test(db['mknt/pA'].n[0].t) && db['mknt/pA'].n[0].h === '#/mbank', `만기 알림 → ${db['mknt/pA']?.n?.[0]?.t}`);
-ok(db['wallet/pB'].adj === 50 && db['wallet/pD'].fd.f9, '받을 게 없는 사람·지운 지갑은 그대로');
-ok(stats.reads - s0.reads === 2 + 3 + 1 && stats.writes - s0.writes === 2, `읽기 ${stats.reads - s0.reads}(설정·주식·지갑 3·알림 문서 1) · 쓰기 ${stats.writes - s0.writes}(지갑 1·알림 1)`);
+ok(r.paid === 1 && Math.abs(wA.adj - (100 + 20)) < 1e-9, `배당 10개×(5−3)=20 → 지갑 ${wA.adj}(예금 만기 지급 없음)`);
+ok(wA.fd.f1?.a === 1000 && wA.fd.f2?.a === 500 && wA.stk.pA.d === 5 && wA.stk.pB.d === 0, '예금은 그대로(사이트가 현금으로 옮김) · 배당 받은 시점 기록 · 상장폐지된 회차 코인은 건드리지 않음');
+ok(wA.log[0].k === 'div' && wA.log[0].v === 20 && wA.log[1].k === 'att' && !wA.log.some((l) => l.k === 'fdout'), `지갑 기록: 배당만 → ${JSON.stringify(wA.log.slice(0, 2))}`);
+ok(!db['mknt/pA'], '만기 알림 없음(예금 없앰)');
+ok(db['wallet/pB'].adj === 50 && db['wallet/pD'].adj === 0, '받을 게 없는 사람·지운 지갑은 그대로');
+ok(stats.reads - s0.reads === 2 + 3 && stats.writes - s0.writes === 1, `읽기 ${stats.reads - s0.reads}(설정·주식·지갑 3) · 쓰기 ${stats.writes - s0.writes}(지갑 1)`);
 s0 = { ...stats }; r = await mkPayout(env, NOW + 60e3);
-ok(r.paid === 0 && Math.abs(db['wallet/pA'].adj - 1140) < 1e-9 && stats.writes === s0.writes, '다시 돌려도 두 번 받지 않음');
+ok(r.paid === 0 && Math.abs(db['wallet/pA'].adj - 120) < 1e-9 && stats.writes === s0.writes, '다시 돌려도 두 번 받지 않음');
 ok(JSON.stringify(kstHM(Date.parse('2026-12-10T00:05:00+09:00'))) === '[0,5]' && JSON.stringify(kstHM(Date.parse('2026-12-10T00:35:00+09:00'))) === '[0,35]', '한국 시간 0시 첫 실행만 지급(0:00~0:29)');

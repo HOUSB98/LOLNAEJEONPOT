@@ -400,7 +400,7 @@ page('cwallet', {
           <div class="cx-comp" title="자산 구성">${segs.filter((s) => s[1] > 0).map(([n, v, c]) => `<i style="width:${((v / tot) * 100).toFixed(2)}%;background:${c}" title="${esc(n)} ${Math.round((v / tot) * 100)}%"></i>`).join('')}</div>
           <div class="cx-leg">${segs.filter((s) => s[1] > 0).slice(0, 8).map(([n, v, c]) => `<span><i style="background:${c}"></i>${esc(n)} <b class="mono">${((v / tot) * 100).toFixed(1)}%</b></span>`).join('')}</div></div>
         <div class="cx-cards">
-          <span><small>주문 가능 현금</small>${G(w.avail)}${w.avail < 0 ? '<em class="dn">경기 기록이 바뀌어 마이너스</em>' : ''}</span>
+          <span><small>주문 가능 현금</small>${G(w.avail)}${w.avail < 0 ? '<em class="dn cx-negwhy" title="이미 쓴 뒤 경기 기록이 지워지거나 승패가 바뀌면 마이너스가 될 수 있어요. 다음 경기 수입·출석으로 채워져요">마이너스 · 경기 기록이 지워지거나 승패가 바뀌면 생겨요(다음 수입으로 채워짐)</em>' : ''}</span>
           <span><small>코인 평가액</small>${G(val)}</span>
           <span><small>평가 손익</small><b class="mono ${sgn(pl)}">${sgnN(pl)}</b><em class="mono ${sgn(pl)}">${pct(pl / (cost || 1))}</em></span>
           <span><small>실현 손익(판 코인)</small><b class="mono ${sgn(+sr.p || 0)}">${sgnN(+sr.p || 0)}</b><em class="mono">${+sr.c ? pct((+sr.p || 0) / +sr.c) : ''}</em></span>
