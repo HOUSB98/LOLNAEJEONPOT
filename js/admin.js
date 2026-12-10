@@ -9,7 +9,7 @@ import { exportMatches } from './app.js';
 import { callWorker, hookOn, USAGE, loadUsage, won, WORKER_VER, workerVer } from './hook.js';
 import { WORKER_URL } from './config.js';
 import { gachaAdminHTML } from './gacha.js';
-import { marketAdminHTML } from './mkadmin.js'; // 관리 > 시장(시장 코드 market.js 도 함께 불러옴)
+import { marketAdminHTML } from './mkadmin.js'; // 관리 > 코인(코인 코드 market.js 도 함께 불러옴)
 import { nick } from './social.js';
 import { missOf, weightOf, LUCK_MAX, TALK } from './board.js';
 
@@ -113,7 +113,7 @@ addEventListener('usage', () => { const el = document.getElementById('uzbox'); i
 
 
 // ---------- 관리 화면 탭(선수 · 내전 · 서버 · 설정 · 칭호): 고른 탭만 그린다. 마지막에 본 탭을 기억(naejeon:admtab), 주소 #/admin/<탭> 으로 바로 열 수도 있음 ----------
-const ATABS = [['players', 'users', '선수', '관리'], ['play', 'target', '내전', '도구'], ['server', 'bolt', '서버', '· 연동'], ['config', 'admin', '설정', '· 백업'], ['titles', 'scroll', '칭호', '도감'], ['guild', 'guild', '문파', '관리'], ['market', 'market', '시장', '관리']];
+const ATABS = [['players', 'users', '선수', '관리'], ['play', 'target', '내전', '도구'], ['server', 'bolt', '서버', '· 연동'], ['config', 'admin', '설정', '· 백업'], ['titles', 'scroll', '칭호', '도감'], ['guild', 'guild', '문파', '관리'], ['market', 'coin', '코인', '관리']];
 const AT_KEY = 'naejeon:admtab';
 function admTab() {
   const ok = (t) => ATABS.some((x) => x[0] === t);
@@ -348,8 +348,8 @@ act('plEdit', (d) => needAdmin(() => {
   };
   const hide = el.querySelector('#plHide');
   if (hide) hide.onclick = async () => {
-    const mk = settings().market || {}, pxv = +S.store.data.mkt?.stock?.px?.[p.id]; // 시장이 열려 있으면 이 선수 코인은 지금 값으로 멈추고, 가진 사람은 그 값으로 정산된다
-    if (!confirm(`${p.name} 선수를 명단에서 숨길까요? 과거 경기 기록은 그대로 남고, 언제든 복구할 수 있습니다.${mk.open ? `\n\n시장: ${p.name}코인은 ${pxv ? `지금 값(1주 ${pxv.toLocaleString()} G)` : '지금 값'}에서 멈추고, 가진 사람은 시장 화면을 열 때 그 값으로 돌려받아요(수수료 없음). 복구해도 정산된 주식은 돌아오지 않아요.` : ''}`)) return;
+    const mk = settings().market || {}, pxv = +S.store.data.mkt?.stock?.px?.[p.id]; // 코인 시장이 열려 있으면 이 선수 코인은 지금 값으로 멈추고, 가진 사람은 그 값으로 정산된다
+    if (!confirm(`${p.name} 선수를 명단에서 숨길까요? 과거 경기 기록은 그대로 남고, 언제든 복구할 수 있습니다.${mk.open ? `\n\n코인: ${p.name} 코인은 ${pxv ? `지금 값(1개 ${pxv.toLocaleString()} G)` : '지금 값'}에서 멈추고, 가진 사람은 코인 화면을 열 때 그 값으로 돌려받아요(수수료 없음). 복구해도 정산된 코인은 돌아오지 않아요.` : ''}`)) return;
     await S.store.patch('players', p.id, { deleted: true }); closeModal(); toast('숨겼습니다');
   };
 }));

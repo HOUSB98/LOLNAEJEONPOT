@@ -516,7 +516,7 @@ export async function laneBet(pid, rid, v) {
   return !!ok;
 }
 export const laneBetBack = (pid, rid) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, adj: r2((+w.adj || 0) + (+w.lbv || 0)), lbh: '', lbv: 0, ...(+w.lbv ? { log: logPush(w, { k: 'lback', v: +w.lbv }) } : {}) } : null)).catch(soft('라인 지원 돈 돌려주기'));
-export const laneBetSpend = (pid, rid, n) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, lbh: '', lbv: 0, log: logPush(w, { k: 'lspent', v: 0, n }) } : null)).catch(soft('라인 지원 돈 쓰기'));
+export const laneBetSpend = (pid, rid, n) => S.store.tx('wallet', pid, (w) => (w && w.lbh === rid ? { ...w, lbh: '', lbv: 0, log: logPush(w, { k: 'lspent', v: 0, g: +w.lbv || 0, n }) } : null)).catch(soft('라인 지원 돈 쓰기'));
 export function availOf(pid) {
   if (!pid || !live()) return null;
   S.store.need('wallet'); S.store.need('mlist');

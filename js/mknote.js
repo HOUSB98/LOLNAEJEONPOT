@@ -66,7 +66,7 @@ export function ntSync() {
   bell();
 }
 // 알림 붙이기: 실패해도 본래 일(입찰·구매·보내기·추첨)은 그대로. 나 자신·명단에서 빠진 선수에게는 안 보냄
-export function ntPush(pid, k, t, h = '#/market') {
+export function ntPush(pid, k, t, h = '#/cwallet') {
   if (!pid || pid === loginId() || S.store?.data?.players?.[pid]?.deleted) return Promise.resolve();
   const n = { id: uid(), k, t: String(t).slice(0, 120), at: xnow(), h };
   return S.store.tx('mknt', pid, (d) => ({ pid, deleted: false, n: [n, ...((d?.n) || [])].slice(0, 30) })).catch((e) => console.warn('[알림] 붙이기 실패', e));
