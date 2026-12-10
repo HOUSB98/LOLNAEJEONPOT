@@ -35,7 +35,10 @@ const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now()
   const look = await A.evaluate(() => { const s = document.querySelector('#modal.on .sheet.lp-sheet'), ico = document.querySelector('.lp.drawing .dr-sh .lp-ico'); return { bg: getComputedStyle(s).backgroundImage, emb: getComputedStyle(ico).backgroundImage }; });
   ok(/img\/draw\/bg-pc\.webp/.test(look.bg) && /img\/draw\/(top|jg|mid|adc|sup)\.webp/.test(look.emb), '추첨 창: 배경 그림·라인 문장 그림 → ' + look.emb.slice(-30));
   ok(await A.$$eval('#modal.on .dr-board .dr-slot', (x) => x.length === 10), '확정 보드 10칸(5라인 × 2)');
-  ok(await until(async () => A.evaluate(() => !!document.querySelector('#modal.on .dr-race .dr-bar.won') || !!document.querySelector('#modal.on .dr-slot.on')), 15000), '확률 막대 경주 → 뽑힌 막대 강조 · 보드 칸 채움');
+  ok(await until(async () => A.evaluate(() => { const ns = [...document.querySelectorAll('#modal.on .dr-ink .ik-n')]; return ns.length >= 2 && ns.every((n) => /\d+%/.test(n.querySelector('small')?.textContent || '')); }), 15000), '먹물 추첨: 화선지에 남은 사람 이름 + 이번 자리 확률(%)');
+  ok(await until(async () => A.evaluate(() => !!document.querySelector('#modal.on .ik-n.gone')), 9000), '떨어질 이름이 씻겨 사라짐');
+  ok(await until(async () => A.evaluate(() => { const w = document.querySelector('#modal.on .ik-n.won'); return !!w && !w.classList.contains('gone') && document.querySelectorAll('#modal.on .ik-n:not(.gone)').length === 1; }), 12000), '남은 한 이름이 붓글씨로 확정 + 낙관');
+  ok(await until(async () => A.evaluate(() => !!document.querySelector('#modal.on .dr-slot.on'))), '확정 보드 칸 채움');
   await A.click('#modal.on [data-a=bdSkip]');
   ok(await until(async () => !!(await A.$('#modal.on .lf'))), '건너뛰기 → 최종 라인업 그대로');
   // 휴대폰: ⋯ 메뉴 안에 AI·진영 교체·비우기
