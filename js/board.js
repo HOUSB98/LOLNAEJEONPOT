@@ -138,26 +138,38 @@ function betResult(d) {
 const boostList = (d) => { const ids = d.ids.filter((id) => boostOf(d, id)); return ids.length ? `<p class="lp-lbl">💰 돈 지원: ${ids.map((id) => `<b>${esc(nm(id))}</b> ${boostTxt(d, id)} <small>(${wx(boostW(d, id))})</small>`).join(' · ')} <small>몰려서 추첨할 때 가중치</small></p>` : ''; };
 const BM = { v: 0 }; // 돈 지원 칸에 넣고 있는 금액(이 기기만)
 const r2w = (w) => Math.round(w * 100) / 100;
-function bidPrev(info) { // 금액에 따른 가중치 미리 보기(다시 그리지 않고 글자만)
-  const v = Math.max(0, Math.floor(BM.v || 0)), w = r2w(laneW(v, info.k)), el = document.querySelector('.lp-mw'); if (!el) return;
-  el.innerHTML = v > 0 && w > 1 ? `가중치 <b>${wx(w)}</b> <small>· 2명이 한 자리를 두고 뽑으면 50% → ${p2(w)}</small>` : `<small>${info.min.toLocaleString()} G부터 가중치가 올라가요</small>`;
-  el.classList.toggle('bad', v > info.avail);
+// 금액에 따른 미리 보기: 내 지망별 가중치 지금 → 낸 뒤, 그리고 '나 말고 1명·2명과 한 자리를 두고 뽑을 때' 확률 예시.
+// 실제 확률은 남의 지망에 따라 달라지고, 보여 주면 누가 내 라인에 왔는지 짐작되므로(chanceHTML 참고) 예시만 보여 준다(2026-12-10)
+const pOf = (w, n) => `${Math.round((w / (w + n)) * 100)}%`; // 가중치 1인 n명과 한 자리를 두고 뽑을 때 내 확률
+function bidPrevHTML(info, v) {
+  const w = r2w(laneW(v, info.k));
+  if (!(v > 0 && w > 1)) return `<small>${info.min.toLocaleString()} G부터 가중치가 올라가요 · 금액을 고르면 지망별로 얼마나 오르는지 미리 보여요</small>`;
+  const d = cur(), mine = d ? myPrefs(d) : [], wl = weightOf(missOf(BD.me, luckDoc()));
+  const rows = mine.map((l, r) => (l === 'any' ? '' : `<span class="lp-pv" style="--lc:${COLOR[l]}"><small>${RANK[r]}</small>${icon(l) || ""}<s class="mono">${xw(r2w(r === 0 ? wl : 1))}</s>→<b class="mono">${xw(r2w((r === 0 ? wl : 1) * w))}</b></span>`)).join('');
+  return `<span class="lp-pvh">낸 뒤 가중치 <b>${wx(w)}</b>${v > info.avail ? ' <em>· 돈이 모자라요</em>' : ''}</span>${rows ? `<span class="lp-pvs">${rows}</span>` : '<small>라인을 고르면 지망별로 보여요</small>'}
+    <span class="lp-pvx"><span>1명과 한 자리 <s>50%</s>→<b>${pOf(w, 1)}</b></span><span>2명과 한 자리 <s>33%</s>→<b>${pOf(w, 2)}</b></span><span>3명과 한 자리 <s>25%</s>→<b>${pOf(w, 3)}</b></span><small>예시 · 상대도 돈을 내거나 1지망 보정이 있으면 달라져요</small></span>`;
 }
+function bidPrev(info) { // 다시 그리지 않고 미리 보기 칸만 바꾼다
+  const v = Math.max(0, Math.floor(BM.v || 0)), el = document.querySelector('.lp-mw'); if (!el) return;
+  el.innerHTML = bidPrevHTML(info, v); el.classList.toggle('bad', v > info.avail);
+}
+// 낸 돈이 어떻게 되는지(정산 규칙 settleBid·bidFate와 같음) 한눈에(2026-12-10)
+const fateHTML = (old) => `<span class="lp-fate"><span class="bk"><i>↩</i><b>돌려받음</b><small>추첨 없이 자리가 정해지면${old ? ' (800 G로)' : ''} · 판이 추첨 없이 닫히면</small></span><span class="us"><i>✓</i><b>쓰임</b><small>추첨에 들어가 뽑히면</small></span><span class="us"><i>✕</i><b>쓰임</b><small>추첨에 들어가 떨어지면</small></span></span>`;
 function boostRow(d) {
   const me = BD.me, v = +d.bid?.[me] || 0, done = isDone(d, me);
   const lockTxt = '<small class="lp-lk">🔒 선택 완료해서 잠겼어요 · 바꾸려면 아래 \'다시 고르기\'</small>';
-  if (v) return `<div class="lp-lbrow on${done ? ' lock' : ''}">💰 <b>${v.toLocaleString()} G 지원 · 가중치 ${wx(boostW(d, me))}</b><small>몰려서 추첨할 때(1·2·3지망) 쓰여요 · 추첨에 안 들어가면 돌려받아요 · 모두에게 보여요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdBetOff">거두기</button>'}</div>`;
-  if (d.boost?.[me]) { const t = lbtOf(d.boost[me]); return `<div class="lp-lbrow on${done ? ' lock' : ''}">🎲 <b>${t ? lbtName(t) : '추첨 가산권'} 사용 중</b><small>개편 전에 쓴 상승권 · 몰려서 추첨할 때 가중치 ${wx(boostW(d, me))} · 추첨이 없으면 800 G로 돌려받아요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdLbOff">거두기</button>'}</div>`; }
+  if (v) return `<div class="lp-lbrow on${done ? ' lock' : ''}">💰 <b>${v.toLocaleString()} G 지원 · 가중치 ${wx(boostW(d, me))}</b><small>몰려서 추첨할 때(1·2·3지망) 가중치로 쓰여요 · 모두에게 보여요</small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdBetOff">거두기</button>'}${fateHTML()}</div>`;
+  if (d.boost?.[me]) { const t = lbtOf(d.boost[me]); return `<div class="lp-lbrow on${done ? ' lock' : ''}">🎲 <b>${t ? lbtName(t) : '추첨 가산권'} 사용 중</b><small>개편 전에 쓴 상승권 · 몰려서 추첨할 때 가중치 ${wx(boostW(d, me))} </small>${done ? lockTxt : '<button class="btn ghost xs" data-a="bdLbOff">거두기</button>'}${fateHTML(true)}</div>`; }
   if (!mkLaneOn()) return '';
   if (done) return '';
   const info = myInfo(me);
   if (!info) return '<div class="lp-lbrow bet none"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지갑을 불러오는 중…</small></div>';
   if (info.lbh && info.lbh !== d.rid) return '<div class="lp-lbrow bet none"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지난 판에 낸 돈을 정리하는 중이에요 · 잠시 뒤 다시 열어 주세요</small></div>';
   const top = Math.min(info.max, Math.max(0, info.avail)), val = Math.min(BM.v || 0, Math.max(top, 0));
-  return `<div class="lp-lbrow bet lp-money"><span class="lp-bt"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지망이 몰려 추첨할 때 가중치가 올라가요(1·2·3지망 모두) · 추첨에 안 들어가면 돌려받고, 들어가면 뽑히든 떨어지든 쓰여요 · 모두에게 보여요 · 선택 완료를 누르면 바꿀 수 없어요</small></span>
+  return `<div class="lp-lbrow bet lp-money"><span class="lp-bt"><span class="lp-tg">💰 <b>돈 지원</b></span><small>지망이 몰려 추첨할 때 가중치가 올라가요(1·2·3지망 모두) · 모두에게 보여요 · 선택 완료를 누르면 바꿀 수 없어요</small></span>${fateHTML()}
     <div class="lp-bets">${info.pre.map(([w, g]) => `<button class="btn xs lp-lbt" data-a="bdBidSet" data-v="${g}" ${g > info.avail ? 'disabled title="쓸 수 있는 돈이 모자라요"' : ''}><b>×${w}</b> <small class="mono">${g.toLocaleString()} G</small></button>`).join('')}</div>
     <div class="lp-mrow"><input type="range" id="lp-mr" min="0" max="${top}" step="10" value="${val}" aria-label="지원할 돈" ${top < info.min ? 'disabled' : ''}><label class="lp-mv"><input class="inp mono" id="lp-mv" type="number" min="0" max="${top}" step="10" value="${val || ''}" placeholder="0" inputmode="numeric" aria-label="지원할 돈"><em>G</em></label><button class="btn gold xs" data-a="bdBid" ${top < info.min ? 'disabled' : ''}>지원하기</button></div>
-    <span class="lp-mw"></span>
+    <span class="lp-mw${val > info.avail ? ' bad' : ''}">${bidPrevHTML(info, val)}</span>
     <small class="lp-betx">쓸 수 있는 돈 <b class="mono">${info.avail.toLocaleString()}</b> G · 시장가 ×${info.k.toFixed(2)}(사람들 총재산 중앙값에 맞춰 움직여요) · 최대 ×${LMON.WMAX} = ${info.max.toLocaleString()} G</small></div>`;
 }
 document.addEventListener('input', (e) => {
@@ -270,6 +282,8 @@ const allDone = (d) => d.ids.length > 0 && d.ids.every((id) => isDone(d, id));
 let AC = null;
 const ac = () => { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; } catch { return null; } };
 document.addEventListener('pointerdown', () => { if (AC?.state === 'suspended') AC.resume(); }, { passive: true });
+// 효과음 켜고 끄기: 라인 지원·추첨 창 머리에 글자로 상태를 보여 준다(2026-12-10)
+function sndBtn() { return `<button class="btn ghost xs lp-snd${BD.muted ? ' off' : ''}" data-a="bdMute" aria-pressed="${BD.muted ? 'false' : 'true'}" title="효과음 ${BD.muted ? '켜기' : '끄기'}">${ic(BD.muted ? 'mute' : 'sound')}<span>${BD.muted ? '소리 꺼짐' : '소리 켜짐'}</span></button>`; }
 function sfx(kind) {
   if (BD.muted) return;
   const a = ac(); if (!a) return;
@@ -357,7 +371,7 @@ function openHTML(d) {
   const waiting = d.ids.filter((id) => !isDone(d, id));
   const ownBtns = own ? `<div class="lp-own">${waiting.length ? `<button class="btn ghost xs" data-a="bdNudge" title="공용 채팅에 남은 사람 이름을 올려 알려요">${ic('bell')}남은 ${waiting.length}명 부르기</button>` : ''}<button class="btn ghost xs" data-a="bdEditOpen">${ic('users')}참가자 편집</button><button class="btn ghost xs" data-a="bdShut">취소하기</button><button class="btn ghost xs" data-a="bdGo" ${d.ids.some((id) => prefs(d, id).length) ? '' : 'disabled'}>${ic('dice')}강제 마감</button></div>` : '';
   return `<div class="lp-h"><div><small><i class="live"></i>LIVE · 모두 같은 화면</small><h2>${ic('users')}라인 지원</h2></div><span class="grow"></span>
-      <button class="btn ghost xs" data-a="bdMute" title="효과음">${ic(BD.muted ? 'mute' : 'sound')}</button><button class="btn ghost xs" data-a="bdHide" title="닫기 (라인 지원은 계속 열려 있음)">${ic('x')}</button></div>
+      ${sndBtn()}<button class="btn ghost xs" data-a="bdHide" title="닫기 (라인 지원은 계속 열려 있음)">${ic('x')}</button></div>
     <ol class="lp-steps"><li class="${isMe ? 'done' : 'on'}">내 이름 선택</li><li class="${isMe ? (mine.length ? 'done' : 'on') : ''}">라인 1~3지망 선택</li><li class="${meDone ? 'done' : isMe && mine.length ? 'on' : ''}">선택 완료 누르기</li><li>모두 완료 → 자동 추첨</li></ol>
     ${isMe && !myFix && !meDone && d.bumped?.[BD.me] ? `<p class="lp-bump">📌 ${NAME[d.bumped[BD.me]] || ''} 고정이 <b>우선 고정권</b>에 밀려 풀렸어요. 다시 골라 주세요</p>` : ''}
     ${isMe && myFix ? `<div class="lp-my locked"><b>${esc(nm(BD.me))}</b><span class="lp-rk on" style="--lc:${COLOR[myFix]}"><small>${ic('lock', 'ie')}${priOf(d, BD.me) ? '우선 고정' : '고정'}</small>${icon(myFix)}${NAME[myFix]}</span><small class="mut">이 라인으로 고정돼 추첨 없이 배치돼요 · 다른 사람에게는 '고정 1'처럼 숫자만 보여요</small></div>` : ''}
@@ -668,7 +682,7 @@ act('bdNudge', () => {
   sysChat(`🔔 라인 지원: ${w.map(nm).join(', ')} 님의 선택을 기다리고 있어요`);
   toast('공용 채팅으로 불렀어요');
 });
-act('bdMute', () => { BD.muted = !BD.muted; localStorage.setItem('naejeon:bdmute', BD.muted ? '1' : '0'); document.querySelectorAll('.lp [data-a="bdMute"]').forEach((x) => (x.innerHTML = ic(BD.muted ? 'mute' : 'sound'))); });
+act('bdMute', () => { BD.muted = !BD.muted; try { localStorage.setItem('naejeon:bdmute', BD.muted ? '1' : '0'); } catch {} document.querySelectorAll('.lp [data-a="bdMute"]').forEach((x) => (x.outerHTML = sndBtn())); if (!BD.muted) sfx('tick'); });
 act('bdShut', async () => {
   const d = cur(); if (!d) return;
   if (!isOwner(d)) return toast('라인 지원을 연 사람만 취소할 수 있어요');
@@ -774,7 +788,7 @@ const nmTag = (id) => `<b class="dr-nm${meCls(id)}">${esc(nm(id))}</b>`;
 function drawHTML(d, tl) {
   const fixed = LANES.map((l) => d.ids.filter((id) => fixOf(d, id) === l && (d.result?.[l] || []).includes(id)));
   return `<div class="lp-h"><div><small><i class="live"></i>LIVE · 추첨 중<em class="ld-proto" aria-hidden="true">天命抽籤 · DRAW PROTOCOL</em></small><h2>${ic('dice')}라인 추첨</h2></div><span class="grow"></span>
-      <button class="btn ghost xs" data-a="bdMute" title="효과음">${ic(BD.muted ? 'mute' : 'sound')}</button><button class="btn xs" data-a="bdSkip">건너뛰기 ▸▸</button></div>
+      ${sndBtn()}<button class="btn xs" data-a="bdSkip">건너뛰기 ▸▸</button></div>
     <ol class="dr-tl" aria-label="라인 진행">${tl.ev.filter((e) => e.kind !== 'fill').map((e, i) => `<li class="dr-ch ${e.kind}" data-i="${i}" style="--lc:${COLOR[e.s.lane]}"><i class="lp-ico">${LANE_ICON[e.s.lane]}</i><span><b>${LANE_NAME[e.s.lane]}</b><small>${RANK[(e.s.round || 1) - 1]}${e.kind === 'roll' ? ` · ${e.s.cands.length}명→${e.s.pick.length}` : ''}</small></span><em class="dr-st">대기</em></li>`).join('')}${tl.ev.some((e) => e.kind === 'fill') ? '<li class="dr-ch fillc" data-i="fill"><span><b>빈 자리</b><small>배치</small></span><em class="dr-st">대기</em></li>' : ''}</ol>
     <p class="lp-cap">지망 순서대로 정해요 · 경쟁 없는 라인은 바로 확정, 몰린 라인만 추첨 · 라인 순서는 무작위</p>
     <div class="dr-main"><section class="dr-stage" aria-live="polite"><div class="dr-idle"><b>${ic('dice')}곧 추첨을 시작합니다</b><small>참가 ${d.ids.length}명 · 추첨할 라인 ${tl.ev.filter((e) => e.kind === 'roll').length}곳</small></div></section>
