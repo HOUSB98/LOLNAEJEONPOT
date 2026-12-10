@@ -17,10 +17,10 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.evaluate(async (ids) => { const { S } = await import('/js/core.js'); await S.store.tx('meta', 'board', (r) => ({ ...r, picks: { ...r.picks, [ids[2]]: ['top'], [ids[3]]: ['top', 'mid'] } })); }, ids); await B.waitForTimeout(900);
   const txt = await B.$eval('#modal.on .lp-grid', (e) => e.innerText);
   ok(D().picks[ids[0]][0] === 'top' && !(await B.$('#modal.on .lp-cnt, #modal.on .lp-sub, #modal.on .lp-bar, #modal.on .lp-st.hot, #modal.on .lp-st.ok, #modal.on .lp-st.low')) && !/1지망\s*\d|2지망|3지망|초과|딱 맞음|자리 남음|\d+명 중/.test(txt), '탑에 3명이 몰려도 다른 사람 화면에 라인별 지원 인원·상태가 없음');
-  // 내 1지망 칸: 확률·경쟁 인원 대신 보정 단계만
+  // 내 1지망 칸(2026-12-10): 내 지망별 확률(%)만 · 라인별 인원·"N명 중"은 여전히 없음
   await B.click('#modal.on [data-a=bdPick][data-o="top"]'); await B.waitForTimeout(800);
   const ch = await B.$eval('#modal.on .lp-chance', (e) => e.innerText).catch(() => '');
-  ok(/보정/.test(ch) && !/%|명 중|확률/.test(ch), '내 1지망 칸: 당첨 확률·"N명 중" 없이 보정 단계만: ' + JSON.stringify(ch));
+  ok(/1지망\s*\d+%/.test(ch) && !/명 중|\d+명/.test(ch), '내 1지망 칸: 내 확률(%)만 · "N명 중"·인원 없음: ' + JSON.stringify(ch));
   // 고정 인원은 모두에게 보임
   const fx0 = await B.$eval('#modal.on [data-a=bdPick][data-o="jg"] .lp-fx', (e) => e.innerText.trim());
   await A.evaluate(async (id) => { const { S } = await import('/js/core.js'); await S.store.tx('meta', 'board', (r) => ({ ...r, fixed: { ...(r.fixed || {}), [id]: 'jg' } })); }, ids[4]); await B.waitForTimeout(900);
