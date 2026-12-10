@@ -1,9 +1,9 @@
 // 사이트 품질 묶음(2026-12-10)
 //  · 내 알림(사이트 전체): 문파 이동(관리자)·라인 추첨 결과 → 받는 사람 알림 문서(mknt) · 오른쪽 위 종 버튼 숫자 · 종 창 목록 · 읽음
 //    종 버튼 자리: PC는 검색 버튼 바로 왼쪽(겹침 없음), 휴대폰은 위쪽 줄(검색·채팅 버튼·접속자 표시와 겹치지 않음) · 로그아웃이면 숨김
-//  · 지운 선수 흔적: 구매 주문 체결 상대·라이벌 표시·알림에서 빠짐
+//  · 지운 선수 흔적: 라이벌 표시·알림에서 빠짐(구매 주문은 2026-12-10 코인 개편으로 없앰)
 //  · 주가 기준값(fair)을 mkt/stock 에 기록(아무도 없을 때 Worker가 이 값으로 주가를 움직임)
-//  · 시계 기준: 경매 마감 판단이 기기 시계가 아니라 서버 시각(xnow)을 따름
+//  · 시계 기준: 돈·마감 판단이 기기 시계가 아니라 서버 시각(xnow)을 따름
 const { chromium } = require('playwright'); const { makeSeed, client, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 const reopen = async (p, h, ms) => { await p.goto('about:blank'); await open(p, h, ms); };
@@ -83,27 +83,23 @@ const hit = (a, b) => a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b 
   // ---------- 5. 지운 선수 흔적 ----------
   be.write('players', R, { ...be.db.players[R], mk: { rv: R } }, true, 'Z');
   be.write('players', P, { ...be.db.players[P], mk: { ...(be.db.players[P].mk || {}), rv: R, ru: now + 864e5 } }, true, 'Z');
-  await reopen(A, 'market', 1800); // 구매 주문 문서는 시장 화면에서 구독
+  await reopen(A, 'coin', 1800); // 코인 화면을 열면 이번 시간 값·기준값을 만듦
   for (let i = 0; i < 20 && !be.db.mkt?.stock?.fair; i++) await A.waitForTimeout(200);
   const fr = be.db.mkt?.stock?.fair || {};
   ok(Object.keys(fr).length >= 10 && Object.values(fr).every((v) => v >= 400 && v <= 1600) && !(R in fr && be.db.players[R].deleted), `주가 갱신 때 종목별 기준값(fair) 기록(연동 서버가 빈 시간에 씀) → ${Object.keys(fr).length}종목`);
-  be.write('mkt', 'ord', { o: { oR: { k: 'lb1', p: 500, n: 1, by: R, st: 'open', at: now }, oX: { k: 'lb1', p: 400, n: 1, by: X, st: 'open', at: now } } }, false, 'Z');
-  await A.waitForTimeout(500);
   ok(await A.evaluate((r) => import('/js/core.js').then((c) => c.mkRival(c.loginId()) === r), R), '지우기 전: 라이벌 보임');
-  ok(await A.evaluate(() => import('/js/market.js').then((m) => m.ordBest('lb1', '')?.id === 'oR')), '지우기 전: 가장 비싼 주문 = R의 주문');
   be.write('players', R, { ...be.db.players[R], deleted: true, upd: { __ts: Date.now() } }, true, 'Z'); // 선수는 upd 이후 바뀐 것만 받음
   await A.waitForTimeout(600);
   ok(await A.evaluate(() => import('/js/core.js').then((c) => c.mkRival(c.loginId()) === '')), '지운 뒤: 라이벌 안 보임');
-  ok(await A.evaluate(() => import('/js/market.js').then((m) => m.ordBest('lb1', '')?.id === 'oX')), '지운 뒤: 지운 선수의 구매 주문은 체결 상대에서 빠짐');
   const nR = be.db.mknt?.[R]?.n?.length || 0;
   await A.evaluate((r) => import('/js/mknote.js').then((m) => m.ntPush(r, 'gift', '시험')), R);
   ok((be.db.mknt?.[R]?.n?.length || 0) === nR, '지운 선수에게는 알림 안 붙임');
 
-  // ---------- 6. 시계 기준: 경매 마감 판단은 서버 시각(xnow) ----------
-  const st = await A.evaluate(() => Promise.all([import('/js/core.js'), import('/js/market.js')]).then(([c, m]) => {
-    const l = { end: Date.now() + 3600e3 }, a = m.lstate(l).k, sv = c.S.store.serverNow;
-    c.S.store.serverNow = () => Date.now() + 2 * 3600e3; const b = m.lstate(l).k; c.S.store.serverNow = sv; return [a, b]; }));
-  ok(st[0] === 'open' && st[1] === 'back', `기기 시계로는 1시간 남았어도 서버 시각이 지났으면 마감 → ${st}`);
+  // ---------- 6. 시계 기준: 돈·마감 판단은 서버 시각(xnow) ----------
+  const st = await A.evaluate(() => import('/js/core.js').then((c) => {
+    const sv = c.S.store.serverNow, a = Math.abs(c.xnow() - Date.now()) < 5000;
+    c.S.store.serverNow = () => Date.now() + 2 * 3600e3; const b = c.xnow() - Date.now() > 3600e3; c.S.store.serverNow = sv; return [a, b]; }));
+  ok(st[0] && st[1], `기기 시계가 아니라 서버 시각을 따름(서버가 2시간 앞서면 xnow도 앞섬) → ${st}`);
 
   const errs = [A, B].flatMap((p) => p.errs || []);
   ok(!errs.length, '페이지 오류 없음 ' + errs.join(' | ').slice(0, 200));
