@@ -978,7 +978,7 @@ export const swiping = () => !!SW && SW.lock > 0;
 // 라인 지원 돈 지원(2026-12-10 코인 개편, board.js·market.js): 배율 = 1 + (낸 돈 ÷ k − 200) ÷ 1,600, ×1~×3에서 멈춤
 //  k = 시장가 보정(지금 총재산 중앙값 ÷ 개편 날 중앙값, market.js laneK). k = 1이면 600 G ×1.25 · 1,000 G ×1.5 · 1,800 G ×2 · 3,400 G ×3, 그 사이는 금액에 따라 연속
 //  낸 순간의 배율을 meta/board.bidw 에 적어 그 판 내내 그대로 쓴다. 2026-12-09 하루 있었던 돈 걸기(bid만 있고 bidw 없음)는 옛 공식 betW 로 읽는다
-export const LMON = { B: 200, K: 1600, WMAX: 3, PRE: [1.25, 1.5, 2, 3] };
+export const LMON = { B: 200, K: 1600, WMAX: 3, PRE: [1.25, 1.5, 2, 3], KMIN: 0.5, KMAX: 3 }; // KMIN·KMAX: 시장가 배율 k(총재산 중앙값 ÷ 개편 날 중앙값)가 움직이는 범위
 export const laneW = (v, k = 1) => { const x = (+v || 0) / (k > 0 ? k : 1); return x > LMON.B ? Math.min(LMON.WMAX, 1 + (x - LMON.B) / LMON.K) : 1; };
 export const laneG = (w, k = 1) => Math.max(10, Math.ceil(((k > 0 ? k : 1) * (LMON.B + LMON.K * (Math.min(LMON.WMAX, w) - 1))) / 10) * 10); // 이 배율에 드는 돈(10 G 단위 올림)
 export const betW = (v) => ((+v || 0) >= 400 ? Math.min(3, 1 + Math.sqrt(+v / 6400)) : 1); // 옛 돈 걸기(2026-12-09) 읽기용
