@@ -317,33 +317,14 @@ function myLane(o) {
   const v = s.lanes[o] || { g: 0, w: 0 }, sc = +s.p.scores?.[o] || 0, n = rec.filter((x) => x.lane === o).length, last = rec.find((x) => x.lane === o);
   return `<span class="lp-mine"><span class="lp-rec"><b class="mono">${v.g ? Math.round((v.w / v.g) * 100) + '%' : '—'}</b><small>${v.g ? `${v.g}판 ${v.w}승` : '아직 안 가 봄'}</small><span class="lp-sc" title="라인 점수">${sc}점</span></span><small class="lp-rct">최근 10판 중 <b>${n}</b>번${last ? ` · ${ago(last.at)}` : ''}</small></span>`;
 }
-// 내 1·2·3지망 확률(나에게만, 2026-12-10): 지금 지원 현황(모두의 지망·고정·1지망 보정·돈 지원)으로 실제 추첨 계획(plan)을 여러 번 돌려
-// 각 지망 라인에 들어가는 비율을 센다. 누가 고르거나 돈을 낼 때만 다시 계산(같은 현황이면 저장해 둔 값)
-// 내 1·2·3지망 확률: 지금 판으로 추첨을 2,000번 돌려 본 값.
-// · 같은 판이면 늘 같은 숫자(판 내용으로 정한 씨앗 난수 — 다시 그려도 67%↔66%로 흔들리지 않음)
-// · 내가 바꾼 것(지망·돈 지원·고정)은 바로, 다른 사람이 바꾼 것은 20초에 한 번만 반영(누가 막 들어왔는지 숫자로 바로 짐작하기 어렵게)
-const MC = { own: '', all: '', at: 0, v: null, t: 0 }, MC_N = 2000, MC_GAP = 20e3;
-const hash32 = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-const seeded = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-function myChance(d, id) {
-  const own = JSON.stringify([d.rid, id, d.picks?.[id] || [], d.bid?.[id] || 0, d.fixed?.[id] || '', d.pri?.[id] || '']);
-  const all = JSON.stringify([d.ids, d.picks || {}, d.fixed || {}, d.pri || {}, d.bid || {}, d.bidw || {}, d.boost || {}, luckDoc().miss || {}]);
-  const now = Date.now();
-  if (MC.v && MC.own === own && (MC.all === all || now - MC.at < MC_GAP)) {
-    if (MC.all !== all && !MC.t) MC.t = setTimeout(() => { MC.t = 0; draw(); }, MC_GAP - (now - MC.at) + 50); // 미뤄 둔 반영
-    return MC.v;
-  }
-  if (MC.t) { clearTimeout(MC.t); MC.t = 0; }
-  const cnt = [0, 0, 0], dd = { ...d, done: Object.fromEntries(d.ids.map((x) => [x, true])) }, R = seeded(hash32(own + all));
-  for (let k = 0; k < MC_N; k++) { const r = plan(dd, R).rankOf[id]; if (r >= 1 && r <= 3) cnt[r - 1]++; }
-  Object.assign(MC, { own, all, at: now, v: cnt.map((c) => c / MC_N) }); return MC.v;
-}
-const pctMc = (p) => (p >= 0.9995 ? '100%' : p <= 0 ? '0%' : p < 0.01 ? '1% 미만' : `${Math.round(p * 100)}%`);
+// 내 지망별 가중치(나에게만): 확률(%)은 보여 주지 않는다 — 확률은 다른 사람의 지망에 따라 바뀌어서
+// 숫자가 떨어지는 것으로 '누가 내 라인에 왔는지' 짐작할 수 있기 때문(2026-12-10, 누가 어디 지원했는지는 추첨 창에서만).
+// 가중치는 내 것(1지망 보정·돈 지원)만으로 정해져 다른 사람의 지원과 상관없다. 1지망 보정은 1지망 추첨에만, 돈 지원은 모든 지망에
 function chanceHTML(d, id) {
   const mine = myPrefs(d);
-  if (!mine.length) return '<span class="lp-chance lp-pct"><small>라인을 고르면 1·2·3지망에 들어갈 확률이 보여요</small></span>';
-  const c = myChance({ ...d, picks: { ...(d.picks || {}), [id]: mine } }, id);
-  return `<span class="lp-chance lp-pct">${mine.map((l, r) => (l === 'any' ? `<span class="lp-pc any"><small>${RANK[r]}</small><b>상관없음</b><em>빈 자리</em></span>` : `<span class="lp-pc" style="--lc:${COLOR[l]}"><small>${RANK[r]}</small>${icon(l)}<b class="mono">${pctMc(c[r])}</b></span>`)).join('')}<small>내가 그 지망 라인에 들어갈 확률 · 지금 지원 현황 기준(누가 고르거나 돈을 내면 바뀌어요)</small></span>`;
+  if (!mine.length) return '<span class="lp-chance lp-pct"><small>라인을 고르면 지망별 내 추첨 가중치가 보여요</small></span>';
+  const wl = weightOf(missOf(id, luckDoc())), wb = boostW(d, id);
+  return `<span class="lp-chance lp-pct">${mine.map((l, r) => (l === 'any' ? `<span class="lp-pc any"><small>${RANK[r]}</small><b>상관없음</b><em>빈 자리</em></span>` : `<span class="lp-pc" style="--lc:${COLOR[l]}"><small>${RANK[r]}</small>${icon(l)}<b class="mono">${xw(r2w((r === 0 ? wl : 1) * wb))}</b></span>`)).join('')}<small>몰려서 추첨할 때 내 가중치(기본 ×1) · 1지망 보정 ${xw(wl)} · 돈 지원 ${xw(wb)} · 누가 어느 라인에 지원했는지는 추첨 창에서 공개돼요</small></span>`;
 }
 // 보정 현황(모두에게 보인다): 누가 어느 라인을 골랐는지는 없고 떨어진 횟수와 가중치만
 function luckTable() {

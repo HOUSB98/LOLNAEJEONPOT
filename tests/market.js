@@ -122,9 +122,8 @@ const near = (a, b, e = 0.02) => Math.abs(+a - +b) <= e;
   const want = await A.evaluate((k) => import('/js/core.js').then((c) => c.LMON.PRE.map((w) => c.laneG(w, k))), kk);
   ok(JSON.stringify(lm.pre) === JSON.stringify(want) && /시장가 ×/.test(lm.txt), `돈 지원 칸: 기준 4개(×1.25·1.5·2·3)를 시장가로 → ${JSON.stringify({ pre: lm.pre, k: kk })}`);
   ok(Math.abs(kk - 1) < 0.5 && JSON.stringify(await A.evaluate(() => import('/js/core.js').then((c) => c.LMON.PRE.map((w) => c.laneG(w, 1))))) === '[600,1000,1800,3400]', '기준값: ×1.25 600 · ×1.5 1,000 · ×2 1,800 · ×3 3,400');
-  ok(lm.pct.length === 3 && lm.pct.every((x) => /%/.test(x)) && !lm.talk && !lm.shop, `내 1·2·3지망 확률(%) · 소통 입력 없음 · 상점 링크 없음 → ${JSON.stringify(lm.pct)}`);
-  const p1 = parseInt(lm.pct[0], 10);
-  ok(p1 >= 55 && p1 <= 78, `1지망 탑 3명 중 2자리 ≈ 67% → ${lm.pct[0]}`);
+  ok(lm.pct.length === 3 && lm.pct.every((x) => /^×/.test(x) && !/%/.test(x)) && !/\d+%/.test(await A.evaluate(() => document.querySelector('#modal .lp-chance')?.innerText || '')) && !lm.talk && !lm.shop, `내 지망별 가중치만(확률 % 없음 — 다른 사람 지원을 짐작 못 하게) · 소통 입력 없음 · 상점 링크 없음 → ${JSON.stringify(lm.pct)}`);
+  ok(lm.pct[0] === '×1', `돈 지원 전 1지망 가중치 ×1 → ${lm.pct[0]}`);
   await A.evaluate(() => document.querySelector('#modal [data-a=bdBidSet]:nth-of-type(3)')?.click()); await A.waitForTimeout(200);
   ok(await A.evaluate(() => /가중치 ×2/.test(document.querySelector('#modal .lp-mw')?.innerText || '')), '금액을 고르면 가중치 미리 보기(×2)');
   await snap(A, 'lane', '#modal .lp-money');
@@ -136,17 +135,14 @@ const near = (a, b, e = 0.02) => Math.abs(+a - +b) <= e;
   ok(+bd.bid?.[P] === want[2] && near(bd.bidw?.[P], 2, 0.011) && wb.lbh === 'rb1' && +wb.lbv === want[2] && near(wb.adj, adj3 - want[2]) && wb.log[0].k === 'lbet', `돈 지원: 판에 bid·bidw · 지갑에서 빠져 맡김 → ${JSON.stringify({ bid: bd.bid, bidw: bd.bidw, lbh: wb.lbh })}`);
   await A.evaluate((id) => document.querySelector(`#modal [data-a=bdMe][data-id="${id}"]`)?.click(), P); await A.waitForTimeout(800);
   ok(await A.evaluate(() => /돈 지원:/.test(document.querySelector('#modal .lp-lbl')?.innerText || '') && !!document.querySelector('#modal .lp-lbrow.on [data-a=bdBetOff]')), '모두에게 💰 돈 지원 표시 · 거두기 버튼');
-  const pctB = await A.evaluate(() => parseInt(document.querySelector('#modal .lp-pc b')?.textContent || '0', 10));
-  ok(pctB > p1, `돈을 내면 내 1지망 확률이 오름 ${p1}% → ${pctB}%`);
-  // 다른 사람이 같은 라인으로 오면 내 확률은 바로 안 바뀌고 20초 뒤에 반영 · 다시 그려도 같은 숫자(흔들림 없음)
-  const pcB = () => A.evaluate(() => parseInt(document.querySelector('#modal .lp-pc b')?.textContent || '0', 10));
+  const wB = await A.evaluate(() => document.querySelector('#modal .lp-pc b')?.textContent || '');
+  ok(wB === '×2', `돈을 내면 내 가중치가 오름 ×1 → ${wB}`);
+  // 다른 사람이 같은 라인으로 와도 내 화면 숫자는 그대로(누가 어디 지원했는지 알 수 없음)
   const o3 = lids.find((x) => x !== P && x !== o1 && x !== o2);
+  const before = await A.evaluate(() => document.querySelector('#modal .lp-chance')?.innerText || '');
   await be.write('meta', 'board', { ...be.db.meta.board, picks: { ...be.db.meta.board.picks, [o3]: ['top'] } }, false, 'Z'); await A.waitForTimeout(1500);
-  const pNow = await pcB();
-  await A.waitForTimeout(20500); const pLate = await pcB();
-  ok(pNow === pctB && pLate < pctB, `다른 사람이 들어오면 내 확률은 20초 뒤에 반영 ${pctB}% → (바로) ${pNow}% → (20초 뒤) ${pLate}%`);
-  await be.write('meta', 'board', { ...be.db.meta.board, picks: { ...be.db.meta.board.picks, [o3]: ['any'] } }, false, 'Z'); await A.waitForTimeout(21500);
-  ok((await pcB()) === pctB, `같은 판으로 돌아가면 같은 숫자(${pctB}%)`);
+  ok((await A.evaluate(() => document.querySelector('#modal .lp-chance')?.innerText || '')) === before, '다른 사람이 같은 라인을 골라도 라인 지원 창의 내 숫자는 그대로');
+  await be.write('meta', 'board', { ...be.db.meta.board, picks: { ...be.db.meta.board.picks, [o3]: ['any'] } }, false, 'Z'); await A.waitForTimeout(800);
   await A.click('#modal [data-a=bdBetOff]'); await A.waitForTimeout(1500);
   ok(!be.db.meta.board.bid?.[P] && !be.db.wallet[P].lbh && near(be.db.wallet[P].adj, adj3) && be.db.wallet[P].log[0].k === 'lback', '거두기: 돌려받음');
   // 직접 금액(1,000 G 넣기) → 지원 → 선택 완료 → 추첨에 들어감 → 쓰임
