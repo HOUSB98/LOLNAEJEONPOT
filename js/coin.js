@@ -419,7 +419,7 @@ page('cwallet', {
         <section class="panel cx-nt" data-k="nt"><div class="ph"><b>${ic('bell')}알림</b></div>${nts.length ? `<ul class="mk-ntl">${nts.map((n) => ntItem(n, s0)).join('')}</ul>` : '<p class="mut sm">새 알림이 없어요</p>'}</section>
       </div>
       <section class="panel cx-log" data-k="log"><div class="ph"><b>${ic('scroll')}거래 기록</b><small class="mut">최근 100개</small><span class="grow"></span><div class="cx-seg">${LOG_F.map(([f, t]) => `<button class="${WL.f === f ? 'on' : ''}" data-a="cxLogF" data-f="${f}">${t}</button>`).join('')}</div></div>
-        ${logs.length ? `<ul class="cx-lg">${logs.map((l) => `<li><small class="mono">${fmtDT(l.at)}</small><span>${LOG_N[l.k] || l.k}${l.n ? ` · ${esc(l.n)}` : ''}${l.s ? ` · ${l.s}일 연속` : ''}${l.why ? ` · ${esc(l.why)}` : ''}${l.k === 'sdl' ? ` · 산 돈 ${n0(+l.c || 0)} G 잃음` : ''}</span>${l.v ? `<b class="mono ${l.v > 0 ? 'up' : 'dn'}">${l.v > 0 ? '+' : ''}${n0(l.v)}</b>` : ''}</li>`).join('')}</ul>` : '<p class="mut sm">기록이 없어요</p>'}</section>`);
+        ${logs.length ? `<ul class="cx-lg">${logs.map((l) => `<li><small class="mono">${fmtDT(l.at)}</small><span>${LOG_N[l.k] || l.k}${l.n ? ` · ${esc(l.n)}` : ''}${l.s ? ` · ${l.s}일 연속` : ''}${l.why ? ` · ${esc(l.why)}` : ''}${l.k === 'sdl' ? ` · 산 돈 ${n0(+l.c || 0)} G 잃음` : ''}${l.k === 'lspent' && +l.g ? ` · 맡긴 ${n0(+l.g)} G 사용 확정(낼 때 이미 빠짐)` : ''}</span>${l.v ? `<b class="mono ${l.v > 0 ? 'up' : 'dn'}">${l.v > 0 ? '+' : ''}${n0(l.v)}</b>` : ''}</li>`).join('')}</ul>` : '<p class="mut sm">기록이 없어요</p>'}</section>`);
   },
 });
 

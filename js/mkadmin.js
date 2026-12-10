@@ -31,7 +31,7 @@ function laneHTML() {
   const k = laneK();
   return `<div class="panel mk-adp"><div class="ph"><b>${ic('dice')}라인 지원 돈 지원 시장가</b><span class="tag">×${k.toFixed(2)}</span></div>
     <div class="mk-adlp">${LMON.PRE.map((w) => `<span>확률 ×${w} · <b class="mono">${n0(laneG(w, 1))}</b> → <b class="mono">${n0(laneG(w, k))}</b> G</span>`).join('')}</div>
-    <p class="hint">배율 = 1 + (낸 돈 ÷ k − ${LMON.B}) ÷ ${LMON.K.toLocaleString()} (최대 ×${LMON.WMAX}, 낸 만큼 이어지는 값). k = 지금 총재산 중앙값 ÷ 개편 날 중앙값. 몰려서 추첨에 들어가면 뽑히든 떨어지든 쓰이고, 추첨에 안 들어가면 돌려받아요.</p></div>`;
+    <p class="hint">배율 = 1 + (낸 돈 ÷ k − ${LMON.B}) ÷ ${LMON.K.toLocaleString()} (최대 ×${LMON.WMAX}, 낸 만큼 이어지는 값). k = 지금 총재산 중앙값 ÷ 개편 날 중앙값(${LMON.KMIN}~${LMON.KMAX} 안에서만 움직임). 몰려서 추첨에 들어가면 뽑히든 떨어지든 쓰이고, 추첨에 안 들어가면 돌려받아요.</p></div>`;
 }
 // 경제 현황판: 돈의 양 · 쏠림 · 최근 7일 들어온 돈/나간 돈
 function econHTML(rows) {

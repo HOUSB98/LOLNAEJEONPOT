@@ -78,8 +78,10 @@ export function legacyOf(w, cut = cutAt()) {
   if (!w) return { bank: 0, fd: 0, it: 0, items: [], v: 0 };
   const bank = bankVal(w.bank, dayNo(cut));
   const fd = r2(Object.values(w.fd || {}).reduce((a, x) => (+x?.a > 0 ? a + fdNow(x, cut) : a), 0));
-  const items = Object.entries(LEG_ITEM).map(([k, [n, p]]) => ({ k, n, p, c: Math.max(0, Math.floor(+w.inv?.[k] || 0)) })).filter((x) => x.c > 0);
-  const it = items.reduce((a, x) => a + x.c * x.p, 0);
+  // 개편 뒤에 옛 화면(새로 고침 전 탭)에서 산 아이템은 낸 값만큼만(주간 할인으로 싸게 사서 제값에 바꾸는 일 막기)
+  const late = {}; for (const l of w.log || []) if (l.k === 'buy' && +l.at > cut && +l.v < 0) (late[l.n] ||= []).push(-l.v);
+  const items = Object.entries(LEG_ITEM).map(([k, [n, p]]) => { const c = Math.max(0, Math.floor(+w.inv?.[k] || 0)), paid = (late[n] || []).slice(0, c); return { k, n, p, c, v: (c - paid.length) * p + paid.reduce((a, x) => a + Math.min(p, x), 0) }; }).filter((x) => x.c > 0);
+  const it = items.reduce((a, x) => a + x.v, 0);
   return { bank, fd, it, items, v: r2(bank + fd + it) };
 }
 // 옛 자산을 지갑 현금(adj)으로 옮긴다(본인이 코인 화면을 열 때). 계산으로 이미 현금에 들어 있어서 옮겨도 총재산은 그대로
@@ -92,7 +94,7 @@ async function legacyConv(pid) {
     let log = w0.log;
     if (l.bank) log = logPush({ log }, { k: 'cvbank', v: l.bank, x: 1 });
     if (l.fd) log = logPush({ log }, { k: 'cvfd', v: l.fd, x: 1 });
-    for (const x of l.items) log = logPush({ log }, { k: 'cvit', v: x.c * x.p, n: `${x.n} ${x.c}개 × ${x.p.toLocaleString()} G`, x: 1 });
+    for (const x of l.items) log = logPush({ log }, { k: 'cvit', v: x.v, n: x.v === x.c * x.p ? `${x.n} ${x.c}개 × ${x.p.toLocaleString()} G` : `${x.n} ${x.c}개(개편 뒤 산 것은 낸 값)`, x: 1 });
     return { ...w0, adj: r2((+w0.adj || 0) + l.v), bank: { a: 0, d: dayNo(), p: 0 }, fd: {}, inv, cv: xnow(), log };
   }).catch(soft('옛 자산 옮기기'));
   if (L) toast(`🪙 코인 개편 · 은행·예금·아이템을 현금 ${gtxt(L.v)}로 바꿨어요`);
@@ -495,7 +497,8 @@ export async function xmasConv(pid, force) {
 // 내면 지갑에서 바로 빠져 wallet.lbh(판 id)·lbv(G)로 맡긴다. 추첨이 끝나면(finishRun 한 사람이): 몰려서 추첨(roll)에 들어간 적 없음 → 돌려받음 · 추첨에 들어감 → 뽑히든 떨어지든 사라짐
 export function laneK() {
   const m0 = +coinDoc()?.m0, med = median((S.st?.list || []).map((s) => wealth(s.id).total).filter((t) => t > 0));
-  return m0 > 0 && med > 0 ? med / m0 : 1;
+  // 시장가 배율은 개편 날의 0.5~3배 안에서만 움직인다(사람들 재산이 갑자기 늘거나 줄어도 기준값이 너무 튀지 않게)
+  return m0 > 0 && med > 0 ? Math.min(LMON.KMAX, Math.max(LMON.KMIN, med / m0)) : 1;
 }
 // 라인 지원 창에 보여 줄 값: { k, avail, pre[[배율, 값]], max(×3 값), min(×1.01 값) } — 데이터가 아직이면 받기 시작하고 null
 export function laneInfo(pid) {

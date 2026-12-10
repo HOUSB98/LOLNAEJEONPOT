@@ -138,6 +138,15 @@ const near = (a, b, e = 0.02) => Math.abs(+a - +b) <= e;
   ok(await A.evaluate(() => /돈 지원:/.test(document.querySelector('#modal .lp-lbl')?.innerText || '') && !!document.querySelector('#modal .lp-lbrow.on [data-a=bdBetOff]')), '모두에게 💰 돈 지원 표시 · 거두기 버튼');
   const pctB = await A.evaluate(() => parseInt(document.querySelector('#modal .lp-pc b')?.textContent || '0', 10));
   ok(pctB > p1, `돈을 내면 내 1지망 확률이 오름 ${p1}% → ${pctB}%`);
+  // 다른 사람이 같은 라인으로 오면 내 확률은 바로 안 바뀌고 20초 뒤에 반영 · 다시 그려도 같은 숫자(흔들림 없음)
+  const pcB = () => A.evaluate(() => parseInt(document.querySelector('#modal .lp-pc b')?.textContent || '0', 10));
+  const o3 = lids.find((x) => x !== P && x !== o1 && x !== o2);
+  await be.write('meta', 'board', { ...be.db.meta.board, picks: { ...be.db.meta.board.picks, [o3]: ['top'] } }, false, 'Z'); await A.waitForTimeout(1500);
+  const pNow = await pcB();
+  await A.waitForTimeout(20500); const pLate = await pcB();
+  ok(pNow === pctB && pLate < pctB, `다른 사람이 들어오면 내 확률은 20초 뒤에 반영 ${pctB}% → (바로) ${pNow}% → (20초 뒤) ${pLate}%`);
+  await be.write('meta', 'board', { ...be.db.meta.board, picks: { ...be.db.meta.board.picks, [o3]: ['any'] } }, false, 'Z'); await A.waitForTimeout(21500);
+  ok((await pcB()) === pctB, `같은 판으로 돌아가면 같은 숫자(${pctB}%)`);
   await A.click('#modal [data-a=bdBetOff]'); await A.waitForTimeout(1500);
   ok(!be.db.meta.board.bid?.[P] && !be.db.wallet[P].lbh && near(be.db.wallet[P].adj, adj3) && be.db.wallet[P].log[0].k === 'lback', '거두기: 돌려받음');
   // 직접 금액(1,000 G 넣기) → 지원 → 선택 완료 → 추첨에 들어감 → 쓰임
@@ -170,6 +179,11 @@ const near = (a, b, e = 0.02) => Math.abs(+a - +b) <= e;
   // 관리 > 코인
   await A.evaluate(async () => { (await import('/js/core.js')).S.admin = true; localStorage.setItem('naejeon:admtab', 'market'); });
   await nav(A, 'admin', 2000);
+  // 시장가 배율 k 는 개편 날의 0.5~3배 안에서만 · 개편 뒤 옛 화면에서 산 아이템은 낸 값만큼만 현금으로
+  const kr = await A.evaluate(async () => { const { S } = await import('/js/core.js'), m = await import('/js/market.js'); const c = S.store.data.mkt.coin, o = c.m0; c.m0 = 1e9; const lo = m.laneK(); c.m0 = 0.001; const hi = m.laneK(); c.m0 = o; return [lo, hi, m.laneK()]; });
+  ok(kr[0] === 0.5 && kr[1] === 3 && kr[2] > 0.5 && kr[2] < 3, `시장가 배율 범위 0.5~3 → ${kr.map((x) => +x.toFixed(2))}`);
+  const lv = await A.evaluate(async () => { const m = await import('/js/market.js'); const cut = m.cutAt(); return [m.legacyOf({ inv: { title: 2 }, log: [{ k: 'buy', at: cut + 60e3, v: -3200, n: '칭호권' }, { k: 'buy', at: cut - 60e3, v: -4000, n: '칭호권' }] }, cut).it, m.legacyOf({ inv: { title: 1 }, log: [] }, cut).it]; });
+  ok(lv[0] === 3200 + 4000 && lv[1] === 4000, `개편 뒤 할인가로 산 칭호권은 낸 값(3,200)만큼 · 그 전 것은 4,000 → ${lv}`);
   ok(await A.evaluate(() => /경제 현황판/.test(document.body.innerText) && document.querySelectorAll('.mk-etb tbody tr').length === 7 && /라인 지원 돈 지원 시장가/.test(document.body.innerText) && !document.querySelector('#mkic-file') && !document.querySelector('.mk-ovd')), '관리 > 코인: 경제 현황판 · 시장가 · (아이콘 만들기·가격 관리 없음)');
   await A.evaluate(async () => { (await import('/js/core.js')).S.admin = false; });
   // 옛 주소 → 코인 화면

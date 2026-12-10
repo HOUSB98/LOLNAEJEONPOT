@@ -319,13 +319,24 @@ function myLane(o) {
 }
 // 내 1·2·3지망 확률(나에게만, 2026-12-10): 지금 지원 현황(모두의 지망·고정·1지망 보정·돈 지원)으로 실제 추첨 계획(plan)을 여러 번 돌려
 // 각 지망 라인에 들어가는 비율을 센다. 누가 고르거나 돈을 낼 때만 다시 계산(같은 현황이면 저장해 둔 값)
-const MC = { key: '', v: null }, MC_N = 2000;
+// 내 1·2·3지망 확률: 지금 판으로 추첨을 2,000번 돌려 본 값.
+// · 같은 판이면 늘 같은 숫자(판 내용으로 정한 씨앗 난수 — 다시 그려도 67%↔66%로 흔들리지 않음)
+// · 내가 바꾼 것(지망·돈 지원·고정)은 바로, 다른 사람이 바꾼 것은 20초에 한 번만 반영(누가 막 들어왔는지 숫자로 바로 짐작하기 어렵게)
+const MC = { own: '', all: '', at: 0, v: null, t: 0 }, MC_N = 2000, MC_GAP = 20e3;
+const hash32 = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const seeded = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 function myChance(d, id) {
-  const key = JSON.stringify([d.rid, id, d.ids, d.picks || {}, d.fixed || {}, d.pri || {}, d.bid || {}, d.bidw || {}, d.boost || {}, luckDoc().miss || {}]);
-  if (MC.key === key) return MC.v;
-  const cnt = [0, 0, 0], dd = { ...d, done: Object.fromEntries(d.ids.map((x) => [x, true])) };
-  for (let k = 0; k < MC_N; k++) { const r = plan(dd, Math.random).rankOf[id]; if (r >= 1 && r <= 3) cnt[r - 1]++; }
-  MC.key = key; MC.v = cnt.map((c) => c / MC_N); return MC.v;
+  const own = JSON.stringify([d.rid, id, d.picks?.[id] || [], d.bid?.[id] || 0, d.fixed?.[id] || '', d.pri?.[id] || '']);
+  const all = JSON.stringify([d.ids, d.picks || {}, d.fixed || {}, d.pri || {}, d.bid || {}, d.bidw || {}, d.boost || {}, luckDoc().miss || {}]);
+  const now = Date.now();
+  if (MC.v && MC.own === own && (MC.all === all || now - MC.at < MC_GAP)) {
+    if (MC.all !== all && !MC.t) MC.t = setTimeout(() => { MC.t = 0; draw(); }, MC_GAP - (now - MC.at) + 50); // 미뤄 둔 반영
+    return MC.v;
+  }
+  if (MC.t) { clearTimeout(MC.t); MC.t = 0; }
+  const cnt = [0, 0, 0], dd = { ...d, done: Object.fromEntries(d.ids.map((x) => [x, true])) }, R = seeded(hash32(own + all));
+  for (let k = 0; k < MC_N; k++) { const r = plan(dd, R).rankOf[id]; if (r >= 1 && r <= 3) cnt[r - 1]++; }
+  Object.assign(MC, { own, all, at: now, v: cnt.map((c) => c / MC_N) }); return MC.v;
 }
 const pctMc = (p) => (p >= 0.9995 ? '100%' : p <= 0 ? '0%' : p < 0.01 ? '1% 미만' : `${Math.round(p * 100)}%`);
 function chanceHTML(d, id) {
