@@ -2494,16 +2494,9 @@ body.lite .mkn.nc-aurora,body.lite .mkf-blaze,body.lite .mkf-blaze .holo{animati
 .dr-rvr.me{border-color:rgba(255,213,107,.55);background:rgba(255,213,107,.07)}
 .dr-rvr .up{color:#8be8b5}.dr-rvr small{color:var(--mut);font-size:10.5px}.dr-pp b{font-size:16px;color:#f6e3a8}
 /* ① 막대 레이스 */
-.dr-race{display:grid;gap:7px}
-.dr-bar{display:grid;grid-template-columns:minmax(70px,120px) minmax(0,1fr) 58px;gap:10px;align-items:center;padding:6px 8px;border-radius:9px;border:1px solid transparent;transition:border-color .12s,background .12s}
-.dr-bn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}.dr-bar em{font-style:normal;text-align:right;font-size:13px;color:var(--mut)}
 .dr-bt{position:relative;height:16px;border-radius:8px;background:rgba(255,255,255,.05);overflow:hidden}
 .dr-bt>i{position:absolute;inset:0 auto 0 0;width:var(--p);border-radius:8px;background:linear-gradient(90deg,rgba(63,208,224,.35),rgba(63,208,224,.75));transition:width .4s ease-out}
 .dr-light{position:absolute;inset:0 auto 0 0;width:var(--p);border-radius:8px;opacity:0;background:linear-gradient(90deg,transparent,#fff7d6 60%,#ffd56b);mix-blend-mode:screen}
-.dr-bar.hl{border-color:rgba(255,213,107,.8);background:rgba(255,213,107,.1)}.dr-bar.hl .dr-light{opacity:1;animation:drsweep .28s linear}.dr-bar.hl em{color:#ffd56b}
-.dr-bar.lock{animation:lplock .5s ease-in-out}
-.dr-bar.won{border-color:rgba(233,187,92,.7);background:linear-gradient(90deg,rgba(241,207,124,.22),rgba(192,138,43,.08))}.dr-bar.won .dr-bt>i{width:100%!important;background:linear-gradient(90deg,#f1cf7c,#c08a2b)}.dr-bar.won em{color:#f6e3a8;font-weight:800}
-.dr-stage.slow{filter:saturate(1.25) contrast(1.08)}.dr-stage.slow .dr-bar.hl{transform:scale(1.03);transition:transform .45s ease-out}
 .dr-stage.tense::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 60px -20px rgba(255,90,110,.55);animation:drbeat 1s ease-in-out infinite}
 .dr-direct{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:30px 0}.dr-dn{padding:10px 18px;border-radius:10px;font-weight:800;font-size:16px;background:linear-gradient(180deg,#f1cf7c,#c08a2b);color:#1a1204;animation:drpop .35s ease-out}
 .dr-dn.me{color:#1a1204!important;box-shadow:0 0 0 2px #ffd56b,0 0 18px rgba(255,213,107,.6)}
@@ -2519,11 +2512,10 @@ body.lite .mkn.nc-aurora,body.lite .mkf-blaze,body.lite .mkf-blaze .holo{animati
 .dr-board.fin{box-shadow:0 0 30px -10px rgba(233,187,92,.7)}
 @keyframes drin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes drpop{0%{transform:scale(.7);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:none}}
-@keyframes drsweep{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes drbeat{0%,100%{opacity:.35}50%{opacity:1}}
 @media (max-width:760px){.dr-main{grid-template-columns:minmax(0,1fr)}.dr-board{position:static;grid-template-columns:minmax(0,1fr)}.dr-stage{min-height:240px;padding:12px 10px}.dr-idle{min-height:200px}
-  .dr-rvh,.dr-rvr{grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,.8fr)) minmax(0,.8fr);gap:4px;padding:6px;font-size:12px}.dr-bar{grid-template-columns:minmax(56px,90px) minmax(0,1fr) 50px;gap:6px}}
-@media (prefers-reduced-motion:reduce){.dr-rvr,.dr-slot.new,.dr-dn,.dr-idle.fin b,.dr-stage.tense::after,.dr-bar.hl .dr-light,.dr-ch.on .dr-st{animation:none}}
+  .dr-rvh,.dr-rvr{grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,.8fr)) minmax(0,.8fr);gap:4px;padding:6px;font-size:12px}}
+@media (prefers-reduced-motion:reduce){.dr-rvr,.dr-slot.new,.dr-dn,.dr-idle.fin b,.dr-stage.tense::after,.dr-ch.on .dr-st{animation:none}}
 body.lite .dr-rvr,body.lite .dr-slot.new,body.lite .dr-stage.tense::after{animation:none!important}
 /* 추첨 무대 머리: 라인 문장 그림 + 회전 고리(옛 추첨 창의 무림 문장을 이어 씀) */
 .lp.drawing .dr-sh .lp-ico{position:relative;width:56px;height:56px;clip-path:none;background:var(--emb) center/82% no-repeat;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--lc) 60%,transparent));isolation:isolate;animation:none}
@@ -2537,7 +2529,7 @@ body.lite .dr-rvr,body.lite .dr-slot.new,body.lite .dr-stage.tense::after{animat
 /* 추첨 무대: 후보가 적을 때 아래가 비지 않게 — 무대와 확정 보드 높이를 맞추고(보드가 기준), 후보 줄은 무대 가운데쯤에 */
 .dr-main{align-items:stretch}
 .dr-stage{min-height:236px;display:flex;flex-direction:column}
-.dr-stage>.dr-race,.dr-stage>.dr-rv{margin-block:auto}
+.dr-stage>.sl-wrap,.dr-stage>.dr-rv{margin-block:auto}
 .dr-board{align-self:start}
 @media (max-width:760px){.dr-stage{min-height:200px}}
 .dr-stage>.dr-idle{min-height:0;flex:1}
@@ -2552,3 +2544,102 @@ body.lite .dr-rvr,body.lite .dr-slot.new,body.lite .dr-stage.tense::after{animat
 .lp-pgl button.old:not(.on){opacity:.55}
 .lp-pickh{margin:4px 0 0}
 @media (max-width:600px){.lp-pick.lp-pick5{grid-template-columns:minmax(0,1fr);max-height:52vh}.lp-pgl{flex-direction:row;flex-wrap:wrap}.lp-pgl button{width:auto}}
+
+/* ① 슬롯머신 추첨(2026-12-10): 금테 캐비닛 · 전구 · 릴(칸 높이 = 확률) · 결승선 · 확률 영역 띠 · 레버 */
+.sl-wrap{position:relative;width:100%;display:flex;justify-content:center;align-items:center;gap:0;padding:4px 34px 4px 0}
+.sl-mac{position:relative;flex:1 1 auto;width:100%;max-width:560px;padding:10px 14px 14px;border-radius:26px 26px 18px 18px;
+  background:radial-gradient(120% 70% at 50% 0%,#6b1020 0%,#3a0812 45%,#14040a 100%);
+  box-shadow:inset 0 0 0 3px #f3cf6b,inset 0 0 0 6px #6e4410,inset 0 0 0 8px #e6b54c,inset 0 2px 30px rgba(255,190,80,.25),0 0 0 1px #2a1606,0 18px 40px rgba(0,0,0,.6),0 0 40px rgba(255,170,60,.18)}
+.sl-mac::before{content:"";position:absolute;inset:8px;border-radius:20px 20px 12px 12px;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.10),transparent 30%,transparent 70%,rgba(255,255,255,.05))}
+.sl-top{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px}
+.sl-title{font:900 26px/1 "Black Han Sans","Cinzel",serif;letter-spacing:.06em;background:linear-gradient(180deg,#fff6cf 0%,#ffd56b 45%,#c68a1f 55%,#ffe9a3 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #5a2b00) drop-shadow(0 0 12px rgba(255,200,80,.55))}
+.sl-title span{font-family:"Cinzel",serif;font-weight:800;letter-spacing:.12em}
+.sl-top small{font-size:11.5px;color:#f7d9a0;opacity:.85;letter-spacing:.04em}
+.sl-bulbs{display:flex;justify-content:space-between;width:100%;padding:0 10px;margin-bottom:6px}
+.sl-bulbs.b{margin:10px 0 0}
+.sl-bulbs i{width:8px;height:8px;border-radius:50%;background:#ffe39a;box-shadow:0 0 6px #ffcf5a,0 0 12px rgba(255,190,70,.6);opacity:.35;animation:slbulb 1.2s calc(var(--i) * -.11s) linear infinite}
+.sl-mac.spin .sl-bulbs i{animation-duration:.45s}
+.sl-mac.win .sl-bulbs i{animation:slflash .16s calc(var(--i) % 2 * .08s) steps(1) infinite}
+@keyframes slbulb{0%,100%{opacity:.25}40%{opacity:1}}
+@keyframes slflash{0%{opacity:1;background:#fff}50%{opacity:.2}}
+.sl-win{position:relative;height:216px;overflow:hidden;border-radius:12px;background:#07060a;box-shadow:inset 0 0 0 2px #2a1a08,inset 0 0 0 4px #b8862e,inset 0 10px 24px rgba(0,0,0,.9),inset 0 -10px 24px rgba(0,0,0,.9)}
+.sl-strip{position:absolute;left:10px;right:10px;top:0;will-change:transform}
+.sl-c{position:relative;height:var(--h);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px 0 20px;overflow:hidden;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--cc) 34%,#0d0a12),color-mix(in srgb,var(--cc) 14%,#0d0a12) 70%);border-top:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(0,0,0,.6)}
+.sl-c::before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:var(--cc);box-shadow:0 0 12px var(--cc)}
+.sl-c b{font:800 clamp(15px,calc(var(--h) * .34),26px)/1 var(--sans);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-c em{font-style:normal;font-size:13px;font-weight:800;color:var(--cc);text-shadow:0 0 8px color-mix(in srgb,var(--cc) 60%,transparent)}
+.sl-c.me b::after{content:"나";margin-left:7px;padding:1px 6px;border-radius:6px;font-size:11px;vertical-align:3px;background:#ffd56b;color:#2a1600;text-shadow:none}
+.sl-c.hit{z-index:1;animation:slhit .7s cubic-bezier(.3,1.6,.5,1) both;box-shadow:inset 0 0 0 2px #ffe08a,0 0 26px var(--cc)}
+.sl-c.hit::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);animation:slshine 1s .1s ease-out infinite}
+@keyframes slhit{0%{transform:scale(1)}40%{transform:scale(1.07)}100%{transform:scale(1.03)}}
+@keyframes slshine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.sl-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.35) 26%,transparent 42%,transparent 58%,rgba(0,0,0,.35) 74%,rgba(0,0,0,.92) 100%),linear-gradient(90deg,rgba(255,255,255,.06),transparent 18%,transparent 82%,rgba(255,255,255,.06))}
+.sl-line{position:absolute;left:4px;right:4px;top:50%;height:2px;margin-top:-1px;background:linear-gradient(90deg,transparent,#ff3b4e 8%,#ffd56b 50%,#ff3b4e 92%,transparent);box-shadow:0 0 10px #ff3b4e,0 0 18px rgba(255,80,90,.6);pointer-events:none}
+.sl-ar{position:absolute;top:50%;width:0;height:0;margin-top:-10px;border:10px solid transparent;filter:drop-shadow(0 0 6px #ff3b4e)}
+.sl-ar.l{left:0;border-left:13px solid #ffd56b}.sl-ar.r{right:0;border-right:13px solid #ffd56b}
+.sl-mac.slow .sl-line{animation:slpulse .4s ease-in-out infinite alternate}
+@keyframes slpulse{to{box-shadow:0 0 18px #ff3b4e,0 0 36px rgba(255,80,90,.9);height:4px;margin-top:-2px}}
+.sl-mac.win .sl-win{box-shadow:inset 0 0 0 2px #2a1a08,inset 0 0 0 4px #ffe08a,inset 0 10px 24px rgba(0,0,0,.9),inset 0 -10px 24px rgba(0,0,0,.9),0 0 30px rgba(255,210,100,.55)}
+.sl-ban{position:absolute;left:50%;top:50%;z-index:3;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 26px 10px;border-radius:12px;pointer-events:none;
+  background:linear-gradient(180deg,#fff4c6,#ffcf55 50%,#d1901c);box-shadow:0 0 0 2px #6a3a00,0 10px 30px rgba(0,0,0,.6),0 0 40px rgba(255,210,90,.8);opacity:0;transform:translate(-50%,-50%) scale(2.6) rotate(-6deg)}
+.sl-ban small{font-size:11px;font-weight:800;letter-spacing:.3em;color:#7a3c00}
+.sl-ban b{font:900 28px/1 "Black Han Sans",var(--sans);color:#3a1600;white-space:nowrap}
+.sl-mac.win .sl-ban{animation:slban .55s .35s cubic-bezier(.2,1.5,.4,1) forwards}
+@keyframes slban{to{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-3deg)}}
+.sl-area{display:flex;height:34px;margin-top:10px;border-radius:9px;overflow:hidden;box-shadow:inset 0 0 0 2px #b8862e,0 2px 8px rgba(0,0,0,.5)}
+.sl-area span{position:relative;flex:0 0 var(--w);min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 4px;background:color-mix(in srgb,var(--cc) 30%,#0d0a12);border-right:1px solid rgba(0,0,0,.6);transition:background .08s,box-shadow .08s}
+.sl-area span:last-child{border-right:0}
+.sl-area b{font-size:11.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.sl-area em{font-style:normal;font-size:10px;color:var(--cc);font-weight:800}
+.sl-area span.hl{background:color-mix(in srgb,var(--cc) 75%,#000);box-shadow:inset 0 0 0 2px #fff,0 0 14px var(--cc)}.sl-area span.hl em{color:#fff}
+.sl-area span.me b{color:#ffd56b}
+.sl-lever{position:absolute;right:0;top:50%;width:30px;height:150px;margin-top:-80px}
+.sl-lever i{position:absolute;left:11px;bottom:0;width:8px;height:120px;border-radius:4px;background:linear-gradient(90deg,#8a8f99,#f2f4f8,#7a7f88);transform-origin:50% 100%;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+.sl-lever b{position:absolute;left:1px;top:0;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9aa5,#e3122c 55%,#6a0010);box-shadow:0 4px 10px rgba(0,0,0,.6);transform-origin:50% 135px}
+.sl-lever::after{content:"";position:absolute;left:4px;bottom:-8px;width:22px;height:16px;border-radius:5px;background:linear-gradient(180deg,#d8a845,#6e4410)}
+.sl-wrap.pull .sl-lever i{animation:sllev .7s cubic-bezier(.5,0,.3,1)}.sl-wrap.pull .sl-lever b{animation:sllevb .7s cubic-bezier(.5,0,.3,1)}
+@keyframes sllev{35%{transform:scaleY(-.15)}100%{transform:none}}
+@keyframes sllevb{35%{transform:translateY(118px) scale(.92)}100%{transform:none}}
+.dr-stage.slot.slow .sl-mac{animation:slzoom 1.5s ease-in forwards}
+@keyframes slzoom{to{transform:scale(1.035)}}
+.dr-stage.slot .sl-mac.win{animation:slshake .4s ease-out}
+@keyframes slshake{20%{transform:translate(-3px,1px) scale(1.035)}40%{transform:translate(3px,-1px) scale(1.035)}60%{transform:translate(-2px,0) scale(1.035)}100%{transform:scale(1.035)}}
+@media (max-width:600px){.sl-wrap{padding:2px 0}.sl-lever{display:none}.sl-mac{padding:8px 10px 12px}.sl-title{font-size:21px}.sl-win{height:190px}.sl-c{padding:0 10px 0 16px}.sl-bulbs i{width:6px;height:6px}.sl-bulbs i:nth-child(n+15){display:none}.sl-ban b{font-size:22px}}
+@media (prefers-reduced-motion:reduce){.sl-bulbs i,.sl-c.hit::after,.dr-stage.slot.slow .sl-mac,.dr-stage.slot .sl-mac.win{animation:none}}
+body.lite .sl-bulbs i,body.lite .sl-c.hit::after{animation:none}
+/* 슬롯머신 고급화(2026-12-10 2차): 기둥 · 붉은 벨벳 간판 · 보석 · 유리 반사 · 받침 · 속도 따라 빨라지는 전구 · 내 칸 번쩍 · 마지막 암전 · 빛살 · 역전 */
+.sl-mac{overflow:visible}
+.sl-pil{position:absolute;top:64px;bottom:40px;width:14px;border-radius:7px;z-index:1;
+  background:repeating-linear-gradient(180deg,#f3cf6b 0 6px,#9b1426 6px 18px),linear-gradient(90deg,#000,transparent);box-shadow:0 0 0 2px #6e4410,0 0 14px rgba(255,190,80,.35)}
+.sl-pil.l{left:-9px}.sl-pil.r{right:-9px}
+.sl-mac.spin .sl-pil{animation:slpil .6s linear infinite}.sl-mac.fast .sl-pil{animation-duration:.25s}
+@keyframes slpil{to{background-position:0 18px,0 0}}
+.sl-top{margin:0 6px 8px;padding:10px 0 12px;border-radius:18px 18px 10px 10px;background:radial-gradient(120% 90% at 50% 0%,#a3162e,#4a0815 70%);box-shadow:inset 0 0 0 2px #f3cf6b,inset 0 0 0 4px #6e4410,inset 0 -8px 20px rgba(0,0,0,.45)}
+.sl-title{position:relative;font-size:30px}
+.sl-title::before,.sl-title::after{content:"";position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;transform:rotate(45deg);background:linear-gradient(135deg,#bff6ff,#2fd3ff 45%,#0a6b8a);box-shadow:0 0 10px #2fd3ff,0 0 0 2px #f3cf6b;-webkit-text-fill-color:initial}
+.sl-title::before{left:-30px}.sl-title::after{right:-30px}
+.sl-glass{position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(160deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.04) 22%,transparent 23%,transparent 70%,rgba(255,255,255,.05) 71%,transparent 80%)}
+.sl-mac.fast .sl-bulbs i{animation-duration:.22s}
+.sl-mac.mine .sl-win{animation:slmine .25s ease-out}
+@keyframes slmine{0%{box-shadow:inset 0 0 0 2px #2a1a08,inset 0 0 0 4px #fff2b0,0 0 34px rgba(255,213,107,.9)}100%{box-shadow:inset 0 0 0 2px #2a1a08,inset 0 0 0 4px #b8862e}}
+.dr-stage.slot::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(60% 70% at 50% 55%,transparent 30%,rgba(0,0,0,.78));opacity:0;transition:opacity .9s}
+.dr-stage.slot.slow::before{opacity:1}
+.dr-stage.slot>*{position:relative;z-index:1}
+.sl-rays{position:absolute;left:50%;top:50%;width:260%;aspect-ratio:1;margin:-130% 0 0 -130%;z-index:2;pointer-events:none;opacity:0;
+  background:repeating-conic-gradient(from 0deg,rgba(255,220,120,.32) 0 8deg,transparent 8deg 20deg);-webkit-mask:radial-gradient(circle,#000 10%,transparent 55%);mask:radial-gradient(circle,#000 10%,transparent 55%)}
+.sl-mac.win .sl-rays{animation:slrays 4s linear forwards}
+@keyframes slrays{0%{opacity:0;transform:rotate(0)}12%{opacity:1}100%{opacity:.85;transform:rotate(90deg)}}
+.sl-mac.rare .sl-rays{background:repeating-conic-gradient(from 0deg,rgba(255,70,90,.35) 0 8deg,rgba(255,220,120,.25) 8deg 12deg,transparent 12deg 20deg)}
+.sl-mac.rare .sl-ban{background:linear-gradient(180deg,#fff0f0,#ff6b7d 45%,#a3162e);box-shadow:0 0 0 2px #4a0010,0 10px 30px rgba(0,0,0,.6),0 0 46px rgba(255,70,90,.9)}
+.sl-mac.rare .sl-ban small,.sl-mac.rare .sl-ban b{color:#fff;text-shadow:0 2px 0 #5a0010}
+.sl-ban small{font-size:12px}
+.sl-tray{position:relative;margin:8px 22px 0;height:26px;border-radius:0 0 14px 14px;background:linear-gradient(180deg,#1a0a06,#3b1a0a);box-shadow:inset 0 0 0 2px #b8862e,inset 0 6px 10px rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center}
+.sl-tray span{font:700 11px/1 "Nanum Myeongjo",serif;letter-spacing:.5em;color:#d9a441;opacity:.75}
+.sl-lever b{transition:filter .2s}.sl-wrap.pull .sl-lever b{filter:brightness(1.4) drop-shadow(0 0 8px #ff3b4e)}
+@media (max-width:600px){.sl-pil{display:none}.sl-title{font-size:23px}.sl-title::before{left:-24px}.sl-title::after{right:-24px}.sl-tray{margin:6px 14px 0;height:20px}}
+@media (prefers-reduced-motion:reduce){.sl-mac.spin .sl-pil,.sl-mac.win .sl-rays,.sl-mac.mine .sl-win{animation:none}}
+body.lite .sl-rays,body.lite .dr-stage.slot::before{display:none}
+.sl-top .sl-title{font-size:32px;line-height:1.05}.sl-top .sl-title span{font-size:28px}
+.sl-win .sl-ban{padding:10px 34px 12px}.sl-win .sl-ban b{font-size:34px}.sl-win .sl-ban small{font-size:13px}
+.sl-rays{background:repeating-conic-gradient(from 0deg,rgba(255,225,130,.5) 0 7deg,transparent 7deg 18deg)}
+@media (max-width:600px){.sl-top .sl-title{font-size:24px}.sl-top .sl-title span{font-size:21px}.sl-win .sl-ban b{font-size:26px}}

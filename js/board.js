@@ -284,6 +284,10 @@ function sfx(kind) {
   else if (kind === 'lock') { tone(660, 0, 0.18, 0.08); tone(990, 0.08, 0.22, 0.07); }
   else if (kind === 'win') { tone(784, 0, 0.25, 0.1); tone(1046, 0.1, 0.3, 0.09); tone(1568, 0.2, 0.45, 0.06, 'triangle'); }
   else if (kind === 'beat') { tone(70, 0, 0.16, 0.22); tone(60, 0.2, 0.2, 0.16); } // 심장 소리(접전 마지막 0.5초)
+  else if (kind === 'lever') { tone(140, 0, 0.12, 0.2, 'square'); tone(90, 0.1, 0.2, 0.18); [300, 420, 560].forEach((f, i) => tone(f, 0.18 + i * 0.05, 0.08, 0.05, 'triangle')); } // 레버 '철컥' + 릴 출발
+  else if (kind === 'tickme') { tone(1760, 0, 0.08, 0.08, 'triangle'); tone(2349, 0.03, 0.08, 0.05, 'triangle'); } // 내 칸이 지날 때 더 높은 소리
+  else if (kind === 'jackpot') { [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.06 + i * 0.07, 0.3, 0.07, 'square')); tone(1568, 0.5, 0.6, 0.06, 'triangle'); } // 확정 팡파르
+  else if (kind === 'stamp') { tone(95, 0, 0.18, 0.28); tone(190, 0, 0.06, 0.12, 'square'); } // 낙관 '탁'
   else if (kind === 'start') { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.09, 0.35, 0.07, 'triangle')); }
 }
 
@@ -736,7 +740,7 @@ act('bdGo', async () => {
 // 몰린 라인(추첨): ⑥ 확률 공개(2.6초: 이름 | 1지망 보정 × | 돈 지원 × | 최종 가중치 | 확률) → ① 가중치 막대 레이스(막대 길이 = 이번에 뽑힐 확률, 빛이 막대 위를 달리다 느려지며 멈춤)
 // ⑤ 강약: 경쟁 없는 라인은 0.5초씩 바로 확정 · 비슷하거나 많이 몰린 추첨은 길게(마지막 0.5초 슬로모션 + 심장 소리) · 빈 자리 배치는 끝에 빠르게 → 마무리
 // 시각표는 단계 기록(steps)과 시작 시각만으로 정해져 모든 화면이 같은 순간에 같은 장면을 본다(늦게 들어와도 지난 부분은 바로 채움)
-const T_INTRO = 2400, T_REVEAL = 2600, T_DIRECT = 500, T_FILL = 350, T_GAP = 900, T_FIN = 1400, HOLD = 500, SLOW = 500;
+const T_INTRO = 2400, T_REVEAL = 2600, T_DIRECT = 500, T_FILL = 350, T_GAP = 900, T_FIN = 1400, HOLD = 1500;
 const now = () => S.store.serverNow();
 const wait = (ms) => new Promise((res) => BD.timers.push(setTimeout(res, Math.max(0, ms))));
 function clearTimers() { BD.timers.forEach(clearTimeout); BD.timers = []; }
@@ -749,7 +753,7 @@ const stepW = (s) => {
 // 한 번 뽑을 때 걸리는 시간: 남은 후보가 많을수록 · 확률이 비슷할수록 길게(뽑힐 사람과 상관없이 후보 구성만 보고 정함)
 function pickDur(ws) {
   const tot = ws.reduce((a, b) => a + b, 0) || 1, ps = ws.map((w) => w / tot), close = 1 - (Math.max(...ps) - Math.min(...ps));
-  return Math.round(3000 + 380 * Math.min(4, ws.length - 2) + 1400 * close);
+  return Math.round(4300 + 450 * Math.min(4, ws.length - 2) + 1600 * close);
 }
 const tense = (ws) => { const tot = ws.reduce((a, b) => a + b, 0) || 1, ps = ws.map((w) => w / tot); return ws.length >= 4 || Math.max(...ps) - Math.min(...ps) < 0.25; };
 function timeline(d) {
@@ -802,38 +806,91 @@ function revealHTML(s) {
   return `${stHead(s, `${s.cands.length}명 중 ${s.pick.length}명 · 확률 공개`)}<div class="dr-rv" role="table"><div class="dr-rvh" role="row"><span>이름</span><span>1지망 보정</span><span>돈 지원</span><span>최종 가중치</span><span>확률</span></div>
     ${ord.map((i, k) => `<div class="dr-rvr${meCls(s.cands[i])}" role="row" style="--k:${k}"><span>${nmTag(s.cands[i])}</span><span class="mono ${wl[i] > 1 ? 'up' : 'mut'}">${wx(wl[i])}</span><span class="mono ${wb[i] > 1 ? 'up' : 'mut'}">${wb[i] > 1 ? `${wx(wb[i])}${+BD.d?.bid?.[s.cands[i]] ? ` <small>${(+BD.d.bid[s.cands[i]]).toLocaleString()} G</small>` : ''}` : '—'}</span><span class="mono"><b>${wx(w[i])}</b></span><span class="mono dr-pp"><b>${pctTxt(pr[i])}</b></span></div>`).join('')}</div>`;
 }
-// ① 막대 레이스(이번 한 명을 뽑을 확률 = 가중치 ÷ 남은 사람 가중치 합)
-function raceHTML(s, p, k) {
-  const tot = p.ws.reduce((a, b) => a + b, 0) || 1, done = s.pick.slice(0, k);
-  return `${stHead(s, `${s.cands.length}명 중 ${s.pick.length}명 · ${k + 1}번째 자리`)}<div class="dr-race">${done.map((id) => `<div class="dr-bar won${meCls(id)}"><span class="dr-bn">${nmTag(id)}</span><span class="dr-bt"><i style="width:100%"></i></span><em>확정</em></div>`).join('')}
-    ${p.pool.map((id, i) => `<div class="dr-bar${meCls(id)}" data-id="${id}" style="--p:${((p.ws[i] / tot) * 100).toFixed(2)}%"><span class="dr-bn">${nmTag(id)}</span><span class="dr-bt"><i></i><u class="dr-light"></u></span><em class="mono">${pctTxt(p.ws[i] / tot)}</em></div>`).join('')}</div>`;
+// ① 슬롯머신 추첨(2026-12-10): 이름 칸 높이 = 이번 자리 확률(원형 룰렛의 조각 넓이처럼) · 릴 위치는 '시작부터 지난 시간'만으로 정해져
+// 모든 화면이 같은 순간 같은 칸을 지나고(늦게 들어와도 같은 자리), 멈출 칸 안의 위치는 판·라인·자리 해시(결과와 무관).
+const hsh = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
+const SL_COL = ['#ff4d6d', '#ffc23d', '#3a9bff', '#a066ff', '#16d9a0', '#ff7a2f', '#ff3fa4', '#2fd3ff', '#9be15d', '#f5f0e0'];
+const SL_U = 66, SL_MIN = 34, SL_SETTLE = 420; // 평균 칸 높이 · 최소 칸 · 마지막 되돌아오기(ms)
+function slotGeo(s, p, k) {
+  const tot = p.ws.reduce((a, b) => a + b, 0) || 1, n = p.pool.length, raw = p.ws.map((w) => Math.max(SL_MIN, (SL_U * n * w) / tot));
+  const hs = raw, C = hs.reduce((a, b) => a + b, 0), tops = hs.map((_, i) => hs.slice(0, i).reduce((a, b) => a + b, 0));
+  const loops = p.tense ? 9 : 7, ti = p.pool.indexOf(p.id), h = hsh(`${BD.d?.rid || ''}|${s.lane}|${s.round || 1}|${k}|slot`);
+  const frac = 0.12 + ((h % 1000) / 1000) * 0.76, y0 = C * 1.35, yT = C * (loops + 2) + tops[ti] + frac * hs[ti];
+  return { tot, n, hs, C, tops, loops, y0, D: yT - y0, over: Math.min(hs[ti] * 0.3, 22) };
 }
-async function race(el, p, late, alive) {
-  const bars = [...el.querySelectorAll('.dr-race .dr-bar[data-id]')], target = el.querySelector(`.dr-race .dr-bar[data-id="${p.id}"]`), sg = el.querySelector('.dr-stage');
-  if (!target) return;
-  const run = p.dur - late;
-  if (run > 120 && bars.length > 1) {
-    const n = bars.length, ti = bars.indexOf(target), hops = (p.tense ? 3 : 2) * n + ti;
-    const w = Array.from({ length: hops + 1 }, (_, k) => 1 + Math.pow(k / hops, 2.4) * 7), sum = w.reduce((a, b) => a + b, 0);
-    const startK = Math.floor(hops * Math.min(0.95, late / p.dur)); // 늦게 들어왔으면 앞부분은 건너뜀(남은 시간 안에 같은 칸에서 멈춤)
-    const left = w.slice(startK).reduce((a, b) => a + b, 0);
-    let slowOn = false, beats = 0;
-    for (let k = startK; k <= hops; k++) {
-      if (!alive()) return;
-      bars.forEach((b) => b.classList.remove('hl')); bars[k % n].classList.add('hl'); sfx('tick');
-      const remain = p.at + p.dur - now();
-      if (!slowOn && remain <= SLOW) { slowOn = true; sg?.classList.add('slow'); }
-      if (p.tense && remain <= SLOW + 40 && beats < 2) { beats++; sfx('beat'); }
-      await wait((w[k] / left) * run);
-    }
+const slEase = (u) => 1 - Math.pow(1 - u, 4.2); // 빠르게 돌다 길게 느려짐
+const SL_KICK = 300; // 출발 직전 릴이 살짝 뒤로 젖혀졌다 튀어 나감
+function slotPos(g, t, run) { // t: 시작부터 ms → 릴 위의 결승선 위치(px)
+  const sp = Math.max(SL_KICK + 1, run - SL_SETTLE);
+  if (t <= 0) return g.y0;
+  if (t < SL_KICK) return g.y0 - 18 * Math.sin((Math.PI * t) / SL_KICK);
+  if (t < sp) return g.y0 + (g.D + g.over) * slEase((t - SL_KICK) / (sp - SL_KICK));
+  const u = Math.min(1, (t - sp) / SL_SETTLE), b = 1 - Math.pow(1 - u, 3);
+  return g.y0 + g.D + g.over * (1 - b);
+}
+function slotHTML(s, p, k) {
+  const g = slotGeo(s, p, k), col = (id) => SL_COL[Math.max(0, s.cands.indexOf(id)) % SL_COL.length], done = s.pick.slice(0, k);
+  const cells = Array.from({ length: g.loops + 4 }, () => p.pool.map((id, i) => `<div class="sl-c${meCls(id)}" data-id="${id}" style="--h:${g.hs[i].toFixed(1)}px;--cc:${col(id)}"><b>${esc(nm(id))}</b><em class="mono">${pctTxt(p.ws[i] / g.tot)}</em></div>`).join('')).join('');
+  const bulbs = Array.from({ length: 22 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+  return `${stHead(s, `${s.cands.length}명 중 ${s.pick.length}명 · ${k + 1}번째 자리`)}<div class="sl-wrap">
+    <div class="sl-mac"><i class="sl-pil l" aria-hidden="true"></i><i class="sl-pil r" aria-hidden="true"></i>
+      <div class="sl-top"><span class="sl-bulbs">${bulbs}</span><b class="sl-title">天命 <span>JACKPOT</span></b><small>${LANE_NAME[s.lane]} · ${k + 1}번째 자리${done.length ? ` · 확정 ${done.map((id) => esc(nm(id))).join(', ')}` : ''}</small></div>
+      <div class="sl-win"><div class="sl-strip">${cells}</div><i class="sl-shade"></i><i class="sl-glass"></i><i class="sl-line"></i><i class="sl-ar l"></i><i class="sl-ar r"></i><i class="sl-rays" aria-hidden="true"></i><div class="sl-ban"><small>확정</small><b></b></div></div>
+      <div class="sl-area" aria-label="확률 영역">${p.pool.map((id, i) => `<span class="${meCls(id).trim()}" data-id="${id}" style="--w:${((p.ws[i] / g.tot) * 100).toFixed(2)}%;--cc:${col(id)}"><b>${esc(nm(id))}</b><em class="mono">${pctTxt(p.ws[i] / g.tot)}</em></span>`).join('')}</div>
+      <span class="sl-bulbs b">${bulbs}</span><div class="sl-tray" aria-hidden="true"><span>天 命 抽 籤</span></div>
+    </div>
+    <div class="sl-lever" aria-hidden="true"><i></i><b></b></div>
+  </div>`;
+}
+async function race(el, p, late, alive, s, k) {
+  const mac = el.querySelector('.sl-mac'), win = el.querySelector('.sl-win'), strip = el.querySelector('.sl-strip'), wrap = el.querySelector('.sl-wrap'), sg = el.querySelector('.dr-stage');
+  if (!mac || !strip) return;
+  const g = slotGeo(s, p, k), run = p.dur, cells = [...strip.children], areas = [...el.querySelectorAll('.sl-area span')];
+  const lite = document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 칸 경계(릴 전체) 미리 계산 → 결승선이 어느 칸에 있는지 이분 탐색
+  const edges = []; let acc = 0; for (const c of cells) { edges.push(acc); acc += parseFloat(c.style.getPropertyValue('--h')); }
+  const at = (y) => { let lo = 0, hi = edges.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (edges[m] <= y) lo = m; else hi = m - 1; } return lo; };
+  if (late < 300) { wrap?.classList.add('pull'); sfx('lever'); }
+  mac.classList.add('spin');
+  let last = -1, lastTick = 0, prevY = slotPos(g, late, run), prevT = performance.now(), beat = 0, slow = false;
+  await new Promise((res) => {
+    const frame = () => {
+      if (!alive()) return res();
+      const t = now() - p.at, y = slotPos(g, t, run), wh = win.clientHeight;
+      strip.style.transform = `translate3d(0,${(-(y - wh / 2)).toFixed(1)}px,0)`;
+      const pt = performance.now(), v = Math.abs(y - prevY) / Math.max(1, pt - prevT); prevY = y; prevT = pt; // px/ms
+      if (!lite) strip.style.filter = v > 0.35 ? `blur(${Math.min(5, v * 1.6).toFixed(1)}px)` : '';
+      mac.classList.toggle('fast', v > 0.9);
+      const ci = at(y);
+      if (ci !== last) {
+        last = ci; const id = cells[ci]?.dataset.id, mine = !!BD.me && id === BD.me;
+        areas.forEach((a) => a.classList.toggle('hl', a.dataset.id === id));
+        mac.classList.toggle('mine', mine && v < 0.9); // 느려진 뒤 내 칸이 결승선을 지나면 금빛 번쩍
+        if (pt - lastTick > 45) { lastTick = pt; sfx(mine && v < 0.9 ? 'tickme' : 'tick'); }
+      }
+      const remain = run - t;
+      if (!slow && remain < 1500) { slow = true; mac.classList.add('slow'); sg?.classList.add('slow'); }
+      if (p.tense && remain < 1300 && beat < 1) { beat++; sfx('beat'); }
+      if (p.tense && remain < 650 && beat < 2) { beat++; sfx('beat'); }
+      if (t >= run) return res();
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  if (!alive()) return;
+  strip.style.filter = '';
+  const hit = cells[at(slotPos(g, run, run))];
+  const q = p.ws[p.pool.indexOf(p.id)] / (p.ws.reduce((a, b) => a + b, 0) || 1), rare = q < 0.3, me = p.id === BD.me; // 30% 미만이 뽑히면 '역전!'
+  mac.classList.remove('spin', 'slow', 'fast', 'mine'); sg?.classList.remove('slow'); mac.classList.add('win'); mac.classList.toggle('rare', rare); hit?.classList.add('hit');
+  const ban = el.querySelector('.sl-ban b'), bs = el.querySelector('.sl-ban small'); if (ban) ban.textContent = nm(p.id); if (bs) bs.textContent = me ? '당첨!' : rare ? '역전!' : '확정';
+  sfx('stamp'); sfx('jackpot');
+  if (!lite) {
+    const r = win.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, cs = [col0(s, p.id), '#ffd56b', '#fff4c2'];
+    burst(cx, cy, 90, cs); BD.timers.push(setTimeout(() => alive() && burst(cx, cy - 20, rare || me ? 120 : 50, rare ? ['#ff3b4e', '#ffd56b', '#fff'] : cs), 320));
   }
-  if (!alive()) return;
-  bars.forEach((b) => b.classList.remove('hl')); target.classList.add('hl', 'lock'); sg?.classList.remove('slow');
   await wait(Math.min(HOLD, p.at + p.dur + HOLD - now()));
-  if (!alive()) return;
-  target.classList.remove('lock', 'hl'); target.classList.add('won');
-  target.querySelector('em').textContent = '확정';
 }
+const col0 = (s, id) => SL_COL[Math.max(0, s.cands.indexOf(id)) % SL_COL.length];
 function finish(el, d) {
   clearTimers();
   BD.playing = '';
@@ -874,16 +931,16 @@ async function play(d) {
       await wait(e.end - now()); if (!alive()) return;
       chState(el, i, 'done'); continue;
     }
-    // 몰린 라인: ⑥ 확률 공개 → ① 막대 레이스(한 자리씩)
+    // 몰린 라인: ⑥ 확률 공개 → ① 슬롯머신(한 자리씩)
     if (now() < e.rv) { stage(el, revealHTML(s), 'reveal'); cap(el, `${RANK[(s.round || 1) - 1]} 추첨 · ${LANE_NAME[s.lane]} — ${s.cands.length}명 중 ${s.pick.length}명 · 확률을 공개합니다`); sfx('start'); await wait(e.rv - now()); if (!alive()) return; }
     for (let k = 0; k < e.picks.length; k++) {
       const p = e.picks[k];
       if (p.at + p.dur + HOLD <= now()) { boardPut(el, s.lane, [p.id], false); continue; }
       await wait(p.at - now()); if (!alive()) return;
-      stage(el, raceHTML(s, p, k), 'race' + (p.tense ? ' tense' : ''));
-      cap(el, `${LANE_NAME[s.lane]} · ${k + 1}번째 자리${p.tense ? ' · <b>접전</b>' : ''}`);
-      await race(el, p, Math.max(0, now() - p.at), alive); if (!alive()) return;
-      sfx('lock'); boardPut(el, s.lane, [p.id], true);
+      stage(el, slotHTML(s, p, k), 'slot' + (p.tense ? ' tense' : ''));
+      cap(el, `${LANE_NAME[s.lane]} · ${k + 1}번째 자리 — 릴이 돕니다${p.tense ? ' · <b>접전</b>' : ''}`);
+      await race(el, p, Math.max(0, now() - p.at), alive, s, k); if (!alive()) return;
+      boardPut(el, s.lane, [p.id], true);
       cap(el, `${nmTag(p.id)} · ${LANE_NAME[s.lane]} 확정`);
     }
     chState(el, i, 'done');
