@@ -2541,3 +2541,14 @@ body.lite .dr-rvr,body.lite .dr-slot.new,body.lite .dr-stage.tense::after{animat
 .dr-board{align-self:start}
 @media (max-width:760px){.dr-stage{min-height:200px}}
 .dr-stage>.dr-idle{min-height:0;flex:1}
+/* 라인 지원 열기: 참가자 고르기를 주라인별 칸으로(PC 한 줄에 라인 칸, 휴대폰은 위아래로) */
+.lp-pick.lp-pick5{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;max-height:56vh;align-items:start}
+.lp-pg{min-width:0;padding:8px;border-radius:10px;border:1px solid color-mix(in srgb,var(--lc) 35%,var(--line2));background:color-mix(in srgb,var(--lc) 6%,transparent)}
+.lp-pg .lp-gh{margin:0 0 6px!important;color:color-mix(in srgb,var(--lc) 70%,#fff)!important;align-items:center!important}
+.lp-pg .lp-gh .cs-l{display:inline-flex;width:16px;height:16px;color:var(--lc)}.lp-pg .lp-gh .cs-l .lic{width:16px;height:16px}
+.lp-pg .lp-gh small{margin-left:auto}
+.lp-pgl{display:flex;flex-direction:column;gap:5px}
+.lp-pgl button{width:100%;justify-content:flex-start;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp-pgl button.old:not(.on){opacity:.55}
+.lp-pickh{margin:4px 0 0}
+@media (max-width:600px){.lp-pick.lp-pick5{grid-template-columns:minmax(0,1fr);max-height:52vh}.lp-pgl{flex-direction:row;flex-wrap:wrap}.lp-pgl button{width:auto}}

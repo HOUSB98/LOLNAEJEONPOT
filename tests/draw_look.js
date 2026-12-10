@@ -17,7 +17,10 @@ const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now()
   ok(!(await A.isVisible('[data-a=tMenu]')) && (await A.isVisible('.td-acts [data-a=tSwap]')), 'PC: 진영 교체 버튼 그대로, ⋯ 없음');
   // 라인 지원 열기: 주라인 문장
   await A.click('[data-a=tBoard]'); await A.waitForTimeout(500);
-  ok((await A.$$('#modal.on .chipsel .cs-l')).length >= 10, '참가자 고르기: 이름 앞 주라인 문장');
+  const pg = await A.evaluate(() => { const secs = [...document.querySelectorAll('#modal.on .lp-pick5 .lp-pg')]; const P = window.__S || null; return { n: secs.length, heads: secs.map((x) => x.querySelector('.lp-gh').innerText.replace(/\s+/g, ' ')), cnt: secs.reduce((a, x) => a + x.querySelectorAll('[data-a=bdSel]').length, 0), all: document.querySelectorAll('#modal.on [data-a=bdSel]').length, row: secs.length > 1 && Math.abs(secs[0].getBoundingClientRect().top - secs[1].getBoundingClientRect().top) < 2 }; });
+  ok(pg.n >= 3 && pg.cnt === pg.all && pg.heads.every((h) => /(탑|정글|미드|원딜|서폿|주라인 없음)\s*\d+\/\d+/.test(h)) && pg.row, `참가자 고르기: 주라인별 칸(PC 한 줄) · 모두 어느 칸엔가 · 칸마다 고른 수/전체 → ${pg.heads.join(' | ')}`);
+  const lane = await A.evaluate(async () => { const { S } = await import('/js/core.js'); return [...document.querySelectorAll('#modal.on .lp-pg')].every((sec) => { const h = sec.querySelector('.lp-gh').innerText; return [...sec.querySelectorAll('[data-a=bdSel]')].every((b) => { const m = S.st.P[b.dataset.id]?.mainLane || ''; return h.includes({ top: '탑', jg: '정글', mid: '미드', adc: '원딜', sup: '서폿' }[m] || '주라인 없음'); }); }); });
+  ok(lane, '각 칸의 사람은 그 주라인');
   await A.click('#modal.on [data-a=bdOpen]'); await A.waitForTimeout(1200);
   const ids = be.db.meta.board.ids;
   await A.click(`#modal.on [data-a=bdMe][data-id="${ids[0]}"]`); await A.waitForTimeout(300);

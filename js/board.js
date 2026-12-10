@@ -437,14 +437,15 @@ function setup(fresh) {
   const html = `${mh(`${ic('users')}라인 지원 열기`)}
     <p class="mut">오늘 내전에 참가할 사람을 고르세요. 라인 지원을 열면 <b class="good">접속한 모든 사람의 화면에 함께 뜹니다.</b> 각자 원하는 라인을 고르고 <b>선택 완료</b>를 누르면, 모두 완료한 순간 자동으로 추첨해서 라인업에 넣습니다.</p>
     <div class="ph"><b>참가자</b><span class="tag ${BD.sel.length === 10 ? 'ok' : ''}">${BD.sel.length}명</span><span class="grow"></span>${rc.length ? `<button class="btn xs" data-a="bdRecruit">모집 참가자 ${rc.length}명</button>` : ''}${last ? '<button class="btn xs" data-a="bdRecent">최근 내전 참가자</button>' : ''}<button class="btn xs ghost" data-a="bdNone">해제</button></div>
-    <div class="chipsel lp-pick">${(() => {
-      // 최근 3주 안에 뛴 사람 / 그 외로 나누고, 이름 앞에 주라인 문장(라인 색)
+    <div class="chipsel lp-pick lp-pick5">${(() => {
+      // 주라인별로 묶고(탑·정글·미드·원딜·서폿·주라인 없음), 칸 안에서는 최근 3주 안에 뛴 사람 먼저 · 그 외는 흐리게
       const ago3 = Date.now() - 21 * 864e5, rec = new Set();
       for (let i = st.matches.length - 1; i >= 0 && st.matches[i].at >= ago3; i--) for (const id of [...st.matches[i].blue, ...st.matches[i].red]) if (id) rec.add(id);
-      const chip = (s) => `<button class="${BD.sel.includes(s.id) ? 'on' : ''}" data-a="bdSel" data-id="${s.id}" style="--lc:${COLOR[s.mainLane] || '#5a6a84'}">${s.mainLane && LANE_ICON[s.mainLane] ? `<i class="cs-l" title="주라인 ${LANE_NAME[s.mainLane]}">${LANE_ICON[s.mainLane]}</i>` : ''}${esc(s.name)}</button>`;
-      const a = list.filter((s) => rec.has(s.id)), b = list.filter((s) => !rec.has(s.id));
-      return a.length && b.length ? `<h6 class="lp-gh">최근 참가 <small>3주 안 · ${a.length}명</small></h6>${a.map(chip).join('')}<h6 class="lp-gh">그 외 <small>${b.length}명</small></h6>${b.map(chip).join('')}` : list.map(chip).join('');
+      const chip = (s) => `<button class="${BD.sel.includes(s.id) ? 'on' : ''}${rec.has(s.id) ? '' : ' old'}" data-a="bdSel" data-id="${s.id}" style="--lc:${COLOR[s.mainLane] || '#5a6a84'}" ${rec.has(s.id) ? '' : 'title="최근 3주 안에 뛴 기록 없음"'}>${esc(s.name)}</button>`;
+      const groups = [...LANES, ''].map((l) => ({ l, ps: list.filter((s) => (LANES.includes(s.mainLane) ? s.mainLane : '') === l).sort((a, b) => rec.has(b.id) - rec.has(a.id) || a.name.localeCompare(b.name, 'ko')) })).filter((g) => g.ps.length);
+      return groups.map((g) => `<section class="lp-pg" style="--lc:${COLOR[g.l] || '#5a6a84'}"><h6 class="lp-gh">${g.l ? `<i class="cs-l">${LANE_ICON[g.l]}</i>${LANE_NAME[g.l]}` : '주라인 없음'}<small>${g.ps.filter((s) => BD.sel.includes(s.id)).length}/${g.ps.length}</small></h6><div class="lp-pgl">${g.ps.map(chip).join('')}</div></section>`).join('');
     })()}</div>
+    <p class="hint lp-pickh">주라인별로 묶었어요 · 칸마다 최근 3주 안에 뛴 사람이 먼저, 그 외는 흐리게</p>
     <button class="btn pri block big" data-a="bdOpen" ${BD.sel.length >= 2 ? '' : 'disabled'}>${BD.sel.length >= 2 ? `${BD.sel.length}명으로 라인 지원 열기` : '참가자를 2명 이상 고르세요'}</button>`;
   const open = document.querySelector('#modal.on .sheet.lp-setup');
   if (open) { const y = open.querySelector('.chipsel')?.scrollTop || 0; open.innerHTML = html; open.querySelector('.chipsel').scrollTop = y; } else modal(html, 'tall lp-setup');
