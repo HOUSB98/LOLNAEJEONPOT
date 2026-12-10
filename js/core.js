@@ -61,10 +61,8 @@ export const navIc = (p) => (p === 'jeongpa' ? gem('j').replace('class="gem', 'c
 const MKE = { crown: '👑', fire: '🔥', sword: '⚔️', dragon: '🐉', gem: '💎', moon: '🌙', star: '⭐', clover: '🍀' };
 export const mkOf = (id) => S.store.data.players?.[id]?.mk || null;
 export const mkIcon = (id) => { const k = mkOf(id)?.ic; if (!k) return ''; if (k.startsWith('c_')) { const x = (S.store.data.meta?.mkicons?.list || []).find((i) => 'c_' + i.id === k); return x?.img ? `<img class="mki" src="${esc(x.img)}" alt="" width="16" height="16" decoding="async">` : ''; } if (/^b_[a-z0-9]+$/.test(k)) return `<img class="mki mkb" src="img/mk/b/s/${k.slice(2)}.webp" alt="" width="16" height="16" decoding="async">`; return MKE[k] ? `<i class="mki e">${MKE[k]}</i>` : ''; };
-// 시장 수집 배지(players.mk.bd, 시장 화면에서 지금 가진 것 기준으로 계산해 적음): [그림, 이름, 설명]
-export const MKBD = { lux3: ['👜', '명품 컬렉터', '명품 브랜드 아이콘 3종 보유'], brand10: ['🏷️', '브랜드 매니아', '브랜드 아이콘 10종 보유'], uq5: ['💎', '한정판 수집가', '한정판 5개 보유'], uq10: ['👑', '한정판 대수집가', '한정판 10개 보유'], color3: ['🎨', '팔레트', '이름 색 3종 보유'], frame3: ['🖼️', '액자 장인', '카드 테두리 3종 보유'], rich: ['💰', '큰손', '총재산 50,000 G 이상'], att30: ['📅', '개근', '출석 30일'], att100: ['🗓️', '출석왕', '출석 100일'], inv5: ['📈', '분산 투자자', '주식 5종목 보유'] };
-export const mkBadges = (id) => { const b = mkOf(id)?.bd; return Array.isArray(b) && b.length ? `<span class="mkbd">${b.filter((k) => MKBD[k]).map((k) => `<i title="${MKBD[k][1]} · ${MKBD[k][2]}">${MKBD[k][0]}</i>`).join('')}</span>` : ''; };
-export const mkTitle = (id) => { const m = mkOf(id); return m?.t && +m.tu > xnow() ? `<em class="mkt" title="시장 칭호">${esc(m.t)}</em>` : ''; };
+export const mkBadges = () => ''; // 수집 배지는 2026-12-10 코인 개편으로 없앰(players.mk.bd 는 남아 있어도 보이지 않음)
+export const mkTitle = (id) => { const m = mkOf(id); return m?.t && +m.tu > xnow() ? `<em class="mkt" title="칭호">${esc(m.t)}</em>` : ''; };
 export const mkRival = (id) => { const m = mkOf(id); return m?.rv && +m.ru > xnow() && !S.store?.data?.players?.[m.rv]?.deleted ? m.rv : ''; }; // 지운 선수는 라이벌로 안 보임
 const mkName = (id, t) => { const c = mkOf(id)?.nc; return (c ? `<span class="mkn nc-${esc(c)}">${t}</span>` : t) + mkIcon(id); };
 export const gname = (id, name) => { const g = gOf(id); let t = esc(name ?? (S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?')); const x = xmTitle(id); t = mkName(id, t); return g ? `<span class="gnm g-${g}">${gem(g)}<u>${t}</u>${x}${bountyOn(id) ? '<i class="gbty" title="현상금이 걸린 사람(이기면 상대 문파에 보너스)">💰</i>' : ''}</span>` : t + x; };
@@ -157,6 +155,10 @@ const I = {
   mauc: '<path d="m14 4 6 6M11 7l6 6M12.500 5.500l-4 4 6 6 4-4M10.500 11.500 3 19M4 21h9"/>',
   mbank: '<path d="M3 9.500 12 4l9 5.500M5 10v8M9.500 10v8M14.500 10v8M19 10v8M3 20.500h18"/>',
   mstock: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7M16 7h4v4"/>',
+  ctrade: '<path d="M4 20V10M9 20V4M14 20v-7M19 20V7"/><path d="M2 20h20"/>',
+  cwallet: '<path d="M3 7a2 2 0 0 1 2-2h12v4M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14" r="1.300"/>',
+  cflow: '<path d="M12 3v9l7.800 4.500"/><circle cx="12" cy="12" r="9"/>',
+  crich: '<path d="m3 8 4.500 4L12 5l4.500 7L21 8l-2 11H5z"/><path d="M5 22h14"/>',
   replay: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M7 4l2 4M12 4l2 4M17 4l2 4M10 11.500v5l4.500-2.500z"/>',
 };
 // "⋯" 펼침 메뉴: 자주 안 쓰는 버튼(수정·삭제·비우기 등)을 접어 둔다. 항목은 원래 data-a를 그대로 쓴다.
@@ -236,12 +238,12 @@ export const NAV = [
   ['', '내전'], ['today', '팀 구성하기'], ['matches', '경기 기록'], ['auction', '팀 경매'],
   ['', '기록'], ['rank', '랭킹'], ['players', '선수 카드'], ['champs', '챔피언'],
   ['', '문파'], ['guilds', '문파'],
-  ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['market', '시장'], ['talk', '익명 게시판'],
+  ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['coin', '코인'], ['talk', '익명 게시판'],
 ]; // 투표는 2026-12-09부터 익명 게시판 위쪽 탭(SUBS.talk)
 // 합친 화면: 메뉴에는 대표 한 칸만, 들어가면 위쪽 탭으로 오간다(주소는 예전 그대로 열림). 연말 결산은 홈 띠로
-export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], market: [['market', '내 지갑'], ['mshop', '상점'], ['mauc', '거래장'], ['mbank', '은행'], ['mstock', '주식']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']], talk: [['talk', '익명 게시판'], ['vote', '투표']] };
+export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], coin: [['coin', '마켓'], ['ctrade', '트레이딩'], ['cwallet', '내 자산'], ['cflow', '투자 현황'], ['crich', '부자 순위']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']], talk: [['talk', '익명 게시판'], ['vote', '투표']] };
 export const PARENT = Object.fromEntries(Object.entries(SUBS).flatMap(([r, l]) => l.map(([p]) => [p, r])));
-const NAV_SUB = [['mshop', '시장 상점'], ['mauc', '시장 거래장'], ['mbank', '시장 은행'], ['mstock', '시장 주식'], ['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점'], ['recap', '연말 결산'], ['xmasbag', '크리스마스 내 아이템'], ['xmasset', '크리스마스 확률 설정'], ['vote', '투표']];
+const NAV_SUB = [['ctrade', '코인 트레이딩'], ['cwallet', '코인 내 자산'], ['cflow', '코인 투자 현황'], ['crich', '코인 부자 순위'], ['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점'], ['recap', '연말 결산'], ['xmasbag', '크리스마스 내 아이템'], ['xmasset', '크리스마스 확률 설정'], ['vote', '투표']];
 const navOn = (p) => p === S.page || p === PARENT[S.page];
 const subnav = () => { const r = PARENT[S.page]; return r ? `<nav class="subnav" data-k="subnav">${SUBS[r].map(([p, t]) => `<a href="#/${p}" class="${p === S.page ? 'on' : ''}">${navIc(p)}<span>${t}</span></a>`).join('')}</nav>` : ''; };
 // 거의 안 쓰는 화면: PC는 왼쪽 메뉴 맨 아래 작은 버튼 줄, 휴대폰은 메뉴 창 맨 아래 묶음
@@ -973,23 +975,24 @@ document.addEventListener('pointercancel', (e) => swEnd(e, true), { passive: tru
 document.addEventListener('click', (e) => { if (performance.now() < swClickBlock) { e.preventDefault(); e.stopPropagation(); } }, true);
 export const swiping = () => !!SW && SW.lock > 0;
 
-// 라인 추첨에 돈 걸기(2026-12-09, board.js·market.js): 가중치 = 1 + √(건 돈 ÷ 6,400), 최대 ×3 (1,600 G ×1.5 · 6,400 G ×2 · 14,400 G ×2.5 · 25,600 G ×3) — 2026-12-09 4배로 올림
-export const LBET = { MIN: 400, MAX: 25600, K: 6400, WMAX: 3, PRE: [1600, 6400, 25600] };
-export const betW = (v) => ((+v || 0) >= LBET.MIN ? Math.min(LBET.WMAX, 1 + Math.sqrt(+v / LBET.K)) : 1);
-// 시장 안내 창 판(market.js guideHTML) — 내용을 크게 바꾸면 올려서 모두에게 다시 보여 준다
-export const MKGUIDE_V = 1;
-// 추첨 확률 상승권(2026-12-09, 라인 지원에 돈 걸기를 대신함): 시장 상점의 뽑기(LBX.P G, 꽝 LBX.MISS)에서만 나오고 거래장에서 사고판다.
-// 라인 지원 창에서 한 장 쓰면 그 판 몰려서 추첨할 때 가중치 ×w(1지망 보정과 곱함). 키 'lb'는 옛 '라인 추첨 가산권'(×1.5)과 같은 물건
+// 라인 지원 돈 지원(2026-12-10 코인 개편, board.js·market.js): 배율 = 1 + (낸 돈 ÷ k − 200) ÷ 1,600, ×1~×3에서 멈춤
+//  k = 시장가 보정(지금 총재산 중앙값 ÷ 개편 날 중앙값, market.js laneK). k = 1이면 600 G ×1.25 · 1,000 G ×1.5 · 1,800 G ×2 · 3,400 G ×3, 그 사이는 금액에 따라 연속
+//  낸 순간의 배율을 meta/board.bidw 에 적어 그 판 내내 그대로 쓴다. 2026-12-09 하루 있었던 돈 걸기(bid만 있고 bidw 없음)는 옛 공식 betW 로 읽는다
+export const LMON = { B: 200, K: 1600, WMAX: 3, PRE: [1.25, 1.5, 2, 3] };
+export const laneW = (v, k = 1) => { const x = (+v || 0) / (k > 0 ? k : 1); return x > LMON.B ? Math.min(LMON.WMAX, 1 + (x - LMON.B) / LMON.K) : 1; };
+export const laneG = (w, k = 1) => Math.max(10, Math.ceil(((k > 0 ? k : 1) * (LMON.B + LMON.K * (Math.min(LMON.WMAX, w) - 1))) / 10) * 10); // 이 배율에 드는 돈(10 G 단위 올림)
+export const betW = (v) => ((+v || 0) >= 400 ? Math.min(3, 1 + Math.sqrt(+v / 6400)) : 1); // 옛 돈 걸기(2026-12-09) 읽기용
+// 추첨 확률 상승권(2026-12-09 ~ 2026-12-10, 코인 개편으로 없앰): 남은 상승권은 1장 800 G로 바꿔 준다(market.js legacyOf).
+// 개편 때 이미 라인 지원 창에 써 둔 판이 있으면 그 판만 가중치 ×w로 읽는다(board.js boostW)
 export const LBT = [
   { k: 'lb1', g: '하', w: 1.25, r: 0.06, c: '#9fb4c8' },
   { k: 'lb', g: '중', w: 1.5, r: 0.028, c: '#7fd4a8' },
   { k: 'lb2', g: '상', w: 2, r: 0.01, c: '#b9adff' },
   { k: 'lb3', g: '극', w: 3, r: 0.002, c: '#ffcf6b' },
 ];
-export const LBX = { P: 800, MISS: 1 - LBT.reduce((a, t) => a + t.r, 0) }; // 꽝 90%
 export const lbtOf = (k) => LBT.find((t) => t.k === k) || null;
 export const lbtName = (t) => `추첨 상승권 · ${t.g}(×${t.w})`;
-// 1,000 G 지급(2026-12-08): 시장이 열려 있으면 모든 선수(새로 온 선수 포함) 돈에 더한다 — 저장하지 않고 계산(market.js money). 공지창은 app.js giftPop
+// 1,000 G 지급(2026-12-08): 시장이 열려 있으면 모든 선수(새로 온 선수 포함) 돈에 더한다 — 저장하지 않고 계산(market.js money). (공지 창은 2026-12-10 없앰)
 // 시장 경기 수입(승 50 · 패 15 — market.js MK.WIN·LOSS 가 이 값을 씀)과, 경기를 지우거나 고칠 때 시장 돈이 어떻게 바뀌는지(2026-12-09).
 // 경기 수입은 저장하지 않고 경기 기록에서 매번 계산하므로, 지우거나 승패를 바꾸면 그만큼 지갑 돈이 바로 달라진다(이미 쓴 사람은 마이너스가 될 수 있음).
 // 그 경기로 움직인 주가·배당은 이미 정해진 값이라 그대로다(되돌리지 않음)
@@ -1004,5 +1007,5 @@ export function mkImpact(before, after) {
   const a = mkIncOf(before, at), b = mkIncOf(after, at);
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].map((id) => ({ id, d: (b[id] || 0) - (a[id] || 0) })).filter((x) => x.d).sort((x, y) => x.d - y.d);
 }
-export const mkImpactTxt = (list) => (list.length ? `\n\n시장 경기 수입이 바뀌어요(${list.length}명): ${list.map((x) => `${S.st?.P[x.id]?.name || S.store.data.players?.[x.id]?.name || '?'} ${x.d > 0 ? '+' : ''}${x.d} G`).join(', ')}\n· 이미 쓴 사람은 쓸 수 있는 돈이 마이너스가 될 수 있어요(다음 수입으로 채워짐)\n· 이 경기로 움직인 주가·배당은 그대로예요` : '');
+export const mkImpactTxt = (list) => (list.length ? `\n\n코인 지갑의 경기 수입이 바뀌어요(${list.length}명): ${list.map((x) => `${S.st?.P[x.id]?.name || S.store.data.players?.[x.id]?.name || '?'} ${x.d > 0 ? '+' : ''}${x.d} G`).join(', ')}\n· 이미 쓴 사람은 쓸 수 있는 돈이 마이너스가 될 수 있어요(다음 수입으로 채워짐)\n· 이 경기로 움직인 코인 값·배당은 그대로예요` : '');
 export const MKGIFT = [{ id: 'g1', v: 1000, at: Date.UTC(2026, 11, 8, 0) }];
