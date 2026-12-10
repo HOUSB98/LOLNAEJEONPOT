@@ -826,28 +826,26 @@ function slotPos(g, t, run) { // t: 시작부터 ms → 릴 위의 결승선 위
   return g.y0 + g.D + g.over * (1 - b);
 }
 function slotHTML(s, p, k) {
-  const g = slotGeo(s, p, k), col = (id) => SL_COL[Math.max(0, s.cands.indexOf(id)) % SL_COL.length];
-  const cells = Array.from({ length: g.loops + 4 }, () => p.pool.map((id, i) => `<div class="sl-c${meCls(id)}" data-id="${id}" style="--h:${g.hs[i].toFixed(1)};--cc:${col(id)}"><b>${esc(nm(id))}</b><em class="mono">${pctTxt(p.ws[i] / g.tot)}</em></div>`).join('')).join('');
-  const seg = (cls) => p.pool.map((id, i) => `<span class="${cls}${meCls(id)}" data-id="${id}" style="--w:${((p.ws[i] / g.tot) * 100).toFixed(2)}%;--cc:${col(id)}"><b>${esc(nm(id))}</b><em class="mono">${pctTxt(p.ws[i] / g.tot)}</em></span>`).join('');
+  const g = slotGeo(s, p, k), col = (id) => SL_COL[Math.max(0, s.cands.indexOf(id)) % SL_COL.length], done = s.pick.slice(0, k);
+  const cells = Array.from({ length: g.loops + 4 }, () => p.pool.map((id, i) => `<div class="sl-c${meCls(id)}" data-id="${id}" style="--h:${g.hs[i].toFixed(1)}px;--cc:${col(id)}"><b>${esc(nm(id))}</b><em class="mono">${pctTxt(p.ws[i] / g.tot)}</em></div>`).join('')).join('');
+  const bulbs = Array.from({ length: 22 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
   return `${stHead(s, `${s.cands.length}명 중 ${s.pick.length}명 · ${k + 1}번째 자리`)}<div class="sl-wrap">
-    <div class="sl-box"><div class="sl-mac">
-      <div class="sl-win"><div class="sl-strip">${cells}</div><i class="sl-shade"></i><i class="sl-line"></i><i class="sl-ar l"></i><i class="sl-ar r"></i></div>
-      <div class="sl-area" aria-hidden="true">${seg('')}</div>
-      <i class="sl-frame" aria-hidden="true"></i><i class="sl-glow" aria-hidden="true"></i>
-      <div class="sl-ban"><b></b></div>
-    </div><div class="sl-lever" aria-hidden="true"><i></i></div></div>
-    <div class="sl-leg" aria-label="확률 영역(넓이 = 이번 자리 확률)">${seg('sl-lg')}</div>
+    <div class="sl-mac">
+      <div class="sl-top"><span class="sl-bulbs">${bulbs}</span><b class="sl-title">天命 <span>JACKPOT</span></b><small>${LANE_NAME[s.lane]} · ${k + 1}번째 자리${done.length ? ` · 확정 ${done.map((id) => esc(nm(id))).join(', ')}` : ''}</small></div>
+      <div class="sl-win"><div class="sl-strip">${cells}</div><i class="sl-shade"></i><i class="sl-line"></i><i class="sl-ar l"></i><i class="sl-ar r"></i><div class="sl-ban"><small>확정</small><b></b></div></div>
+      <div class="sl-area" aria-label="확률 영역">${p.pool.map((id, i) => `<span class="${meCls(id).trim()}" data-id="${id}" style="--w:${((p.ws[i] / g.tot) * 100).toFixed(2)}%;--cc:${col(id)}"><b>${esc(nm(id))}</b><em class="mono">${pctTxt(p.ws[i] / g.tot)}</em></span>`).join('')}</div>
+      <span class="sl-bulbs b">${bulbs}</span>
+    </div>
+    <div class="sl-lever" aria-hidden="true"><i></i><b></b></div>
   </div>`;
 }
 async function race(el, p, late, alive, s, k) {
   const mac = el.querySelector('.sl-mac'), win = el.querySelector('.sl-win'), strip = el.querySelector('.sl-strip'), wrap = el.querySelector('.sl-wrap'), sg = el.querySelector('.dr-stage');
   if (!mac || !strip) return;
-  const g0 = slotGeo(s, p, k), run = p.dur, cells = [...strip.children], areas = [...el.querySelectorAll('.sl-area span, .sl-leg span')];
-  const u = cells.slice(0, g0.n).reduce((a, c) => a + c.offsetHeight, 0) / g0.C || 1; // 화면 크기에 맞춘 칸 높이 배율(휴대폰은 작게)
-  const g = { ...g0, y0: g0.y0 * u, D: g0.D * u, over: g0.over * u };
+  const g = slotGeo(s, p, k), run = p.dur, cells = [...strip.children], areas = [...el.querySelectorAll('.sl-area span')];
   const lite = document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 칸 경계(릴 전체) 미리 계산 → 결승선이 어느 칸에 있는지 이분 탐색
-  const edges = []; let acc = 0; for (const c of cells) { edges.push(acc); acc += parseFloat(c.style.getPropertyValue('--h')) * u; }
+  const edges = []; let acc = 0; for (const c of cells) { edges.push(acc); acc += parseFloat(c.style.getPropertyValue('--h')); }
   const at = (y) => { let lo = 0, hi = edges.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (edges[m] <= y) lo = m; else hi = m - 1; } return lo; };
   if (late < 300) { wrap?.classList.add('pull'); sfx('lever'); }
   mac.classList.add('spin');
@@ -879,7 +877,6 @@ async function race(el, p, late, alive, s, k) {
   const hit = cells[at(slotPos(g, run, run))];
   mac.classList.remove('spin', 'slow'); sg?.classList.remove('slow'); mac.classList.add('win'); hit?.classList.add('hit');
   const ban = el.querySelector('.sl-ban b'); if (ban) ban.textContent = nm(p.id);
-  el.querySelectorAll('.sl-leg span').forEach((a) => a.classList.toggle('won', a.dataset.id === p.id));
   sfx('stamp'); sfx('jackpot');
   if (!lite) { const r = win.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 90, [col0(s, p.id), '#ffd56b', '#fff4c2']); }
   await wait(Math.min(HOLD, p.at + p.dur + HOLD - now()));
