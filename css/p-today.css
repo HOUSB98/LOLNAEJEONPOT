@@ -158,6 +158,7 @@ body.lite .gwind{animation:none}
 .tsv-h.blue b{color:#7fa6ff}
 .tsv-h.red b{color:#ff7d93}
 .tsv-mk{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:rgba(240,192,90,.1);border:1px solid rgba(240,192,90,.35);font-size:12.5px;line-height:1.55;color:var(--tx,#e8e8e8);word-break:keep-all;overflow-wrap:anywhere}
+.tsv-dup{margin:10px 0 0;padding:9px 11px;border-radius:8px;background:rgba(230,80,80,.12);border:1px solid rgba(230,90,90,.45);font-size:12.5px;line-height:1.55;color:var(--tx,#e8e8f0)}.tsv-dup b{color:#ff9a9a}
 .tsv-t{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tsv-t ol{margin:0;padding:8px 10px;list-style:none;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.03)}
 .tsv-t ol.win{border-color:rgba(217,164,65,.55);box-shadow:0 0 18px rgba(217,164,65,.15)}
