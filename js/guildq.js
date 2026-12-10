@@ -2,7 +2,7 @@
 // 저장하는 것은 없다. 어떤 퀘스트가 나올지·목표치는 주(週) 이름으로 정해지는 난수라 모두의 화면에서 같고, 진행도·달성·보상은 경기 기록에서 매번 계산한다.
 // · 고르는 법: 문파 창설 주부터 한 주씩, 고른 퀘스트 목록(11개)에서 지난주에 나온 5개를 빼고 5개를 뽑는다(그래서 매주 다른 퀘스트)
 // · 목표치는 기준의 95~115%(조금 더 어려운 쪽으로 흔들림), 보상도 목표에 비례. 다섯 개 모두 깨면 보너스
-// · 보상은 그 주가 속한 분기의 문파 금고 수입(guild.js ledger)으로 들어간다. 이번 주에 깬 것은 깬 순간부터 금고에 보인다
+// · 보상(냥)은 문파 금고와 함께 없앰(2026-12-10) — 진행도·달성만 보여 준다(reward 값은 계산에만 남음)
 // · 세는 경기: 창설 뒤, 그 경기 당시 소속(players.glog)인 문파원이 뛴 판(문파 기록과 같은 기준: 소속 3명이 된 뒤부터)
 import { xnow } from './core.js';
 import { S, esc, GUILDS, GK, guildMeta, gAt, pureWar, gActiveFrom } from './core.js';
@@ -115,9 +115,9 @@ export function questPanel(g) {
   if (!guildMeta()?.at) return '';
   const wk = wkKey(xnow()), st = questState(g, wk), last = questState(g, wkKey(wkStart(wk) - 3600e3)), prevOn = wkStart(wk) - 3600e3 >= +guildMeta().at;
   return `<div class="gq" data-k="gq"><div class="gq-h"><b>📜 이번 주 문파 퀘스트</b><span class="gq-n mono">${st.n}/${PER_WEEK}</span><small>월요일 새벽 6시에 새 퀘스트 · ${left(wk)} 남음</small></div>
-    <ol class="gq-l">${st.list.map((x) => { const y = { ...x, wk, g }; return `<li class="${x.done ? 'done' : ''}"><span class="gq-e">${x.q.e}</span><div class="gq-t"><b>${esc(x.q.n(x.T))}</b><small>${esc(x.q.sub)}</small><i class="gq-bar"><u style="width:${x.pct.toFixed(1)}%"></u></i><span class="gq-v mono">${esc(fmtV(y))} / ${fmtT(x)}</span></div><em class="gq-r mono">${x.done ? '✓ ' : ''}+${x.reward.toLocaleString()}냥</em></li>`; }).join('')}</ol>
+    <ol class="gq-l">${st.list.map((x) => { const y = { ...x, wk, g }; return `<li class="${x.done ? 'done' : ''}"><span class="gq-e">${x.q.e}</span><div class="gq-t"><b>${esc(x.q.n(x.T))}</b><small>${esc(x.q.sub)}</small><i class="gq-bar"><u style="width:${x.pct.toFixed(1)}%"></u></i><span class="gq-v mono">${esc(fmtV(y))} / ${fmtT(x)}</span></div>${x.done ? '<em class="gq-r">✓ 달성</em>' : ''}</li>`; }).join('')}</ol>
     ${(() => { const n = weekAgg()[wk]?.[g]?.norp || 0; return n && st.list.some((x) => x.q.rp) ? `<p class="gq-rp">🎞️ 이번 주 리플레이를 안 올린 경기 <b>${n}판</b> — 경기 기록에서 '리플레이' 버튼으로 .rofl 파일을 넣으면 퀘스트 진행도에 들어가요.</p>` : ''; })()}
-    <p class="gq-f">${st.all ? `🎉 다섯 개 모두 달성! 보너스 <b>+${ALL_BONUS.toLocaleString()}냥</b>` : `다섯 개 모두 깨면 보너스 <b>+${ALL_BONUS.toLocaleString()}냥</b>`} · 보상은 깬 순간 문파 금고로${prevOn ? ` · 지난주 ${last.n}/${PER_WEEK} 달성 +${last.earned.toLocaleString()}냥` : ''}</p></div>`;
+    <p class="gq-f">${st.all ? '🎉 다섯 개 모두 달성!' : `다섯 개 모두 깨 보세요 · 상대 문파와 달성 수 겨루기`}${prevOn ? ` · 지난주 ${last.n}/${PER_WEEK} 달성` : ''}</p></div>`;
 }
 
 // 상점 '첩보'(24시간): 우리 문파 게시판 위에 상대 문파(t)의 이번 주 퀘스트 진행도를 작게 보여 준다

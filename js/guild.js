@@ -176,7 +176,7 @@ export function treasury() {
 }
 export { qName };
 // 상점 효과(meta/guild.fx[g]): 포고문·총애·연회·도전장은 기한, 영약은 경지 보너스(10승씩)
-export const fxOf = (g) => guildMeta()?.fx?.[g] || {};
+export const fxOf = () => ({}); // 상점 효과는 상점과 함께 없앰(2026-12-10): 연회·수련장·총애·도전장·첩보·영약 모두 꺼짐(DB meta/guild.fx는 남김)
 export const fxOn = (g, k) => { const v = fxOf(g)[k]; return !!v && +(v.exp ?? v) > xnow(); };
 export const pill = (g) => +fxOf(g).pill || 0;
 export const rwins = (g) => gData('all')[g].w + pill(g) * 10;
@@ -236,7 +236,7 @@ function guildPage(g) {
           <div class="gd-big"><b class="mono">${d.w}</b><small>승</small><b class="mono">${d.g - d.w}</b><small>패</small></div>
           <div class="gd-wr"><b class="mono">${d.g ? (d.w / d.g * 100).toFixed(1) : '—'}</b>${d.g ? '<small>%</small>' : ''}<span>${V.mode === 'q' ? qName(D.q) : V.mode === 'all' ? '창설 이후' : `지금 ${GUILDS[g].mem} 전체 기록`}</span></div></div>
       </section>
-      <div class="gd-strip" data-k="st"><div class="gd-meta"><span>${GUILDS[g].lead} <b>${lead ? gname(lead) : '미정'}</b></span><span>${GUILDS[g].mem} <b>${members.length}</b>명</span><span>창설 <b>${fmtDay(dayKey(+guildMeta().at))}</b></span><a class="gd-gold" href="#/gshop" title="문파 금고 · 상점">금고 <b>${money(treasury()[g].bal)}</b></a></div>
+      <div class="gd-strip" data-k="st"><div class="gd-meta"><span>${GUILDS[g].lead} <b>${lead ? gname(lead) : '미정'}</b></span><span>${GUILDS[g].mem} <b>${members.length}</b>명</span><span>창설 <b>${fmtDay(dayKey(+guildMeta().at))}</b></span></div>
           <div class="gd-realm" title="창설 뒤 문파 누적 ${all[g].w}승${pill(g) ? ` + 영약 ${pill(g) * 10}승` : ''}"><span>경지</span><b>${rl.n}</b><i><u style="width:${Math.round(rl.p * 100)}%"></u></i><small>${rl.next ? `${rl.next}까지 ${rl.need}승` : '최고 경지'}</small></div></div>
       ${V.mode !== 'car' && !d.g ? `<p class="gd-note" data-k="note">${ic('scroll')}${V.mode === 'q' ? '이번 분기' : '창설 후'} ${GUILDS[g].mem}가 뛴 경기가 기록되면 공식 기록이 시작돼요. 지금은 <button class="lnk" data-a="gdMode" data-m="car">${GUILDS[g].mem} 통산</button>으로 전력을 볼 수 있어요.</p>` : ''}
       ${kpis(g, d, members)}

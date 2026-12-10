@@ -67,8 +67,8 @@ export const mkRival = (id) => { const m = mkOf(id); return m?.rv && +m.ru > xno
 const mkName = (id, t) => { const c = mkOf(id)?.nc; return (c ? `<span class="mkn nc-${esc(c)}">${t}</span>` : t) + mkIcon(id); };
 export const gname = (id, name) => { const g = gOf(id); let t = esc(name ?? (S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?')); const x = xmTitle(id); t = mkName(id, t); return g ? `<span class="gnm g-${g}">${gem(g)}<u>${t}</u>${x}${bountyOn(id) ? '<i class="gbty" title="현상금이 걸린 사람(이기면 상대 문파에 보너스)">💰</i>' : ''}</span>` : t + x; };
 // 크리스마스 이벤트(js/xevent.js): 12/1 0시 ~ 12/27 0시(한국 시간). 칭호(players.xmt = 끝나는 시각)는 이름 옆 🎄
-// 본인 PIN 안내(가챠·크리스마스·문파 금고가 같은 PIN = gacha/{선수}.pinHash). 잊으면 관리자가 관리 화면 > 가챠 현황에서 초기화
-export const PIN_NOTE = '<p class="pin-note">🔑 <b>PIN 하나로</b> 가챠 · 크리스마스 이벤트 · 문파 금고를 모두 써요. 잊었으면 관리자에게 초기화를 부탁하세요.</p>';
+// 본인 PIN 안내(가챠·크리스마스가 같은 PIN = gacha/{선수}.pinHash). 잊으면 관리자가 관리 화면 > 가챠 현황에서 초기화
+export const PIN_NOTE = '<p class="pin-note">🔑 <b>PIN 하나로</b> 가챠 · 크리스마스 이벤트를 모두 써요. 잊었으면 관리자에게 초기화를 부탁하세요.</p>';
 export const XEV = { start: Date.parse('2026-12-01T00:00:00+09:00'), end: Date.parse('2026-12-27T00:00:00+09:00'), open: Date.parse('2026-12-01T19:00:00+09:00') };
 // 오픈 시각 비교는 서버 시각 보정값이 있으면 그것으로(경매 등에서 맞춰 둔 경우), 없으면 기기 시계. 읽기·쓰기 없음
 export const xnow = () => S.store?.serverNow?.() ?? Date.now();
@@ -77,9 +77,9 @@ export const xevOn = (t = xnow()) => t >= XEV.start && t < XEV.end;
 // 19시 뒤에 관리자가 '비공개'로 돌리면 그 결정(at ≥ 19시)을 따른다. 닫혀 있어도 메뉴·빠른 이동에는 보이고, 누르면 '준비 중'
 export const xevOpen = () => { if (!xevOn()) return false; const x = settings().xev || {}; return +x.at >= XEV.open ? !!x.open : !!x.open || xnow() >= XEV.open; };
 const xmTitle = (id) => { const x = +S.store.data.players?.[id]?.xmt; return x && Date.now() < x ? '<i class="xmt" title="크리스마스 칭호 (12/26까지)">🎄</i>' : ''; };
-// 문파 상점 효과: 현상금이 걸린 사람(48시간) · 문파 칭호(7일, 문파원 모두)
-export const bountyOn = (id) => { const fx = guildMeta()?.fx; if (!fx) return false; for (const g of GK) { const b = fx[g]?.bounty; if (b?.id === id && +b.exp > Date.now()) return true; } return false; };
-export const gTitle = (id) => { const g = gOf(id), t = g && guildMeta()?.fx?.[g]?.title; return t?.t && +t.exp > Date.now() ? `<em class="gttl g-${g}" title="문파 칭호(상점)">${esc(t.t)}</em>` : ''; };
+// 문파 상점 효과(현상금 💰·문파 칭호)는 상점과 함께 없앰(2026-12-10). 부르는 곳이 있어 빈 값만 돌려준다
+export const bountyOn = () => false;
+export const gTitle = () => '';
 
 // ---------- 아이콘 (선형 SVG) ----------
 const I = {
@@ -241,9 +241,9 @@ export const NAV = [
   ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['coin', '코인'], ['talk', '익명 게시판'],
 ]; // 투표는 2026-12-09부터 익명 게시판 위쪽 탭(SUBS.talk)
 // 합친 화면: 메뉴에는 대표 한 칸만, 들어가면 위쪽 탭으로 오간다(주소는 예전 그대로 열림). 연말 결산은 홈 띠로
-export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], coin: [['coin', '마켓'], ['ctrade', '트레이딩'], ['cwallet', '내 자산'], ['cflow', '투자 현황'], ['crich', '부자 순위']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']], talk: [['talk', '익명 게시판'], ['vote', '투표']] };
+export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], coin: [['coin', '마켓'], ['ctrade', '트레이딩'], ['cwallet', '내 자산'], ['cflow', '투자 현황'], ['crich', '부자 순위']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']], talk: [['talk', '익명 게시판'], ['vote', '투표']] };
 export const PARENT = Object.fromEntries(Object.entries(SUBS).flatMap(([r, l]) => l.map(([p]) => [p, r])));
-const NAV_SUB = [['ctrade', '코인 트레이딩'], ['cwallet', '코인 내 자산'], ['cflow', '코인 투자 현황'], ['crich', '코인 부자 순위'], ['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['gshop', '문파 상점'], ['recap', '연말 결산'], ['xmasbag', '크리스마스 내 아이템'], ['xmasset', '크리스마스 확률 설정'], ['vote', '투표']];
+const NAV_SUB = [['ctrade', '코인 트레이딩'], ['cwallet', '코인 내 자산'], ['cflow', '코인 투자 현황'], ['crich', '코인 부자 순위'], ['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['recap', '연말 결산'], ['xmasbag', '크리스마스 내 아이템'], ['xmasset', '크리스마스 확률 설정'], ['vote', '투표']];
 const navOn = (p) => p === S.page || p === PARENT[S.page];
 const subnav = () => { const r = PARENT[S.page]; return r ? `<nav class="subnav" data-k="subnav">${SUBS[r].map(([p, t]) => `<a href="#/${p}" class="${p === S.page ? 'on' : ''}">${navIc(p)}<span>${t}</span></a>`).join('')}</nav>` : ''; };
 // 거의 안 쓰는 화면: PC는 왼쪽 메뉴 맨 아래 작은 버튼 줄, 휴대폰은 메뉴 창 맨 아래 묶음

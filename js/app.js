@@ -296,8 +296,8 @@ addEventListener('hashchange', chPopClose); addEventListener('scroll', () => { c
 act('ntGo', (d) => { if (d.h) go(d.h); }); // 홈 공지: 누르면 그 내용의 화면으로
 act('szHome', () => { LB.sz = 'cur'; LB.view = 'all'; LB.sort = 'srk'; LB.dir = -1; });
 const recapBar = (st) => { if (!recapSeason()) return ''; const y = recapYear(); if (!st.matches.some((m) => +dayKey(m.at).slice(0, 4) === y)) return ''; return `<a class="rcp-home" href="#/recap"><span class="rcp-hi">${ic('recap')}</span><span class="rcp-htx"><b>${y} 연말 결산</b><small>올해의 MVP · 개근상 · 베스트 듀오 · 내 결산</small></span><span class="grow"></span><span class="btn gold xs">보러 가기</span></a>`; };
-// 문파 포고문(상점에서 산 24시간 공지): 모든 사람 홈 맨 위에
-const bannerBar = () => { if (!guildOn()) return ''; const fx = S.store.data.meta.guild?.fx || {}; return ['j', 'm'].filter((g) => fx[g]?.banner?.t && +fx[g].banner.exp > Date.now()).map((g) => `<a class="gd-ban g-${g}" href="${ghref(g)}">${gem(g)}<small>${GUILDS[g].n} 포고문</small><b>${esc(fx[g].banner.t)}</b></a>`).join(''); };
+// 문파 포고문(상점)은 상점과 함께 없앰(2026-12-10)
+const bannerBar = () => '';
 // (2026-12-01 홈에서 뺌 — 문파 화면·내 페이지에서 봄) 홈 길드 띠: 내 문파의 이번 주 전적(창설 뒤, 경기 당시 소속) · 문파가 없으면 고르라는 안내. '나'는 내 페이지에서 고른 선수
 const guildBar = (st) => {
   if (!guildOn()) return '';

@@ -23,7 +23,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(await A.evaluate(() => !!document.querySelector('#nav a[data-p=xmas]')?.offsetParent && !!document.querySelector('.xv-gift')), '메뉴 즐길 거리에 크리스마스(오픈 뒤)');
   ok(await A.evaluate(() => [...document.querySelectorAll('.subnav a')].map((a) => a.textContent.trim()).join(',') === '크리스마스 이벤트,내 아이템,확률 설정'), '페이지 위 탭 3개(이벤트·내 아이템·확률 설정)');
   ok(await A.evaluate(() => !!document.querySelector('.xv-hero .xv-gift img') && getComputedStyle(document.querySelector('.xv-bg')).backgroundImage.includes('bg-pc.webp')), '큰 배경 칸(PC 배경 그림)과 선물 상자');
-  ok(await A.evaluate(() => document.querySelectorAll('.xv-o').length === 26 && /안내/.test(document.querySelector('.xv-guide').innerText)), '확률표 26줄(아이템 25 + 꽝) · 안내 문구');
+  ok(await A.evaluate(() => document.querySelectorAll('.xv-o').length === 22 && !/문파 금고|천운 복권/.test(document.querySelector('.xv-odds, .xv-o')?.closest('section')?.innerText || '') && /안내/.test(document.querySelector('.xv-guide').innerText)), '확률표 22줄(아이템 21 + 꽝, 문파 금고·복권 빠짐) · 안내 문구');
   // 판수 많은 사람 P(15판 이상), 적은 사람 L(15판 미만)
   const info = await A.evaluate(() => import('/js/core.js').then(({ S }) => { const l = [...S.st.list].sort((a, b) => b.g - a.g); const lo = l.find((s) => s.g > 0 && s.g < 15) || null; return { P: l[0].id, g: l[0].g, Q: l[1].id, L: lo?.id || '', lg: lo?.g || 0, R: l[2].id }; }));
   // 선물을 누르면 이름·PIN 창 → 새 PIN 정하기
@@ -99,12 +99,14 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await use('snow'); await B.waitForTimeout(1200);
   ok(Object.values(be.db.chat).some((m) => m.fx === 'snow') && await B.evaluate(() => !!document.querySelector('.xsnowfx')), '눈송이: 다른 기기 화면에도 눈이 펑');
   const lead = await A.evaluate(() => import('/js/core.js').then(({ guildMeta }) => guildMeta().lead));
-  const bal0 = await A.evaluate((g) => import('/js/guild.js').then((m) => m.treasury()[g].bal), gP);
-  await use('gold');
-  const bal1 = await A.evaluate((g) => import('/js/guild.js').then((m) => m.treasury()[g].bal), gP);
-  ok(bal1 - bal0 === 1000, `문파 금고 +1,000냥(${bal0} → ${bal1})`);
-  await use('gold2');
-  ok((await A.evaluate((g) => import('/js/guild.js').then((m) => m.treasury()[g].bal), gP)) - bal1 === 2000, '문파 금고 2,000냥');
+  // 문파 금고 아이템(off): '쓰기' 대신 G로 바꾸기(문파 상점·금고 제거 2026-12-10)
+  const wG = () => +(be.db.wallet?.[info.P]?.adj || 0);
+  const lbl = await A.evaluate(() => document.querySelector('[data-a=xvUse][data-k=gold]')?.textContent || '');
+  ok(/G로 바꾸기/.test(lbl), `문파 금고 아이템 버튼 = G로 바꾸기(${lbl})`);
+  const w0 = wG(); await use('gold'); const w1 = wG();
+  ok(w1 > w0 && !(be.db.xev[info.P].inv.gold > 0) && (be.db.wallet[info.P].log || []).some((l) => l.k === 'xconv'), `문파 금고 1,000냥 → 지갑 +${w1 - w0} G(xconv 기록)`);
+  await use('gold2'); ok(wG() > w1 && !(be.db.xev[info.P].inv.gold2 > 0), '문파 금고 2,000냥도 G로');
+  ok(!(be.db.glotto && Object.keys(be.db.glotto).length) && !(be.db.meta?.guild?.xg), '문파 금고·복권 기록은 안 생김');
   const shA = +be.db.gacha[info.P].shards || 0; await use('sh30');
   ok((+be.db.gacha[info.P].shards || 0) - shA === 30, '조각 꾸러미 30개 → 가챠 조각 +30');
   await use('frame');
@@ -113,9 +115,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await open(A, 'xmasbag', 1200);
   await use('fire'); await B.waitForTimeout(1200);
   ok(Object.values(be.db.chat).some((m) => m.fx === 'fire') && await B.evaluate(() => !!document.querySelector('.xfirefx')), '채팅 폭죽: 다른 기기 화면에도 폭죽');
-  await use('lotto'); await A.waitForSelector('.xv-res');
-  ok(be.db.xev[info.P].inv.lotto === 4 && Object.values(be.db.glotto || {}).some((x) => /🎄/.test(x.by)), '복권 5장 중 1장 긁음 · 추첨 기록(하루 제한·금고 지출 없음)');
-  await A.evaluate(() => document.querySelector('#modal.on [data-a=close]')?.click());
+  const w2 = wG(); await use('lotto');
+  ok(!(be.db.xev[info.P].inv.lotto > 0) && wG() > w2 && !(be.db.glotto && Object.keys(be.db.glotto).length), `천운 복권 5장 → 한 번에 G로(+${wG() - w2} G, 복권 추첨 없음)`);
   // 대장은 문파 변경권을 못 씀 → 대장이 아니게 하고 쓰기
   await be.write('meta', 'guild', { lead: { ...lead, [gP]: info.P } }, true, 'Z'); await open(A, 'xmasbag', 1200);
   ok(await A.evaluate(() => document.querySelector('[data-a=xvUse][data-k=guild]').disabled), '문파 대장은 문파 변경권을 쓸 수 없음');
