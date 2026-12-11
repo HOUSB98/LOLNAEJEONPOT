@@ -63,18 +63,7 @@ const SHOT = process.env.SHOT;
   ok(await M.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '휴대폰: 가로 넘침 없음');
   if (SHOT) await M.screenshot({ path: SHOT + '/finder_m.png' });
   await M.evaluate(() => import('/js/core.js').then((m) => m.closeModal()));
-  const hit = await M.evaluate(() => { const d = [...document.querySelectorAll('.car-dots i')]; if (d.length < 2) return null;
-    return d.map((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e, '::before'); return { w: r.width - parseFloat(s.left) - parseFloat(s.right), h: r.height - parseFloat(s.top) - parseFloat(s.bottom), x: r.left + parseFloat(s.left), x2: r.right - parseFloat(s.right) }; }); });
-  if (hit) {
-    ok(hit.every((h) => h.w >= 18 && h.h >= 34), '캐러셀 점 터치 영역 18×34 이상: ' + hit.map((h) => `${h.w}×${h.h}`).join(' '));
-    ok(hit.every((h, i) => !i || h.x >= hit[i - 1].x2 - 0.5), '점끼리 터치 영역이 겹치지 않음');
-    const vis = await M.$$eval('.car-dots i', (d) => d.map((e) => e.getBoundingClientRect().height)); ok(vis.every((v) => v === 6), '보이는 점 크기는 그대로(높이 6px)');
-    // 점 사이 빈 곳(예전엔 안 눌리던 곳)을 눌러도 그 점으로 이동
-    const L = M.locator('.car-dots i').nth(1); await L.scrollIntoViewIfNeeded(); await M.waitForTimeout(300); // 부드러운 스크롤이라 브라우저 스크롤 대신 Playwright로
-    const bb = await L.boundingBox(), tgt = { x: bb.x + bb.width / 2, y: bb.y - 10 };
-    await M.touchscreen.tap(tgt.x, tgt.y); await M.waitForTimeout(500);
-    ok(await M.$eval('.car-dots i:nth-child(2)', (e) => e.classList.contains('on')), '점 위쪽 10px을 눌러도 두 번째 점으로 이동');
-  } else console.log('  - 캐러셀 점이 2개 미만이라 터치 영역 시험 생략');
+  // (홈 캐러셀 점 터치 영역 시험은 2026-12-11 홈 개편으로 캐러셀이 없어져 뺐다)
   await ctx.close();
   console.log('오류:', [...A.errs, ...M.errs].join(' | ') || '없음'); ok(!A.errs.length && !M.errs.length, '페이지 오류 없음');
   await b.close();

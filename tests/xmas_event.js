@@ -160,13 +160,11 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(mo.n >= 26 && mo.cut === 0 && mo.cols === 1 && mo.tall === 0, `휴대폰: 선물 목록·확률 이름이 잘리지 않음(… 없음 ${mo.cut}개, 한 줄에 하나, 두 줄 이상 ${mo.tall}개)`);
   await open(M, 'xmasbag', 1000);
   ok(M.errs.length === 0, '휴대폰 오류 없음 ' + M.errs.join(' | '));
-  // 홈 소식 접기: 오늘 내전 모집 띠만 펼치고, 시즌·결산·포고문은 '소식 n' 한 줄로(누르면 펼침, 기억)
-  const F = await client(b, be, 'WORK', 'F'); await F.addInitScript(() => { localStorage.setItem('naejeon:hbf', '0'); });
+  // 홈 소식(2026-12-11 홈 개편: 예전 '소식 n' 접기 대신 아래 한 줄로 돌고, 시즌은 머리 줄 칩) — 접기 없이도 홈이 한 화면에 꼭 맞음
+  const F = await client(b, be, 'WORK', 'F');
   await open(F, 'home', 1500);
-  const f1 = await F.evaluate(() => { const d = document.querySelector('.hb-fold'); return d && { open: d.open, n: d.querySelector('.hb-t b')?.textContent, vis: !!document.querySelector('.sz-home')?.checkVisibility(), h: d.querySelector('summary').getBoundingClientRect().height, recruitOut: !document.querySelector('.hb-fold .rc-home') }; });
-  ok(f1 && !f1.open && +f1.n >= 1 && !f1.vis && f1.h <= 56 && f1.recruitOut, `홈: 시즌 띠 등은 '소식 ${f1?.n}' 한 줄로 접힘(${Math.round(f1?.h)}px) · 모집 띠는 밖에`);
-  await F.click('.hb-fold summary'); await F.waitForTimeout(300);
-  ok(await F.evaluate(() => document.querySelector('.hb-fold').open && !!document.querySelector('.sz-home')?.checkVisibility() && localStorage.getItem('naejeon:hbf') === '1'), '누르면 펼쳐지고 이 기기에 기억');
+  const f1 = await F.evaluate(() => ({ fold: !!document.querySelector('.hb-fold'), sz: !!document.querySelector('#main .sz-home')?.checkVisibility(), one: document.querySelectorAll('#main .hm-nt-i.on').length, fit: document.documentElement.scrollHeight <= innerHeight + 1 }));
+  ok(!f1.fold && f1.sz && f1.one === 1 && f1.fit, '홈: 접는 칸 없이 시즌 칩이 보이고, 소식은 한 줄에 하나, 스크롤 없음: ' + JSON.stringify(f1));
   // PIN 하나로 안내 · 관리자 선수별 PIN 초기화(가챠 현황 표)
   await F.evaluate(async () => { (await import('/js/core.js')).S.admin = true; }); F.on('dialog', (d) => d.accept());
   await open(F, 'admin/play', 1200); await F.evaluate(async () => { (await import('/js/core.js')).S.admin = true; });

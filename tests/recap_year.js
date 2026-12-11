@@ -16,8 +16,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const sea = await A.evaluate(async () => { const { recapSeason, recapYear } = await import('/js/core.js'); const d = (m, x) => new Date(2026, m - 1, x); return { s: [d(11, 19), d(11, 20), d(12, 31), d(1, 31), d(2, 1), d(7, 1)].map((x) => recapSeason(x)), y: [recapYear(new Date(2027, 0, 5)), recapYear(new Date(2026, 11, 5))] }; });
   ok(JSON.stringify(sea.s) === '[false,true,true,true,false,false]' && sea.y.join() === '2026,2026', '메뉴·홈 띠 기간 11/20 ~ 1/31, 1월에는 지난해 결산: ' + JSON.stringify(sea));
   const inSeason = await A.evaluate(async () => (await import('/js/core.js')).recapSeason());
-  const nav = !!(await A.$('#nav a[data-p=recap], #side a[href="#/recap"]')), bar = !!(await A.$('#main .rcp-home'));
-  ok(!nav && (inSeason ? bar : !bar), `오늘(${inSeason ? '기간 안' : '기간 밖'}): 연말 결산은 메뉴 대신 홈 결산 띠로 ${inSeason ? '보임' : '안 보임'}(2026-11-27 메뉴 개편)`);
+  const nav = !!(await A.$('#nav a[data-p=recap], #side a[href="#/recap"]')), bar = !!(await A.$('#main .hm-nt-i[data-h="#/recap"]'));
+  ok(!nav && (inSeason ? bar : !bar), `오늘(${inSeason ? '기간 안' : '기간 밖'}): 연말 결산은 메뉴 대신 홈 소식 줄로 ${inSeason ? '보임' : '안 보임'}(2026-11-27 메뉴 개편)`);
   await open(A, 'recap', 1500);
   ok(await A.evaluate(() => document.title === '연말 결산 · NAEJEONPOT' && !!document.querySelector('#main .rcp-hero')), '연말 결산 화면 열림(탭 제목)');
   // 따로 계산한 값과 비교: 그해 경기(내전 날짜 기준)

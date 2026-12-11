@@ -41,14 +41,7 @@ const path = require('path'), url = require('url');
   const M = await client(b, be, 'WORK', 'M', { ctx: await device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
   await open(M, 'admin', 900); await M.evaluate(() => document.querySelector('[data-a=admTab][data-t=config]')?.click()); await M.waitForTimeout(500);
   ok(await M.evaluate(() => !!document.querySelector('.panel.cal') && document.documentElement.scrollWidth <= innerWidth + 1), '휴대폰 관리 화면 예측 보정: 가로 넘침 없음');
-  // 홈 명예의 전당 점 버튼: 휴대폰에서 누르는 칸 24px 이상, 이웃 칸과 겹치지 않음, 눌러서 넘어감
-  await open(M, 'home', 900);
-  const dt = await M.evaluate(() => { const d = [...document.querySelectorAll('.car-dots i')]; const r = d.map((e) => { const a = e.getBoundingClientRect(), s = getComputedStyle(e, '::before'); return { l: a.left + parseFloat(s.left), r: a.right - parseFloat(s.right), h: a.height - parseFloat(s.top) - parseFloat(s.bottom) }; }); return { n: d.length, w: Math.min(...r.map((x) => x.r - x.l)), h: Math.min(...r.map((x) => x.h)), gap: Math.min(...r.slice(1).map((x, i) => x.l - r[i].r)), vis: d[1].getBoundingClientRect().width }; });
-  ok(dt.n > 1 && dt.w >= 24 && dt.h >= 30 && dt.gap >= -0.5 && dt.vis === 6, '점 버튼 누르는 칸 24px 이상·겹침 없음(보이는 점은 그대로 6px): ' + JSON.stringify(dt));
-  await M.evaluate(() => document.querySelector('#car').scrollIntoView({ block: 'center', behavior: 'instant' })); await M.waitForTimeout(700);
-  const d2 = await M.$('.car-dots i:nth-child(3)'); const bb = await d2.boundingBox();
-  await M.touchscreen.tap(bb.x + bb.width / 2, bb.y - 9); await M.waitForTimeout(500); // 점 바로 위(보이는 점 밖)를 눌러도
-  ok(await M.evaluate(() => document.querySelectorAll('.car-dots i')[2].classList.contains('on')), '점 바로 위를 눌러도 그 칸으로 넘어감');
+  // (홈 명예의 전당 점 버튼 시험은 2026-12-11 홈 개편으로 캐러셀이 없어져 뺐다)
   const errs = [...A.errs, ...M.errs];
   console.log('오류:', errs.join(' | ') || '없음'); ok(!errs.length, '페이지 오류 없음');
   await b.close();

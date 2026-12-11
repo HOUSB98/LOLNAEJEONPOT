@@ -74,8 +74,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const cssReq = []; F.on('request', (r) => { if (/\.css/.test(r.url())) cssReq.push(r.url().replace(/^https:\/\/site\.test\//, '')); });
   await open(F, 'home', 800);
   ok(!cssReq.some((u) => /season\.css/.test(u)) && cssReq.some((u) => /style\.css/.test(u)), '시즌이 아니면 season.css를 받지 않음: ' + cssReq.join(', '));
-  const off = await F.evaluate(() => [document.body.classList.contains('xmas'), getComputedStyle(document.querySelector('.brand')).position, document.querySelectorAll('#main .panel, #main section').length, new Date().getMonth()]);
-  ok(!off[0] && off[1] === 'relative' && off[2] > 3, '시즌이 아니어도 화면 정상(장식 없음): ' + JSON.stringify(off));
+  const off = await F.evaluate(() => [document.body.classList.contains('xmas'), getComputedStyle(document.querySelector('.brand')).position, document.querySelectorAll('#main .hm-card').length, new Date().getMonth()]);
+  ok(!off[0] && off[1] === 'relative' && off[2] === 2, '시즌이 아니어도 화면 정상(장식 없음, 홈 카드 2개): ' + JSON.stringify(off));
   errs.push(...F.errs); await F.context().close();
   // 5) 크리스마스 스킨: 라이엇 서버에 챔피언별 자료를 요청하지 않음
   const X = await client(b, be, 'WORK', 'X');
@@ -92,7 +92,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await open(M, 'admin', 800);
   ok(await M.$$eval('.adm-tabs button', (x) => x.length > 2 && x.every((e) => e.getBoundingClientRect().height >= 40)), '휴대폰 관리 탭 높이 40px 이상');
   await open(M, 'home', 800);
-  ok(await M.$$eval('.fm .dots i', (x) => x.length && x.every((e) => parseFloat(getComputedStyle(e).fontSize) >= 11)), '홈 요즘 폼 승패 글씨 11px 이상');
+  const fs = await M.evaluate(() => { const w = document.createTreeWalker(document.querySelector('#main .hm'), NodeFilter.SHOW_TEXT); const v = []; let n; while ((n = w.nextNode())) { const e = n.parentElement; if (!n.textContent.trim() || !e.checkVisibility() || e.closest('.hm-float') || parseFloat(getComputedStyle(e).fontSize) === 0) continue; v.push([parseFloat(getComputedStyle(e).fontSize), n.textContent.trim().slice(0, 12)]); } return v.sort((a, b) => a[0] - b[0]).slice(0, 3); });
+  ok(fs.length && fs[0][0] >= 10, '휴대폰 홈 보이는 글씨 10px 이상(2026-12-11 홈 개편): ' + JSON.stringify(fs));
   ok(await M.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '휴대폰 가로 넘침 없음');
   errs.push(...M.errs);
   // 7) 왼쪽 메뉴(2026-11-29 예전 글자 메뉴로 되돌림): 홈·내 페이지 + 묶음 4개, 문파는 한 칸(정파·마교·상점은 문파 화면 위쪽 탭), 처음엔 모두 펼침·스크롤 없음, 맨 아래 관리·제작자 작은 버튼 줄

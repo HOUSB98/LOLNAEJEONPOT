@@ -27,7 +27,7 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   await A.fill('#lg-p', '1357'); await A.fill('#lg-p2', '1358'); await A.click('#lg-f .btn'); await A.waitForTimeout(400);
   ok(!!(await A.$('#np-login')), '두 번 넣은 PIN이 다르면 거절');
   await A.fill('#lg-p2', '1357'); await A.click('#lg-f .btn'); await inside(A);
-  ok(await A.evaluate(() => /^#\/?$/.test(location.hash) && !!document.querySelector('.hero')), '들어오면 홈(처음 연 주소와 상관없이)');
+  ok(await A.evaluate(() => /^#\/?$/.test(location.hash) && !!document.querySelector('#main .hm')), '들어오면 홈(처음 연 주소와 상관없이)');
   await A.waitForTimeout(800); ok(await A.evaluate((n) => localStorage.getItem('naejeon:nick') === n, P1.name) && Object.values(be.db.presence || {}).some((x) => x.nick === P1.name), '접속자 이름 = 로그인한 선수 이름(원래 닉네임 A 대신)');
   ok(be.db.gacha?.[P1.id]?.pinHash === H(`gacha:${P1.id}:1357`), '새 PIN은 가챠와 같은 본인 PIN으로 저장');
   // 3) 내 페이지 = 로그인한 선수, 바꿔 볼 수 있고 다시 열면 본인

@@ -14,7 +14,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const M = await client(b, be, 'WORK', '영희폰', { ctx: await device(b, be, 'WORK', '영희폰', { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }) }); await M.addInitScript(stub);
   await open(A, 'home', 800); await open(M, 'recruit', 800);
   const R = () => be.db.meta.recruit, names = () => Object.values(R().list).map((x) => x.n).sort().join(',');
-  ok(!(await A.$('#main .rc-home')), '모집 전: 홈에 모집 띠 없음');
+  ok(!!(await A.$('#main .hm-day.stx')) && !(await A.$('#main .hm-go.k-rc')), '모집 전: 홈 오늘의 내전 카드는 "예정 없음", 참가 버튼 없음');
   await A.evaluate(() => (location.hash = '#/today')); await A.waitForTimeout(600);
   ok(!(await A.$('#main .rc-box, #main .rc-empty, #main .rc-bar')), '오늘의 내전 화면에는 모집 칸이 없음(따로 만든 내전 모집 화면으로 옮김)');
   await A.click('#side .kk-side'); await A.waitForTimeout(600);
@@ -65,16 +65,17 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await J.close();
   // 홈 띠
   await A.evaluate(() => (location.hash = '#/home')); await A.waitForTimeout(700);
-  const hb = await A.$eval('#main .rc-home', (e) => ({ t: e.innerText.replace(/\s+/g, ' '), h: e.getAttribute('href'), first: e === document.querySelector('#main').firstElementChild })).catch(() => null);
-  ok(hb && /오늘 오후 9:30 내전 모집 중/.test(hb.t) && /2\s*\/10/.test(hb.t) && /참가하기/.test(hb.t) && hb.h === '#/recruit' && hb.first, '홈 맨 위 띠: "오늘 오후 9:30 내전 모집 중 · 2/10 · 참가하기" → 내전 모집 화면');
-  await M.evaluate(() => (location.hash = '#/home')); await M.waitForTimeout(700);
-  await M.evaluate(() => { window.__hero = document.querySelector('#main .hero'); window.__bg = document.querySelector('#main .hero-bg.on'); });
+  const hb = await A.evaluate(() => { const d = document.querySelector('#main .hm-day'), g = document.querySelector('#main .hm-go'); return d && g && { d: d.innerText.replace(/\s+/g, ' '), st0: d.classList.contains('st0'), g: g.innerText.replace(/\s+/g, ' '), h: g.getAttribute('href') }; });
+  ok(hb && hb.st0 && /2\s*\/10/.test(hb.d) && /오늘 오후 9:30 시작/.test(hb.d) && /모집 현황 보기/.test(hb.g) && /참가 완료 · 2\/10명/.test(hb.g) && hb.h === '#/recruit', '홈(2026-12-11 개편): 오늘의 내전 카드 2/10 · 오늘 오후 9:30 시작, 이미 참가한 나는 지금 할 일 "모집 현황 보기 · 참가 완료" → 내전 모집 화면: ' + JSON.stringify(hb));
+  await M.evaluate(() => (location.hash = '#/home')); await M.waitForTimeout(900);
+  await M.evaluate(() => { window.__orb = document.querySelector('#main .hm-orb'); window.__bg = document.querySelector('#main .hm-bg'); });
   await A.evaluate(async (id) => { const { S } = await import('/js/core.js'); await S.store.tx('meta', 'recruit', (r) => ({ ...r, list: { ...r.list, [id]: { n: 'x', pid: id, by: 'c', at: Date.now() } } })); }, ids[3]); await A.waitForTimeout(800);
-  ok(/3\s*\/10/.test(await M.$eval('#main .rc-home', (e) => e.innerText)) && await M.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '휴대폰 홈 띠도 바로 3/10, 가로 넘침 없음');
-  ok(await M.evaluate(() => window.__hero === document.querySelector('#main .hero') && window.__bg === document.querySelector('#main .hero-bg.on')), '누가 참가해도 홈은 띠만 바뀜(배너는 다시 그리지 않음)');
-  ok(await M.$eval('#main .rc-home .rc-ht b', (e) => e.getBoundingClientRect().height < 24 && getComputedStyle(e).whiteSpace === 'nowrap'), '휴대폰 홈 띠 제목은 한 줄');
-  await M.tap('#main .rc-home'); await M.waitForTimeout(700);
-  ok(await M.evaluate(() => location.hash === '#/recruit' && !!document.querySelector('#main .rc-box')), '띠를 누르면 내전 모집 화면으로');
+  const mh = await M.evaluate(() => ({ t: document.querySelector('#main .hm-day').innerText, dots: document.querySelectorAll('#main .hm-day .hm-dots i.on').length, pop: document.querySelectorAll('#main .hm-day .hm-dots i.pop').length, fl: [...document.querySelectorAll('#main .hm-float')].map((e) => e.textContent), w: document.documentElement.scrollWidth - innerWidth }));
+  ok(/3\s*\/10/.test(mh.t) && mh.dots === 3 && mh.w <= 1, '휴대폰 홈 카드도 바로 3/10(점 3개), 가로 넘침 없음: ' + JSON.stringify(mh));
+  ok(await M.evaluate(() => window.__orb === document.querySelector('#main .hm-orb') && window.__bg === document.querySelector('#main .hm-bg')), '누가 참가해도 홈은 카드·버튼만 바뀜(구·배경은 다시 그리지 않음)');
+  ok(await M.$eval('#main .hm-go b', (e) => e.getBoundingClientRect().height < 26 && getComputedStyle(e).whiteSpace === 'nowrap'), '휴대폰 지금 할 일 버튼 제목은 한 줄');
+  await M.tap('#main .hm-go'); await M.waitForTimeout(700);
+  ok(await M.evaluate(() => location.hash === '#/recruit' && !!document.querySelector('#main .rc-box')), '버튼을 누르면 내전 모집 화면으로');
   // 휴대폰 버튼 배치: 참가 버튼 넓게, 아래 줄에 시간 바꾸기·카톡 반씩
   const lay = await M.evaluate(() => { const j = document.querySelector('.rc-box .rc-join').getBoundingClientRect(), s = [...document.querySelectorAll('.rc-box .rc-sub .btn')].map((e) => e.getBoundingClientRect()), box = document.querySelector('.rc-box').getBoundingClientRect(); return { jw: j.width / box.width, two: s.length === 2 && Math.abs(s[0].top - s[1].top) < 2 && Math.abs(s[0].width - s[1].width) < 3 && s[0].top > j.bottom - 1 }; });
   ok(lay.jw > 0.85 && lay.two, '휴대폰: 참가 버튼은 한 줄 넓게, 아래 줄에 시간 바꾸기·카톡으로 모집이 반씩');
@@ -109,7 +110,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(wv.n === '10/10' && wv.wt === '대기 2' && wv.main === 10 && wv.wait.join(',') === `1${P[ids[10]]},2${P[ids[11]]}`, '12명: 참가 10/10 + 대기 2(누른 순서대로 11·12번째): ' + JSON.stringify(wv));
   ok(await A.evaluate(async () => (await import('/js/recruit.js')).recruitIds().length) === 10, '라인 지원 미리 고르기는 참가 10명만(대기 제외)');
   await A.evaluate(() => (location.hash = '#/home')); await A.waitForTimeout(500);
-  ok(await A.$eval('#main .rc-home', (e) => /10\/10/.test(e.innerText.replace(/\s/g, '')) && /대기2/.test(e.innerText.replace(/\s/g, '')) && /대기 신청/.test(e.innerText)).catch(() => false), "홈 띠: 10/10 · 대기 2 · '대기 신청'");
+  ok(await A.evaluate(() => { const d = document.querySelector('#main .hm-day')?.innerText.replace(/\s/g, '') || '', g = document.querySelector('#main .hm-go')?.innerText || ''; return /10\/10/.test(d) && /대기2/.test(d) && /모집 현황 보기/.test(g); }), "홈: 카드 10/10 · 대기 2(참가한 나는 버튼 '모집 현황 보기')");
+  { const K = await client(b, be, 'WORK', '손님K'); await open(K, 'home', 900); ok(/대기 신청하기/.test(await K.$eval('#main .hm-go', (e) => e.innerText)), "참가 안 한 사람은 다 찼을 때 버튼 '대기 신청하기'"); await K.close(); }
   await A.evaluate(() => (location.hash = '#/recruit')); await A.waitForTimeout(500);
   await A.click('#main .rc-box [data-a=rcPick]'); await A.waitForTimeout(400);
   const pk = await A.evaluate((id) => { const b = document.querySelector(`#modal.on [data-a=rcToggle][data-id="${id}"]`); return { wait: b.classList.contains('wait'), w: b.dataset.w, full: !!document.querySelector('#modal.on .rc-full'), wt: document.querySelector('#modal.on .ph .rc-wt')?.innerText }; }, ids[10]);
@@ -153,7 +155,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.evaluate(async () => { const { S } = await import('/js/core.js'); await S.store.tx('meta', 'recruit', (r) => ({ ...r, when: Date.now() - 7 * 3600e3 })); }); await A.waitForTimeout(800);
   ok(!!(await A.$('#main .rc-empty')) && !(await A.$('#main .rc-box')), '시작 + 6시간이 지나면 모집 끝 → 빈 칸');
   await A.evaluate(() => (location.hash = '#/home')); await A.waitForTimeout(500);
-  ok(!(await A.$('#main .rc-home')), '홈 띠도 사라짐');
+  ok(!!(await A.$('#main .hm-day.stx')), '홈 카드도 "예정 없음"으로');
   await A.evaluate(() => (location.hash = '#/today')); await A.waitForTimeout(500);
   await A.click('[data-a=tBoard]'); await A.waitForTimeout(500);
   ok(!(await A.$('#modal.on [data-a=bdRecruit]')), '끝난 모집은 라인 지원에 쓰지 않음');
