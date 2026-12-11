@@ -56,6 +56,7 @@ const view = () => document.querySelector('#modal.on .lp');
 const rnd = (n, R) => (R ? Math.min(n - 1, Math.floor(R() * n)) : crypto.getRandomValues(new Uint32Array(1))[0] % n); // R: 확률 미리 계산(몬테카를로)용 난수, 없으면 실제 추첨(암호학적 난수)
 const shuffle = (a, R) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1, R); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const boardLive = () => live(cur());
+export const boardNow = () => cur(); // 홈 '오늘의 내전' 칸용(읽기만)
 // 지망: picks[선수] = ['top','mid','any'] 처럼 1~3지망 목록(예전 문서의 문자열 한 개도 1지망으로 읽는다)
 const myPrefs = (d) => (BD.opt && BD.opt.rid === d.rid ? BD.opt.p : prefs(d, BD.me)); // 내가 방금 누른 지망을 저장이 끝나기 전에도 바로 보여 줌
 // 대리 지원으로 남의 이름을 고르면 그 사람이 다른 기기에서 고른 지망·고정은 가린다(누가 어느 라인에 갔는지 짐작 못 하게, 2026-12-10).

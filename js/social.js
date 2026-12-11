@@ -51,7 +51,7 @@ function beat(off) {
   S.store.put('presence', cid, { nick: nick(), at }).catch(() => { if (lastBeat === at) lastBeat = 0; }); // 실패하면 다음에 바로 다시 보낸다
 }
 const beatIfStale = () => { if (byeSent || Date.now() - lastBeat >= VISIBLE_BEAT_MS) beat(); };
-const online = () => col('presence').filter((p) => p.nick && Date.now() - p.at < ONLINE_MS && !isKicked(p.id)).sort((a, b) => (a.id === cid ? -1 : b.id === cid ? 1 : a.nick.localeCompare(b.nick, 'ko')));
+export const online = () => col('presence').filter((p) => p.nick && Date.now() - p.at < ONLINE_MS && !isKicked(p.id)).sort((a, b) => (a.id === cid ? -1 : b.id === cid ? 1 : a.nick.localeCompare(b.nick, 'ko')));
 // 입장·퇴장 알림(왼쪽 아래). 처음 화면을 그릴 때 이미 있던 사람은 알리지 않는다.
 let prevOn = null, prSig = '';
 function feed(name, kind) {

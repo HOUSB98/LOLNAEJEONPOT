@@ -76,7 +76,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await M.evaluate(() => (location.hash = '#/gacha')); await M.waitForTimeout(900);
   ok(await M.evaluate(() => [...document.querySelectorAll('.gc-tbl')].every((t) => t.getBoundingClientRect().right <= innerWidth + 1)), '320px: 가챠 확률표가 화면 안');
   await M.evaluate(() => (location.hash = '#/fearless')); await M.waitForTimeout(900);
-  ok(await M.evaluate(() => !!document.querySelector('#main .hero') && !/피어리스/.test(document.getElementById('main').innerText)), '없앤 피어리스 현황 주소(#/fearless)로 오면 홈(2026-12-04)');
+  ok(await M.evaluate(() => !!document.querySelector('#main .hm') && !/피어리스/.test(document.getElementById('main').innerText)), '없앤 피어리스 현황 주소(#/fearless)로 오면 홈(2026-12-04)');
   console.log('오류:', M.errs.join(' | ') || '없음'); ok(!M.errs.length, '휴대폰 페이지 오류 없음');
   await b.close();
 })();

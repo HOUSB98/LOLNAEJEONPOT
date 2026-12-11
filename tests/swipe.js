@@ -1,5 +1,5 @@
-// 휴대폰에서 손가락으로 좌우 밀기: 홈 명예의 전당, 채팅창 오른쪽으로 밀어 닫기.
-// 왼쪽으로 밀면 다음, 오른쪽이면 이전, 조금만 밀면 제자리, 세로로 밀면 스크롤(넘기지 않음), PC 마우스 끌기는 그대로(넘기지 않음)
+// 휴대폰에서 손가락으로 밀기: 홈 스킨 구(돌리기·누르면 다음 스킨), 채팅창 오른쪽으로 밀어 닫기.
+// 채팅창: 조금만 밀면 제자리, 세로로 밀면 스크롤(닫지 않음), PC 마우스 끌기는 그대로(닫지 않음)
 const { chromium, devices } = require('playwright'); const { makeSeed, client, open, Backend, device } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -7,6 +7,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
   const ctx = await device(b, be, 'WORK', 'M', { ...devices['iPhone 13'] });
   const M = await client(b, be, 'WORK', 'M', { ctx }); await M.addInitScript(() => localStorage.setItem('naejeon:lite', '0'));
+  await M.addInitScript(() => { if (location.origin !== 'https://site.test') return; const CH = ['Ahri', 'Garen', 'Lux', 'Jinx', 'Yasuo', 'Lee Sin', 'Thresh', 'Ezreal', 'Zed', 'Leona']; localStorage.setItem('naejeon:champs4', JSON.stringify({ ver: '16.23.1', at: Date.now(), list: CH.map((n, i) => ({ id: n.replace(' ', ''), key: i + 1, name: n, tags: ['Mage'], img: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' })) })); }); // 홈 스킨 구가 생기게(시험 환경은 라이엇 서버를 막아 둠)
   const cdp = await ctx.newCDPSession(M);
   // 실제 손가락처럼 여러 번 나눠 움직이는 터치
   const drag = async (x0, y0, x1, y1, steps = 10, ms = 16) => {
@@ -19,23 +20,24 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   // (케미 듀오 순위 밀기는 2026-11-30 케미 화면을 없애면서 뺐다)
   let c;
 
-  // 홈: 명예의 전당
+  // 홈: 스킨 구(2026-12-11 홈 개편, 예전 명예의 전당 캐러셀 대신) — 손가락으로 밀면 돌고, 초상화 사이 빈 곳에서 시작해도 됨, 세로로 밀어도 화면이 스크롤되지 않음
   await open(M, 'home', 1500);
-  const ci = () => M.evaluate(() => [...document.querySelectorAll('.car-dots i')].findIndex((e) => e.classList.contains('on')));
-  await M.evaluate(async () => { const { act } = await import('/js/core.js'); }); // 모듈 준비
-  c = await center('#car .car-view');
-  const s0 = await ci();
-  await drag(c.x + c.w * 0.3, c.y, c.x - c.w * 0.3, c.y);
-  const s1 = await ci();
-  ok(s1 === s0 + 1, `명예의 전당 왼쪽으로 밀면 다음: ${s0}→${s1}`);
-  ok(await M.$eval('.car-track', (e) => e.style.transform === `translateX(-${100 * [...document.querySelectorAll('.car-dots i')].findIndex((d) => d.classList.contains('on'))}%)`), '트랙 위치가 점과 일치');
+  const st = () => M.evaluate(async () => (await import('/js/home.js')).orbState());
+  c = await center('#main .hm-sph');
+  const r0 = (await st()).rotY;
+  await drag(c.x + c.w * 0.3, c.y + c.w * 0.05, c.x - c.w * 0.3, c.y + c.w * 0.05);
+  const r1 = (await st()).rotY;
+  ok(r1 < r0 - 0.5, `구를 왼쪽으로 밀면 그쪽으로 돎: ${r0.toFixed(2)}→${r1.toFixed(2)}`);
   await drag(c.x - c.w * 0.3, c.y, c.x + c.w * 0.3, c.y);
-  ok(await ci() === s0, '오른쪽으로 밀면 이전');
-  // 처음에서 오른쪽으로 밀면 제자리(살짝 끌리다 돌아옴)
-  await M.evaluate(async () => { document.querySelectorAll('.car-dots i')[0].click(); }); await M.waitForTimeout(900);
-  await drag(c.x - c.w * 0.3, c.y, c.x + c.w * 0.3, c.y);
-  ok(await ci() === 0, '첫 장에서 오른쪽으로 밀면 제자리');
-  const tf = await M.$eval('.car-track', (e) => [e.style.transition, e.style.transform, new DOMMatrix(getComputedStyle(e).transform).m41]); ok(tf[0] === '' && Math.abs(tf[2]) < 0.5, '제자리 복귀 후 트랙 정상(애니메이션 복구): ' + JSON.stringify(tf));
+  ok((await st()).rotY > r1 + 0.5, '오른쪽으로 밀면 반대로 돎');
+  const sy0 = await M.evaluate(() => scrollY);
+  await drag(c.x, c.y + c.w * 0.3, c.x, c.y - c.w * 0.3);
+  ok(await M.evaluate((y) => Math.abs(scrollY - y) < 2, sy0), '구 위에서 세로로 밀어도 화면은 스크롤되지 않음(구만 돎)');
+  // 구를 톡 누르면 다음 스킨(이름표·배경도)
+  const f0 = (await st()).feat;
+  await M.touchscreen.tap(c.x, c.y); await M.waitForTimeout(600);
+  const f1 = (await st()).feat;
+  ok(f1 === (f0 + 1) % (await st()).n, `구를 누르면 다음 스킨으로: ${f0}→${f1}`);
   // 채팅창: 오른쪽으로 밀어 닫기
   const closed = () => M.evaluate(() => document.body.classList.contains('chat-closed'));
   await M.tap('#chatfab'); await M.waitForTimeout(1200);

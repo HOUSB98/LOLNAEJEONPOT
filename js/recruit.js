@@ -91,11 +91,11 @@ export function recruitPanel() {
       <div class="rc-sub"><button class="btn ghost" data-a="rcOpen">${ic('clock')}시간 바꾸기</button>${KAKAO_JS_KEY ? `<button class="btn kk-btn" data-a="rcShare">${KK_SM}카톡으로 모집</button>` : ''}</div></div>
   </section>`;
 }
-// 홈 맨 위 띠: 모집 중일 때만 '오늘 오후 9:00 내전 모집 중 · 4/10 · 참가하기'(누르면 오늘의 내전 화면)
-export function recruitHomeBar() {
-  const d = doc(); if (!recruitOn(d)) return '';
-  const { main, wait } = split(people(d)), n = main.length;
-  return `<a class="rc-home" href="#/recruit"><span class="rc-ic">${ic('users')}</span><span class="rc-ht"><b>${dayWord(d.when)} ${fmtTime(d.when)} 내전 모집<span class="m-hide"> 중</span></b><small>라인 지원과 따로 세는 참가 인원</small></span><span class="grow"></span><span class="rc-nw"><b class="rc-n mono${n >= NEED ? ' full' : ''}">${n}<small>/${NEED}</small></b>${waitTag(wait.length)}</span><span class="btn pri xs">${n >= NEED ? '대기 신청' : '참가하기'}</span></a>`;
+// 홈(2026-12-11 개편) '오늘의 내전' 칸·'지금 할 일' 버튼용 요약: 모집 중이 아니면 null
+export function recruitInfo() {
+  const d = doc(); if (!recruitOn(d)) return null;
+  const ps = people(d), { main, wait } = split(ps), me = myPid();
+  return { at: +d.at || 0, when: +d.when, label: `${dayWord(d.when)} ${fmtTime(d.when)}`, by: d.by || '', main, wait, need: NEED, meIn: !!(me && d.list?.[me]) };
 }
 const KK_SM = '<svg class="kk-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.500C6.800 3.500 2.600 6.800 2.600 10.900c0 2.600 1.700 4.900 4.300 6.200l-.900 3.300c-.100.300.300.600.600.400l3.900-2.600c.500.100 1 .100 1.500.100 5.200 0 9.400-3.300 9.400-7.400S17.200 3.500 12 3.500z"/></svg>';
 
@@ -219,7 +219,7 @@ act('rcUntil', async (x) => {
 act('rcGuestOff', async (x) => { await S.store.tx('meta', 'recruit', (r) => { if (!r?.list?.[x.id]) return null; const list = { ...r.list }; delete list[x.id]; return { ...r, list }; }).then(() => toast('참가 취소')).catch(() => {}); });
 act('rcOldOff', async () => { await S.store.tx('meta', 'recruit', (r) => { if (!r?.list?.[cid]) return null; const list = { ...r.list }; delete list[cid]; return { ...r, list }; }).catch(() => {}); });
 // 모집 문서가 바뀌면: 오늘의 내전 화면·열려 있는 모집 창을 다시 그림(app.js가 부름)
-export function onRecruit() { promoted(); if (S.page === 'recruit') refresh(); else if (S.page === 'home') homeBar(); redraw(); redrawPick(); }
+export function onRecruit() { promoted(); if (S.page === 'recruit' || S.page === 'home') refresh(); redraw(); redrawPick(); } // 홈은 바뀐 칸만 다시 그림(구는 그대로 돈다)
 // 대기에서 참가로 올라간 사람 알림(같은 모집 안에서 직전에 대기였던 사람이 앞 10명 안으로 들어오면 한 번)
 let lastSplit = null;
 function promoted() {
@@ -228,12 +228,6 @@ function promoted() {
   if (!prev || !on || prev.at !== now.at) return; // 첫 화면·새 모집은 알리지 않음
   const up = ps.filter((p) => prev.wait.has(p.id) && now.main.has(p.id));
   if (up.length) toast(`${up.map((p) => p.n).join(', ')}님이 대기에서 참가로 올라갔어요`);
-}
-// 홈은 화면 전체를 다시 그리지 않고 맨 위 모집 띠만 넣고·바꾸고·뺀다(배너 그림·움직임이 처음부터 다시 시작되지 않게)
-function homeBar() {
-  const main = document.getElementById('main'), old = main?.querySelector(':scope > .rc-home'), html = recruitHomeBar();
-  if (!main) return;
-  if (old && html) { if (old.outerHTML !== html) old.outerHTML = html; } else if (old) old.remove(); else if (html) main.insertAdjacentHTML('afterbegin', html);
 }
 
 // 내전 모집 화면으로 가는 버튼: PC는 왼쪽 위 '내전 시작' 옆(반씩), 휴대폰은 메뉴(더보기) 창 아래쪽. 왼쪽 메뉴 줄은 늘리지 않는다. app.js가 모든 모듈을 읽은 뒤 부른다
@@ -246,7 +240,7 @@ export function mountRecruit() {
 }
 // 화면을 켜 둔 채로 모집이 끝나면(시작 + 6시간) 1분 안에 오늘의 내전 칸을 안내 줄로 바꾼다
 let wasOn = null;
-setInterval(() => { if (!S.store) return; const on = recruitOn(); if (wasOn !== null && on !== wasOn) { if (S.page === 'recruit') refresh(); else if (S.page === 'home') homeBar(); } wasOn = on; }, 60e3);
+setInterval(() => { if (!S.store) return; const on = recruitOn(); if (wasOn !== null && on !== wasOn) { if (S.page === 'recruit') refresh(); else if (S.page === 'home') refresh(); } wasOn = on; }, 60e3);
 
 // ---------- 내전 모집 화면(#/recruit) ----------
 // 카톡 카드의 '참가하러 가기'는 #/recruit/join → 이름 고르기 창이 바로 열린다(한 번만, 주소는 #/recruit로 바꿔 새로고침해도 다시 안 열림)

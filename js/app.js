@@ -1,12 +1,13 @@
 // 시작점 + 홈 / 랭킹 / 경기 기록 / 챔피언 화면
 import { FIREBASE_CONFIG, MAINT } from './config.js';
 import { createStore } from './store.js';
-import { cardChamp, prefetchChamps, isAdmin, sha } from './core.js';
+import { cardChamp, prefetchChamps, isAdmin, sha, baseChamp, calm } from './core.js';
 import { S, page, act, ddMenu, cho, esc, settings, pname, go, refresh, initShell, loadChamps, fmtDT, fmtDay, wr, wrClass, wrBar, dots, streak, laneTag, titleChips, champIcon, tileUrl, artUrl, sigChamp, toast, download, csv, needAdmin, history, flipSides, modal, closeModal, mh, ic, logo, countUp, LANES, LANE_NAME, LANE_ICON, pct } from './core.js';
-import { initSocial, renderChat, renderPresence, onMeta, chatStartsOpen } from './social.js';
+import { initSocial, renderChat, renderPresence, onMeta, chatStartsOpen, online } from './social.js';
 import { duoRank, dayKey, szCur, szList, szName, szShort, szNo, szMonths } from './stats.js';
 import { watchDice } from './dice.js';
-import { watchBoard } from './board.js';
+import { watchBoard, boardLive, boardNow } from './board.js';
+import { orbHTML, orbMount, orbSweep, size as orbSize } from './home.js'; // 홈 가운데 스킨 구
 import './players.js';
 import './finder.js';
 import './gacha.js';
@@ -37,24 +38,12 @@ import { watchPosts, postsChanged } from './talk.js';
 import { votesChanged, votePop } from './vote.js';
 import { xmasOn, SEASON } from './season.js';
 import { kakaoBtn } from './kakao.js'; // 카카오톡 공유 버튼(경기 상세)
-import { mountRecruit, onRecruit, recruitHomeBar } from './recruit.js'; // 오늘 내전 모집(시간·참가 인원·카톡) // 크리스마스·새해 장식 코드는 시즌에만 받는다
+import { mountRecruit, onRecruit, recruitInfo } from './recruit.js'; // 오늘 내전 모집(시간·참가 인원·카톡) // 크리스마스·새해 장식 코드는 시즌에만 받는다
 
 const num = (v, cls = '') => `<td class="num ${cls}">${v}</td>`;
 export function stat(icon, label, value, sub, tone = '') {
   const n = typeof value === 'number';
   return `<div class="stat ${tone}"><i class="st-ic">${ic(icon)}</i>${ic(icon, 'wm')}<small>${label}</small><b class="mono" ${n ? `data-count="${value}"` : ''}>${n ? value.toLocaleString() : value}</b><span>${sub || ''}</span></div>`;
-}
-function hofList() {
-  const st = S.st, x = st.sum, names = (ids) => (ids.length > 2 ? `${pname(ids[0])} 외 ${ids.length - 1}명` : ids.map(pname).join(' · '));
-  const tc = st.champs[0], firstOf = (ids) => st.P[ids[0]];
-  return [
-    ['flame', 'LONGEST WIN STREAK', '역대 최장 연승', x.hof.n ? names(x.hof.ids) : '—', x.hof.n ? `${x.hof.n}연승` : '아직 기록이 없습니다', 'gold', x.hof.n ? sigChamp(firstOf(x.hof.ids)) : ''],
-    ['crown', 'HIGHEST WIN RATE', '최고 승률 (10판 이상)', x.best10 ? esc(x.best10.name) : '—', x.best10 ? `${x.best10.wr}% · ${x.best10.g}판` : '10판 이상 출전자가 없습니다', 'gold', x.best10 ? sigChamp(x.best10) : ''],
-    ['shield', 'MOST GAMES', '최다 출전', x.maxG ? names(x.mostIds) : '—', `${x.maxG}판`, 'blue', x.maxG ? sigChamp(firstOf(x.mostIds)) : ''],
-    ['bolt', 'ON FIRE', '현재 최다 연승', x.winStreak?.cur > 1 ? esc(x.winStreak.name) : '—', x.winStreak?.cur > 1 ? `${x.winStreak.cur}연승 진행 중` : '2연승부터 집계됩니다', 'teal', x.winStreak?.cur > 1 ? sigChamp(x.winStreak) : ''],
-    ['alert', 'BIGGEST UPSET', '최대 업셋', x.maxUpset ? `예상 ${Math.round(x.maxUpset.p * 100)}% 팀의 반란` : '아직 업셋이 없습니다', x.maxUpset ? fmtDT(x.maxUpset.m.at) : `누적 업셋 ${x.upsets}회`, 'red', ''],
-    ['star', 'MOST PICKED', '최다 픽 챔피언', tc ? esc(tc.name) : '—', tc ? `${tc.g}픽 · 승률 ${pct(tc.w, tc.g)}%` : '챔피언 기록이 없습니다', 'blue', tc ? tc.name : ''],
-  ];
 }
 
 // ---------- 홈 ----------
@@ -102,35 +91,13 @@ function notices() {
   if (rookies.length || ghosts.length) add('ROSTER', 'purple', `신예 ${rookies.length}명 · 미데뷔 ${ghosts.length}명`, `${rookies.length ? `${rookies.slice(0, 4).map((s) => esc(s.name)).join(', ')} — 표본이 쌓이는 중입니다. ` : ''}${ghosts.length ? '아직 한 판도 뛰지 않은 소환사가 데뷔를 기다립니다.' : ''}`, '#/players');
   return out;
 }
-const HM = { i: 0, t: 0, lane: 'top' };
-// 공지 회전(맨 아래 공지가 맨 위로)과 배너 문구 타이핑 상태. 화면을 다시 그려도 이어지도록 모듈에 둔다.
-const NT = { off: 0, t: 0 }, TY = { t0: 0, timer: 0 };
-const typed = (s) => [...s].map((c) => `<span class="ch">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
-function typeTick() {
-  const h = document.querySelector('.hero-h'), chs = h ? h.querySelectorAll('.ch') : [];
-  if (S.page !== 'home' || !chs.length) { clearInterval(TY.timer); TY.timer = 0; return; }
-  const n = Math.floor((performance.now() - TY.t0 - 1700) / 95); // 로고가 다 그려진 뒤(약 1.7초)부터 한 글자씩
-  chs.forEach((c, i) => { c.classList.toggle('on', i < n); c.classList.toggle('cur', n > 0 && i === Math.min(n, chs.length) - 1); });
-  if (n > chs.length + 16) { clearInterval(TY.timer); TY.timer = 0; h.classList.add('typed'); }
-}
-function noticeTick() {
-  if (S.page !== 'home') return clearInterval(NT.t);
-  const ol = document.querySelector('.notice ol');
-  if (!ol || ol.children.length < 2 || ol.matches(':hover') || document.visibilityState !== 'visible') return;
-  const last = ol.lastElementChild, h = last.offsetHeight;
-  NT.off = (NT.off + 1) % ol.children.length;
-  ol.prepend(last);
-  [...ol.children].forEach((li) => li.animate([{ transform: `translateY(-${h}px)` }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.3,.7,.15,1)' }));
-  last.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], { duration: 900 });
-}
 // 홈 배너: 내전에 나온 챔피언(적으면 전체)의 일러스트를 순서를 섞어 차례로 보여 준다.
 // 크리스마스 시즌(시즌 장식 ON)에는 겨울·크리스마스 스킨 일러스트로 바꾼다. 항목: { url, cap }
-const HERO = { list: [], i: 0, t: 0, flip: 0, xm: false };
 const HERO_KEY = 'naejeon:herofirst'; // 다음 접속 때 처음 보여 줄 배너 그림 { url, cap, xm } (index.html 이 미리 받는다)
 const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((x) => x[1]);
 // 크리스마스·겨울 스킨 목록(챔피언 id, 스킨 번호, 스킨 이름). 예전에는 시즌마다 후보 챔피언 50명의 패치 데이터를 하나씩 받아(요청 50번)
 // 스킨 이름으로 찾았는데, 거의 바뀌지 않는 목록이라 미리 정리해 둔다(2026-11, 패치 16.23 기준. 크로마는 일러스트가 없어 뺌).
-// 새 겨울 스킨이 나오면 여기에 한 줄 추가. 일러스트를 못 받는 항목은 heroNext가 알아서 건너뛴다
+// 새 겨울 스킨이 나오면 여기에 한 줄 추가. 그림을 못 받는 항목은 구에서 자동으로 숨긴다(home.js)
 const XMAS_SKINS = [['Braum', 10, '산타 브라움'], ['Corki', 2, '얼음 썰매 코르키'], ['Draven', 12, '산타 드레이븐'], ['Gragas', 3, '산타 그라가스'], ['Heimerdinger', 4, '눈사람 하이머딩거'],
   ['Karma', 6, '겨울 동화 카르마'], ['Lulu', 4, '겨울 동화 룰루'], ['MasterYi', 17, '눈사람 마스터 이'], ['Neeko', 1, '겨울 동화 니코'], ['Nidalee', 1, '눈토끼 니달리'],
   ['Nunu', 2, '산타작업실 누누와 윌럼프'], ['Orianna', 5, '겨울 동화 오리아나'], ['Poppy', 14, '눈꽃사슴 뽀삐'], ['Shaco', 3, '호두까기 샤코'], ['Sivir', 6, '눈꽃 시비르'],
@@ -147,42 +114,6 @@ async function xmasSkins() {
 }
 const xmasArt = (id, num) => `https://ddragon.leagueoflegends.com/cdn/img/champion/centered/${id === 'Fiddlesticks' ? 'FiddleSticks' : id}_${num}.jpg`;
 // 배너 그림(장당 100~200KB)은 PC 20장(예전 40장 → 오래 켜 두면 수 MB), 휴대폰·가벼운 모드·데이터 절약 모드는 10장만 돌린다. 한 번 받은 그림은 브라우저에 남아 다시 받지 않는다.
-const heroSmall = () => matchMedia('(max-width: 860px), (pointer: coarse)').matches || document.body.classList.contains('lite') || !!navigator.connection?.saveData;
-const HERO_N = () => (heroSmall() ? 10 : 20), HERO_MS = () => (navigator.connection?.saveData ? 13000 : 6500);
-function heroList() {
-  const want = xmasOn() && !!XM.list;
-  if (HERO.list.length && HERO.xm === want) return HERO.list;
-  if (!S.champs.length) return HERO.list;
-  HERO.xm = want; HERO.i = 0;
-  if (want) HERO.list = shuffle(XM.list.map(([, id, num, name]) => ({ url: xmasArt(id, num), cap: name }))).slice(0, HERO_N());
-  else {
-    const played = S.st.champs.filter((c) => c.g && S.champBy[c.name]).map((c) => c.name);
-    const pool = played.length >= 6 ? played : S.champs.map((c) => c.name);
-    HERO.list = shuffle(pool).slice(0, HERO_N()).map((n) => ({ url: artUrl(n), cap: n }));
-  }
-  // 첫 배너: 지난 접속 때 골라 둔 그림(index.html 이 사이트를 여는 순간 미리 받기 시작함)을 맨 앞에 두고, 다음 접속용 그림을 하나 골라 둔다
-  try {
-    const r = JSON.parse(localStorage.getItem(HERO_KEY) || 'null');
-    if (r?.url && r.xm === want && (want || S.champBy[r.cap])) { HERO.list = [{ url: r.url, cap: r.cap }, ...HERO.list.filter((x) => x.url !== r.url)]; }
-    const nx = HERO.list[1 + Math.floor(Math.random() * Math.max(1, HERO.list.length - 1))] || HERO.list[0];
-    if (nx) localStorage.setItem(HERO_KEY, JSON.stringify({ url: nx.url, cap: nx.cap, xm: want }));
-  } catch {}
-  return HERO.list;
-}
-function heroNext(tries = 0) {
-  const list = HERO.list, bgs = document.querySelectorAll('.hero-bg'); if (list.length < 2 || bgs.length < 2) return;
-  const it = list[(HERO.i + 1) % list.length], img = new Image();
-  img.onload = () => {
-    if (S.page !== 'home' || !document.body.contains(bgs[0])) return;
-    HERO.i = (HERO.i + 1) % list.length; HERO.flip ^= 1;
-    const show = bgs[HERO.flip], hide = bgs[HERO.flip ^ 1];
-    show.style.setProperty('--img', `url('${it.url}')`); show.classList.add('on'); hide.classList.remove('on');
-    const cap = document.getElementById('herocap');
-    if (cap) { cap.classList.remove('sw'); void cap.offsetWidth; cap.querySelector('em').textContent = HERO.xm ? 'HOLIDAY SKIN' : 'CHAMPION'; cap.querySelector('b').textContent = it.cap; cap.classList.add('sw'); }
-  };
-  img.onerror = () => { HERO.list.splice((HERO.i + 1) % list.length, 1); if (tries < 5) heroNext(tries + 1); }; // 일러스트가 없는 스킨은 빼고 다음으로
-  img.src = it.url;
-}
 // 라인별 챔피언 기록: 경기 기록의 챔피언 칸 순서(탑→서폿)로 라인을 나눈다
 function laneChamps(st = S.st) {
   const by = Object.fromEntries(LANES.map((l) => [l, {}]));
@@ -220,34 +151,11 @@ function tierRows(list, { all = false, pctOn = false } = {}) {
 }
 const today = () => { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
 const laneSeg = (cur, a, withAll) => `<div class="seg full lseg">${withAll ? `<button class="${cur === 'all' ? 'on' : ''}" data-a="${a}" data-l="all"><span>전체</span></button>` : ''}${LANES.map((l) => `<button class="${cur === l ? 'on' : ''}" data-a="${a}" data-l="${l}" title="${LANE_NAME[l]}">${LANE_ICON[l]}<span>${LANE_NAME[l]}</span></button>`).join('')}</div>`;
-function laneTierPanel() {
-  const list = laneTierList(HM.lane);
-  return `<section class="panel ltier"><div class="sec-h"><h2>${ic('champs')}챔피언 티어</h2><span class="mut sm">${LANE_NAME[HM.lane]} · ${list.length}종</span><span class="grow"></span><a class="mut sm" href="#/champs">전체 보기 →</a></div>
-    ${laneSeg(HM.lane, 'homeLane')}
-    <div class="tiers mini">${tierRows(list, { pctOn: true }) || `<p class="mut sm center">${LANE_NAME[HM.lane]} 챔피언 기록이 아직 없습니다. 경기 입력 때 챔피언을 고르면 쌓입니다.</p>`}</div>
-    <p class="hint">내전 기록 기준 · 보정 승률(표본 반영) + 선택 빈도 <span class="asof mono">기준 ${today()}</span></p></section>`;
-}
-// 진영 승률과 요즘 폼(최근 5판) — 홈 오른쪽 아래 칸
-function formPanel() {
-  const st = S.st, x = st.sum, bw = pct(x.blueW, x.n);
-  const act5 = st.list.filter((s) => s.recent.length >= 3), score = (s) => s.recent.filter(Boolean).length / s.recent.length;
-  const hot = [...act5].sort((a, b) => score(b) - score(a) || b.cur - a.cur || b.mmr - a.mmr).slice(0, 3);
-  const cold = [...act5].sort((a, b) => score(a) - score(b) || a.cur - b.cur || a.mmr - b.mmr).filter((s) => !hot.includes(s)).slice(0, 3);
-  const li = (s) => `<a class="fm" href="#/players/${s.id}">${champIcon(sigChamp(s), 'face')}<b>${gname(s.id, s.name)}</b>${streak(s.cur)}<span class="grow"></span>${dots(s.recent)}</a>`;
-  return `<section class="panel formbox"><div class="sec-h"><h2>${ic('scale')}진영 · 요즘 폼</h2><span class="grow"></span><span class="mut sm">최근 5판 기준</span></div>
-    <div class="sidebar2"><b class="blue mono">BLUE ${x.blueW}승 <small>${bw}%</small></b><b class="red mono"><small>${x.n ? 100 - bw : 0}%</small> ${x.redW}승 RED</b></div>
-    <div class="prob"><i style="width:${x.n ? bw : 50}%"></i></div>
-    <div class="fmg"><div><small class="fmh hot">${ic('flame')}상승세</small>${hot.map(li).join('') || '<p class="mut sm">3판 이상 뛴 선수가 없습니다.</p>'}</div>
-      <div><small class="fmh cold">${ic('alert')}반등 필요</small>${cold.map(li).join('') || '<p class="mut sm">—</p>'}</div></div></section>`;
-}
 // 홈 연말 결산 띠: 11/20 ~ 1/31, 그해 경기가 있을 때만(누르면 #/recap)
 // 홈 시즌 띠: 이번 시즌 이름·남은 날·현재 1위. 시즌 마지막 7일은 '종료 n일 전', 새 시즌 첫 7일은 지난 시즌 1위를 알려 준다
 // 새 시즌 첫날(시작부터 24시간): 시즌 띠 대신 지난 시즌 최종 결과(1~3위·MVP·최다 출전). 누르면 랭킹의 지난 시즌 순위
 const FIN_MS = 864e5;
 const szFin = () => { const list = szList(); if (!list[1]) return null; if (Date.now() - szStats(list[0]).a >= FIN_MS) return null; const pv = szStats(list[1]); return pv.ranked.length ? pv : null; };
-const szFinBar = (pv) => `<a class="rcp-home sz-home sz-fin" href="#/rank" data-a="szFin" data-v="${pv.k}"><span class="rcp-hi">🏁</span><span class="rcp-htx"><b>${szName(pv.k)} 최종 결과<em>${esc(szName(szCur()))} 시작</em></b>
-  <span class="szf-pod">${pv.ranked.slice(0, 3).map((s, i) => `<span class="r${i + 1}"><i>${i + 1}</i><u>${esc(s.name)}</u><small>${s.wr}% · ${s.g}판</small></span>`).join('')}</span>
-  <small>${pv.mvp && pv.mvp.up > 0 ? `MVP ${esc(pv.mvp.s.name)} (MMR +${Math.round(pv.mvp.up)})` : ''}${pv.mvp && pv.mvp.up > 0 && pv.most ? ' · ' : ''}${pv.most ? `최다 출전 ${esc(pv.most.name)} ${pv.most.g}판` : ''}</small></span><span class="grow"></span><span class="btn gold xs">최종 순위</span></a>`;
 act('szFin', (d) => { LB.sz = d.v; LB.view = 'all'; LB.sort = 'srk'; LB.dir = -1; });
 // 시즌이 바뀌는 순간(1·4·7·10월 1일 새벽 6시) 열어 둔 화면도 새 시즌으로: 시즌 통계 기억을 비우고(끝난 시즌 표시·배지) 다시 그린다.
 // 랭킹·챔피언의 '이번 시즌' 선택은 그대로 새 시즌을 가리킨다. 첫날 결과 칸이 끝날 때(24시간)도 홈을 다시 그림. 읽기·쓰기 없음
@@ -259,17 +167,6 @@ setInterval(() => {
   const fin = !!(S.st.matches.length && szFin()), finChanged = finWas !== null && fin !== finWas; finWas = fin;
   if ((turned && ['home', 'rank', 'champs', 'players'].includes(S.page)) || (finChanged && S.page === 'home')) refresh();
 }, 30e3);
-const szHomeBar = () => {
-  if (!S.st.matches.length) return '';
-  const fin = szFin(); if (fin) return szFinBar(fin);
-  const k = szCur(), ss = szStats(k), left = Math.max(1, Math.ceil((ss.b - Date.now()) / 864e5)), fresh = Date.now() - ss.a < 7 * 864e5;
-  const prev = fresh && szList()[1] ? szStats(szList()[1]) : null, pw = prev?.ranked[0];
-  const sub = pw ? `지난 시즌 1위 ${esc(pw.name)} · 승률 ${pw.wr}% (${pw.g}판)` : ss.ranked[0] ? `현재 1위 ${esc(ss.ranked[0].name)} · 승률 ${ss.ranked[0].wr}% (${ss.ranked[0].g}판)` : '이번 시즌 첫 경기를 기다리는 중';
-  // 끝나기 일주일 전부터: 시즌 끝 알림(언제 끝나는지 · 순위에 들려면 몇 판 · 지금 1위)
-  if (left <= 7) { const e = new Date(ss.b), nx = szName(szCur(ss.b + 3600e3)), top = ss.ranked[0];
-    return `<a class="rcp-home sz-home end" href="#/rank" data-a="szHome"><span class="rcp-hi">⏳</span><span class="rcp-htx"><b>${szName(k)} 종료 알림<em>D-${left}</em></b><small>${e.getMonth() + 1}월 ${e.getDate()}일 새벽 ${e.getHours()}시에 끝나고 ${esc(nx)}이 시작돼요 · 순위권 ${ss.need}판 이상${top ? ` · 현재 1위 ${esc(top.name)} ${top.wr}%` : ''}</small></span><span class="grow"></span><span class="btn gold xs">시즌 순위</span></a>`; }
-  return `<a class="rcp-home sz-home" href="#/rank" data-a="szHome"><span class="rcp-hi">🏆</span><span class="rcp-htx"><b>${szName(k)}<em>남은 ${left}일</em></b><small>${sub}</small></span><span class="grow"></span><span class="btn gold xs">시즌 순위</span></a>`;
-};
 // 챔피언을 누르면 작은 창: 누가 몇 판 했고 각자 승률은 몇 %인지. 이미 계산된 통계(선수별 챔피언 기록)만 써서 읽기·쓰기 0
 // 챔피언 화면에서 시즌을 골랐으면 그 시즌 기록으로. PC는 누른 자리 옆 작은 창, 휴대폰은 아래 창
 function chPopHTML(name) {
@@ -293,113 +190,223 @@ act('chPop', (d, el) => {
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#chpop,[data-a=chPop]')) chPopClose(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') chPopClose(); });
 addEventListener('hashchange', chPopClose); addEventListener('scroll', () => { const p = document.getElementById('chpop'); if (p && Math.abs(scrollY - +p.dataset.y) > 60) chPopClose(); }, { passive: true }); // 화면을 실제로 굴렸을 때만(부드러운 스크롤이 남아 있어도 바로 닫히지 않게)
-act('ntGo', (d) => { if (d.h) go(d.h); }); // 홈 공지: 누르면 그 내용의 화면으로
+// ---------- 홈(2026-12-11 개편) ----------
+// 한 화면(스크롤 없음): 머리 줄(로고·시즌·접속) · 왼쪽 '오늘의 내전' · 가운데 스킨 구(js/home.js) · 오른쪽 '지난 경기' · '지금 할 일' 버튼 · 공지 한 줄.
+// 칸마다 data-k를 달아 바뀐 칸만 다시 그린다(구·배경은 그대로 돌고, 참가·경기 저장 같은 실시간 변화는 그 칸만 바뀌며 연출).
+// 예전 홈의 숫자 4칸·폼·챔피언 티어·명예의 전당·POWER RANKING·최근 경기 목록은 랭킹·챔피언·경기 기록 화면에 있어 홈에서 뺐다.
+const HM = { items: null, ikey: '', bg0: null, cap: null, ntI: 0, ntT: 0, actK: '', rc: null, dots: null, last: null, onN: -1, onT: 0 };
+const homeSmall = () => matchMedia('(max-width: 860px), (pointer: coarse)').matches || !!navigator.connection?.saveData;
+// 구에 붙일 스킨: 선수들이 고른 대표 스킨 → 내전에 나온 챔피언(많이 쓴 순) → 나머지 챔피언. 크리스마스 시즌엔 겨울 스킨을 앞에.
+// 한 번 정하면 화면이 바뀌어도 그대로(구가 다시 그려지지 않게). 휴대폰 22개 · 가벼운 모드 16개 · PC 32개(스킨 그림 한 장 약 40KB, 한 번 받으면 브라우저에 남음)
+function orbList() {
+  const lt = document.body.classList.contains('lite'), xm = xmasOn() && !!XM.list, key = `${xm}|${homeSmall()}|${lt}`;
+  if (HM.items && HM.ikey === key) return HM.items;
+  if (!S.champs.length) return [];
+  const n = lt ? 16 : homeSmall() ? 22 : 32, out = [], seen = new Set();
+  const add = (x) => { if (out.length < n && x.art && !seen.has(x.cap)) { seen.add(x.cap); out.push(x); } };
+  if (xm) shuffle(XM.list).forEach(([name, id, num, cap]) => add({ art: xmasArt(id, num), cap, n: name, sk: true }));
+  const one = (name) => S.champBy[name] && add({ art: artUrl(name), cap: name, n: baseChamp(name), sk: !!S.champBy[name].base });
+  shuffle(S.st.list.map((s) => sigChamp(s))).forEach(one);
+  S.st.champs.filter((c) => c.g).forEach((c) => one(c.name));
+  shuffle(S.champs.map((c) => c.name)).forEach(one);
+  HM.ikey = key; HM.items = shuffle(out);
+  return HM.items;
+}
+// 배경: 지난 접속 때 골라 둔 그림(index.html 이 미리 받음)으로 시작 → 구의 주인공 스킨이 바뀔 때마다 그 일러스트로
+function homeBg0() {
+  if (HM.bg0 !== null) return HM.bg0;
+  try { const r = JSON.parse(localStorage.getItem(HERO_KEY) || 'null'); HM.bg0 = r?.url && /^https:\/\/ddragon\.leagueoflegends\.com\//.test(r.url) ? r.url : ''; } catch { HM.bg0 = ''; }
+  return HM.bg0;
+}
+// 구의 주인공이 바뀌면(9초마다·누를 때) 이름표를 바꾸고, 다음 접속 첫 배경으로 기억
+function homePick(it, user) {
+  const c = document.querySelector('#main .hm-cap'); if (!c || !it) return;
+  HM.cap = it;
+  c.dataset.n = S.champBy[it.n] ? it.n : '';
+  c.querySelector('small').textContent = it.sk ? (xmasOn() ? 'HOLIDAY SKIN' : 'SKIN') : 'CHAMPION';
+  c.querySelector('b').textContent = it.cap;
+  c.classList.remove('sw'); void c.offsetWidth; c.classList.add('sw');
+  c.classList.toggle('go', !!c.dataset.n);
+  if (!user) try { localStorage.setItem(HERO_KEY, JSON.stringify({ url: it.art, cap: it.cap, xm: xmasOn() })); } catch {}
+}
+// ---- 머리 줄 ----
+const szLeft = (ss) => Math.max(1, Math.ceil((ss.b - Date.now()) / 864e5));
+function szChip() {
+  if (!S.st.matches.length) return '';
+  const fin = szFin(); if (fin) return `<a class="hm-sz sz-home sz-fin" href="#/rank" data-a="szFin" data-v="${fin.k}" title="지난 시즌 최종 순위 보기"><i>🏁</i><b>${szName(fin.k)}</b><em>최종 결과</em></a>`;
+  const k = szCur(), ss = szStats(k), left = szLeft(ss);
+  return `<a class="hm-sz sz-home${left <= 7 ? ' end' : ''}" href="#/rank" data-a="szHome" title="시즌 순위 보기"><i>${left <= 7 ? '⏳' : '🏆'}</i><b>${szName(k)}</b><em>${left <= 7 ? `종료 D-${left}` : `남은 ${left}일`}</em></a>`;
+}
+// 시즌·연말 결산 소식(예전 홈 띠)은 공지 한 줄 맨 앞으로
+function homeNotes() {
+  const out = [], st = S.st;
+  if (st.matches.length) {
+    const fin = szFin();
+    if (fin) out.push({ tag: 'SEASON', tone: 'gold', href: '#/rank', title: `${szName(fin.k)} 최종 결과 — ${fin.ranked.slice(0, 3).map((s, i) => `${i + 1}위 ${esc(s.name)}`).join(' · ')}`, body: `${esc(szName(szCur()))} 시작! ${fin.mvp && fin.mvp.up > 0 ? `MVP ${esc(fin.mvp.s.name)} (MMR +${Math.round(fin.mvp.up)})` : ''}${fin.mvp && fin.mvp.up > 0 && fin.most ? ' · ' : ''}${fin.most ? `최다 출전 ${esc(fin.most.name)} ${fin.most.g}판` : ''}` });
+    else {
+      const k = szCur(), ss = szStats(k), left = szLeft(ss), top = ss.ranked[0];
+      if (left <= 7) { const e = new Date(ss.b), nx = szName(szCur(ss.b + 3600e3)); out.push({ tag: 'SEASON', tone: 'red', href: '#/rank', title: `${szName(k)} 종료 D-${left} — ${e.getMonth() + 1}월 ${e.getDate()}일 새벽 ${e.getHours()}시에 끝나요`, body: `끝나면 ${esc(nx)}이 시작돼요 · 순위권 ${ss.need}판 이상${top ? ` · 현재 1위 ${esc(top.name)} ${top.wr}%` : ''}` }); }
+      else {
+        const pv = Date.now() - ss.a < 7 * 864e5 && szList()[1] ? szStats(szList()[1]) : null, pw = pv?.ranked[0]; // 새 시즌 첫 주: 지난 시즌 1위도 알려 준다
+        if (pw) out.push({ tag: 'SEASON', tone: 'gold', href: '#/rank', title: `지난 시즌 1위 ${esc(pw.name)} — 승률 ${pw.wr}% (${pw.g}판)`, body: `${esc(szName(k))}이 시작됐어요 · 시즌 끝까지 ${left}일` });
+        if (top) out.push({ tag: 'SEASON', tone: 'gold', href: '#/rank', title: `${szName(k)} 현재 1위 ${esc(top.name)} — 승률 ${top.wr}%`, body: `${top.g}판 · 시즌 끝까지 ${left}일 남았어요` });
+      }
+    }
+  }
+  if (recapSeason()) { const y = recapYear(); if (st.matches.some((m) => +dayKey(m.at).slice(0, 4) === y)) out.push({ tag: 'RECAP', tone: 'gold', href: '#/recap', title: `${y} 연말 결산이 열렸어요`, body: '올해의 MVP · 개근상 · 베스트 듀오 · 내 결산' }); }
+  return [...out, ...notices()];
+}
+// ---- 오늘의 내전(왼쪽) ----
+const STAGES = ['모집', '라인 지원', '추첨', '경기'];
+function dayState() {
+  const b = boardNow(), bl = boardLive(), now = S.store.serverNow?.() || Date.now();
+  if (b && bl && b.status === 'play') return { i: 2, b };
+  if (b && bl && b.status === 'open') { const ids = b.ids || []; return { i: 1, b, n: ids.length, done: ids.filter((id) => b.done?.[id] || b.fixed?.[id]).length }; }
+  const rc = recruitInfo(); if (rc) return { i: 0, rc };
+  const lastAt = S.st.matches.at(-1)?.at || 0, t0 = +b?.startAt || 0;
+  if (b && b.status === 'done' && now - t0 < 3 * 3600e3 && lastAt < t0) return { i: 3, b };
+  return { i: -1 };
+}
+const dotsHTML = (n, on, wait = 0) => `<div class="hm-dots" style="--n:${n}">${Array.from({ length: n }, (_, k) => `<i class="${k < on ? 'on' : ''}"></i>`).join('')}</div>`;
+function dayCard(ds) {
+  const steps = `<ol class="hm-steps">${STAGES.map((t, k) => `<li class="${k < ds.i ? 'ok' : k === ds.i ? 'on' : ''}">${t}</li>`).join('')}</ol>`;
+  let body;
+  if (ds.i === 0) {
+    const r = ds.rc, n = r.main.length;
+    body = `<p class="hm-big"><b class="mono">${n}</b><small>/${r.need}</small>${r.wait.length ? `<em class="hm-wt">대기 ${r.wait.length}</em>` : ''}</p>${dotsHTML(r.need, n)}<p class="hm-sub">${esc(r.label)} 시작 · ${n >= r.need ? '인원이 다 모였어요!' : `${r.need - n}명 더 필요해요`}</p>`;
+  } else if (ds.i === 1) {
+    body = `<p class="hm-big"><b class="mono">${ds.done}</b><small>/${ds.n}</small><em class="hm-live">LIVE</em></p>${dotsHTML(ds.n, ds.done)}<p class="hm-sub">라인 지원 중 · ${ds.done >= ds.n ? '곧 추첨이 시작돼요' : `${ds.n - ds.done}명이 아직 고르는 중`}</p>`;
+  } else if (ds.i === 2) {
+    body = `<p class="hm-big hm-drawing"><b>추첨 중</b><em class="hm-live">LIVE</em></p><div class="hm-spin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><p class="hm-sub">라인 추첨이 진행되고 있어요</p>`;
+  } else if (ds.i === 3) {
+    body = `<p class="hm-big"><b>라인 확정</b></p><p class="hm-sub">추첨이 끝났어요 · 팀을 나누고 경기를 기록해 주세요</p>`;
+  } else {
+    const ld = S.st.lastDay;
+    body = `<p class="hm-big hm-none"><b>예정 없음</b></p><p class="hm-sub">${ld ? `최근 내전 ${fmtDay(ld).slice(5)} · ${S.st.sum.lastDayN}경기` : '아직 내전 기록이 없어요'}</p><button class="btn ghost xs hm-rc" data-a="rcOpen">${ic('users')}모집 시작</button>`;
+  }
+  const href = ds.i === 0 ? '#/recruit' : '#/today';
+  return `<section class="hm-card hm-day st${ds.i < 0 ? 'x' : ds.i}" data-k="day"><a class="hm-ch" href="${href}"><b>${ic('today')}오늘의 내전</b><span class="grow"></span><small>${ds.i >= 0 ? STAGES[ds.i] : '쉬는 날'} →</small></a>${steps}<div class="hm-cb">${body}</div></section>`;
+}
+// ---- 지난 경기(오른쪽) ----
+const relT = (t) => { const m = Math.round((Date.now() - t) / 60e3); if (m < 1) return '방금'; if (m < 60) return `${m}분 전`; const h = Math.round(m / 60); if (h < 24) return `${h}시간 전`; const d = Math.round(h / 24); return d === 1 ? '어제' : d < 7 ? `${d}일 전` : fmtDay(dayKey(t)).slice(5); };
+function lastCard() {
+  const m = S.st.matches.at(-1);
+  if (!m) return `<section class="hm-card hm-last" data-k="last"><a class="hm-ch" href="#/matches"><b>${ic('matches')}지난 경기</b></a><div class="hm-cb"><p class="hm-big hm-none"><b>기록 없음</b></p><p class="hm-sub">팀 구성하기에서 첫 경기를 저장해 보세요</p></div></section>`;
+  const mi = S.st.MI[m.id] || {}, w = m.winner, l = w === 'blue' ? 'red' : 'blue', pw = w === 'blue' ? mi.pBlue : 1 - mi.pBlue;
+  const face = (side, i) => { const c = m.champs?.[side]?.[i], id = m[side][i]; return `<span class="hm-f" title="${esc(pname(id))}${c ? ' · ' + esc(c) : ''}">${c ? champIcon(c, 'face') : `<i class="hm-nf">${esc((pname(id) || '?').slice(0, 1))}</i>`}</span>`; };
+  return `<section class="hm-card hm-last" data-k="last"><a class="hm-ch" href="#/matches"><b>${ic('matches')}지난 경기</b><span class="grow"></span><small class="mono">#${mi.no || ''} · ${relT(m.at)}</small></a>
+    <button class="hm-cb hm-mt" data-a="matchDetail" data-id="${m.id}" title="경기 상세 보기">
+      <p class="hm-win ${w}"><b>${w === 'blue' ? 'BLUE' : 'RED'}</b><span>승리</span>${mi.upset ? '<em class="hm-up">UPSET</em>' : ''}</p>
+      <span class="hm-team w">${m[w].map((_, i) => face(w, i)).join('')}</span>
+      <span class="hm-team l">${m[l].map((_, i) => face(l, i)).join('')}</span>
+      <p class="hm-sub">${Number.isFinite(pw) ? `예상 승률 ${Math.round(pw * 100)}%${mi.upset ? '의 반란' : ''}` : fmtDT(m.at)}${m.dur ? ` · ${Math.round(m.dur / 60000)}분` : ''}</p>
+    </button></section>`;
+}
+// ---- 지금 할 일(가운데 아래 큰 버튼) ----
+function nowAct(ds) {
+  const x = S.st.sum;
+  if (ds.i === 2) return { k: 'draw', a: 'tBoard', ic: 'dice', t: '라인 추첨 보러 가기', s: '지금 추첨이 진행 중이에요', live: 1 };
+  if (ds.i === 1) return { k: 'bd', a: 'tBoard', ic: 'users', t: '라인 지원하기', s: `${ds.done}/${ds.n}명 선택 완료`, live: 1 };
+  if (ds.i === 0) return ds.rc.meIn ? { k: 'rcin', h: '#/recruit', ic: 'users', t: '모집 현황 보기', s: `참가 완료 · ${ds.rc.main.length}/${ds.rc.need}명` }
+    : { k: 'rc', h: '#/recruit', ic: 'users', t: ds.rc.main.length >= ds.rc.need ? '대기 신청하기' : '내전 참가하기', s: `${ds.rc.label} 시작 · ${ds.rc.main.length}/${ds.rc.need}명` };
+  if (ds.i === 3) return { k: 'lineup', h: '#/today', ic: 'today', t: '팀 구성하러 가기', s: '라인 추첨이 끝났어요' };
+  return { k: 'make', h: '#/today', ic: 'today', t: '팀 구성하기', s: x.n ? `누적 ${x.n.toLocaleString()}경기 · 오늘도 한 판?` : '첫 경기를 기록해 보세요' };
+}
+function actBtn(a) {
+  const inner = `<span class="hm-gi">${ic(a.ic)}</span><span class="hm-gt"><b>${a.t}</b><small>${a.s}</small></span>${a.live ? '<i class="hm-ld" aria-label="진행 중"></i>' : ''}<span class="hm-ga">→</span>`;
+  return `<div class="hm-act" data-k="act">${a.h ? `<a class="hm-go k-${a.k}${a.live ? ' live' : ''}" href="${a.h}">${inner}</a>` : `<button class="hm-go k-${a.k}${a.live ? ' live' : ''}" data-a="${a.a}">${inner}</button>`}</div>`;
+}
+// ---- 공지 한 줄(5초마다 다음 소식, 누르면 그 화면 · '전체'는 목록 창) ----
+function ntLine(list) {
+  return `<div class="hm-nt" data-k="nt"><span class="hm-nti">${ic('mega')}</span><div class="hm-ntv" aria-live="polite">${list.map((n, i) => `<button class="hm-nt-i t-${n.tone}" data-a="ntGo" data-h="${esc(n.href || '')}" data-i="${i}"><span class="ntag">${n.tag}</span><b>${n.title}</b></button>`).join('')}</div><button class="hm-nta" data-a="hmNtAll" title="소식 전체 보기">전체 <b class="mono">${list.length}</b></button></div>`;
+}
+function ntShow(i, anim) {
+  const v = document.querySelector('#main .hm-ntv'); if (!v) return;
+  const its = v.children; if (!its.length) return;
+  HM.ntI = ((i % its.length) + its.length) % its.length;
+  [...its].forEach((e, k) => { const was = e.classList.contains('on'); e.classList.toggle('on', k === HM.ntI); e.classList.toggle('out', anim && was && k !== HM.ntI); e.tabIndex = k === HM.ntI ? 0 : -1; });
+}
+act('hmNtAll', () => {
+  const list = homeNotes();
+  modal(`${mh(`소식 ${list.length}`)}<section class="notice hm-ntm"><ol>${list.map((n, i) => `<li class="${n.tone}${n.href ? ' nt-go' : ''}" style="--d:${i}"${n.href ? ` data-a="ntGo" data-h="${esc(n.href)}" role="link" tabindex="0"` : ''}><span class="ntag">${n.tag}</span><div><b>${n.title}</b><p>${n.body || ''}</p></div></li>`).join('')}</ol></section>`, 'hm-ntsheet');
+});
+act('ntGo', (d) => { if (d.h) { closeModal(); go(d.h); } else document.querySelector('#main [data-a=hmNtAll]')?.click(); }); // 홈 공지: 누르면 그 내용의 화면으로(갈 곳이 없으면 소식 전체)
 act('szHome', () => { LB.sz = 'cur'; LB.view = 'all'; LB.sort = 'srk'; LB.dir = -1; });
-const recapBar = (st) => { if (!recapSeason()) return ''; const y = recapYear(); if (!st.matches.some((m) => +dayKey(m.at).slice(0, 4) === y)) return ''; return `<a class="rcp-home" href="#/recap"><span class="rcp-hi">${ic('recap')}</span><span class="rcp-htx"><b>${y} 연말 결산</b><small>올해의 MVP · 개근상 · 베스트 듀오 · 내 결산</small></span><span class="grow"></span><span class="btn gold xs">보러 가기</span></a>`; };
-// 문파 포고문(상점)은 상점과 함께 없앰(2026-12-10)
-const bannerBar = () => '';
-// (2026-12-01 홈에서 뺌 — 문파 화면·내 페이지에서 봄) 홈 길드 띠: 내 문파의 이번 주 전적(창설 뒤, 경기 당시 소속) · 문파가 없으면 고르라는 안내. '나'는 내 페이지에서 고른 선수
-const guildBar = (st) => {
-  if (!guildOn()) return '';
-  let me = ''; try { me = localStorage.getItem('naejeon:me:' + S.key) || localStorage.getItem('naejeon:bdme:' + S.key) || ''; } catch {}
-  if (!st.P[me]) return '';
-  const g = gOf(me);
-  if (!g) return ''; // 무소속: 관리자가 배정하면 띠가 생김
-  const t0 = +S.store.data.meta.guild.at, wk = (() => { const d = new Date(dayKey(Date.now()) + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d.getTime() + 6 * 3600e3); })();
-  let w = 0, n = 0;
-  for (let i = st.matches.length - 1; i >= 0; i--) { const m = st.matches[i]; if (m.at < t0 || dayKey(m.at) < wk) break; ['blue', 'red'].forEach((sd) => m[sd].forEach((id) => { if (gAt(id, m.at) === g) { n++; if (m.winner === sd) w++; } })); }
-  return `<a class="gd-home g-${g}" href="${ghref(g)}">${gem(g)}<span><small>내 문파</small><b>${GUILDS[g].n}</b></span><span class="gh-k"><small>이번 주</small><b class="mono">${n ? `${w}승 ${n - w}패` : '아직 경기 없음'}</b></span><em>문파 보기 ›</em></a>`;
-};
-// 홈 띠 정리(2026-12-01): '오늘 내전 모집' 띠만 펼쳐 두고, 포고문·연말 결산·시즌 띠는 한 줄 '소식'으로 접는다(누르면 펼침, 펼친 상태는 이 기기에 기억)
-const HB = { open: (() => { try { return localStorage.getItem('naejeon:hbf') === '1'; } catch { return false; } })() };
-const foldBars = (st) => {
-  const it = [[bannerBar(), '📯 포고문'], [recapBar(st), '📊 연말 결산'], [szHomeBar(), '🏆 시즌']].filter((x) => x[0]);
-  if (!it.length) return '';
-  return `<details class="hb-fold" data-k="hbf"${HB.open ? ' open' : ''}><summary><span class="hb-t">${ic('mega')}소식 <b>${it.length}</b></span><span class="hb-c">${it.map((x) => `<i>${x[1]}</i>`).join('')}</span><span class="grow"></span><span class="hb-m" aria-hidden="true">▾</span></summary><div class="hb-in">${it.map((x) => x[0]).join('')}</div></details>`;
-};
-document.addEventListener('toggle', (e) => { if (!e.target.classList?.contains('hb-fold')) return; HB.open = e.target.open; try { localStorage.setItem('naejeon:hbf', HB.open ? '1' : '0'); } catch {} }, true);
+// ---- 접속 인원(머리 줄): 접속자 목록이 바뀔 때 숫자만 바꾸고 한 번 튀게 ----
+export function homeOnline() {
+  const el = document.querySelector('#main .hm-on b'); if (!el) return;
+  const n = online().length; if (String(n) === el.textContent) return;
+  el.textContent = n; if (HM.onN >= 0 && n !== HM.onN) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  HM.onN = n;
+}
+// ---- 화면 높이에 맞추기: 머리 줄·아래 탭을 뺀 높이를 홈이 꽉 채운다(스크롤 없음). 너무 낮은 창은 최소 높이만 지키고 스크롤 ----
+function homeFit() {
+  const hm = document.querySelector('#main .hm'), main = document.getElementById('main'); if (!hm || !main) return;
+  const cs = getComputedStyle(main), tb = document.getElementById('tabbar'), tbh = tb && getComputedStyle(tb).display !== 'none' ? tb.offsetHeight : 0;
+  const mob = innerWidth <= 860, pt = parseFloat(cs.paddingTop) || 0, top = main.offsetTop + pt, vh = window.visualViewport?.height || innerHeight, hb = tbh + (mob ? 20 : 18); // 휴대폰: 아래 탭 위 장식(눈 등)에 가리지 않게 여유
+  const fd = document.querySelector('.fd-top'), fdw = !mob && fd && getComputedStyle(fd).display !== 'none' && getComputedStyle(fd).position === 'absolute' ? fd.offsetWidth + 14 : 0; // PC 오른쪽 위 '빠른 이동' 버튼 자리
+  const v = { '--pt': pt + 'px', '--pl': cs.paddingLeft, '--pr': cs.paddingRight, '--hb': hb + 'px', '--fdw': fdw + 'px' };
+  for (const k in v) hm.style.setProperty(k, v[k]);
+  hm.style.height = Math.max(mob ? 400 : 540, Math.floor(vh - top - hb)) + 'px';
+  orbSize();
+}
+addEventListener('resize', () => { if (S.page === 'home') { clearTimeout(homeFit.t); homeFit.t = setTimeout(homeFit, 100); } }, { passive: true });
+// ---- 실시간 연출: 지난번 그림과 비교해 달라진 것만(처음 열 때는 비교하지 않음) ----
+function homeLive(entering, ds, a) {
+  const hm = document.querySelector('#main .hm'); if (!hm) return;
+  const quiet = entering || calm();
+  // 지금 할 일이 바뀌면 버튼이 한 번 튐
+  if (!quiet && HM.actK && HM.actK !== a.k) hm.querySelector('.hm-go')?.classList.add('nudge');
+  HM.actK = a.k;
+  // 점(참가·선택 완료)이 늘면 새 점이 '톡' + 모집이면 이름이 떠올랐다 사라짐
+  const dk = ds.i === 0 ? 'rc' + ds.rc.at : ds.i === 1 ? 'bd' + ds.b.rid : '', on = hm.querySelectorAll('.hm-dots i.on').length;
+  if (!quiet && HM.dots && HM.dots.k === dk && on > HM.dots.n) {
+    const dots = hm.querySelectorAll('.hm-dots i'); for (let k = HM.dots.n; k < on; k++) dots[k]?.classList.add('pop');
+    const names = ds.i === 0 ? ds.rc.main.filter((p) => !HM.rc?.has(p.id)).map((p) => p.n) : [];
+    const card = hm.querySelector('.hm-day .hm-cb');
+    (names.length ? names.slice(0, 3).map((n) => `${esc(n)} 참가!`) : [ds.i === 1 ? '선택 완료 +' + (on - HM.dots.n) : '']).filter(Boolean).forEach((t, k) => {
+      card?.insertAdjacentHTML('beforeend', `<span class="hm-float" style="--k:${k}">${t}</span>`); });
+    setTimeout(() => hm.querySelectorAll('.hm-float').forEach((e) => e.remove()), 2600);
+  }
+  HM.dots = { k: dk, n: on }; HM.rc = ds.i === 0 ? new Set(ds.rc.main.map((p) => p.id)) : null;
+  // 새 경기가 저장되면: 오른쪽 칸이 뒤집히듯 바뀌고, 이긴 팀 색 빛이 구를 훑는다
+  const m = S.st.matches.at(-1), lk = m ? m.id : '';
+  if (!quiet && HM.last !== null && lk && lk !== HM.last && m.at >= (HM.lastAt || 0)) { hm.querySelector('.hm-last')?.classList.add('fresh'); orbSweep(m.winner); }
+  HM.last = lk; HM.lastAt = m?.at || 0;
+}
 page('home', {
-  keyed: 'auto', // 바뀐 구역만 다시 그림(core.js autoKeys)
+  keyed: true, // 칸(data-k)마다 바뀐 것만 다시 그림
   render() {
-    const st = S.st, x = st.sum, now = new Date();
-    const hl = heroList(), hero = hl.length ? hl[HERO.i % hl.length] : null;
-    const date = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')} ${'일월화수목금토'[now.getDay()]}요일`;
-    const patch = S.ver ? S.ver.split('.').slice(0, 2).join('.') : '—';
-    const hof = hofList(), top = st.list.filter((s) => s.g >= 3).sort((a, b) => b.ovr - a.ovr).slice(0, 3), nt0 = notices(), nt = nt0.map((_, i) => nt0[(i - (NT.off % nt0.length) + nt0.length) % nt0.length]);
-    const last = [...st.matches].slice(-2).reverse();
-    HERO.flip = 0;
-    return `${recruitHomeBar()}${foldBars(st)}
-    <section class="hero">
-      <div class="hero-bg on" style="--img:url('${hero?.url || ''}')"></div><div class="hero-bg alt"></div>
-      <div class="hero-in">
-        <div class="hero-logo"><img class="hero-lg" src="img/logo.webp" alt="NAEJEONPOT" width="900" height="228" decoding="async"><div><p>${esc(settings().leagueName || '친구 내전 리그')} · IN-HOUSE LEAGUE</p></div></div>
-        <h1 class="hero-h" aria-label="우리들의 협곡, 모든 기록이 여기에.">${typed('우리들의 협곡,')}<br><em>${typed('모든 기록이 여기에.')}</em></h1>
-        <div class="hero-meta"><span>${ic('cal')}${date}</span><span class="patch">PATCH ${patch}</span><span>${ic('today')}누적 ${x.n}경기</span></div>
-        <div class="hero-cta"><a class="btn pri" href="#/today">${ic('today')}팀 구성하기</a><a class="btn" href="#/rank">${ic('rank')}랭킹 보기</a></div>
-      </div>
-      ${hero ? `<span class="hero-cap" id="herocap"><em>${HERO.xm ? 'HOLIDAY SKIN' : 'CHAMPION'}</em> · <b>${esc(hero.cap)}</b></span>` : ''}
-    </section>
-    <div class="stats">
-      ${stat('today', '총 경기', x.n, `내전 ${x.days}일`, 'gold')}
-      ${stat('users', '참가 소환사', x.active, `등록 ${st.list.length}명`, 'teal')}
-      ${stat('flame', '현재 최다 연승', x.winStreak?.cur > 1 ? `${x.winStreak.cur}연승` : '-', x.winStreak?.cur > 1 ? `${esc(x.winStreak.name)} · 진행 중` : '2연승부터 집계', 'red')}
-      ${stat('target', '예측 적중률', x.hit === null ? '-' : x.hit + '%', `밸런스 지수 ${x.balance ?? '-'}%`, 'purple')}
-    </div>
-    <div class="home-grid">
-      <div class="home-main"><section class="notice">
-        <div class="sec-h"><h2>${ic('mega')}공지사항</h2><span class="tag gold">PATCH ${patch}</span><span class="mut sm">${date} 자동 갱신</span></div>
-        <ol>${nt.map((n, i) => `<li class="${n.tone}${n.href ? ' nt-go' : ''}" style="--d:${i}"${n.href ? ` data-a="ntGo" data-h="${esc(n.href)}" role="link" tabindex="0" title="눌러서 이동"` : ''}><span class="ntag">${n.tag}</span><div><b>${n.title}</b><p>${n.body}</p></div></li>`).join('')}</ol>
-      </section>
-      ${x.n ? formPanel() : ''}</div>
-      <div class="home-side">
-        ${laneTierPanel()}
-        <section class="car" id="car">
-          <div class="sec-h"><h2>${ic('crown')}명예의 전당</h2><span class="grow"></span><button class="btn ghost xs" data-a="carGo" data-d="-1">‹</button><button class="btn ghost xs" data-a="carGo" data-d="1">›</button></div>
-          <div class="car-view"><div class="car-track" style="transform:translateX(-${HM.i * 100}%)">${hof.map(([i, en, ko, a, b, tone, ch]) => `<article class="hslide ${tone}" style="--img:url('${artUrl(ch)}')"><div class="hs-ic">${ic(i)}</div><small>${en}</small><span>${ko}</span><b>${a}</b><em>${b}</em></article>`).join('')}</div></div>
-          <div class="car-dots">${hof.map((_, i) => `<i class="${i === HM.i ? 'on' : ''}" data-a="carSet" data-i="${i}" title="${i + 1}번째 보기" aria-label="${i + 1}번째 보기"></i>`).join('')}</div>
-        </section>
-        <section class="panel podium"><div class="sec-h"><h2>${ic('rank')}POWER RANKING</h2><a class="mut sm" href="#/rank">전체 보기 →</a></div>
-          ${top.map((s, i) => `<a class="pod p${i + 1}" href="#/players/${s.id}" style="--img:url('${artUrl(sigChamp(s))}')"><i class="mono">${i + 1}</i><div><b>${gname(s.id, s.name)}</b><small>${LANE_ICON[s.mainLane]} ${LANE_NAME[s.mainLane]} · ${s.rg ? s.wr + '%' : '—'} · ${s.g}판</small></div><em class="mono">${s.ovr}</em></a>`).join('') || '<p class="mut">3판 이상 출전한 선수가 생기면 표시됩니다.</p>'}
-        </section>
-      </div>
-    </div>
-    ${last.length ? `<div class="sec-h"><h2>${ic('matches')}최근 경기</h2><a class="mut sm" href="#/matches">전체 기록 →</a></div><div class="mlist">${last.map((m) => matchCard(m, false)).join('')}</div>` : ''}`;
+    const items = orbList(), ds = dayState(), a = nowAct(ds), bg = homeBg0();
+    HM.ds = ds; HM.a = a;
+    return `<div class="hm">
+      <div class="hm-bg" data-k="bg" aria-hidden="true"><i class="on"${bg ? ` style="--img:url('${esc(bg)}')"` : ''}></i><i></i></div>
+      <header class="hm-top" data-k="top"><h1 class="hm-brand"><b>${esc(settings().leagueName || '친구 내전 리그')}</b><small>IN-HOUSE LEAGUE${S.st.sum.n ? ` · ${S.st.sum.n.toLocaleString()} GAMES` : ''}</small></h1><span class="grow"></span>${szChip()}<span class="hm-on" title="지금 사이트에 접속한 사람"><i></i><b class="mono"></b><span>명 접속</span></span></header>
+      <div class="hm-stage">${dayCard(ds)}${items.length ? orbHTML(items) : '<div class="hm-orb empty" data-k="orb"></div>'}${lastCard()}</div>
+      ${actBtn(a)}
+      ${ntLine(homeNotes())}
+    </div>`;
   },
   after(entering) {
-    if (entering) countUp(document.getElementById('main'));
-    clearInterval(HM.t); clearInterval(HERO.t); clearInterval(NT.t);
-    NT.t = setInterval(noticeTick, 5000);
-    if (entering) { TY.t0 = performance.now(); clearInterval(TY.timer); TY.timer = setInterval(typeTick, 45); }
-    else if (TY.timer) typeTick(); else document.querySelector('.hero-h')?.classList.add('typed');
-    HM.t = setInterval(() => { if (S.page !== 'home') return clearInterval(HM.t); if (!document.querySelector('#car:hover') && !swiping() && Date.now() - (HM.sw || 0) > 4200) carMove(1); }, 4200);
-    HERO.t = setInterval(() => { if (S.page !== 'home') return clearInterval(HERO.t); if (document.visibilityState === 'visible') heroNext(); }, HERO_MS());
-    // 크리스마스 시즌: 겨울 스킨 목록을 (처음 한 번) 찾아오면 바로 스킨 일러스트로 넘긴다
-    if (xmasOn() && !XM.list) xmasSkins().then((l) => { if (l && S.page === 'home' && xmasOn()) { heroList(); HERO.i = -1; heroNext(); } });
+    const hm = document.querySelector('#main .hm'); if (!hm) return;
+    homeFit(); // 시즌 장식(맨 위 전구 줄) 등으로 위 여백이 바뀌어도 매번 다시 맞춤(가벼움)
+    if (entering) {
+      HM.onN = -1; setTimeout(homeFit, 700);
+      let seen = true; try { seen = sessionStorage.getItem('naejeon:hmin') === '1'; sessionStorage.setItem('naejeon:hmin', '1'); } catch {}
+      if (!seen && !calm()) { hm.classList.add('intro'); setTimeout(() => hm.classList.remove('intro'), 2400); }
+    }
+    const orb = hm.querySelector('.hm-orb:not(.empty)');
+    if (orb) orbMount(orb, HM.items, homePick);
+    if (HM.cap && !hm.querySelector('.hm-cap b')?.textContent) homePick(HM.cap, true);
+    homeOnline();
+    ntShow(entering ? 0 : HM.ntI, false);
+    clearInterval(HM.ntT);
+    HM.ntT = setInterval(() => { if (S.page !== 'home') return clearInterval(HM.ntT); const v = document.querySelector('#main .hm-nt'); if (!v || v.matches(':hover,:focus-within') || document.hidden) return; ntShow(HM.ntI + 1, true); }, 5000);
+    homeLive(entering, HM.ds, HM.a);
+    // 크리스마스 시즌: 겨울 스킨 목록을 (처음 한 번) 찾으면 구를 겨울 스킨으로 다시 만든다
+    if (xmasOn() && !XM.list) xmasSkins().then((l) => { if (l && S.page === 'home') refresh(); });
   },
 });
-act('homeLane', (d) => { HM.lane = d.l; refresh(); });
-function carMove(d, abs) {
-  const n = document.querySelectorAll('.hslide').length; if (!n) return;
-  HM.i = abs !== undefined ? abs : (HM.i + d + n) % n;
-  const tr = document.querySelector('.car-track'); if (tr) tr.style.transform = `translateX(-${HM.i * 100}%)`;
-  document.querySelectorAll('.car-dots i').forEach((el, i) => el.classList.toggle('on', i === HM.i));
-}
-act('carGo', (d) => carMove(+d.d));
-// 휴대폰: 명예의 전당을 손가락으로 좌우로 밀어 넘기기(손가락을 따라 움직이고, 처음·끝에서는 살짝만 끌림)
-swipeZone('#car .car-view', {
-  move(el, dx, w) {
-    const tr = el.querySelector('.car-track'), n = el.querySelectorAll('.hslide').length; if (!tr || n < 2) return;
-    const edge = (HM.i === 0 && dx > 0) || (HM.i === n - 1 && dx < 0);
-    tr.style.transition = 'none'; tr.style.transform = `translateX(calc(-${HM.i * 100}% + ${edge ? dx / 3 : dx}px))`;
-  },
-  end(el, dir) {
-    const tr = el.querySelector('.car-track'), n = el.querySelectorAll('.hslide').length; if (!tr) return;
-    tr.style.transition = ''; HM.sw = Date.now();
-    const to = HM.i + dir;
-    carMove(0, dir && to >= 0 && to < n ? to : HM.i); // 처음·끝 너머로는 넘기지 않고 제자리로
-  },
-});
-act('carSet', (d) => carMove(0, +d.i));
 
 // ---------- 랭킹 ----------
 const LB = { view: 'all', sort: 'srk', dir: -1, min: 1, sz: 'cur' }; // 기본: 이번 시즌 · 시즌 순위 · 1판 이상 뛴 선수만. sz: 'cur'(이번 시즌) | 시즌 키(예: 2026Q4) | 'all'(통산)
@@ -789,7 +796,7 @@ function playersSig() {
 }
 function onStore(c) {
   if (c === 'chat') return renderChat();
-  if (c === 'presence') return renderPresence();
+  if (c === 'presence') { renderPresence(); if (S.page === 'home') homeOnline(); return; }
   if (c === 'auctions') { if (S.page === 'auction') refresh(); return; }
   if (c === 'wallet' || c === 'mlist' || c === 'mkt' || c === 'mkh') { if (['coin', 'ctrade', 'cwallet', 'cflow', 'crich', 'admin'].includes(S.page)) refresh(); return; } // 코인 데이터는 코인·관리 화면만
   if (c === 'meta') {
@@ -798,6 +805,7 @@ function onStore(c) {
     if (ch.settings) ntSync();
     if (ch.dice) watchDice();
     if (ch.board || ch.luck) watchBoard(); // 1지망 보정이 바뀌면 열려 있는 라인 지원 화면의 확률도 다시 그린다
+    if (ch.board && S.page === 'home') refresh(); // 홈 '오늘의 내전' 칸·'지금 할 일' 버튼(바뀐 칸만)
     if ((ch.luck || ch.kicks) && S.page === 'admin') refresh(); // 강퇴 목록(관리 > 설정)도 다른 기기에서 바뀌면 다시 그림
     if (ch.settings || ch.kicks) onMeta();
     if (ch.settings) refresh(true); else if (ch.todayDraft && S.page === 'today') refresh();
