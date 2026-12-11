@@ -2866,3 +2866,23 @@ body.lite .hm-bg i,body.lite .hm-glow,body.lite .hm-dash,body.lite .hm-go::after
 body.lite .hm-bg i{transition:opacity .6s}
 @media (prefers-reduced-motion:reduce){.hm-bg i,.hm-glow,.hm-dash,.hm-go::after,.hm-on i,.hm-steps li.on::before,.hm-spin i{animation:none}.hm.intro *{animation:none!important}}
 body.idle .hm *,body.idle .hm *::before,body.idle .hm *::after{animation-play-state:paused}
+/* 홈 우주 배경(2026-12-11): 그림 파일 없이 CSS만 — 별 3겹(크기·속도 다르게 천천히 흐름) + 성운 빛. 내용 뒤(z-index -1), 누르기 방해 없음 */
+.hm::after{content:"";position:absolute;z-index:-1;pointer-events:none;inset:calc(var(--pt,14px)*-1) calc(var(--pr,28px)*-1) calc(var(--hb,20px)*-1) calc(var(--pl,28px)*-1);
+  background:
+    radial-gradient(1.4px 1.4px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 27% 72%,#cfe0ff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 41% 9%,#fff4d6 50%,transparent 51%),
+    radial-gradient(1px 1px at 58% 84%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 73% 27%,#dfe8ff 50%,transparent 51%),radial-gradient(1px 1px at 88% 63%,#fff 50%,transparent 51%),
+    radial-gradient(1.8px 1.8px at 94% 12%,#ffe9b0 50%,transparent 51%),radial-gradient(1px 1px at 6% 91%,#fff 50%,transparent 51%),radial-gradient(1.2px 1.2px at 35% 45%,#fff 50%,transparent 51%),
+    radial-gradient(1px 1px at 66% 52%,#cfe0ff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 19% 58%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 82% 92%,#fff 50%,transparent 51%);
+  background-size:420px 420px;opacity:.75;animation:hmStars 160s linear infinite}
+.hm-stage::before,.hm-stage::after{content:"";position:absolute;z-index:-1;pointer-events:none;border-radius:50%;filter:blur(2px)}
+.hm-stage{position:relative}
+.hm-stage::before{inset:-20% -30% -10% -30%;background:
+    radial-gradient(1px 1px at 8% 30%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 47% 12%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 76% 70%,#fff 50%,transparent 51%),radial-gradient(.8px .8px at 22% 86%,#fff 50%,transparent 51%),radial-gradient(.8px .8px at 91% 38%,#fff 50%,transparent 51%),
+    radial-gradient(ellipse 34% 26% at 18% 32%,rgba(120,70,220,.22),transparent 70%),radial-gradient(ellipse 30% 24% at 84% 64%,rgba(40,120,255,.2),transparent 70%),radial-gradient(ellipse 22% 16% at 70% 18%,rgba(217,120,180,.13),transparent 70%);
+  background-size:230px 230px,230px 230px,230px 230px,230px 230px,230px 230px,100% 100%,100% 100%,100% 100%;border-radius:0;filter:none;animation:hmNeb 18s ease-in-out infinite alternate}
+.hm-stage::after{left:50%;top:50%;width:min(120vh,100%);aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(217,164,65,.1) 0,rgba(91,140,255,.06) 35%,transparent 62%);animation:hmBreath 7s ease-in-out infinite}
+@keyframes hmStars{to{background-position:420px -420px}}
+@keyframes hmNeb{from{opacity:.65;transform:scale(1)}to{opacity:1;transform:scale(1.04)}}
+body.lite .hm::after,body.lite .hm-stage::before,body.lite .hm-stage::after,body.idle .hm::after,body.idle .hm-stage::before{animation:none}
+@media (prefers-reduced-motion:reduce){.hm::after,.hm-stage::before,.hm-stage::after{animation:none}}
+#main:has(>.hm){overflow:clip}
