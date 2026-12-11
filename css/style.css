@@ -2886,3 +2886,13 @@ body.idle .hm *,body.idle .hm *::before,body.idle .hm *::after{animation-play-st
 body.lite .hm::after,body.lite .hm-stage::before,body.lite .hm-stage::after,body.idle .hm::after,body.idle .hm-stage::before{animation:none}
 @media (prefers-reduced-motion:reduce){.hm::after,.hm-stage::before,.hm-stage::after{animation:none}}
 #main:has(>.hm){overflow:clip}
+/* 홈 빨려 들어가는 효과(2026-12-11): 별 층이 구 쪽으로 계속 빨려 들어가며 사라짐 + 은은한 소용돌이. CSS만 */
+.hm::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:50%;top:46%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;border-radius:50%;
+  background:radial-gradient(1.5px 1.5px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 33% 72%,#cfe0ff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 58% 9%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 81% 41%,#ffe6b0 50%,transparent 51%),radial-gradient(1px 1px at 67% 88%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 24% 51%,#dfe8ff 50%,transparent 51%),radial-gradient(1px 1px at 91% 77%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 46% 34%,#fff 50%,transparent 51%),
+  repeating-conic-gradient(from 0deg,rgba(120,150,255,.05) 0 6deg,transparent 6deg 30deg);
+  background-size:180px 180px,180px 180px,180px 180px,180px 180px,180px 180px,180px 180px,180px 180px,180px 180px,100% 100%;
+  -webkit-mask:radial-gradient(circle,transparent 4%,#000 22%,#000 45%,transparent 70%);mask:radial-gradient(circle,transparent 4%,#000 22%,#000 45%,transparent 70%);
+  animation:hmSuck 9s cubic-bezier(.55,0,1,.45) infinite}
+@keyframes hmSuck{0%{transform:scale(1.25) rotate(0);opacity:0}15%{opacity:.85}85%{opacity:.6}100%{transform:scale(.18) rotate(70deg);opacity:0}}
+body.lite .hm::before,body.idle .hm::before{animation:none;opacity:.4}
+@media (prefers-reduced-motion:reduce){.hm::before{animation:none;opacity:.4}}
