@@ -25,8 +25,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await M.goto('https://site.test/?k=test#/home'); await M.waitForSelector('#np-maint', { timeout: 15000 });
   ok(await M.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '휴대폰 점검 화면 가로 넘침 없음');
   // 페이지 주소를 붙여 들어와도 폐쇄 화면
-  for (const h of ['rank', 'auction', 'guilds', 'players']) { await M.goto('https://site.test/?k=test#/' + h); await M.waitForSelector('#np-maint', { timeout: 15000 }); }
-  ok(!(await M.$$('#nav a')).length && !(await M.evaluate(() => document.getElementById('main').innerText.trim().length)), '페이지 주소(#/rank·auction·guilds·players)로 들어와도 폐쇄 화면만');
+  for (const h of ['rank', 'auction', 'today', 'players']) { await M.goto('https://site.test/?k=test#/' + h); await M.waitForSelector('#np-maint', { timeout: 15000 }); }
+  ok(!(await M.$$('#nav a')).length && !(await M.evaluate(() => document.getElementById('main').innerText.trim().length)), '페이지 주소(#/rank·auction·today·players)로 들어와도 폐쇄 화면만');
   // 폐쇄 화면을 띄워 둬도 1분마다 새로고침되지 않음(가짜 시계로 3분 넘김)
   const C = await client(b, be, 'WORK', 'C', { ctx: await device(b, be, 'WORK', 'C', { maint: true }), clock: true });
   await C.goto('https://site.test/?k=test#/home'); await C.waitForSelector('#np-maint', { timeout: 15000 });

@@ -1,6 +1,5 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
-import { mkImpact, mkImpactTxt, fmtDT } from './core.js';
-import { gname, gOf, gem, guildOn, pureWar, mkRival, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
+import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
 import { evalLineup, commentary, bestDuo, aiBalance, todayG, adjWr } from './stats.js';
 import { notify } from './hook.js';
@@ -40,7 +39,7 @@ function mergeDraftChanges(base, local, remote) {
     arr('bans', side);
   });
 
-  const scalars = ['winner', 'newSeries', 'at', 'more', 'gw']; // gw: 문파전
+  const scalars = ['winner', 'newSeries', 'at', 'more', 'gw']; // gw: 옛 문파전 표시(문파 기능은 없앴고, 옛 경기를 고칠 때 값만 그대로 둔다)
   scalars.forEach((k) => {
     const b = base?.[k], l = local?.[k], r = remote?.[k];
     if (l !== b) next[k] = l;
@@ -171,53 +170,45 @@ function seriesFor(d) {
 page('today', {
   css: ['today'], // 화면 전용 스타일(css/p-today.css)
   keyed: true, // 라인업·점수판·결과 칸마다 바뀐 구역만 다시 그림(core.js keyedRender). 라인 지원 중 누가 누를 때마다 화면 전체를 다시 그리지 않음
-  after(entering) { gwAfter(entering); },
   render() {
     const d = D(), st = S.st, ev = evalLineup(d.blue, d.red, st);
     const sid = seriesFor(d), sr = sid && st.series.find((s) => s.id === sid);
     const any = d.blue.some(Boolean) || d.red.some(Boolean), pb = any ? Math.round(ev.pBlue * 100) : 50;
     const filled = [...d.blue, ...d.red].filter(Boolean).length;
     const full = isFull(d);
-    // 정마대전(블루·레드가 각각 한 문파 다섯 명): 팀 색·이름을 문파로 바꾸고 문파 연출(gwFx). 조건이 깨지면 바로 원래 블루·레드
-    const pw = (GW.pw = full && guildOn() ? pureWar(d.blue, d.red, gOf) : null), NM = pw ? { blue: GWN[pw.blue], red: GWN[pw.red] } : { blue: '블루', red: '레드' };
     // 우세 팀(점수 합이 더 높은 팀 = 예상 승률이 더 높은 팀): 10명이 다 차고 점수가 다를 때만. 차이가 클수록 빛이 진해진다(--wi 0.35~1)
     const fav = full && pb !== 50 ? (pb > 50 ? 'blue' : 'red') : '', wi = Math.min(1, Math.max(0.35, (Math.max(pb, 100 - pb) - 50) / 30));
     // 팀 합 소통(보여 주기만, 팀 짜기에는 안 씀): 고른 사람들의 합 · 몇 명이 골랐는지. 아무도 안 골랐으면 표시 안 함
     const tkSum = (ids) => { const v = ids.filter(Boolean).map((id) => talkOf(id)).filter(Boolean); return v.length ? `<em class="sb-tk" title="소통 합(과묵 1 · 조용 2 · 수다 3 · 샷콜러 4) · ${v.length}명이 고름">${ic('mic', 'ie')}<span class="sb-tl">소통</span><b class="mono">${v.reduce((a, b) => a + b, 0)}</b><span class="sb-tn">· ${v.length}명</span></em>` : ''; };
-    // 시장 라이벌권: 지목한 라이벌이 상대 팀에 있으면 두 자리에 라이벌 표시 + 위쪽 띠(지목한 쪽 기준, 서로 지목해도 한 줄)
-    const RV = {}, rvPairs = [];
-    // 라이벌 매치: 정마대전(pw)과 겹치면 정마대전 연출만
-    if (!pw) for (const [a, b] of [['blue', 'red'], ['red', 'blue']]) d[a].filter(Boolean).forEach((id) => { const r = mkRival(id); if (r && d[b].includes(r)) { RV[id] = r; RV[r] ||= id; if (!rvPairs.some((x) => x[0] === r && x[1] === id)) rvPairs.push([id, r]); } });
     const slot = (side, i) => {
       const id = d[side][i], l = LANES[i], s = st.P[id];
       const ch = d.champs[side][i], art = ch && artUrl(ch) ? ` art" style="--img:url('${artUrl(ch)}')` : '';
       const champ = `<button class="sl-champ" data-a="tChamp" data-s="${side}" data-i="${i}" title="챔피언 선택 (선택 사항)">${ch ? champIcon(ch) : `<span class="ci plus">${ic('plus')}</span>`}</button>`;
       if (!s) return `<div class="slot ${side} emp${art}" data-ds="${side}" data-di="${i}">${champ}<button class="sl-body" data-a="tSlot" data-s="${side}" data-i="${i}"><span>${ic('plus')}${LANE_NAME[l]}<em class="m-hide"> 선수 선택</em></span></button><i class="sl-ghost" aria-hidden="true">${LANE_ICON[l]}</i></div>`;
       const ln = s.lanes[l], off = s.mainLane !== l;
-      return `<div class="slot ${side}${art}${RV[id] ? ' rival' : ''}" data-ds="${side}" data-di="${i}">${RV[id] ? `<i class="sl-rv" title="라이벌 · ${esc(pname(RV[id]))}" aria-label="라이벌">⚔</i>` : ''}${champ}<button class="sl-body" data-a="tSlot" data-s="${side}" data-i="${i}">
+      return `<div class="slot ${side}${art}" data-ds="${side}" data-di="${i}">${champ}<button class="sl-body" data-a="tSlot" data-s="${side}" data-i="${i}">
         <span class="sl-top"><b>${gname(id, s.name)}</b>${(() => { const t = talkOf(id); return t ? talkIcon(t, 'sl-talk') : ''; })()}${off ? `<i class="off" title="주라인은 ${LANE_NAME[s.mainLane]}">${LANE_ICON[s.mainLane]}오프</i>` : '<i class="main">주라인</i>'}</span>
         <span class="sl-meta"><span>${LANE_NAME[l]} ${ln.g ? `${pct(ln.w, ln.g)}% · ${ln.g}판` : '기록 없음'}</span><span class="mono">MMR ${Math.round(s.mmr)}</span>${dots(s.recent)}${todayG(s) ? `<em class="sl-tg" title="오늘 뛴 판수">오늘 ${todayG(s)}판</em>` : ''}</span>
       </button><span class="sl-score mono" data-a="tWhy" data-s="${side}" data-i="${i}" role="button" tabindex="0" title="점수 근거 보기">${(+s.p.scores?.[l] || 0).toFixed(1)}</span></div>`;
     };
     const duo = (side) => { const b = bestDuo(d[side], st); return b ? `<span class="${side}">${gname(b.a)} + ${gname(b.b)} <b class="mono">${pct(b.w, b.g)}%</b> <small>${b.g}판</small></span>` : `<span class="mut">${side === 'blue' ? '블루' : '레드'} — 함께한 기록 부족</span>`; };
-    return `<div class="h2row td-h" data-k="hd"><h1>${ic('today')}${edit ? `경기 수정 <span class="mono">#${st.MI[edit.id]?.no ?? ''}</span>` : '팀 구성하기'}</h1><span class="tag ${full ? 'ok' : ''}">${filled}/10 배치</span>${gwBadge(d)}<span class="grow"></span><span class="td-acts">
+    return `<div class="h2row td-h" data-k="hd"><h1>${ic('today')}${edit ? `경기 수정 <span class="mono">#${st.MI[edit.id]?.no ?? ''}</span>` : '팀 구성하기'}</h1><span class="tag ${full ? 'ok' : ''}">${filled}/10 배치</span><span class="grow"></span><span class="td-acts">
       ${edit ? '<a class="btn" href="#/matches">취소</a>' : `<button class="btn gold" data-a="tAi" ${full ? '' : 'disabled'} title="${full ? '라인은 그대로 두고, 점수 차이가 가장 작아지도록 블루·레드를 나눕니다 (높은 원딜·높은 서폿은 같은 팀 안 됨)' : '10명을 모두 배치하면 쓸 수 있어요'}">${ic('bolt')}AI<span class="m-hide"> 추천</span></button><button class="btn gold gbtn ${boardLive() ? 'bd-on' : ''}" data-a="tBoard" title="라인 지원: 모두 함께 원하는 라인 고르기 → 몰린 라인은 추첨">${ic('users')}<span><span class="n-hide">라인 </span>${boardLive() ? '지원 중' : '지원'}</span></button><button class="btn gold" data-a="tDice">${ic('dice')}<span class="n-hide">라인 </span>주사위</button><span class="td-sub"><button class="btn td-mini" data-a="tSwap" title="블루·레드 진영 교체" aria-label="진영 교체">${ic('swap')}<span class="td-mt">진영 교체</span></button><button class="btn td-mini td-clr" data-a="tClear" title="라인업과 입력 내용 비우기" aria-label="비우기">${ic('trash')}<span class="td-mt">비우기</span></button></span><button class="btn td-mini td-more" data-a="tMenu" aria-label="더 보기" title="AI 추천 · 진영 교체 · 비우기">⋯</button>`}</span></div>
     <section class="arena">
-      <div class="scorebar" data-k="sb" style="--wi:${fav ? wi.toFixed(2) : 0}"><div class="sb blue${fav === 'blue' ? ' fav' : ''}">${fav === 'blue' ? FAV_RING : ''}${pw ? `<small class="gw-nm"><em>${GWH[pw.blue]}</em>${NM.blue}</small>${gwMed(pw.blue)}` : '<small>BLUE TEAM</small>'}<b class="mono" data-live="bs">${ev.bs.toFixed(1)}</b><span>평균 MMR ${ev.mmrB ? Math.round(ev.mmrB) : '—'}</span>${tkSum(d.blue)}</div>
-        <div class="sb-mid">${winRing(pb, full, any, filled, wi, NM)}${pw ? gwIn(pw) : ''}<i class="sb-vs" aria-hidden="true">${pw ? `<em>${GWC[pw.blue]}</em>VS<em>${GWC[pw.red]}</em>` : 'VS'}</i></div>
-        <div class="sb red${fav === 'red' ? ' fav' : ''}">${fav === 'red' ? FAV_RING : ''}${pw ? `<small class="gw-nm"><em>${GWH[pw.red]}</em>${NM.red}</small>${gwMed(pw.red)}` : '<small>RED TEAM</small>'}<b class="mono" data-live="rs">${ev.rs.toFixed(1)}</b><span>평균 MMR ${ev.mmrR ? Math.round(ev.mmrR) : '—'}</span>${tkSum(d.red)}</div></div>
+      <div class="scorebar" data-k="sb" style="--wi:${fav ? wi.toFixed(2) : 0}"><div class="sb blue${fav === 'blue' ? ' fav' : ''}">${fav === 'blue' ? FAV_RING : ''}<small>BLUE TEAM</small><b class="mono" data-live="bs">${ev.bs.toFixed(1)}</b><span>평균 MMR ${ev.mmrB ? Math.round(ev.mmrB) : '—'}</span>${tkSum(d.blue)}</div>
+        <div class="sb-mid">${winRing(pb, full, any, filled, wi)}<i class="sb-vs" aria-hidden="true">VS</i></div>
+        <div class="sb red${fav === 'red' ? ' fav' : ''}">${fav === 'red' ? FAV_RING : ''}<small>RED TEAM</small><b class="mono" data-live="rs">${ev.rs.toFixed(1)}</b><span>평균 MMR ${ev.mmrR ? Math.round(ev.mmrR) : '—'}</span>${tkSum(d.red)}</div></div>
       <div class="prob" data-k="pb"><i style="width:${pb}%"></i></div>
-      ${rvPairs.length ? `<div class="rvb" data-k="rv"><div class="rvb-fx" aria-hidden="true"><i class="rvf l"></i><i class="rvf r"></i><i class="rvz"></i><i class="rvs s1"></i><i class="rvs s2"></i><i class="rvs s3"></i><i class="rvs s4"></i></div><small class="rvb-t"><i>⚔</i>RIVAL MATCH<i>⚔</i></small><div class="rvb-l">${rvPairs.map((x) => (d.blue.includes(x[0]) ? x : [x[1], x[0]])).map(([a, b]) => `<div class="rvb-p"><span class="a">${gname(a)}</span><b class="rvb-vs" aria-label="대"><i>V</i><i>S</i></b><span class="b">${gname(b)}</span></div>`).join('')}</div><p class="rvb-s">숙명의 라이벌이 상대 팀에서 만났어요!</p></div>` : ''}
       ${ev.lanes.map((x, i) => { const g = x.bs - x.rs, both = x.b && x.r, adv = both && g ? (g > 0 ? 'blue' : 'red') : ''; return `<div class="lrow" data-k="l${i}" style="--d:${i};--lc:${LANE_COLOR[x.lane]}">${slot('blue', i)}
         <div class="lmid"><span class="lm-ic">${LANE_ICON[x.lane]}</span><small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : LANE_NAME[x.lane]}</small></div>
         ${slot('red', i)}${adv ? `<i class="ladv ${adv}" style="--a:${Math.min(1, Math.abs(g) / 12).toFixed(2)}" aria-hidden="true"></i>` : ''}</div>`; }).join('')}
-      <div class="talk${TK.open ? ' open' : ''}" data-k="tk" data-a="tTalk">${ic('mega')}<p>${esc(gwTalk(commentary(ev, st).replace('🎙️ ', ''), pw, NM))}</p><button class="talk-more" aria-label="해설 펼치기">${TK.open ? '접기' : '더 보기'}</button></div>
-      <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}${pw ? `<button class="gw-snd" data-a="tGwSnd" title="정마대전 효과음 켜기·끄기" aria-label="정마대전 효과음" aria-pressed="${gwMuted() ? 'false' : 'true'}">${ic(gwMuted() ? 'mute' : 'sound')}</button>` : ''}</div>
+      <div class="talk${TK.open ? ' open' : ''}" data-k="tk" data-a="tTalk">${ic('mega')}<p>${esc(commentary(ev, st).replace('🎙️ ', ''))}</p><button class="talk-more" aria-label="해설 펼치기">${TK.open ? '접기' : '더 보기'}</button></div>
+      <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}}</div>
     </section>
 
     <div class="sec-h" data-k="rh"><h2>${ic('rank')}경기 결과 기록</h2>${edit ? '' : sr ? `<span class="tag ok">시리즈 ${sr.ms.length + 1}번째 판</span><span class="mut sm">피어리스: 사용된 챔피언 ${Object.keys(seriesUsed(sid)).length}개 잠김</span><label class="mini"><input type="checkbox" data-c="tNew" ${d.newSeries ? 'checked' : ''}> 새 시리즈로 시작</label>` : '<span class="tag">새 시리즈 1번째 판</span>'}</div>
-    <div class="panel${pw ? ` gwp gw-b${pw.blue}` : ''}" data-k="rp">
-      <div class="winrow"><button class="wbtn blue ${d.winner === 'blue' ? 'on' : ''}" data-a="tWin" data-w="blue"><small>${pw ? GWH[pw.blue] : 'BLUE'}</small>${NM.blue} 승리</button><button class="wbtn red ${d.winner === 'red' ? 'on' : ''}" data-a="tWin" data-w="red"><small>${pw ? GWH[pw.red] : 'RED'}</small>${NM.red} 승리</button></div>
+    <div class="panel" data-k="rp">
+      <div class="winrow"><button class="wbtn blue ${d.winner === 'blue' ? 'on' : ''}" data-a="tWin" data-w="blue"><small>BLUE</small>블루 승리</button><button class="wbtn red ${d.winner === 'red' ? 'on' : ''}" data-a="tWin" data-w="red"><small>RED</small>레드 승리</button></div>
       <button class="btn block ghost" data-a="tMore">${d.more ? '밴 · KDA · 시간 접기' : '밴 · KDA · 경기 시간 입력 (선택)'}</button>
       ${d.more ? `<div class="more">
         ${['blue', 'red'].map((s) => `<div class="banrow"><small>${s === 'blue' ? 'BLUE BAN' : 'RED BAN'}</small>${d.bans[s].map((b, i) => `<button class="sl-champ" data-a="tBan" data-s="${s}" data-i="${i}">${b ? champIcon(b) : `<span class="ci plus">${ic('plus')}</span>`}</button>`).join('')}</div>`).join('')}
@@ -328,86 +319,8 @@ act('tAi', () => {
   keep(); burst(innerWidth / 2, innerHeight / 3, 60);
   toast(`AI 추천 배치 · 점수 ${r.bs.toFixed(1)} : ${r.rs.toFixed(1)} (차이 ${r.diff.toFixed(1)})`);
 });
-// 정마대전 버튼: 문파가 생긴 뒤에는 늘 보인다(흐리게). 10명을 다 배치했고 블루·레드가 각각 한 문파로만(다섯 명 모두) 구성되면 빛난다.
-// 누르면 요건·지금 상태를 알려 준다. 저장하면 문파 화면이 경기 당시 소속으로 정마대전을 알아서 센다(따로 저장하는 값 없음)
-function gwBadge(d) {
-  if (!guildOn()) return '';
-  const pw = isFull(d) && pureWar(d.blue, d.red, gOf);
-  return `<button class="gwind${pw ? ' on' : ''}" data-a="tGwInfo" aria-pressed="${pw ? 'true' : 'false'}" title="${pw ? '블루·레드가 각각 한 문파로만 구성됐어요. 이 경기는 정마대전으로 기록돼요' : '블루·레드를 각각 한 문파 다섯 명으로 채우면 정마대전이 돼요'}">${pw ? gem(pw.blue) : gem('j')}<b>정마대전</b>${pw ? gem(pw.red) : gem('m')}</button>`;
-}
-act('tGwInfo', () => { const d = D(); toast(isFull(d) && pureWar(d.blue, d.red, gOf) ? '정마대전 성립! 이 경기를 저장하면 정마대전으로 기록돼요' : '블루·레드를 각각 한 문파 다섯 명으로 채우면 정마대전이 돼요'); });
-
-// ---------- 정마대전 연출(2026-12-03) ----------
-// 팀 구성이 정마대전이 되면: 팀 색 = 문파 색(정파 매화 분홍 · 마교 보라, CSS 변수 --blue·--red를 그 칸 안에서만 바꿈), 팀 이름 = 문파 이름,
-// 점수판에 문파 메달, 경기장 뒤 깃발, 정파 쪽엔 매화 꽃잎이 떨어지고 마교 쪽엔 보라 마기가 피어오름(계속).
-// 성립하는 순간 한 번: 두 문파 메달이 양쪽에서 날아와 부딪히고 섬광·충격파·꽃잎/마기 폭발 + '正魔大戰' 낙관(약 2.4초) + 효과음.
-// 움직임은 전부 transform·opacity(그래픽 카드가 처리, 다시 그리기 없음). 연출 칸은 점수판·라인 줄과 따로라 숫자가 바뀌어도 끊기지 않음.
-// 가벼운 모드·동작 줄이기에선 움직임 없이 색·그림만. 화면 밖으로 스크롤하면 반복 움직임은 멈춤(app.js offPause)
-const GWN = { j: '정파', m: '마교' }, GWH = { j: '正派', m: '魔敎' }, GWC = { j: '正', m: '魔' };
-const gwMed = (g) => `<img class="sb-med" src="img/guild/med-${g}.webp" alt="" width="96" height="96" decoding="async" aria-hidden="true">`;
-// 꽃잎·마기 위치·속도는 고정 값(무작위 없음 → 다시 그려도 같은 모양이라 움직임이 이어짐)
-const gwBits = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
-// 키프레임에는 변수를 쓰지 않음(매 프레임 값 계산 없이 그래픽 카드가 그대로 돌림): 위치·속도·지연만 칸마다 다르게, 흔들림 폭은 CSS에서 3가지
-const GW_PETAL = gwBits(14, (i) => `<i style="left:${(i * 37 + 5) % 96}%;animation-duration:${(7 + ((i * 5) % 6)).toFixed(1)}s;animation-delay:-${((i * 2.3) % 9).toFixed(1)}s;--sp:${(2.6 + ((i * 3) % 4) * 0.5).toFixed(1)}s;--s:${(0.7 + ((i * 3) % 5) * 0.12).toFixed(2)}"></i>`);
-const GW_EMBER = gwBits(12, (i) => `<i style="left:${(i * 41 + 9) % 94}%;animation-duration:${(4.5 + ((i * 3) % 5) * 0.6).toFixed(1)}s;animation-delay:-${((i * 1.7) % 6).toFixed(1)}s;--sp:${(1.8 + ((i * 2) % 3) * 0.4).toFixed(1)}s;--s:${(0.6 + ((i * 7) % 5) * 0.15).toFixed(2)}"></i>`);
-const GW_MIST = gwBits(3, (i) => `<b style="left:${[8, 42, 70][i]}%;animation-duration:${[9, 11, 13][i]}s;animation-delay:-${[0, 4, 8][i]}s"></b>`);
-const GW_BURST = gwBits(18, (i) => `<i class="${i % 2 ? 'm' : 'j'}${i % 3 ? '' : ' far'}" style="transform:rotate(${i * 20 + (i % 3) * 6}deg)"></i>`);
-// 경기장 뒤 깃발·꽃잎·마기: 뼈대(다시 그리기 단위)와 따로 after()에서 경기장 맨 앞에 끼워 넣음 → 정마대전이 되거나 풀려도 화면 전체를 다시 그리지 않음
-const gwFx = (pw) => `<div class="gwfx" aria-hidden="true"><i class="gwf f-${pw.blue} sl"></i><i class="gwf f-${pw.red} sr"></i><div class="gw-half gw-j">${GW_PETAL}</div><div class="gw-half gw-m">${GW_EMBER}${GW_MIST}</div></div>`;
-// 성립 순간 연출 칸: 예상 승률 원 칸(.sb-mid) 안에 있어 원 가운데에서 부딪힘(위치를 읽어 계산할 필요 없음)
-const gwIn = (pw) => `<div class="gwin" aria-hidden="true"><img class="gwi-a" src="img/guild/med-${pw.blue}.webp" alt="" width="96" height="96" decoding="async"><img class="gwi-b" src="img/guild/med-${pw.red}.webp" alt="" width="96" height="96" decoding="async"><i class="gwi-flash"></i><i class="gwi-ring"></i><i class="gwi-ring r2"></i><span class="gwi-burst">${GW_BURST}</span><b class="gwi-t"><em>正魔</em><em>大戰</em></b></div>`;
-const GW = { k: '', t: 0, font: false, pw: null };
-// 해설 글의 '블루'·'레드'도 문파 이름으로
-const gwTalk = (t, pw, nm) => (pw ? t.replace(/블루/g, nm.blue).replace(/레드/g, nm.red) : t);
-const gwMuted = () => { try { return localStorage.getItem('naejeon:gwmute') === '1'; } catch { return false; } };
-act('tGwSnd', (d, el) => { const m = !gwMuted(); try { localStorage.setItem('naejeon:gwmute', m ? '1' : '0'); } catch {} el.innerHTML = ic(m ? 'mute' : 'sound'); el.setAttribute('aria-pressed', m ? 'false' : 'true'); if (!m) gwSound(); toast(m ? '정마대전 효과음을 껐어요' : '정마대전 효과음을 켰어요'); });
-function gwAfter(entering) {
-  const a = document.querySelector('#main .arena'), pw = GW.pw, k = a && pw ? pw.blue + pw.red : '';
-  if (a && (a.dataset.gw || '') !== k) { // 경기장 칸의 문파 표시·연출 칸을 지금 상태에 맞춤(바뀔 때만)
-    a.classList.remove('gw', 'gw-bj', 'gw-bm', 'gw-in'); a.querySelector(':scope>.gwfx')?.remove();
-    if (k) { a.classList.add('gw', 'gw-b' + pw.blue); a.insertAdjacentHTML('afterbegin', gwFx(pw)); a.dataset.gw = k; } else delete a.dataset.gw;
-  }
-  if (entering) GW.k = '';
-  if (k && !GW.font) { GW.font = true; if (!document.getElementById('gw-font')) { const f = document.createElement('link'); f.id = 'gw-font'; f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap&text=' + encodeURIComponent('正魔大戰派敎'); document.head.appendChild(f); } }
-  if (k && k !== GW.k) gwIntro(a, !entering);
-  GW.k = k;
-}
-// 성립 순간 연출: 메달 그림이 준비되면(최대 0.3초) 다음 프레임에 시작. 위치·크기를 읽지 않음(강제 레이아웃 없음)
-function gwIntro(a, snd) {
-  clearTimeout(GW.t); a.classList.remove('gw-in');
-  const imgs = [...a.querySelectorAll('.gwin img')].map((im) => (im.complete ? 0 : im.decode?.().catch(() => {})));
-  Promise.race([Promise.all(imgs), new Promise((r) => setTimeout(r, 300))]).then(() => requestAnimationFrame(() => {
-    if (!a.isConnected || !a.classList.contains('gw')) return;
-    const t0 = performance.now(); // 소리는 연출 첫 프레임을 막지 않게 다음 차례에 준비하고, 늦은 만큼 당겨서 부딪히는 순간에 맞춤
-    if (snd && !gwMuted() && document.visibilityState === 'visible') setTimeout(() => gwSound((performance.now() - t0) / 1000), 0);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // 한 번뿐인 연출이라 가벼운 모드에서도 보여 줌(계속 도는 꽃잎·마기만 끔)
-    a.classList.add('gw-in'); GW.t = setTimeout(() => a.classList.remove('gw-in'), 2600);
-  }));
-}
-// 효과음(파일 없이 Web Audio): 바람 가르는 소리 → 부딪힘(낮은 굉음 + 징) → 맑은 종(정파)·낮은 울림(마교)
-let GAC = null, GNZ = null;
-document.addEventListener('pointerdown', () => { if (GAC?.state === 'suspended') GAC.resume(); }, { passive: true });
-function gwSound(late = 0) {
-  try {
-    GAC ||= new (window.AudioContext || window.webkitAudioContext)(); if (GAC.state === 'suspended') GAC.resume();
-    const A = GAC, t0 = A.currentTime + 0.01 - Math.min(late, 0.4), out = A.createGain(); out.gain.value = 0.9; out.connect(A.destination);
-    if (!GNZ) { GNZ = A.createBuffer(1, A.sampleRate, A.sampleRate); const ch = GNZ.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; } // 잡음 1초 분량은 한 번만 만들어 다시 씀
-    const tone = (f, at, d, type = 'sine', v = 0.1, f2 = 0) => { const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0 + at); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + at + d); g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d); o.connect(g).connect(out); o.start(t0 + at); o.stop(t0 + at + d + 0.05); };
-    const noise = (at, d, f1, f2, v) => { const n = A.createBufferSource(); n.buffer = GNZ; const bp = A.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2; bp.frequency.setValueAtTime(f1, t0 + at); bp.frequency.exponentialRampToValueAtTime(f2, t0 + at + d); const g = A.createGain(); g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + d * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d); n.connect(bp).connect(g).connect(out); n.start(t0 + at); n.stop(t0 + at + d + 0.02); };
-    noise(0, 0.5, 400, 2600, 0.12); // 날아오는 바람
-    tone(120, 0.5, 0.7, 'sine', 0.42, 38); tone(70, 0.5, 0.5, 'triangle', 0.2, 34); noise(0.5, 0.25, 1800, 300, 0.2); // 부딪힘
-    [1, 1.48, 2.1, 2.57, 3.12].forEach((k, i) => tone(92 * k, 0.52 + i * 0.004, 2.4 - i * 0.35, 'sine', 0.13 / (1 + i * 0.7))); // 징
-    tone(1318, 0.78, 1.1, 'sine', 0.045); tone(1976, 0.9, 0.9, 'sine', 0.03); tone(110, 0.8, 1.4, 'sawtooth', 0.025, 82); // 종 + 마기
-  } catch {}
-}
 act('tSwap', () => { const dr = D(); [dr.blue, dr.red] = [dr.red, dr.blue]; [dr.champs.blue, dr.champs.red] = [dr.champs.red, dr.champs.blue]; [dr.bans.blue, dr.bans.red] = [dr.bans.red, dr.bans.blue]; if (dr.winner) dr.winner = dr.winner === 'blue' ? 'red' : 'blue'; keep(); });
 act('tClear', () => { if (confirm('라인업과 입력 내용을 모두 비울까요?')) { draft = blank(); keep(); } });
-// 기록을 고칠 때 승패·명단·시각이 바뀌면 시장 경기 수입이 달라진다 → 저장 확인 창에 누가 얼마나 바뀌는지 보여 준다
-function mkWarn(dr) {
-  const old = edit && S.store.data.matches[edit.id]; if (!old) return '';
-  const at = dr.at ? new Date(dr.at).getTime() : Date.now(), imp = mkImpact(old, { ...old, blue: dr.blue, red: dr.red, winner: dr.winner, at });
-  return imp.length ? `<p class="tsv-mk">💰 ${esc(mkImpactTxt(imp).trim()).replace(/\n/g, '<br>')}</p>` : '';
-}
 // 같은 경기 두 번 저장 방지(2026-12-10): 같은 팀 구성으로 여러 판 하는 일은 흔하므로, 열 명의 챔피언까지 모두 같은 경기가
 // 12시간 안에 이미 있을 때만 저장 확인 창에 경고를 띄운다(진영이 바뀐 경우도 같은 경기로 본다). 챔피언을 다 안 적었으면 묻지 않는다. 새 기록일 때만
 const DUP_MS = 12 * 3600e3;
@@ -428,7 +341,7 @@ act('tSave', async (d, btn) => {
     const dup = dupOf(dr);
     const nm = (ids) => ids.map((p, i) => `<li><small>${LANE_NAME[LANES[i]]}</small>${esc(S.st.P[p]?.name || '?')}</li>`).join('');
     modal(`${mh(edit ? '수정 내용 저장' : '경기 결과 저장')}<div class="tsv"><p class="tsv-h ${dr.winner}"><b>${dr.winner === 'blue' ? '블루' : '레드'} 승리</b>로 저장할까요?</p><div class="tsv-t"><ol class="blue ${dr.winner === 'blue' ? 'win' : ''}"><h4>BLUE${dr.winner === 'blue' ? ' 🏆' : ''}</h4>${nm(dr.blue)}</ol><ol class="red ${dr.winner === 'red' ? 'win' : ''}"><h4>RED${dr.winner === 'red' ? ' 🏆' : ''}</h4>${nm(dr.red)}</ol></div>
-      ${mkWarn(dr)}${dup ? `<p class="tsv-dup">⚠️ <b>같은 팀·같은 챔피언 경기가 이미 있어요</b><br>${fmtDT(dup.at)} · ${dup.winner === 'blue' ? '블루' : '레드'} 승리로 저장된 경기와 열 명의 챔피언이 모두 같아요. 같은 판을 두 번 저장하는 건 아닌지 확인해 주세요.</p>` : ''}<div class="row tsv-b"><button class="btn" data-a="close">취소</button><button class="btn pri" id="tsv-ok" data-a="tSave" data-ok="1">${dup ? '그래도 저장' : '저장'}</button></div></div>`, 'tsv-sheet');
+      ${dup ? `<p class="tsv-dup">⚠️ <b>같은 팀·같은 챔피언 경기가 이미 있어요</b><br>${fmtDT(dup.at)} · ${dup.winner === 'blue' ? '블루' : '레드'} 승리로 저장된 경기와 열 명의 챔피언이 모두 같아요. 같은 판을 두 번 저장하는 건 아닌지 확인해 주세요.</p>` : ''}<div class="row tsv-b"><button class="btn" data-a="close">취소</button><button class="btn pri" id="tsv-ok" data-a="tSave" data-ok="1">${dup ? '그래도 저장' : '저장'}</button></div></div>`, 'tsv-sheet');
     return;
   }
   if (document.getElementById('tsv-ok')) closeModal();
@@ -444,7 +357,7 @@ act('tSave', async (d, btn) => {
     id, at, seq: old?.seq || 0, seriesId: seriesFor(dr) || id, blue: [...dr.blue], red: [...dr.red], winner: dr.winner,
     champs: { blue: [...dr.champs.blue], red: [...dr.champs.red] }, bans: { blue: dr.bans.blue.filter(Boolean), red: dr.bans.red.filter(Boolean) }, kda,
     snap: sameLine && old.snap ? old.snap : { bs: ev.bs, rs: ev.rs, pBlue: +ev.pBlue.toFixed(4) },
-    ...((dr.gw ?? old?.gw) ? { gw: true } : {}), // 문파전으로 짠 경기(문파 화면의 문파전 기록)
+    ...((dr.gw ?? old?.gw) ? { gw: true } : {}), // 옛 문파전 표시는 고쳐도 그대로 둔다(문파 기능은 2026-12-13 없앰)
     ...(dr.stats || old?.stats ? { stats: dr.stats || old.stats } : {}), ...(dr.dur || old?.dur ? { dur: dr.dur || old.dur } : {}), // 리플레이에서 읽은 상세 기록
   };
   btn.disabled = true;

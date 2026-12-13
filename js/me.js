@@ -7,7 +7,6 @@ import { chem, dayKey, ovrOf } from './stats.js';
 import { missOf, weightOf, LUCK_MAX, boardLive } from './board.js';
 import { ticketInfo } from './gacha.js';
 import { myPostAlerts } from './talk.js';
-import { meStrip } from './guild.js';
 import { loginPid } from './login.js';
 
 const meKey = () => 'naejeon:me:' + S.key;
@@ -194,7 +193,6 @@ page('me', {
       </div>
       ${s.titles.length ? `<div class="me-ttl">${titleChips(s, 4)}</div>` : ''}
     </section>
-    ${meStrip(id)}
     <div class="me-ks">
       ${kpi('전적', `${s.g}<i>판</i>`, `${s.w}승 ${l}패`, '', undefined)}
       ${kpi('승률', s.rg ? `${s.wr}<i>%</i>` : '—', s.rg < s.g ? `승률 초기화 후 ${s.rg}판` : s.recent.length ? dots(s.recent) : '최근 경기 없음', s.rg ? (s.wr >= 60 ? 'pos' : s.wr <= 40 ? 'neg' : '') : '')}

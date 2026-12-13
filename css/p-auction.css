@@ -185,7 +185,7 @@ body.lite .au-tbar i{transition:none}
 .au-banner::before{content:"";position:absolute;left:18px;right:18px;top:-1px;height:3px;border-radius:0 0 3px 3px;background:var(--tc,transparent)}
 .au-stats>.au-st{border-top:2px solid color-mix(in srgb,var(--tc) 70%,transparent)}
 .au-stats>.au-st small{color:color-mix(in srgb,var(--tc) 60%,#fff)}
-.au-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:2px 0 4px}
+.au-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 4px}
 .au-mode{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 12px 11px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);cursor:pointer;transition:border-color .2s,background .2s}
 .au-mode input{position:absolute;opacity:0;pointer-events:none}
 .au-mode .ic{width:20px;height:20px;color:var(--mut)}
@@ -197,7 +197,7 @@ body.lite .au-tbar i{transition:none}
 .au-mode.m-blind .ic{color:#c9a8ff}
 .au-mode.m-blind.on{border-color:#a98bff;background:linear-gradient(180deg,rgba(169,139,255,.18),rgba(169,139,255,.05));box-shadow:0 0 0 1px rgba(169,139,255,.4) inset}
 .au-mode:has(input:focus-visible){outline:2px solid var(--gold2);outline-offset:2px}
-@media (max-width:980px){.au-modes{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:980px){.au-modes{grid-template-columns:1fr}}
 @media (max-width:600px){.au-modes{grid-template-columns:1fr}}
 @media (max-width:600px){.au-mode{display:grid;grid-template-columns:22px auto 1fr;align-items:center;column-gap:8px;padding:11px 12px}}
 @media (max-width:600px){.au-mode small{grid-column:2 / -1}}
@@ -252,8 +252,6 @@ body.lite .au-reveal.anim .au-rvc{animation:none}
 @media (max-width:640px){.item.au-blind{display:block}}
 @media (max-width:640px){.item.au-blind .au-q{display:none}}
 @media (max-width:640px){.au-bh h1{font-size:22px}}
-.au-sreg{display:flex;flex-direction:column;gap:6px;margin:10px 0}
-.au-sreg .good{margin:0;font-weight:700}
 /* 경매 꾸밈 그림(2026-12-02, img/auction/): 화면 뒤 경매장 배경(PC 가로 · 세로 화면은 휴대폰용 하나만) + 망치·원보·동전·두루마리·상자 아이콘 */
 .au-bgimg{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(6,8,14,.55),rgba(6,8,14,.82) 55%,rgba(6,8,14,.94)),url(../img/auction/bg-pc.webp) center/cover no-repeat;opacity:.9}
 @media (max-aspect-ratio:4/5){.au-bgimg{background:linear-gradient(180deg,rgba(6,8,14,.5),rgba(6,8,14,.8) 50%,rgba(6,8,14,.94)),url(../img/auction/bg-m.webp) center top/cover no-repeat}}
@@ -356,7 +354,7 @@ body.lite .mr-hero .mr-lan,body.lite .mr-petal,body.lite .mr-live,body.lite .mr-
 .mr-pod .bidnow span .ic{color:var(--mr-gold)}.mr-pod .bidnow.lead span .au-tn{color:color-mix(in srgb,var(--tc,#ffd98a) 60%,#fff)}
 .mr-ptime{left:auto;right:6.5%;width:30%;justify-content:flex-end}
 .mr-pod .bidnow span span{position:static;transform:none;max-width:none;display:inline;overflow:visible;font:inherit;text-shadow:inherit}
-/* 무림풍 글씨체: 경매 화면 전체를 송명체로(문파 화면과 같은 글씨). 숫자(.mono)·입력칸은 읽기 쉽게 그대로, 제목은 금빛 */
+/* 무림풍 글씨체: 경매 화면 전체를 송명체로. 숫자(.mono)·입력칸은 읽기 쉽게 그대로, 제목은 금빛 */
 body.au-page #main,body.au-page .au-banner{font-family:"Song Myung",var(--sans)}
 body.au-page #main input,body.au-page #main select,body.au-page #main textarea{font-family:var(--sans)}
 body.au-page #main .mono,body.au-page .au-banner .mono{font-family:var(--mono)}

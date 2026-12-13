@@ -129,7 +129,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   errs.push(...A.errs, ...B.errs);
   await A.close(); await B.close();
 
-  // 10) 휴대폰 라인 추첨 장면: 지금 추첨하는 라인이 맨 위, 나머지는 접힘
+  // 10) 휴대폰 라인 추첨 장면(2026-12-13 슬롯 없앤 단순 추첨): 라인별 줄이 화면 너비 안 · 가로 넘침 없음
   const be3 = new Backend(); const seed3 = await makeSeed(b); for (const [c, d] of Object.entries(seed3)) be3.seed(c, d);
   const M = await client(b, be3, 'WORK', 'M', { ctx: await device(b, be3, 'WORK', 'M', { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }) });
   await open(M, 'today', 1000);
@@ -139,11 +139,11 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await M.evaluate(async (mids) => { const { S } = await import('/js/core.js'); await S.store.tx('meta', 'board', (d) => { d.picks = Object.fromEntries(mids.map((id, i) => [id, [i === 9 ? 'adc' : i % 2 ? 'top' : 'mid']])); return d; }); }, mids);
   M.on('dialog', (d) => d.accept());
   await M.waitForTimeout(500); await M.tap('#modal.on [data-a=bdGo]').catch((e) => console.log('   (강제 마감 못 누름)', e.message.slice(0, 80))); await M.waitForTimeout(300);
-  await M.waitForSelector('.lp.drawing .dr-tl', { timeout: 15000 }).catch(() => {});
-  await M.waitForSelector('.lp.drawing .dr-sh', { timeout: 9000 }).catch(() => {});
-  const lay = await M.evaluate(() => { const st = document.querySelector('.dr-stage'), bd = document.querySelector('.dr-board'), tl = document.querySelector('.dr-tl'); const r = (e) => e?.getBoundingClientRect(); return { n: document.querySelectorAll('.dr-tl .dr-ch').length, st: r(st), bd: r(bd), tlw: tl ? tl.scrollWidth >= tl.clientWidth : false, over: document.documentElement.scrollWidth - innerWidth }; });
-  ok(lay.n >= 2 && lay.st && lay.st.width > 300, `휴대폰 추첨: 진행 줄 ${lay.n}칸 · 무대가 화면 너비에 맞음(${Math.round(lay.st?.width || 0)})`);
-  ok(lay.bd && lay.bd.top >= lay.st.bottom - 2 && lay.over <= 0, `확정 보드는 무대 아래 · 가로 넘침 없음(${lay.over})`);
+  await M.waitForSelector('.lp.drawing .ld-row', { timeout: 15000 }).catch(() => {});
+  await M.waitForSelector('.lp.drawing .ld-row.on', { timeout: 9000 }).catch(() => {});
+  const lay = await M.evaluate(() => { const rows = [...document.querySelectorAll('.ld .ld-row')], r = (e) => e.getBoundingClientRect(); return { n: rows.length, w: rows.map((e) => Math.round(r(e).width)), fit: rows.every((e) => r(e).left >= -1 && r(e).right <= innerWidth + 1), chips: document.querySelectorAll('.ld-row .ld-c').length, over: document.documentElement.scrollWidth - innerWidth }; });
+  ok(lay.n >= 2 && lay.chips >= 4 && lay.w.every((w) => w > 280), `휴대폰 추첨: 라인 줄 ${lay.n}개 · 후보 칸 ${lay.chips}개 · 줄 너비 ${lay.w.join(',')}`);
+  ok(lay.fit && lay.over <= 0, `줄이 화면 안 · 가로 넘침 없음(${lay.over})`);
   errs.push(...M.errs);
   console.log('오류:', errs.join(' | ') || '없음'); ok(!errs.length, '페이지 오류 없음');
   await b.close();

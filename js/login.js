@@ -45,7 +45,7 @@ function begin(s) {
     gmeSet(s.pid, s.h); // 가챠·크리스마스 이벤트도 이 선수로 열린 상태
     try { localStorage.setItem(LAST(), s.pid); } catch {} // 다음 로그인 창에서 맨 위에 보여 줄 '지난번 선수'
     try {
-      localStorage.setItem('naejeon:me:' + S.key, s.pid); // 내 페이지·문파 등 '나'
+      localStorage.setItem('naejeon:me:' + S.key, s.pid); // 내 페이지 등 '나'
       const nm = S.store.data.players?.[s.pid]?.name;
       if (nm) localStorage.setItem('naejeon:nick', nm.slice(0, 12)); // 접속자 목록·채팅 이름 = 로그인한 선수 이름(직접 바꾸지 않음)
     } catch {}

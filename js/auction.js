@@ -1,5 +1,5 @@
 // 팀 경매: 문주가 한정 냥으로 선수를 한 명씩 호가. 타이머·호가는 DB 트랜잭션으로 모든 접속자에게 동기화된다.
-import { gname, gOf, GUILDS, S, page, act, esc, uid, col, pname, go, refresh, toast, needAdmin, isAdmin, ic, champIcon, sigChamp, dots, streak, titleChips, LANES, LANE_NAME, LANE_ICON, LANE_COLOR } from './core.js';
+import { gname, S, page, act, esc, uid, col, pname, go, refresh, toast, needAdmin, isAdmin, ic, champIcon, sigChamp, dots, streak, titleChips, LANES, LANE_NAME, LANE_ICON, LANE_COLOR } from './core.js';
 import { kakaoBtn } from './kakao.js';
 import { dayKey } from './stats.js';
 import { setDraftTeams } from './today.js';
@@ -195,7 +195,6 @@ function lobbyList() {
       ['live', 'bolt', '실시간 경매', '이름을 보고 실시간으로 호가'],
       ['blind', 'mask', '익명 경매', '누구인지 숨기고 힌트만 보고 호가 · 끝나면 한꺼번에 공개'],
       ['batch', 'edit', '일괄 입찰', '모든 인재 가격을 제출한 뒤 한 번에 공개'],
-      ['sect', 'guilds', '인재 쟁탈전', '문파 대장이 익명으로 문파원을 영입 · 인원 제한 없이 모두 영입할 때까지'],
     ].map(([v, i, t, d]) => { const on = v === 'sect' ? AU.mode === 'live' && AU.sect : v === 'blind' ? AU.mode === 'live' && AU.blind && !AU.sect : v === 'live' ? AU.mode === 'live' && !AU.blind : AU.mode === v; return `<label class="au-mode m-${v}${on ? ' on' : ''}"><input type="radio" name="auMode" value="${v}" data-c="auMode" ${on ? 'checked' : ''}>${aico({ live: 'mr-gavel', blind: 'mr-bag', batch: 'mr-scroll', sect: 'mr-jade' }[v], 'mdi', 34, 34)}<b>${t}</b><small>${d}</small></label>`; }).join('')}</div>${AU.mode === 'live' && AU.blind ? `<small class="mut">${AU.sect ? '인재 쟁탈전: 익명 경매와 같고 팀 인원 제한이 없어요. 문주는 정파·마교 대장으로 정하면 팀 이름이 문파 이름이 돼요. ' : '익명 경매: '}라인 유형·라인 점수 등급·주라인 실전 승률·플레이 스타일·소통 같은 힌트만 보여요(최근 승패는 안 보여요).</small>` : ''}</div>
     <div class="ausel">
       <div class="au-pool">
@@ -327,21 +326,7 @@ function revealHTML(r) {
     return `<div class="au-rvc" style="--i:${i}${ti >= 0 ? `;--tc:${teamColor(ti)}` : ''}"><small>인재 ${esc(a)}</small><b>${pname(pid)}</b><span>${ti >= 0 ? `${tname(r, ti)} · ${m.price ? m.price + '냥' : '자동 배정'}` : '예비'}</span></div>`;
   }).join('')}</div></div>`;
 }
-// 인재 쟁탈전이 끝나면: 팀(대장 문파)대로 문파 소속 등록(관리자). 이미 그 문파인 사람은 그대로, 등록하면 방에 등록 시각을 남긴다
-const sectPlan = (r) => r.teams.flatMap((t) => { const g = gOf(t.captain); return g ? t.members.map((m) => [m.pid, g]) : []; });
-function sectReg(r) {
-  if (!r.cfg.sect) return '';
-  const plan = sectPlan(r), ch = plan.filter(([id, g]) => gOf(id) !== g);
-  if (!plan.length) return '<p class="hint">문주가 문파 대장이 아니라서 문파 등록은 할 수 없어요(관리 → 문파에서 직접 배정).</p>';
-  return `<div class="au-sreg">${r.reg ? `<p class="good">${ic('flag', 'ie')}문파 소속에 등록했어요 · ${new Date(r.reg).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>` : ''}
-    ${ch.length ? `<button class="btn gold block" data-a="auSectReg" data-id="${r.id}">${ic('guilds')}결과대로 문파 소속 등록 (${ch.length}명 변경)</button><p class="hint">${r.teams.map((t) => { const g = gOf(t.captain); return g ? `${esc(GUILDS[g].n)} ${t.members.length}명` : ''; }).filter(Boolean).join(' · ')} · 관리자만 할 수 있어요. 이미 그 문파인 사람은 그대로 둬요.</p>` : r.reg ? '' : '<p class="hint">모두 이미 결과대로 소속돼 있어요.</p>'}</div>`;
-}
-act('auSectReg', (d) => needAdmin(async () => {
-  const r = room(d.id); if (!r || !r.cfg.sect || r.status !== 'done') return;
-  const plan = sectPlan(r), n = plan.filter(([id, g]) => gOf(id) !== g).length;
-  if (!n || !confirm(`인재 쟁탈전 결과대로 ${n}명의 문파 소속을 바꿀까요?`)) return;
-  try { const { bulkAssign } = await import('./guild.js'); const k = await bulkAssign(plan, 'auction'); await S.store.patch('auctions', r.id, { reg: Date.now() }); toast(`${k}명을 문파에 등록했어요`); } catch (e) { toast('등록 실패: ' + (e.code || e.message)); }
-}));
+
 function roomView(id, token) {
   const r = room(id), st = S.st;
   if (!r || r.deleted || r.status === 'deleted') return `<div class="panel empty">이 경매 방은 삭제되어 더 이상 참여할 수 없습니다. <a href="#/auction">경매 목록으로</a></div>`;
@@ -405,7 +390,6 @@ function roomView(id, token) {
     stage = `<div class="panel stage au-done"><div class="mr-dh">${aico('mr-open', 'mr-dhi', 250, 200)}<h2>폐장 · 경매 완료</h2></div>${r.unsold.length ? `<p class="mut">예비: ${r.unsold.map(pname).join(', ')}</p>` : ''}
       ${(() => { const x = resultStats(r); return `<div class="au-stats">${x.top ? `<div><small>${ic('coin', 'ie')}최고가</small><b>${pname(x.top.pid)}</b><span>${tname(r, x.top.ti)} · ${x.top.price}냥</span></div>` : ''}${x.value ? `<div><small>${ic('leaf', 'ie')}가성비</small><b>${pname(x.value.pid)}</b><span>OVR ${x.value.ovr} · ${x.value.price}냥</span></div>` : ''}${x.teams.map((t, i) => `<div class="au-st" style="--tc:${teamColor(i)}"><small>${esc(t.name)}</small><b>평균 OVR ${t.avg}</b><span>사용 ${t.used}냥 · 남은 ${t.points}냥</span></div>`).join('')}</div>`; })()}
       ${r.cfg.blind ? revealHTML(r) : ''}
-      ${sectReg(r)}
       <button class="btn block" data-a="auResult" data-id="${r.id}">${ic('copy')}결과 복사 (단톡방에 붙여 넣기)</button>${kakaoBtn('auction', r.id, '카톡으로 결과 공유').replace('class="btn kk-btn"', 'class="btn block kk-btn"')}
       ${r.teams.length >= 2 ? `${r.teams.length > 2 ? `<div class="row au-dl">${['블루', '레드'].map((side, k) => `<label class="fld"><span>${side}</span><select class="inp" data-c="auDl" data-i="${k}">${r.teams.map((t, i) => `<option value="${i}" ${Math.min(AU.dl[k], r.teams.length - 1) === i ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
       <button class="btn pri block big" data-a="auToDraft" data-id="${r.id}">${ic('today')}이 팀으로 팀 구성하기 라인업 채우기</button><p class="hint">${r.teams.length > 2 ? '고른 두 팀이' : '첫 번째 팀이 블루, 두 번째 팀이 레드로'} 들어가고 라인은 점수 기준으로 자동 배치됩니다(이후 수정 가능).</p>` : ''}
@@ -531,7 +515,7 @@ const auReady = (id) => {
 act('auOld', async () => { AU.oldBusy = true; refresh(); await S.store.need('auctions', true); AU.oldBusy = false; if (S.page === 'auction') refresh(); });
 // 경매 화면에 있는 동안 body.au-page: 시즌(크리스마스) 장식을 숨기고 무림 경매장 분위기로(p-auction.css). 다른 화면으로 가면 바로 풀림
 const auPg = () => document.body.classList.toggle('au-page', S.page === 'auction');
-// 무림풍 글씨체(문파 화면과 같은 송명체 Song Myung): 경매 화면을 처음 열 때 한 번만 받는다(필요한 글자 조각만 내려받음, display=swap이라 받기 전엔 기본 글씨)
+// 무림풍 글씨체(송명체 Song Myung): 경매 화면을 처음 열 때 한 번만 받는다(필요한 글자 조각만 내려받음, display=swap이라 받기 전엔 기본 글씨)
 if (!document.getElementById('mr-font')) { const f = document.createElement('link'); f.id = 'mr-font'; f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Song+Myung&display=swap'; document.head.appendChild(f); }
 addEventListener('hashchange', () => setTimeout(auPg, 0));
 page('auction', {
@@ -604,7 +588,7 @@ act('auCreate', async () => {
   const r = {
     id, name: AU.name.trim() || `${dayKey(Date.now()).slice(5)} 경매`, createdAt: Date.now(), status: 'lobby', host,
     cfg: { points: AU.points, unit: AU.unit, sec: AU.sec, ext: AU.ext, delay: AU.delay, size: AU.mode === 'live' && AU.sect ? 99 : 5, hide: AU.hide, mode: AU.mode, ...(AU.mode === 'live' && AU.blind ? { blind: true } : {}), ...(AU.mode === 'live' && AU.sect ? { sect: true } : {}) },
-    teams: caps.map((pid) => ({ name: AU.mode === 'live' && AU.sect && GUILDS[gOf(pid)] ? GUILDS[gOf(pid)].n : nm(pid) + ' 팀', captain: pid, token: tok(), points: Math.max(0, AU.points - (AU.hcap[pid] || 0)), members: [] })),
+    teams: caps.map((pid) => ({ name: nm(pid) + ' 팀', captain: pid, token: tok(), points: Math.max(0, AU.points - (AU.hcap[pid] || 0)), members: [] })),
     pool: parts, unsold: [], round: 1, cur: null, log: [], chat: [],
     ...(AU.mode === 'live' && AU.blind ? { alias: Object.fromEntries(parts.map((p, i) => [p, letter(i)])) } : {}), // 인재 A·B…(경매 순서와 같음)
   };

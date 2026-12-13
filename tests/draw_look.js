@@ -1,4 +1,4 @@
-// 사이버 무림 라인 추첨·디자인 묶음(2026-12-07): 보이는 모양만 바뀌고 동작은 그대로인지
+// 라인 추첨 창(2026-12-13 간단한 줄 추첨 · 흑금, 그림 없음)·디자인 묶음: 보이는 모양만 바뀌고 동작은 그대로인지
 const { chromium } = require('playwright'); const { makeSeed, client, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 150)); } return false; };
@@ -30,17 +30,15 @@ const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now()
   const L = ['top', 'top', 'top', 'top', 'mid', 'mid', 'mid', 'jg', 'adc', 'sup'];
   await A.evaluate(async ({ ids, L }) => { const c = await import('/js/core.js'); await c.S.store.tx('meta', 'board', (r) => { const picks = { ...r.picks }, done = { ...(r.done || {}) }; ids.forEach((id, i) => { if (i) { picks[id] = [L[i], 'any']; done[id] = 1; } }); return { ...r, picks, done }; }); }, { ids, L });
   await A.waitForTimeout(500); await A.click('#modal.on [data-a=bdDone]');
-  await A.waitForSelector('#modal.on .lp.drawing .dr-tl', { timeout: 8000 });
-  ok(await until(async () => !!(await A.$('#modal.on .dr-sh .lp-ico')), 9000), '추첨 무대 머리 표시');
-  const look = await A.evaluate(() => { const s = document.querySelector('#modal.on .sheet.lp-sheet'), ico = document.querySelector('.lp.drawing .dr-sh .lp-ico'); return { bg: getComputedStyle(s).backgroundImage, emb: getComputedStyle(ico).backgroundImage }; });
-  ok(/img\/draw\/bg-pc\.webp/.test(look.bg) && /img\/draw\/(top|jg|mid|adc|sup)\.webp/.test(look.emb), '추첨 창: 배경 그림·라인 문장 그림 → ' + look.emb.slice(-30));
-  ok(await A.$$eval('#modal.on .dr-board .dr-slot', (x) => x.length === 10), '확정 보드 10칸(5라인 × 2)');
-  const sl = await until(async () => A.evaluate(() => !!document.querySelector('#modal.on .sl-mac .sl-strip .sl-c')), 15000) && await A.evaluate(() => { const ar = [...document.querySelectorAll('#modal.on .sl-area span')], cs = [...document.querySelectorAll('#modal.on .sl-strip .sl-c')], n = ar.length; const hs = cs.slice(0, n).map((c) => c.getBoundingClientRect().height), ws = ar.map((a) => parseFloat(a.style.getPropertyValue('--w'))); return { n, hs, ws, pct: ar.every((a) => /\d+%/.test(a.innerText)) }; });
-  ok(sl && sl.n >= 2 && sl.pct && sl.hs.every((h, i) => Math.abs(h / sl.hs[0] - sl.ws[i] / sl.ws[0]) < 0.08 || h <= 35), `슬롯머신: 릴 칸 높이·영역 띠 넓이 = 확률 → ${JSON.stringify(sl && { hs: sl.hs.map(Math.round), ws: sl.ws })}`);
-  const y1 = await A.evaluate(() => document.querySelector('#modal.on .sl-strip')?.style.transform || ''); await A.waitForTimeout(400); const y2 = await A.evaluate(() => document.querySelector('#modal.on .sl-strip')?.style.transform || '');
-  ok(y1 && y2 && y1 !== y2, `릴이 돎(${y1.slice(0, 40)} → ${y2.slice(0, 40)})`);
-  ok(await until(async () => A.evaluate(() => { const m = document.querySelector('#modal.on .sl-mac.win'); if (!m) return false; const h = m.querySelector('.sl-c.hit'), ln = m.querySelector('.sl-line').getBoundingClientRect(), r = h?.getBoundingClientRect(); return !!h && r.top <= ln.top + 1 && r.bottom >= ln.bottom - 1 && m.querySelector('.sl-ban b').textContent === h.querySelector('b').textContent.replace(/나$/, ''); }), 15000), '멈춘 칸이 결승선 위 · 확정 배너 이름 = 그 칸');
-  ok(await until(async () => A.evaluate(() => !!document.querySelector('#modal.on .dr-slot.on'))), '확정 보드 칸 채움');
+  await A.waitForSelector('#modal.on .lp.drawing .ld-row', { timeout: 8000 });
+  const look = await A.evaluate(() => { const s = document.querySelector('#modal.on .sheet.lp-sheet'), cs = (e, p) => getComputedStyle(e, p).backgroundImage; const all = [s, ...s.querySelectorAll('*')].flatMap((e) => [cs(e), cs(e, '::before'), cs(e, '::after')]); return { img: all.filter((x) => /url\(/.test(x) && !/data:/.test(x)), rows: s.querySelectorAll('.ld-row').length, chips: [...s.querySelectorAll('.ld-c[data-id]')].map((c) => c.querySelector('em')?.textContent || '') }; });
+  ok(!look.img.length, '추첨 창: 그림 파일 없이 CSS만' + (look.img.length ? ' → ' + look.img[0].slice(0, 60) : ''));
+  ok(look.rows >= 2 && look.chips.length >= 5 && look.chips.every((t) => /^\d+(\.\d)?%$/.test(t)), `몰린 라인만 줄로(${look.rows}줄) · 이름 옆 뽑힐 확률 → ${look.chips.join(' ')}`);
+  ok(!(await A.$('#modal.on .sl-mac, #modal.on .dr-board')), '슬롯머신·확정 보드 없음');
+  ok(await until(async () => !!(await A.$('#modal.on .ld-row.on .ld-c.hl')), 9000), '지금 줄에서 빛이 이름 사이를 돎');
+  if (process.env.SHOT) await A.screenshot({ path: process.env.SHOT + '/draw_pc.png' });
+  ok(await until(async () => !!(await A.$('#modal.on .ld-row .ld-c.won[data-id]')), 12000), '멈춘 이름이 금박으로 확정');
+  if (process.env.SHOT) { await A.waitForTimeout(300); await A.screenshot({ path: process.env.SHOT + '/draw_pc2.png' }); }
   await A.click('#modal.on [data-a=bdSkip]');
   ok(await until(async () => !!(await A.$('#modal.on .lf'))), '건너뛰기 → 최종 라인업 그대로');
   // 휴대폰: ⋯ 메뉴 안에 AI·진영 교체·비우기

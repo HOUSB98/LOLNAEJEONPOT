@@ -46,8 +46,8 @@
 </script>
 <script>
 (function () {
-  var V = '20261211g'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
-  var JS = ['app', 'core', 'stats', 'store', 'config', 'social', 'season', 'today', 'board', 'dice', 'talk', 'vote', 'players', 'hook', 'gacha', 'login', 'finder', 'kakao', 'recruit', 'me', 'admin', 'auction', 'replay', 'maker', 'scores', 'xmas', 'newyear', 'recap', 'guild', 'guildart', 'gchat', 'guildx', 'guildq', 'gmap', 'xevent', 'market', 'coin', 'mknote', 'mkadmin', 'mkpop', 'home'];
+  var V = '20261213a'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
+  var JS = ['app', 'core', 'stats', 'store', 'config', 'social', 'season', 'today', 'board', 'dice', 'talk', 'vote', 'players', 'hook', 'gacha', 'login', 'finder', 'kakao', 'recruit', 'me', 'admin', 'auction', 'replay', 'maker', 'scores', 'xmas', 'newyear', 'recap', 'xevent', 'mknote', 'home'];
   var ok = !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'));
   var q = ok ? '?v=' + V : '', map = {};
   JS.forEach(function (n) { map['./js/' + n + '.js'] = './js/' + n + '.js' + q; });
@@ -60,7 +60,7 @@
     + '<link rel="stylesheet" href="css/style.css?v=' + V + '">'
     + (season ? '<link rel="stylesheet" href="css/season.css?v=' + V + '">' : ''));
   // 그래도 파일이 섞여 시작이 안 되면 한 번만: 이 사이트 파일을 서버에서 새로 받아 캐시를 바꾼 뒤 다시 연다(js/core.js의 lazyPage도 씀)
-  var files = JS.map(function (n) { return 'js/' + n + '.js' + q; }).concat('css/style.css?v=' + V, 'css/season.css?v=' + V, 'css/guild.css?v=' + V, ['auction', 'admin', 'recap', 'me', 'scores', 'maker', 'replay', 'xevent', 'players', 'today', 'gacha'].map(function (n) { return 'css/p-' + n + '.css?v=' + V; }), location.href); // p-*: 화면 전용 스타일(core.js lazyCss)
+  var files = JS.map(function (n) { return 'js/' + n + '.js' + q; }).concat('css/style.css?v=' + V, 'css/season.css?v=' + V, ['auction', 'admin', 'recap', 'me', 'scores', 'maker', 'replay', 'xevent', 'players', 'today', 'gacha'].map(function (n) { return 'css/p-' + n + '.css?v=' + V; }), location.href); // p-*: 화면 전용 스타일(core.js lazyCss)
   window.NP_HEAL = function () {
     try { if (sessionStorage.getItem('np:heal')) return false; sessionStorage.setItem('np:heal', '1'); } catch (e) { return false; }
     Promise.all(files.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); })).then(function () { location.reload(); });
@@ -70,7 +70,6 @@
 </script>
 </head>
 <body>
-<div id="sitebg" aria-hidden="true"></div>
 <div id="splash"></div>
 <script>
 // 로딩창(먹물): 검은 화면에 먹 한 방울 → 번짐 → 붓으로 문양을 긋고 글자가 먹에서 스며 나옴. 그림 파일 없이 벡터(SVG)·CSS로만(css/style.css '먹물 로딩창').
