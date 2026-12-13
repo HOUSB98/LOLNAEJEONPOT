@@ -2,14 +2,10 @@
 import { S, page, act, esc, uid, col, settings, pname, refresh, fmtDT, toast, download, csv, modal, closeModal, mh, sha, needAdmin, isAdmin, history, ic, LANES, LANE_NAME, LANE_ICON } from './core.js';
 import { xevOn, xevOpen } from './core.js';
 import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, MASTER_G, MASTER_WR } from './stats.js';
-import { guildAdminHTML, GUILD_COLS, smaller, adminSet } from './guild.js';
-import { econAdminHTML } from './guildx.js';
-import { guildOn, mkImpact, mkImpactTxt } from './core.js';
 import { exportMatches } from './app.js';
 import { callWorker, hookOn, USAGE, loadUsage, won, WORKER_VER, workerVer } from './hook.js';
 import { WORKER_URL } from './config.js';
 import { gachaAdminHTML } from './gacha.js';
-import { marketAdminHTML } from './mkadmin.js'; // 관리 > 코인(코인 코드 market.js 도 함께 불러옴)
 import { nick } from './social.js';
 import { missOf, weightOf, LUCK_MAX, TALK } from './board.js';
 
@@ -32,7 +28,7 @@ function calHTML(st, cfg) {
     <p class="hint">스케일은 '누가 유리한가'는 바꾸지 않고 '몇 % 유리한가'만 바꿔요. 그래서 적중률은 그대로이고, 예상 60%인 경기에서 실제로 10판 중 6판쯤 이기도록 맞춰져요(표의 실제 승률이 예상 평균에 가까울수록 정확, 판수를 감안해 우연한 차이 안이면 초록·벗어나면 빨강). 적용하면 오늘의 내전 예상승률과 앞으로 저장하는 경기에 쓰여요. 이미 저장된 경기는 기록 당시 예상승률을 그대로 쓰고${c.noSnap ? `, 기록 당시 값이 없는 옛 경기 ${c.noSnap}판만 새 값으로 다시 계산돼 업셋 수가 조금 바뀔 수 있어요` : ''}. 언제든 위 설정에서 되돌릴 수 있어요.</p></div>`;
 }
 // ---------- 초대 링크 새로 만들기: 모든 기록을 새 코드로 복사하고 옛 코드는 닫는다(meta/closed, 문서는 지우지 않음) ----------
-const ROT_COLS = ['players', 'matches', 'meta', 'chat', 'posts', 'comments', 'votes', 'ballots', 'auctions', 'history', 'reveals', 'gacha', 'ops', ...GUILD_COLS, 'gshop', 'glotto']; // presence(접속 표시)는 옮기지 않음
+const ROT_COLS = ['players', 'matches', 'meta', 'chat', 'posts', 'comments', 'votes', 'ballots', 'auctions', 'history', 'reveals', 'gacha', 'ops', 'gchat_j', 'gchat_m', 'gboard_j', 'gboard_m', 'gshop', 'glotto']; // presence(접속 표시)는 옮기지 않음. gchat_*·gboard_*·gshop·glotto 는 없앤 문파 기능의 옛 기록(쓰지 않지만 지우지 않고 함께 옮김)
 const newKey = () => { const a = crypto.getRandomValues(new Uint8Array(20)); return [...a].map((b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join(''); };
 const rotHTML = () => `<div class="panel rot"><div class="ph"><b>${ic('lock')}초대 링크 새로 만들기</b><small class="mut">링크가 밖으로 퍼졌을 때</small></div>
   <p class="sm">모든 기록(선수·경기·설정·채팅·게시판·경매·가챠)을 새 초대 코드로 옮기고, 지금 링크로 들어오는 사람에게는 "이 초대 링크는 더 이상 쓰지 않아요" 안내만 보여 줘요. 옛 기록은 지우지 않아요.</p>
@@ -113,7 +109,7 @@ addEventListener('usage', () => { const el = document.getElementById('uzbox'); i
 
 
 // ---------- 관리 화면 탭(선수 · 내전 · 서버 · 설정 · 칭호): 고른 탭만 그린다. 마지막에 본 탭을 기억(naejeon:admtab), 주소 #/admin/<탭> 으로 바로 열 수도 있음 ----------
-const ATABS = [['players', 'users', '선수', '관리'], ['play', 'target', '내전', '도구'], ['server', 'bolt', '서버', '· 연동'], ['config', 'admin', '설정', '· 백업'], ['titles', 'scroll', '칭호', '도감'], ['guild', 'guild', '문파', '관리'], ['market', 'coin', '코인', '관리']];
+const ATABS = [['players', 'users', '선수', '관리'], ['play', 'target', '내전', '도구'], ['server', 'bolt', '서버', '· 연동'], ['config', 'admin', '설정', '· 백업'], ['titles', 'scroll', '칭호', '도감']];
 const AT_KEY = 'naejeon:admtab';
 function admTab() {
   const ok = (t) => ATABS.some((x) => x[0] === t);
@@ -143,8 +139,6 @@ page('admin', {
       <div class="tw scw"><table class="tbl edit score ${adm ? '' : 'locked'}"><thead><tr><th class="no">#</th><th class="l">이름</th>${LANES.map((l) => `<th class="lh l-${l}">${LANE_ICON[l]}${LANE_NAME[l]}</th>`).join('')}<th>평균</th><th>주라인</th><th title="누구나 바꿀 수 있어요 · 라인 지원에서 기본으로 적용, 그날만 바꿀 수도 있음">소통</th><th class="l">솔랭 티어</th><th>시작 MMR</th><th></th></tr></thead>
       <tbody>${st.list.map((s, i) => `<tr><td class="no mono">${i + 1}</td><td class="l nm"><span class="nmc">${LANE_ICON[s.mainLane]}${esc(s.name)}</span></td>${LANES.map((l) => `<td class="scd l-${l} ${s.mainLane === l ? 'main' : ''}" style="--v:${Math.min(100, (+s.p.scores?.[l] || 0) * 5)}%"><input id="sc-${s.id}-${l}" class="inp cell mono" type="number" min="0" max="20" step="0.5" value="${s.p.scores?.[l] ?? 0}" data-c="plScore" data-id="${s.id}" data-l="${l}" ${adm ? '' : 'disabled'}></td>`).join('')}<td class="num mono avg"><b>${s.avg.toFixed(1)}</b></td><td><select class="inp cell" data-c="plMain" data-id="${s.id}" ${adm ? '' : 'disabled'}>${LANES.map((l) => `<option value="${l}" ${s.mainLane === l ? 'selected' : ''}>${LANE_NAME[l]}</option>`).join('')}</select></td><td><select class="inp cell tk-cell" data-c="plTalk" data-id="${s.id}" title="누구나 바꿀 수 있어요" aria-label="${esc(s.name)} 소통"><option value="0">—</option>${TALK.map((t, k) => `<option value="${k + 1}" ${+s.p.talk === k + 1 ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td class="l tier">${esc(s.p.soloTier || '-')}</td><td class="num mono">${s.mmrInit}</td><td><button class="btn xs" data-a="plEdit" data-id="${s.id}">상세</button></td></tr>`).join('') || '<tr><td colspan="12" class="empty">선수가 없습니다.</td></tr>'}</tbody></table></div>
       ${gone.length ? `<p class="sm mut">숨긴 선수: ${gone.map((p) => `${esc(p.name)} <button class="btn xs ghost" data-a="plRestore" data-id="${p.id}">복구</button>`).join(' ')}</p>` : ''}</div>`,
-      guild: () => guildAdminHTML() + econAdminHTML(),
-      market: () => marketAdminHTML(),
       play: () => `${xevAdminHTML()}${luckAdminHTML(st)}${gachaAdminHTML()}`, // 가챠 설정은 안쪽이 3칸이라 반쪽 폭에서는 오히려 길어져서 위아래로 둔다
       server: () => `<div class="panel"><div class="ph"><b>${ic('bolt')}Firebase 사용량</b><small class="mut">무료 한도 대비 오늘 사용량</small><span class="grow"></span>${hookOn() && !/billing/i.test(USAGE.err) ? '<button class="btn xs" data-a="uzLoad">새로고침</button>' : ''}</div>
       <div id="uzbox">${usageHTML()}</div>
@@ -348,8 +342,7 @@ act('plEdit', (d) => needAdmin(() => {
   };
   const hide = el.querySelector('#plHide');
   if (hide) hide.onclick = async () => {
-    const mk = settings().market || {}, pxv = +S.store.data.mkt?.stock?.px?.[p.id]; // 코인 시장이 열려 있으면 이 선수 코인은 지금 값으로 멈추고, 가진 사람은 그 값으로 정산된다
-    if (!confirm(`${p.name} 선수를 명단에서 숨길까요? 과거 경기 기록은 그대로 남고, 언제든 복구할 수 있습니다.${mk.open ? `\n\n코인: ${p.name} 코인은 ${pxv ? `지금 값(1개 ${pxv.toLocaleString()} G)` : '지금 값'}에서 멈추고, 가진 사람은 코인 화면을 열 때 그 값으로 돌려받아요(수수료 없음). 복구해도 정산된 코인은 돌아오지 않아요.` : ''}`)) return;
+    if (!confirm(`${p.name} 선수를 명단에서 숨길까요? 과거 경기 기록은 그대로 남고, 언제든 복구할 수 있습니다.`)) return;
     await S.store.patch('players', p.id, { deleted: true }); closeModal(); toast('숨겼습니다');
   };
 }));
@@ -429,8 +422,6 @@ act('admUnlock', () => needAdmin(() => { toast('관리자 모드가 켜졌습니
 act('admLock', () => { S.admin = false; sessionStorage.removeItem('naejeon:admin:' + S.key); toast('잠갔습니다'); refresh(); });
 act('plRestore',(d) => needAdmin(() => S.store.patch('players', d.id, { deleted: false })));
 act('mRestore', (d) => needAdmin(() => {
-  const m = S.store.data.matches[d.id], imp = m ? mkImpact(m, { ...m, deleted: false }) : []; // 복구하면 그 경기 수입이 다시 생긴다
-  if (imp.length && !confirm(`이 경기를 복구할까요?${mkImpactTxt(imp)}`)) return;
   return S.store.patch('matches', d.id, { deleted: false }).then(() => toast('복구했습니다'));
 }));
 // 관리자 PIN 변경: 이미 관리자 상태여도 현재 PIN을 다시 적어야 하고, 새 PIN은 두 번 입력받는다. 바꾼 사람의 브라우저는 관리자 상태가 유지된다.

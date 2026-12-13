@@ -1,5 +1,5 @@
 // 가볍게(2026-11-30): ① 손을 안 대면(시험에선 1.5초, 실제 20초) 계속 도는 장식만 멈추고 만지면 이어서 돎, 한 번 반짝 효과·경매·팀 구성 화면은 그대로
-// ② 썰매 비행 중 매 프레임 배치 계산(getBoundingClientRect) 없음 ③ 챔피언 티어표·문파 화면 아래 칸은 가까워질 때 그림(content-visibility), 뒤로 가기 위치 복원
+// ② 썰매 비행 중 매 프레임 배치 계산(getBoundingClientRect) 없음 ③ 챔피언 티어표 아래 칸은 가까워질 때 그림(content-visibility), 뒤로 가기 위치 복원
 // ④ 쓰지 않는 옛 meta 문서(live·serverClock·reveal)는 구독하지 않음 ⑤ 접속 신호 15분·표시 17분
 const { chromium } = require('playwright'); const { makeSeed, client, device, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };

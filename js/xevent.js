@@ -5,7 +5,7 @@
 //  · 확률은 meta/settings.xev.p(관리자, '확률 설정' 탭). 꽝 = 100 − 나머지 합
 //  · 최근 당첨은 xevlog(이벤트 화면을 보는 동안만 최근 15개 실시간)
 // 데이터: xev/{선수} = { pid, spent, recv, bonus, inv{아이템:개수}, used{아이템:개수}, log[{at,k,d|u|g}], deleted:false } (구독하지 않는 컬렉션, 이 화면에서만 한 번씩 읽음)
-import { loginId, S, page, act, go, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, burst, uid, gOf, GUILDS, GK, guildOn, guildMeta, XEV, xevOn, xevOpen, xnow, fmtDT, PIN_NOTE, xevG } from './core.js';
+import { loginId, S, page, act, go, esc, refresh, toast, ic, modal, closeModal, mh, settings, needAdmin, isAdmin, burst, uid, XEV, xevOn, xevOpen, xnow, fmtDT, PIN_NOTE } from './core.js';
 import { pinHash, gmeGet, gmeSet, gachaAdd, xevTake, xevGive } from './gacha.js';
 import { sysChat, snowFx, fireFx } from './social.js';
 import { softErr } from './hook.js';
@@ -15,12 +15,8 @@ const IMG = (n) => `img/xmas/${n}.webp${window.NP_V ? '?v=' + window.NP_V : ''}`
 const EVERY = 3, NEED = 15; // 3판마다 가챠권 1장 · 뽑기는 통산 15판 이상
 // 아이템: k = 저장 이름, e = 그림(이모지) 또는 img = 스프라이트, p = 기본 확률(%), use = 보관함에서 쓰는 방법
 const ITEMS = [
-  { k: 'guild', n: '문파 변경권', e: '🏯', p: 2, d: '정파 ↔ 마교로 바로 옮겨요(인원 차이·분기 제한 없음). 무소속은 원하는 문파로 바로 합류. 문파 대장(맹주·천마)은 쓸 수 없어요' },
   ...[1, 2, 3, 4, 5].map((n, i) => ({ k: 'ch' + n, n: `챔피언 가챠권 ${n}장`, e: '🎟️', badge: '×' + n, p: [7, 4, 2.5, 1, 0.5][i], d: `쓰면 가챠 화면의 챔피언 뽑기권이 ${n}장 늘어나요`, t: 'champ', amt: n })),
   ...[1, 2, 3, 4, 5].map((n, i) => ({ k: 'sk' + n, n: `스킨 가챠권 ${n}장`, e: '🎨', badge: '×' + n, p: [5, 3, 1.5, 0.8, 0.2][i], d: `쓰면 가챠 화면의 스킨 뽑기권이 ${n}장 늘어나요`, t: 'skin', amt: n })),
-  // off: 문파 금고가 없어져(2026-12-10) 더는 뽑히지 않고, 가진 것은 '쓰기' 대신 G로 바꾼다(값 = market.js xevUnitG)
-  ...[[500, 'gold5', 4, '🪙'], [1000, 'gold', 3, '💰'], [2000, 'gold2', 1.5, '💎']].map(([a, k, p, e]) => ({ k, n: `문파 금고 ${a.toLocaleString()}냥`, e, p, gold: a, off: true, d: `내가 속한 문파 금고에 ${a.toLocaleString()}냥을 더해요(무소속은 문파에 들어간 뒤에 쓸 수 있어요)` })),
-  { k: 'lotto', n: '천운 복권 5장', e: '🎫', badge: '×5', p: 5, off: true, d: '대장이 아니어도 내가 직접 긁는 복권 5장. 한 장씩 긁고 당첨금은 내 문파 금고로(하루 10장 제한·금고 지출 없음)', give: 5 },
   { k: 'lane', n: '라인 우선 고정권', e: '📌', p: 4, d: "라인 지원 창의 '🎄 우선 고정권' 버튼으로 써요. 그 라인에 이미 2명이 고정했어도 추첨 없이 들어가요(되돌릴 수 없음)" },
   { k: 'wr', n: '승률 초기화권', e: '♻️', p: 2, d: '내 승률만 0판부터 다시 계산해요(경기 기록·판수·MMR·라인 점수는 그대로). 쓴 뒤의 경기만 승률에 들어가요' },
   { k: 'title', n: '크리스마스 칭호', e: '🎄', p: 4, d: '이름 옆에 🎄가 붙어요(12/26까지, 모두에게 보여요)' },
@@ -33,7 +29,9 @@ const ITEMS = [
   { k: 'again', n: '가챠권 +2', img: 'star', p: 3, d: '뽑자마자 이벤트 가챠권 2장을 바로 돌려받아요(보관함에 쌓이지 않음)' },
 ];
 const MISS = { k: 'miss', n: '꽝', img: 'stock', d: '빈 양말… 다음 선물을 기대해요' };
-const BY = Object.fromEntries([...ITEMS, MISS].map((x) => [x.k, x]));
+// 없앤 아이템(문파 변경권·문파 금고·천운 복권, 2026-12-13 문파·코인과 함께): 뽑히지 않고 보관함에도 보이지 않는다. 지난 당첨 기록의 이름만 읽는다
+const GONE = [{ k: 'guild', n: '문파 변경권', e: '🏯' }, { k: 'gold5', n: '문파 금고 500냥', e: '🪙' }, { k: 'gold', n: '문파 금고 1,000냥', e: '💰' }, { k: 'gold2', n: '문파 금고 2,000냥', e: '💎' }, { k: 'lotto', n: '천운 복권 5장', e: '🎫' }];
+const BY = Object.fromEntries([...ITEMS, MISS, ...GONE].map((x) => [x.k, x]));
 export const xevItems = () => ITEMS;
 // 확률(설정값 우선) · 꽝 = 나머지
 export function odds() {
@@ -272,9 +270,8 @@ page('xmasbag', {
     if (!isIn()) return head + `<div class="panel xv-lock" data-k="l"><img src="${IMG('stock')}" alt="" aria-hidden="true"><div><b>내 이름과 PIN으로 열어요</b><p class="mut sm">보유한 가챠권·아이템을 보고 쓸 수 있어요. PIN이 아직 없으면 여기서 정하면 돼요(가챠와 같은 PIN).</p><button class="btn gold" data-a="xvLogin">${ic('lock')}이름 · PIN 넣기</button></div></div>`;
     const d = X.doc || blank(X.pid), t = tix(X.pid, d), O = odds(), on = xevOpen();
     const owned = ITEMS.filter((x) => (+d.inv?.[x.k] || 0) > 0);
-    const g = gOf(X.pid);
     return head + `<div class="xv-bag">
-      <section class="panel xv-me" data-k="me"><div class="xv-mh">${ic('user')}<b>${esc(nameOf(X.pid))}</b>${g ? `<span class="tag">${GUILDS[g].n}</span>` : '<span class="tag">무소속</span>'}<span class="grow"></span>${X.pid === loginId() ? '' : `<button class="btn ghost xs" data-a="xvLock">${ic('lock')}잠그기</button>`}</div>
+      <section class="panel xv-me" data-k="me"><div class="xv-mh">${ic('user')}<b>${esc(nameOf(X.pid))}</b><span class="grow"></span>${X.pid === loginId() ? '' : `<button class="btn ghost xs" data-a="xvLock">${ic('lock')}잠그기</button>`}</div>
         <div class="xv-tks"><div class="xv-tkc"><small>EVENT TICKET</small><b class="mono">${t.left}</b><span>이벤트 가챠권</span></div>
           <dl class="xv-dl"><div><dt>내전 ${t.g}판 ÷ ${EVERY}</dt><dd>${t.base}장</dd></div>${t.recv ? `<div><dt>선물 받음</dt><dd>+${t.recv}장</dd></div>` : ''}${t.bonus ? `<div><dt>가챠권 +2</dt><dd>+${t.bonus}장</dd></div>` : ''}<div><dt>사용</dt><dd>−${t.spent}장</dd></div><div><dt>다음 가챠권까지</dt><dd>${t.next}판</dd></div></dl>
           <div class="xv-go">${t.ok ? '' : `<p class="bad sm">통산 ${NEED}판 이상부터 뽑을 수 있어요 (지금 ${t.all}판)</p>`}<a class="btn gold" href="#/xmas">🎁 선물 뽑으러 가기</a></div></div></section>
@@ -286,37 +283,19 @@ page('xmasbag', {
 });
 // 지금 쓸 수 없는 이유(없으면 '')
 function useWhy(x, d) {
-  const g = gOf(X.pid);
   if (x.k === 'lane') return '';
-  if (x.off) return '';
-  if (x.k === 'guild' && !guildOn()) return '문파가 아직 열리지 않았어요';
-  if (x.k === 'guild' && g && guildMeta()?.lead?.[g] === X.pid) return '문파 대장은 쓸 수 없어요';
   if (x.k === 'title' && +S.store.data.players?.[X.pid]?.xmt > xnow()) return '이미 칭호를 달고 있어요';
   if (x.k === 'frame' && +S.store.data.players?.[X.pid]?.xmf > xnow()) return '이미 테두리를 달고 있어요';
   return '';
 }
-async function curQ() { return (await import('./guild.js')).curQ(); }
 const reload = async () => { await loadMe(true); };
 act('xvUse', (dd) => useItem(dd.k));
-// 문파 금고·천운 복권(off): 가진 개수 모두 G로(값은 이벤트 끝 자동 환전과 같은 xevUnitG)
-const xevUnit = (x) => Math.round(xevG(x.p, x.shard) / (+x.give || 1));
-async function cashItem(x) {
-  const pid = X.pid, n = +X.doc?.inv?.[x.k] || 0, g = xevUnit(x) * n; if (!n) return;
-  if (!confirm(`'${x.n}' ${n}개를 ${g.toLocaleString()} G로 바꿀까요?\n(문파 금고가 없어져서 G로 바꿔 드려요)`)) return;
-  X.busy = true;
-  try {
-    if (!(await xevTake(pid, x.k, n))) { toast('아이템이 없어요'); return; }
-    try { await (await import('./market.js')).xmasCash(pid, g, n, x.n); } catch (e) { await xevGive(pid, x.k, n, 'refund').catch(softErr('크리스마스 아이템 돌려주기', import.meta.url)); return toast('바꾸지 못해 아이템을 돌려드렸어요: ' + (e?.code || e?.message || '')); }
-    toast(`🎄 ${x.n} ${n}개 → ${g.toLocaleString()} G`);
-  } finally { X.busy = false; await reload(); }
-}
 async function useItem(k) {
   const x = BY[k]; if (!x || !isIn() || X.busy) return;
   if (!xevOpen()) return toast(ended() ? '사용 기간이 끝났어요' : '이벤트가 아직 열리지 않았어요');
   if (k === 'lane') return toast("오늘의 내전 → 라인 지원 창에서 '🎄 우선 고정권' 버튼으로 써요");
   const why = useWhy(x, X.doc); if (why) return toast(why);
-  if (x.off) return cashItem(x);
-  const pid = X.pid, nm = nameOf(pid), g = gOf(pid);
+  const pid = X.pid, nm = nameOf(pid);
   const take = async () => { const ok = await xevTake(pid, k); if (!ok) { toast('아이템이 없어요'); await reload(); } return ok; };
   const fail = async (e) => { await xevGive(pid, k, 1, 'refund').catch(softErr('크리스마스 아이템 돌려주기', import.meta.url)); toast('실패해서 아이템을 돌려드렸어요: ' + (e?.code || e?.message || '')); await reload(); };
   X.busy = true;
@@ -326,12 +305,6 @@ async function useItem(k) {
       if (!(await take())) return;
       try { await gachaAdd(pid, x.t, x.amt); } catch (e) { return fail(e); }
       toast(`${x.t === 'champ' ? '챔피언' : '스킨'} 뽑기권 +${x.amt}장! 가챠 화면에서 뽑을 수 있어요`);
-    } else if (k === 'guild') {
-      const to = g ? (g === 'j' ? 'm' : 'j') : await chooseGuild(); if (!to) return;
-      if (!confirm(g ? `${GUILDS[g].n} → ${GUILDS[to].n}(으)로 옮길까요? 쓰고 나면 되돌릴 수 없어요` : `${GUILDS[to].n}에 합류할까요?`)) return;
-      if (!(await take())) return;
-      try { await (await import('./guild.js')).xmasMove(pid, to); } catch (e) { return fail(e); }
-      toast(`${GUILDS[to].n}(으)로 옮겼어요`);
     } else if (k === 'wr') {
       const s = S.st.P[pid];
       if (!confirm(`승률을 초기화할까요?\n지금 승률 ${s?.wr ?? '—'}% (${s?.rg || 0}판) → 쓴 뒤의 경기만 승률로 계산해요.\n경기 기록·판수·MMR·라인 점수는 그대로예요. 되돌릴 수 없어요.`)) return;
@@ -368,16 +341,6 @@ async function useItem(k) {
     }
   } finally { X.busy = false; await reload(); }
 }
-act('xvLot', () => { closeModal(); setTimeout(() => useItem('lotto'), 100); });
-// 무소속이 문파 변경권을 쓸 때: 정파·마교 고르기
-function chooseGuild() {
-  return new Promise((res) => {
-    modal(`${mh('어느 문파로 갈까요?')}<p class="mut sm">문파 변경권을 쓰면 인원 차이와 상관없이 바로 합류해요.</p><div class="row xv-gpick">${GK.map((g) => `<button class="btn big" data-a="xvGPick" data-g="${g}">${GUILDS[g].n}</button>`).join('')}</div>`, 'xv-sheet');
-    X.gres = res;
-    new MutationObserver((_, ob) => { if (!document.querySelector('.xv-gpick')) { ob.disconnect(); const f = X.gres; X.gres = null; f?.(''); } }).observe(document.getElementById('modal'), { childList: true });
-  });
-}
-act('xvGPick', (d) => { const f = X.gres; X.gres = null; closeModal(); f?.(d.g); });
 // 선물 받을 사람 고르기
 function choosePlayer(me) {
   const list = S.st.list.filter((s) => s.id !== me).sort((a, b) => a.name.localeCompare(b.name, 'ko'));

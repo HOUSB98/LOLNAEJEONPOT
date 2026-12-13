@@ -1,6 +1,6 @@
 // 환영 인트로, 닉네임, 접속자 표시, 공용 채팅
 import { loginPid } from './login.js';
-import { gname, gTitle, mkTitle, gOf, guildOn, GUILDS, gem, S, act, esc, uid, col, settings, toast, modal, closeModal, mh, ic, needAdmin, swipeZone, LANE_ICON, LANE_COLOR, LANE_NAME } from './core.js';
+import { gname, S, act, esc, uid, col, settings, toast, modal, closeModal, mh, ic, needAdmin, swipeZone, LANE_ICON, LANE_COLOR, LANE_NAME } from './core.js';
 import { xmasOn, inSeason, SEASON } from './season.js'; // 장식 모듈(SEASON.x·n)은 시즌에만 받아진다
 import { hookOn, USAGE, loadUsage, won, kfmt } from './hook.js';
 import { KAKAO_JS_KEY } from './config.js';
@@ -197,7 +197,6 @@ export function sysChat(text, extra) {
 function buildChat() {
   document.getElementById('chat').innerHTML = `
     <header><div class="ch-t"><span class="ch-k"><i class="live"></i>LIVE</span><b>Lobby<i>Chat</i></b><small><span id="chat-on">0</span>명 접속 중</small></div><div class="ch-side"><div class="ch-btns"><button class="btn ghost xs" data-a="chatClear" title="채팅 전체 삭제 (관리자)" aria-label="채팅 전체 삭제">${ic('trash')}</button><button class="btn ghost xs chatx" data-a="chatToggle" title="채팅창 접기" aria-label="채팅창 접기">${ic('fold')}</button></div><div id="chat-quota" hidden></div></div></header>
-    <div class="ch-tabs" id="ch-tabs" role="tablist" hidden></div>
     <div id="chatlog"></div>
     <div id="chattray" hidden>${trayHTML()}</div>
     <form id="chatform"><button type="button" class="cbtn2" data-a="chatTray" title="스티커">${ic('star')}</button><button type="button" class="cbtn2" data-a="chatRoll" title="주사위 1~100">${ic('dice')}</button>
@@ -212,8 +211,7 @@ function buildChat() {
     e.preventDefault();
     const typing = keep || document.activeElement === inp; keep = false;
     const v = inp.value.trim();
-    if (CT !== 'lobby') { if (v && GC) { inp.value = ''; GC.send(CT, v); } }
-    else if (v && send('m', v)) inp.value = '';
+    if (v && send('m', v)) inp.value = '';
     if (typing && document.activeElement !== inp) inp.focus({ preventScroll: true });
   };
   const fab = document.getElementById('chatfab');
@@ -272,8 +270,6 @@ export function fireFx() {
 export function renderChat(force) {
   const log = document.getElementById('chatlog'); if (!log) return;
   snowCheck(msgs());
-  chTabs();
-  if (CT !== 'lobby' && isOpen()) return gcRender(log); // 문파 탭: 로비 대신 문파 채팅(로비 안 읽은 수는 탭을 바꿀 때 다시 셈)
   // 채팅창이 닫혀 있으면(휴대폰 기본) 목록은 그리지 않고 안 읽은 숫자만 센다. 열 때 chatToggle 이 renderChat(true)로 그린다(첫 화면이 멈칫하지 않게)
   if (!isOpen()) { for (const m of msgs()) if (m.at > UN.at && m.cid !== cid) UN.ids.add(m.id); unread = UN.base + UN.ids.size; return setBadge(); }
   if (S.store.got?.('chat') === false && !msgs().length) { log.innerHTML = '<div class="cempty"><p class="mut">채팅을 불러오는 중…</p></div>'; return setBadge(); } // 첫 값이 오기 전(빈 목록을 '첫 메시지'로 보이거나 도착한 메시지를 모두 '새 메시지'로 띄우지 않게)
@@ -283,12 +279,12 @@ export function renderChat(force) {
   for (const m of list) {
     const d = new Date(m.at), day = `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, tm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     if (day !== prevDay) { html += `<div class="cday"><span>${day}</span></div>`; prevDay = day; prevWho = ''; }
-    if (m.k === 'sys') { html += `<div class="csys ${m.mega ? 'mega' : ''} ${fresh(m) ? 'new' : ''}">${esc(m.t)}<small>${tm}</small></div>`; prevWho = ''; continue; }
+    if (m.k === 'sys') { html += `<div class="csys ${fresh(m) ? 'new' : ''}">${esc(m.t)}<small>${tm}</small></div>`; prevWho = ''; continue; }
     const me = m.cid === cid, who = m.cid + m.nick, head = who !== prevWho;
     prevWho = who;
     const linkedText = esc(m.t).replace(/https?:\/\/[^\s<]+/g, (url) => `<a class="chatlink" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
     const body = m.k === 's' && STK[m.t] ? `<span class="sticker big ${STK[m.t][2]}">${esc(STK[m.t][1])}</span>` : m.k === 'r' ? `<span class="croll">${ic('dice')}<b>${esc(m.t)}</b><small>1~100</small></span>` : `<span class="cb ${/^\p{Extended_Pictographic}{1,3}$/u.test(m.t) ? 'emo' : ''}">${linkedText}</span>`;
-    html += `<div class="cm ${me ? 'me' : ''} ${head ? 'head' : ''} ${fresh(m) ? 'new' : ''}">${head && !me ? (() => { const pid = playerOf(m.nick)?.id; return gOf(pid) ? `<b class="cn gtint">${gname(pid, m.nick)}${gTitle(pid)}${mkTitle(pid)}</b>` : `<b class="cn" style="--h:${hue(m.nick)}">${pid ? gname(pid, m.nick) : esc(m.nick)}${mkTitle(pid)}</b>`; })() : ''}<div class="cl">${body}<small>${tm}</small>${me ? `<button class="cdel" data-a="chatDel" data-id="${m.id}" title="내 메시지 지우기" aria-label="메시지 지우기">${ic('x')}</button>` : ''}</div></div>`;
+    html += `<div class="cm ${me ? 'me' : ''} ${head ? 'head' : ''} ${fresh(m) ? 'new' : ''}">${head && !me ? (() => { const pid = playerOf(m.nick)?.id; return `<b class="cn" style="--h:${hue(m.nick)}">${pid ? gname(pid, m.nick) : esc(m.nick)}</b>`; })() : ''}<div class="cl">${body}<small>${tm}</small>${me ? `<button class="cdel" data-a="chatDel" data-id="${m.id}" title="내 메시지 지우기" aria-label="메시지 지우기">${ic('x')}</button>` : ''}</div></div>`;
   }
   log.innerHTML = html || `<div class="cempty">${ic('chat')}<p>첫 메시지를 남겨 보세요.<br>스티커와 주사위도 있어요.</p></div>`;
   if (atBottom) { log.scrollTop = log.scrollHeight; pinned = true; }
@@ -306,7 +302,6 @@ act('chatToggle', () => {
   clearTimeout(chatAnim); chat.classList.remove('opening', 'closing'); lz.classList.remove('opening', 'closing');
   const done = () => { chat.classList.remove('opening', 'closing'); lz.classList.remove('opening', 'closing'); b.classList.remove('chat-closing'); if (closing) b.classList.add('chat-closed'); };
   if (closing) chatRest(); else chatWant();
-  if (closing && CT !== 'lobby') { GC?.leave(); CT = 'lobby'; } // 닫으면 문파 채팅 구독도 끊고 로비로 // 열면 최근 20개를 받고(기기 캐시가 먼저 보임), 닫고 1분 뒤에는 최신 1개만
   if (!closing) b.classList.remove('chat-closed', 'chat-closing');
   else b.classList.add('chat-closing'); // 채팅창이 접히는 동안 본문도 함께 넓어진다(끝난 뒤 한 번에 튀지 않게)
   if (matchMedia('(min-width: 1281px)').matches) localStorage.setItem('naejeon:chatclosed', closing ? '1' : '0');
@@ -429,37 +424,3 @@ export function onMeta() {
   kickTimer = setTimeout(onMeta, Math.min(left + 500, 30e3));
 }
 
-// ---------- 채팅창 길드 탭(정파·마교): 길드 비밀번호로 잠김, 내용은 js/gchat.js(처음 누를 때 받음) ----------
-let CT = 'lobby', GC = null, tabSig = '';
-function chTabs() {
-  const el = document.getElementById('ch-tabs'); if (!el) return;
-  const on = guildOn();
-  if (!on && CT !== 'lobby') { GC?.leave(); CT = 'lobby'; }
-  const op = (k) => !!GC?.isOpen(k);
-  const sig = on + CT + op('j') + op('m'); if (sig === tabSig) return; tabSig = sig;
-  el.hidden = !on;
-  const ch = document.getElementById('chat'); ch.classList.toggle('gtab', CT !== 'lobby'); ch.classList.toggle('gt-j', CT === 'j'); ch.classList.toggle('gt-m', CT === 'm'); // 문파 탭: 크리스마스 장식 대신 문파 테마
-  el.innerHTML = on ? [['lobby', '로비'], ['j', GUILDS.j.n], ['m', GUILDS.m.n]].map(([k, n]) => `<button role="tab" aria-selected="${CT === k}" class="ct-${k} ${CT === k ? 'on' : ''}" data-a="chTab" data-t="${k}">${k === 'lobby' ? '' : gem(k)}${n}${k !== 'lobby' && !op(k) ? `<span class="ct-lk" title="비밀번호로 잠김">${ic('lock')}</span>` : ''}</button>`).join('') : '';
-  const inp = document.getElementById('chatinp'); if (inp) inp.placeholder = CT === 'lobby' ? '메시지 입력…' : `${GUILDS[CT].n} ${GUILDS[CT].mem}에게만 보여요`;
-}
-function gcRender(log) {
-  const g = CT, atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80 || log.dataset.ct !== g;
-  log.innerHTML = GC ? GC.html(g) : '<div class="cempty"><p>불러오는 중…</p></div>';
-  log.dataset.ct = g;
-  document.getElementById('chat').classList.toggle('glock', !GC || GC.locked(g));
-  if (atBottom) { log.scrollTop = log.scrollHeight; pinned = true; }
-  pinWatch(log);
-  if (GC && GC.locked(g)) document.getElementById('gchf-p')?.focus({ preventScroll: true });
-  chTabs(); // 잠금이 풀렸으면 탭의 자물쇠를 뗀다
-}
-act('chTab', async (d) => {
-  const t = d.t; if (t === CT) return;
-  CT = t; tabSig = '';
-  const log = document.getElementById('chatlog'); if (log) log.dataset.ct = '';
-  if (t === 'lobby') { GC?.leave(); document.getElementById('chat').classList.remove('glock'); return renderChat(true); }
-  renderChat(true);
-  try { GC ||= await import('./gchat.js'); } catch { toast('잠시 뒤 다시 눌러 주세요'); return; }
-  if (CT !== t) return;
-  GC.enter(t, () => { if (CT === t) renderChat(true); });
-});
-act('chGLock', () => { if (CT !== 'lobby') { GC?.lock(CT); renderChat(true); toast('이 기기에서 문파 채팅을 잠갔어요'); } });

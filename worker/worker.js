@@ -1,7 +1,6 @@
 // 내전 기록실 연동 서버 (Cloudflare Worker, 무료 플랜)
 // 하는 일: ① 디스코드 알림(라인 지원 열림·경기 결과) ② Firebase 사용량 조회 ③ 라이엇 솔랭 티어·전적 자동 갱신(하루 한 번)
 //          ④ 진행 중인 내전 게임의 챔피언·밴 불러오기(라이엇 관전 API, /live) ⑤ 사이트 오류를 디스코드로 알리기(/report)
-//          ⑥ 코인 시간 작업(30분 예약 실행: 아무도 접속하지 않아도 코인 값이 움직이고, 하루 한 번 배당이 들어온다)
 // 설치·설정 방법은 같은 폴더의 README.md 참고. 이 파일을 Cloudflare 대시보드의 Worker 편집기에 통째로 붙여 넣으면 된다.
 //
 // 비밀값(Settings > Variables and Secrets 에서 "Secret"으로 추가):
@@ -19,7 +18,7 @@
 //   + 주간 결산(매주 금요일 저녁 8시)도 30분 예약 실행에서 시간이 됐는지 확인해 보낸다(Cron 추가 설정 필요 없음)
 
 // 버전: 이 파일을 고칠 때마다 올리고, 사이트 js/hook.js 의 WORKER_VER 도 같은 값으로 바꾼다(관리 화면이 비교해 '옛 버전' 경고를 띄움)
-const WORKER_VER = '2026-12-10c';
+const WORKER_VER = '2026-12-13a';
 const PROJECT = 'lolnaejeonpot';
 const API_KEY = 'AIzaSyBx9DdwpagQTZqFqkISJLPpRe7zHYKOgC0'; // Firebase 웹 API 키(공개값). 접근 권한은 LEAGUE_KEY와 Firestore 규칙이 정한다
 const LANES = ['top', 'jg', 'mid', 'adc', 'sup'];
@@ -79,8 +78,6 @@ export default {
     else {
       ctx.waitUntil(watchUsage(env).catch((e) => console.error('[usage]', e)));
       ctx.waitUntil(reports(env).catch((e) => console.error('[report]', e)));
-      ctx.waitUntil(mkStockTick(env).catch((e) => console.error('[stock]', e)));
-      { const [h, m] = kstHM(Date.now()); if (h === 0 && m < 30) ctx.waitUntil(mkPayout(env).catch((e) => console.error('[payout]', e))); } // 한국 시간 0시 첫 실행만
     }
   },
 };
@@ -184,7 +181,6 @@ async function notify(env, { type, id }) {
   if (type === 'match') return matchMessage(env, id);
   if (type === 'gacha') return gachaMessage(env, id);
   if (type === 'post') return postMessage(env, id);
-  if (type === 'guild') return guildMessage(env, id);
   throw new Error('알 수 없는 알림 종류');
 }
 
@@ -239,15 +235,6 @@ async function postMessage(env, id) {
       timestamp: new Date(+p.at || Date.now()).toISOString(),
     }],
   });
-}
-
-// 길드 합류: players 문서의 소속 기록(glog) 마지막 값이 30분 안이면 보낸다(창설 때 한꺼번에 배정된 것은 보내지 않음)
-async function guildMessage(env, id) {
-  const p = await getDoc(env, 'players', id);
-  const last = Array.isArray(p?.glog) ? p.glog[p.glog.length - 1] : null;
-  if (!p || p.deleted || !last || last.by === 'init' || Date.now() - (+last.at || 0) > 30 * 60e3 || !['j', 'm'].includes(p.guild)) return { ok: true, skipped: '합류 기록 없음' };
-  const G = p.guild === 'j' ? { n: '정파', e: '🌸', c: 0xf59ac2 } : { n: '마교', e: '🔥', c: 0x4fe08f };
-  return discord(env, { embeds: [{ title: `${G.e} ${p.name}님이 ${G.n}에 합류했어요`, url: env.SITE_URL ? env.SITE_URL + '#/guild/' + p.guild : undefined, color: G.c, description: env.SITE_URL ? `👉 [${G.n} 문파 보기](${env.SITE_URL}#/guild/${p.guild})` : undefined, timestamp: new Date(+last.at).toISOString() }] });
 }
 
 // 경기 결과: matches 문서를 읽어서 보낸다
@@ -406,136 +393,6 @@ async function reports(env) {
   await commit(env, [{ update: { name: docName(env, 'ops', 'reports'), fields: enc({ week: day }).mapValue.fields }, updateMask: { fieldPaths: ['week'] } }]);
   return out;
 }
-// 돈 글자(코인 알림용)
-const mkMoney = (v) => `${String(Math.floor(+v || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} G`;
-// 문서를 읽은 그대로일 때만 쓴다(없던 문서면 '없을 때만'). 실패하면 false(누가 먼저 고침)
-// mask: 고칠 필드 이름 목록(주면 그 필드만, 안 주면 문서 전체를 data로)
-async function commitIf(env, col, id, data, ut, mask) {
-  const r = await fetch(`${ROOT}:commit?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: [
-    { update: { name: docName(env, col, id), fields: enc(data).mapValue.fields }, ...(mask ? { updateMask: { fieldPaths: mask } } : {}), currentDocument: ut ? { updateTime: ut } : { exists: false } },
-  ] }) });
-  if (r.ok) return true;
-  const txt = await r.text();
-  if (r.status === 409 || r.status === 412 || /FAILED_PRECONDITION|ABORTED|ALREADY_EXISTS/.test(txt)) return false; // 누가 먼저 고침(전제 조건 실패)
-  throw new Error(`Firestore 저장 실패 (${r.status}) ${txt.slice(0, 200)}`);
-}
-async function getDocUt(env, col, id) {
-  const r = await fetch(`${docBase(env)}/${col}/${encodeURIComponent(id)}?key=${API_KEY}`);
-  if (r.status === 404) return { d: null, ut: '' };
-  if (!r.ok) throw new Error(`Firestore 읽기 실패 (${r.status})`);
-  const j = await r.json();
-  return { d: decFields(j.fields), ut: j.updateTime };
-}
-// ---------- 코인 시간 작업(2026-12-10): 아무도 접속하지 않아도 코인 값이 움직이고 배당이 들어온다(2026-12-10 코인 개편: 거래장·정기예금 없앰) ----------
-// 사이트 js/market.js 와 같은 규칙(값을 바꾸면 양쪽 다). 사이트가 이번 정각을 이미 처리했으면 아무것도 안 함(읽기 1번)
-const MKS = { BASE: 1000, LIM: 0.1, HIST: 720, G_WIN: 0.04, G_LOSS: 0.05, DIV_R: 0.0015, DL: 300, SHOCK_P: 1 / 1440, SHOCK: [0.12, 0.15], LOG_MAX: 100 };
-const H_MS = 3600e3, D_MS = 864e5;
-const r2 = (v) => Math.round(v * 100) / 100;
-const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-function stepPrice(p, bias = 0, base = MKS.BASE, R = Math.random, N = gauss) { // 사이트 stepPrice 와 같음
-  let r = -0.02 * Math.log(p / base) + 0.009 * N() - 0.0003 + bias;
-  if (R() < 0.02) r += R() < 0.5 ? -(0.05 + R() * 0.05) : 0.03 + R() * 0.03;
-  r = Math.max(-MKS.LIM, Math.min(MKS.LIM, r));
-  return Math.max(10, Math.min(Math.floor(p * (1 + MKS.LIM)), Math.max(Math.ceil(p * (1 - MKS.LIM)), Math.round(p * (1 + r)))));
-}
-async function sysChatW(env, items) { // items: [문구] → 채팅 시스템 글(사이트 sysChat 과 같은 모양)
-  let lastAt = 0;
-  for (const t of items) { const at = Math.max(Date.now(), lastAt + 1); lastAt = at;
-    await commit(env, [{ update: { name: docName(env, 'chat', at.toString(36) + Math.random().toString(36).slice(2, 6)), fields: enc({ at, cid: 'worker', nick: '코인', k: 'sys', t: String(t).slice(0, 200) }).mapValue.fields } }]); }
-}
-// 주가 한 시간씩: mkt/stock.fair(사이트가 정각마다 적어 둔 기준값)에 있는 종목만 움직인다(fair 에 없는 = 지운 선수 → 그 값에서 멈춤)
-// 경기 결과(이긴 판 +4% · 진 판 −5% · 배당)는 마지막 갱신 6시간 전부터 끝난 경기만 본다(그보다 늦게 적힌 경기는 사이트가 나중에 반영 — ap 에 없으므로)
-async function mkStockTick(env, now = Date.now(), rnd = {}) {
-  const H = Math.floor(now / H_MS);
-  const { d: r, ut } = await getDocUt(env, 'mkt', 'stock');
-  if (!r || +r.h >= H || !r.fair || !Object.keys(r.fair).length) return { skip: !r ? 'no stock' : +r.h >= H ? 'fresh' : 'no fair' };
-  const st = (await getDoc(env, 'meta', 'settings')) || {};
-  const openAt = +st.market?.openAt || 0;
-  if (!st.market?.open || !openAt) return { skip: 'market closed' };
-  const R = rnd.R || Math.random, N = rnd.N || gauss;
-  const steps = Math.min(MKS.HIST, Math.max(0, H - +r.h)), cut = now - 7 * D_MS;
-  const ap0 = r.ap || {}, ap = {}, bias = {}, wins = {};
-  for (const [k, v] of Object.entries(ap0)) if (+v * H_MS >= cut) ap[k] = +v;
-  const ms = await docsSince(env, 'matches', Math.max(openAt, cut, (+r.at || now) - 6 * H_MS), ['at', 'winner', 'blue', 'red', 'deleted']);
-  for (const m of ms) {
-    if (m.deleted || !m.winner || ap0[m.id] || +m.at < openAt || +m.at < cut || +m.at > now) continue;
-    ap[m.id] = H;
-    for (const side of ['blue', 'red']) for (const id of m[side] || []) { const win = m.winner === side; bias[id] = (bias[id] || 0) + (win ? MKS.G_WIN : -MKS.G_LOSS); if (win) wins[id] = (wins[id] || 0) + 1; }
-  }
-  const P = { ...(r.px || {}) }, dps = { ...(r.dps || {}) }, dl = { ...(r.dl || {}) }, fair = r.fair, add = {}, rs = [], sx = [];
-  const live = (id) => fair[id] !== undefined && P[id];
-  for (const [id, n] of Object.entries(wins)) if (live(id)) dps[id] = r2((+dps[id] || 0) + n * +P[id] * MKS.DIV_R);
-  for (let i = 0; i < steps; i++) for (const id of Object.keys(P)) {
-    if (!live(id)) continue;
-    const p0 = +P[id], hh = H - (steps - 1 - i);
-    if (R() < MKS.SHOCK_P) { const x = (R() < 0.5 ? 1 : -1) * (MKS.SHOCK[0] + R() * (MKS.SHOCK[1] - MKS.SHOCK[0])); P[id] = Math.max(10, Math.round(p0 * (1 + x))); sx.push({ id, h: hh, r: Math.round((P[id] / p0 - 1) * 10000) / 10000, a: p0, b: P[id] }); }
-    else P[id] = stepPrice(p0, i === steps - 1 ? bias[id] || 0 : 0, +fair[id] || MKS.BASE, R, N);
-    if (P[id] < MKS.DL) { dl[id] = { n: (+dl[id]?.n || 0) + 1, h: hh, p: P[id], dps: +dps[id] || 0 }; P[id] = MKS.BASE; add[id] = []; if (!rs.includes(id)) rs.push(id); }
-    (add[id] ||= []).push(P[id]);
-  }
-  const { hist, vol, tr, ...rest } = r;
-  const low = Object.fromEntries(rs.map((id) => [id, dl[id].p]));
-  const doc = { ...rest, h: H, px: P, dps, dl, ap, sx: [...sx.map(({ id, h, r: x }) => ({ id, h, r: x })), ...(r.sx || [])].slice(0, 10), fair, at: now, wk: H }; // wk = Worker가 움직인 시각(정각 번호)
-  if (!(await commitIf(env, 'mkt', 'stock', doc, ut))) return { skip: 'site first' }; // 그사이 사이트가 먼저 처리함
-  // 차트 기록(mkh/stock): 사이트 histPush 와 같음. 실패해도 가격은 그대로
-  try {
-    for (let i = 0; i < 3; i++) {
-      const { d: hd, ut: hut } = await getDocUt(env, 'mkh', 'stock');
-      const b = hd || { h: H - 1, hist: {}, vol: {}, tr: [] };
-      if (+b.h >= H) break;
-      const hs = {}; for (const [k, a] of Object.entries(b.hist || {})) hs[k] = [...a];
-      for (const id of rs) hs[id] = [];
-      for (const [id, a] of Object.entries(add)) hs[id] = [...(hs[id] || []), ...a].slice(-MKS.HIST);
-      if (await commitIf(env, 'mkh', 'stock', hd ? { h: H, hist: hs } : { ...b, h: H, hist: hs }, hut, hd ? ['h', 'hist'] : undefined)) break;
-    }
-  } catch (e) { console.error('[market] 차트 기록', e); }
-  if (sx.length || rs.length) {
-    const ps = (await listDocs(env, 'players', { fields: ['name'] })).docs, coin = (id) => `${ps.find((p) => p.id === id)?.name || '?'} 코인`;
-    await sysChatW(env, [...sx.map((x) => `${x.r > 0 ? '🚀 급등' : '💥 급락'} · ${coin(x.id)} ${x.r > 0 ? '+' : ''}${(x.r * 100).toFixed(1)}% (${x.a.toLocaleString('en-US')} → ${x.b.toLocaleString('en-US')} G)`),
-      ...rs.map((id) => `📉 상장폐지 · ${coin(id)}이(가) ${mkMoney(low[id])}까지 떨어져 상장폐지됐어요. 가진 코인은 사라지고 ${mkMoney(MKS.BASE)}로 새로 시작해요`)]);
-  }
-  return { steps, games: Object.keys(ap).length - Object.keys(ap0).filter((k) => ap[k]).length, sx: sx.length, rs: rs.length };
-}
-// 문서 목록 + 각 문서의 updateTime(조건부 저장용)
-async function listUt(env, col, fields) {
-  const out = []; let token = '', calls = 0;
-  const mask = fields.map((f) => '&mask.fieldPaths=' + encodeURIComponent(f)).join('');
-  do {
-    const r = await fetch(`${docBase(env)}/${col}?pageSize=300&key=${API_KEY}${mask}${token ? '&pageToken=' + encodeURIComponent(token) : ''}`); calls++;
-    if (!r.ok) throw new Error(`Firestore 목록 읽기 실패 (${r.status})`);
-    const j = await r.json();
-    for (const d of j.documents || []) out.push({ ...decFields(d.fields), id: d.name.split('/').pop(), _ut: d.updateTime });
-    token = j.nextPageToken || '';
-  } while (token && calls < 5);
-  return out;
-}
-// 하루 한 번(한국 시간 0시 첫 실행): 쌓인 배당을 지갑에 넣는다. 사이트 divClaim 과 같은 계산(정기예금은 코인 개편으로 없어져 사이트가 현금으로 옮김).
-// 이미 받은 것은 지갑에서 빠져 있으므로 두 번 받지 않음. 그사이 사이트가 지갑을 고쳤으면(updateTime 다름) 그 사람은 건너뜀(시장 화면을 열면 사이트가 처리)
-async function mkPayout(env, now = Date.now()) {
-  const st = (await getDoc(env, 'meta', 'settings')) || {};
-  if (!st.market?.open || !+st.market?.openAt) return { skip: 'market closed' };
-  const sd = (await getDoc(env, 'mkt', 'stock')) || {};
-  const ws = await listUt(env, 'wallet', ['pid', 'adj', 'stk', 'log', 'deleted']);
-  let paid = 0;
-  for (const w of ws) {
-    if (w.deleted) continue;
-    const stk = { ...(w.stk || {}) };
-    let adj = +w.adj || 0, log = Array.isArray(w.log) ? w.log : [];
-    const push = (e) => { log = [{ at: now, ...e }, ...log].slice(0, MKS.LOG_MAX); };
-    let dv = 0;
-    for (const [id, x] of Object.entries(w.stk || {})) {
-      if (!(+x?.q > 0) || (+x.e || 0) !== (+sd.dl?.[id]?.n || 0)) continue; // 상장폐지된 회차는 사이트가 정리(dlClaim)
-      const cur = +sd.dps?.[id] || 0, g = r2(Math.max(0, +x.q * (cur - (+x.d || 0))));
-      if (g > 0) { dv = r2(dv + g); stk[id] = { ...x, d: cur }; }
-    }
-    if (dv >= 0.01) { adj = r2(adj + dv); push({ k: 'div', v: dv }); }
-    if (dv < 0.01) continue;
-    if (!(await commitIf(env, 'wallet', w.id, { adj, stk, log }, w._ut, ['adj', 'stk', 'log']))) continue;
-    paid++;
-  }
-  return { wallets: ws.length, paid };
-}
-const kstHM = (t) => { const d = new Date(t + 9 * H_MS); return [d.getUTCHours(), d.getUTCMinutes()]; };
 // at >= from 인 문서만 필요한 필드로 읽는다(단일 필드 색인으로 되는 질의)
 async function docsSince(env, col, from, fields) {
   const r = await fetch(`${docBase(env)}:runQuery?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: {

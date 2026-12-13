@@ -8,64 +8,9 @@ export const col = (name) => Object.values(S.store.data[name] || {});
 export const settings = () => S.store.data.meta?.settings || {};
 export const pname = (id) => esc(S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?');
 
-// ---------- 길드(정파·마교) ----------
-// 소속은 players/{id}.guild('j'|'m'), 소속 기록은 players/{id}.glog [{g, at, by}](경기 당시 소속 계산용). 창설일·길드장·소개·공지·비밀번호 확인값은 meta/guild.
-// 이름 옆 작은 엠블럼 + 이름 밑줄(길드 색). 랭킹·채팅은 이름 글자도 길드 색(.gtint). 창설 전에는 아무것도 붙지 않는다
-export const GUILDS = {
-  j: { k: 'j', n: '정파', h: '正派', en: 'ORTHODOX SECTS', lead: '무림맹주', mem: '문도', intro: '매화는 꺾이지 않는다. 정도(正道)를 걷는 자들의 문파' },
-  m: { k: 'm', n: '마교', h: '魔敎', en: 'DEMONIC CULT', lead: '천마', mem: '교도', intro: '천마신교의 이름 아래, 오직 승리만을 숭상한다' },
-};
-export const GK = ['j', 'm'];
-export const GPAGE = { j: 'jeongpa', m: 'magyo' }; // 문파마다 다른 화면(주소 #/jeongpa · #/magyo)
-export const ghref = (g) => '#/' + (GPAGE[g] || 'jeongpa');
-export const guildMeta = () => S.store?.data?.meta?.guild || null;
-export const guildOn = () => !!guildMeta()?.at;
-export const gOf = (id) => (guildOn() && GUILDS[S.store.data.players?.[id]?.guild] ? S.store.data.players[id].guild : '');
-// 그때(t)의 소속: 소속 기록 중 t 이전 마지막 값(기록이 없으면 지금 소속)
-export function gAt(id, t) {
-  const p = S.store.data.players?.[id]; if (!p || !guildOn()) return '';
-  const lg = Array.isArray(p.glog) ? p.glog : [];
-  let g = '', seen = false; for (const e of lg) if (+e.at <= t) { seen = true; g = GUILDS[e.g] ? e.g : ''; } // g가 ''인 기록 = 무소속이 됨
-  return seen ? g : lg.length ? '' : gOf(id);
-}
-// 정마대전: 양 팀이 각각 한 문파로만(다섯 명 모두) 구성되고 두 팀의 문파가 다를 때. get(id) = 그 사람의 문파(경기 당시 또는 지금)
-export function pureWar(blue, red, get) {
-  const one = (ids) => { const gs = ids.map(get); return gs.length === 5 && gs.every((x) => x && x === gs[0]) ? gs[0] : ''; };
-  const b = one(blue), r = one(red);
-  return b && r && b !== r ? { blue: b, red: r } : null;
-}
-// 문파 기록이 쌓이기 시작한 때: 소속이 3명이 된 순간(관리자가 '대장만 남기기'를 했으면 그 뒤부터 다시 셈). 아직 3명이 안 됐으면 Infinity
-let AF = { st: null, gm: null, v: null };
-export function gActiveFrom(g) {
-  const gm = guildMeta(); if (!gm?.at) return Infinity;
-  if (AF.st !== S.st || AF.gm !== gm || AF.pv !== S.pv || !AF.v) {
-    const base = Math.max(+gm.at || 0, +gm.reset || 0), pl = Object.values(S.store.data.players || {}).filter((p) => !p.deleted);
-    const cur = {}, cnt = { j: 0, m: 0 }, v = { j: Infinity, m: Infinity }, ev = [];
-    for (const p of pl) { cur[p.id] = gAt(p.id, base); if (cnt[cur[p.id]] !== undefined) cnt[cur[p.id]]++; for (const e of p.glog || []) if (+e.at > base) ev.push([+e.at, p.id, GUILDS[e.g] ? e.g : '']); }
-    for (const G of GK) if (cnt[G] >= 3) v[G] = base;
-    ev.sort((a, b) => a[0] - b[0]);
-    for (const [at, id, g] of ev) { const o = cur[id]; if (o === g) continue; if (cnt[o] !== undefined) cnt[o]--; if (cnt[g] !== undefined) cnt[g]++; cur[id] = g; for (const G of GK) if (v[G] === Infinity && cnt[G] >= 3) v[G] = at; }
-    AF = { st: S.st, gm, pv: S.pv, v };
-  }
-  return AF.v[g];
-}
-export const GEM = {
-  j: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3.900" r="3" fill="#f7a9c9"/><circle cx="11.900" cy="6.700" r="3" fill="#f59ac2"/><circle cx="10.400" cy="11.300" r="3" fill="#f7a9c9"/><circle cx="5.600" cy="11.300" r="3" fill="#f59ac2"/><circle cx="4.100" cy="6.700" r="3" fill="#f7a9c9"/><circle cx="8" cy="7.900" r="2" fill="#ffd66e"/></svg>',
-  m: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .7 15.300 8 8 15.300.7 8z" fill="#030604" stroke="#a065e4" stroke-width="1.100" stroke-linejoin="round"/><path d="M8 3.200c1.600 1.900 2.500 3 2.500 4.600a2.500 2.500 0 0 1-5 0c0-1.200.6-2 1.400-2.600.1.900.5 1.400 1 1.600-.3-1.300-.2-2.500.1-3.600z" fill="#a065e4"/><path d="M5.900 10.600h1.500M8.600 10.600h1.500" stroke="#ff2a3c" stroke-width="1.100" stroke-linecap="round"/></svg>',
-};
-export const gem = (g) => (GUILDS[g] ? `<i class="gem g-${g}" title="${GUILDS[g].n}">${GEM[g]}</i>` : '');
-// 왼쪽 메뉴·메뉴 창: 정파·마교는 색이 있는 문파 엠블럼(한눈에 구분)
-export const navIc = (p) => (p === 'jeongpa' ? gem('j').replace('class="gem', 'class="gem nvg') : p === 'magyo' ? gem('m').replace('class="gem', 'class="gem nvg') : ic(p));
-// 이름 + 엠블럼 + 밑줄. name을 주면 그 글자(이미 화면에 쓰던 이름), 없으면 선수 이름
-// 시장 꾸미기(players/{id}.mk = { ic: 이름 아이콘, nc: 이름 색, fr: 카드 테두리, t·tu: 칭호·만료, rv·ru: 라이벌·만료 }). 이모지 목록은 js/market.js 의 ICONS 와 같게
-const MKE = { crown: '👑', fire: '🔥', sword: '⚔️', dragon: '🐉', gem: '💎', moon: '🌙', star: '⭐', clover: '🍀' };
-export const mkOf = (id) => S.store.data.players?.[id]?.mk || null;
-export const mkIcon = (id) => { const k = mkOf(id)?.ic; if (!k) return ''; if (k.startsWith('c_')) { const x = (S.store.data.meta?.mkicons?.list || []).find((i) => 'c_' + i.id === k); return x?.img ? `<img class="mki" src="${esc(x.img)}" alt="" width="16" height="16" decoding="async">` : ''; } if (/^b_[a-z0-9]+$/.test(k)) return `<img class="mki mkb" src="img/mk/b/s/${k.slice(2)}.webp" alt="" width="16" height="16" decoding="async">`; return MKE[k] ? `<i class="mki e">${MKE[k]}</i>` : ''; };
-export const mkBadges = () => ''; // 수집 배지는 2026-12-10 코인 개편으로 없앰(players.mk.bd 는 남아 있어도 보이지 않음)
-export const mkTitle = (id) => { const m = mkOf(id); return m?.t && +m.tu > xnow() ? `<em class="mkt" title="칭호">${esc(m.t)}</em>` : ''; };
-export const mkRival = (id) => { const m = mkOf(id); return m?.rv && +m.ru > xnow() && !S.store?.data?.players?.[m.rv]?.deleted ? m.rv : ''; }; // 지운 선수는 라이벌로 안 보임
-const mkName = (id, t) => { const c = mkOf(id)?.nc; return (c ? `<span class="mkn nc-${esc(c)}">${t}</span>` : t) + mkIcon(id); };
-export const gname = (id, name) => { const g = gOf(id); let t = esc(name ?? (S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?')); const x = xmTitle(id); t = mkName(id, t); return g ? `<span class="gnm g-${g}">${gem(g)}<u>${t}</u>${x}${bountyOn(id) ? '<i class="gbty" title="현상금이 걸린 사람(이기면 상대 문파에 보너스)">💰</i>' : ''}</span>` : t + x; };
+// 이름 표시(크리스마스 칭호 🎄만 붙음). name을 주면 그 글자(이미 화면에 쓰던 이름), 없으면 선수 이름
+// (문파 엠블럼·밑줄과 시장 꾸미기는 2026-12-13 문파·코인과 함께 없앰. players의 guild·glog·mk 값은 남아 있어도 쓰지 않음)
+export const gname = (id, name) => esc(name ?? (S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?')) + xmTitle(id);
 // 크리스마스 이벤트(js/xevent.js): 12/1 0시 ~ 12/27 0시(한국 시간). 칭호(players.xmt = 끝나는 시각)는 이름 옆 🎄
 // 본인 PIN 안내(가챠·크리스마스가 같은 PIN = gacha/{선수}.pinHash). 잊으면 관리자가 관리 화면 > 가챠 현황에서 초기화
 export const PIN_NOTE = '<p class="pin-note">🔑 <b>PIN 하나로</b> 가챠 · 크리스마스 이벤트를 모두 써요. 잊었으면 관리자에게 초기화를 부탁하세요.</p>';
@@ -77,19 +22,10 @@ export const xevOn = (t = xnow()) => t >= XEV.start && t < XEV.end;
 // 19시 뒤에 관리자가 '비공개'로 돌리면 그 결정(at ≥ 19시)을 따른다. 닫혀 있어도 메뉴·빠른 이동에는 보이고, 누르면 '준비 중'
 export const xevOpen = () => { if (!xevOn()) return false; const x = settings().xev || {}; return +x.at >= XEV.open ? !!x.open : !!x.open || xnow() >= XEV.open; };
 const xmTitle = (id) => { const x = +S.store.data.players?.[id]?.xmt; return x && Date.now() < x ? '<i class="xmt" title="크리스마스 칭호 (12/26까지)">🎄</i>' : ''; };
-// 문파 상점 효과(현상금 💰·문파 칭호)는 상점과 함께 없앰(2026-12-10). 부르는 곳이 있어 빈 값만 돌려준다
-export const bountyOn = () => false;
-export const gTitle = () => '';
 
 // ---------- 아이콘 (선형 SVG) ----------
 const I = {
   recap: '<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C10.500 4 7 3.200 7 5.300S10 7 12 7zm0 0c1.500-3 5-3.800 5-1.700S14 7 12 7z"/>',
-  gterr: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>',
-  guilds: '<circle cx="12" cy="12" r="9"/><path d="M12 3a4.500 4.500 0 0 1 0 9 4.500 4.500 0 0 0 0 9"/><circle cx="12" cy="7.500" r="1"/><circle cx="12" cy="16.500" r="1"/>',
-  gshop: '<ellipse cx="12" cy="6" rx="7" ry="2.500"/><path d="M5 6v4c0 1.400 3.100 2.500 7 2.500s7-1.100 7-2.500V6M5 10v4c0 1.400 3.100 2.500 7 2.500s7-1.100 7-2.500v-4M5 14v4c0 1.400 3.100 2.500 7 2.500s7-1.100 7-2.500v-4"/>',
-  jeongpa: '<circle cx="12" cy="6.500" r="3.300"/><circle cx="17.200" cy="10.300" r="3.300"/><circle cx="15.200" cy="16.400" r="3.300"/><circle cx="8.800" cy="16.400" r="3.300"/><circle cx="6.800" cy="10.300" r="3.300"/><circle cx="12" cy="12" r="1.400"/>',
-  magyo: '<path d="M12 2.500c3 3.500 5 6 5 9.500a5 5 0 0 1-10 0c0-2.500 1.200-4.200 2.800-5.300.3 1.700 1.100 2.600 2 2.900-.6-2.500-.3-4.900.2-7.100z"/><path d="M5 21c2-1.500 4.500-2.200 7-2.200s5 .7 7 2.200"/>',
-  guild: '<path d="M5 21V3M5 4h13l-3 4.500L18 13H5"/><path d="M9 7.500h4"/>',
   home: '<path d="M3 10.5 12 3l9 7.500V21h-6v-6H9v6H3z"/>',
   rank: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   today: '<path d="M14.500 17.500 3 6V3h3l11.500 11.500M13 19l6-6M16 16l4 4M14.500 6.500 18 3h3v3l-3.500 3.500M5 14l4 4M7 17l-3 3"/>',
@@ -150,15 +86,6 @@ const I = {
   xmas: '<rect x="4" y="9" width="16" height="11" rx="1.500"/><path d="M3 9h18M12 9v11M12 9c-1.500-3.500-5-4.500-5.500-2.300C6 8.500 9.500 9 12 9c2.500 0 6-.5 5.500-2.300C17 4.500 13.500 5.500 12 9"/>',
   xmasbag: '<path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/><path d="M12 12.500l.900 1.800 2 .3-1.450 1.400.35 2-1.800-.950-1.800.950.35-2L9.100 14.600l2-.3z" fill="currentColor" stroke="none"/>',
   xmasset: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-  market: '<path d="M3 9.500 4.500 4h15L21 9.500M3 9.500a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M5 12v8h14v-8M10 20v-5h4v5"/>',
-  mshop: '<path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/>',
-  mauc: '<path d="m14 4 6 6M11 7l6 6M12.500 5.500l-4 4 6 6 4-4M10.500 11.500 3 19M4 21h9"/>',
-  mbank: '<path d="M3 9.500 12 4l9 5.500M5 10v8M9.500 10v8M14.500 10v8M19 10v8M3 20.500h18"/>',
-  mstock: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7M16 7h4v4"/>',
-  ctrade: '<path d="M4 20V10M9 20V4M14 20v-7M19 20V7"/><path d="M2 20h20"/>',
-  cwallet: '<path d="M3 7a2 2 0 0 1 2-2h12v4M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14" r="1.300"/>',
-  cflow: '<path d="M12 3v9l7.800 4.500"/><circle cx="12" cy="12" r="9"/>',
-  crich: '<path d="m3 8 4.500 4L12 5l4.500 7L21 8l-2 11H5z"/><path d="M5 22h14"/>',
   replay: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M7 4l2 4M12 4l2 4M17 4l2 4M10 11.500v5l4.500-2.500z"/>',
 };
 // "⋯" 펼침 메뉴: 자주 안 쓰는 버튼(수정·삭제·비우기 등)을 접어 둔다. 항목은 원래 data-a를 그대로 쓴다.
@@ -232,23 +159,22 @@ export function lazyPage(id, load, actNames = []) {
 // 연말 결산(js/recap.js): 11월 20일 ~ 1월 31일에만 메뉴·홈 배너에 보인다(주소 #/recap 은 언제나 열림). 1월에는 지난해 결산
 export function recapSeason(d = new Date()) { const md = (d.getMonth() + 1) * 100 + d.getDate(); return md >= 1120 || md <= 131; }
 export const recapYear = (d = new Date()) => (d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear());
-// 메뉴(2026-11-27 개편): 큰 분류 5개. 비슷한 화면은 한 칸으로 합치고 그 화면 위쪽 탭(SUBS)으로 오간다
+// 메뉴(2026-11-27 개편, 2026-12-13 문파·코인 없앰): 맨 위 홈·내 페이지 + 큰 분류 3개. 비슷한 화면은 한 칸으로 합치고 그 화면 위쪽 탭(SUBS)으로 오간다
 export const NAV = [
   ['home', '홈'], ['me', '내 페이지'],
   ['', '내전'], ['today', '팀 구성하기'], ['matches', '경기 기록'], ['auction', '팀 경매'],
   ['', '기록'], ['rank', '랭킹'], ['players', '선수 카드'], ['champs', '챔피언'],
-  ['', '문파'], ['guilds', '문파'],
-  ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['coin', '코인'], ['talk', '익명 게시판'],
+  ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['talk', '익명 게시판'],
 ]; // 투표는 2026-12-09부터 익명 게시판 위쪽 탭(SUBS.talk)
 // 합친 화면: 메뉴에는 대표 한 칸만, 들어가면 위쪽 탭으로 오간다(주소는 예전 그대로 열림). 연말 결산은 홈 띠로
-export const SUBS = { guilds: [['guilds', '천하정세'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전']], rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], coin: [['coin', '마켓'], ['ctrade', '트레이딩'], ['cwallet', '내 자산'], ['cflow', '투자 현황'], ['crich', '부자 순위']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']], talk: [['talk', '익명 게시판'], ['vote', '투표']] };
+export const SUBS = { rank: [['rank', '랭킹'], ['scores', '점수 변동']], matches: [['matches', '경기 기록'], ['replay', '리플레이 분석']], xmas: [['xmas', '크리스마스 이벤트'], ['xmasbag', '내 아이템'], ['xmasset', '확률 설정']], talk: [['talk', '익명 게시판'], ['vote', '투표']] };
 export const PARENT = Object.fromEntries(Object.entries(SUBS).flatMap(([r, l]) => l.map(([p]) => [p, r])));
-const NAV_SUB = [['ctrade', '코인 트레이딩'], ['cwallet', '코인 내 자산'], ['cflow', '코인 투자 현황'], ['crich', '코인 부자 순위'], ['replay', '리플레이 분석'], ['scores', '점수 변동'], ['jeongpa', '정파'], ['magyo', '마교'], ['gterr', '영역전'], ['recap', '연말 결산'], ['xmasbag', '크리스마스 내 아이템'], ['xmasset', '크리스마스 확률 설정'], ['vote', '투표']];
+const NAV_SUB = [['replay', '리플레이 분석'], ['scores', '점수 변동'], ['recap', '연말 결산'], ['xmasbag', '크리스마스 내 아이템'], ['xmasset', '크리스마스 확률 설정'], ['vote', '투표']];
 const navOn = (p) => p === S.page || p === PARENT[S.page];
-const subnav = () => { const r = PARENT[S.page]; return r ? `<nav class="subnav" data-k="subnav">${SUBS[r].map(([p, t]) => `<a href="#/${p}" class="${p === S.page ? 'on' : ''}">${navIc(p)}<span>${t}</span></a>`).join('')}</nav>` : ''; };
+const subnav = () => { const r = PARENT[S.page]; return r ? `<nav class="subnav" data-k="subnav">${SUBS[r].map(([p, t]) => `<a href="#/${p}" class="${p === S.page ? 'on' : ''}">${ic(p)}<span>${t}</span></a>`).join('')}</nav>` : ''; };
 // 거의 안 쓰는 화면: PC는 왼쪽 메뉴 맨 아래 작은 버튼 줄, 휴대폰은 메뉴 창 맨 아래 묶음
 export const NAV_MINI = [['admin', '관리'], ['maker', '제작자']];
-export const NAV_ALL = [...NAV.map((n) => (n[0] === 'guilds' ? ['guilds', '천하정세'] : n)), ...NAV_SUB, ...NAV_MINI]; // 탭 제목·빠른 이동 검색에 쓰는 전체 목록(합친 화면 포함)
+export const NAV_ALL = [...NAV, ...NAV_SUB, ...NAV_MINI]; // 탭 제목·빠른 이동 검색에 쓰는 전체 목록(합친 화면 포함)
 // 묶음 나누기: [{ t: 묶음 이름('' = 맨 위 묶음 없음), items: [[화면, 이름, 표시]] }]
 const navGroups = () => { const g = [{ t: '', items: [] }]; NAV.forEach((n) => (n[0] ? g[g.length - 1].items.push(n) : g.push({ t: n[1], items: [] }))); return g.filter((x) => x.items.length); };
 // 브라우저 탭 제목: 'NAEJEONPOT · 내전 기록실'(홈) / '랭킹 · NAEJEONPOT' / 선수 카드는 '이름 · 선수 카드 · NAEJEONPOT'
@@ -354,13 +280,13 @@ export function liveMarks(root, entering) {
   });
 }
 // 모바일 하단 탭바: 자주 쓰는 4개 + 더보기(나머지 메뉴를 아래에서 올라오는 창으로)
-const TABS = ['home', 'rank', 'today', 'guilds']; const TAB_ON = ['home', 'stat', 'today', 'guild']; const MCAT = () => (['matches', 'replay'].includes(S.page) ? 'stat' : S.page === 'today' ? 'today' : S.page === 'home' ? 'home' : RAIL_CAT[S.page]); // 휴대폰: 경기 기록은 '기록' 판에 있어서 기록 탭에 불
+const TABS = ['home', 'rank', 'today', 'me']; const TAB_ON = ['home', 'stat', 'today', 'me']; const MCAT = () => (['matches', 'replay'].includes(S.page) ? 'stat' : S.page === 'today' ? 'today' : S.page === 'home' ? 'home' : RAIL_CAT[S.page]); // 휴대폰: 경기 기록은 '기록' 판에 있어서 기록 탭에 불
 const MORE_IC = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 function tabbar() {
   const nm = Object.fromEntries(NAV_ALL.filter((n) => n[0]).map(([p, t]) => [p, t]));
-  const short = { rank: '기록', today: '내전', guilds: '문파' };
+  const short = { rank: '기록', today: '내전', me: '내 정보' };
   const el = document.createElement('nav'); el.id = 'tabbar';
-  el.innerHTML = TABS.map((p) => p === 'rank' ? `<button data-p="rank" data-cat="stat" data-a="tabCat"><i>${ic(p)}</i><span>기록</span></button>` : `<a href="#/${p}" data-p="${p}" ${p === 'guilds' ? 'data-cat="guild"' : ''} class="${p === 'today' ? 'tb-main' : ''}"><i>${ic(p)}</i><span>${short[p] || nm[p]}</span></a>`).join('') + `<button data-p="more" data-a="tabMore"><i>${MORE_IC}</i><span>더보기</span></button>`;
+  el.innerHTML = TABS.map((p) => p === 'rank' ? `<button data-p="rank" data-cat="stat" data-a="tabCat"><i>${ic(p)}</i><span>기록</span></button>` : `<a href="#/${p}" data-p="${p}" class="${p === 'today' ? 'tb-main' : ''}"><i>${ic(p)}</i><span>${short[p] || nm[p]}</span></a>`).join('') + `<button data-p="more" data-a="tabMore"><i>${MORE_IC}</i><span>더보기</span></button>`;
   document.body.appendChild(el);
 }
 // 로그인한 선수 id(js/login.js 저장값을 읽기만. 가챠·이벤트는 그 선수면 '잠그기' 버튼을 숨긴다)
@@ -380,10 +306,10 @@ export const moreTop = []; // 더보기 창 맨 위(메뉴 묶음 위)에 덧붙
 // 휴대폰 '기록' 탭: 아래에서 올라오는 판(3칸씩)에 기록 묶음 + 경기 기록
 act('tabCat', () => {
   const items = [...RAIL[2].items, ['matches', '경기 기록']];
-  modal(`${mh('기록')}<div class="cat-sheet">${items.map(([p, t]) => `<a class="${navOn(p) ? 'on' : ''}" href="#/${p}" data-a="close">${navIc(p)}<span>${t}</span></a>`).join('')}</div>`, 'more-sheet cat-sh');
+  modal(`${mh('기록')}<div class="cat-sheet">${items.map(([p, t]) => `<a class="${navOn(p) ? 'on' : ''}" href="#/${p}" data-a="close">${ic(p)}<span>${t}</span></a>`).join('')}</div>`, 'more-sheet cat-sh');
 });
 act('tabMore', () => {
-  const it = ([p, t]) => `<a class="mm-it ${p === S.page ? 'on' : ''}" href="#/${p}" data-a="close">${navIc(p)}<span>${t}</span></a>`;
+  const it = ([p, t]) => `<a class="mm-it ${p === S.page ? 'on' : ''}" href="#/${p}" data-a="close">${ic(p)}<span>${t}</span></a>`;
   const body = [...navGroups(), { t: '설정·정보', items: NAV_MINI, mini: true }].map((g) => `${g.t ? `<h6>${g.t}</h6>` : ''}<div class="mm-g${g.mini ? ' mm-mini' : ''}">${g.items.map(it).join('')}</div>`).join('');
   modal(`${mh('메뉴')}${moreTop.map((f) => f()).join('')}<div class="mm">${body}</div><div class="row mm-foot">${liteBtn()}${diagBtn()}${moreHooks.map((f) => f()).join('')}<button class="btn" data-a="copyLink">초대 링크 복사</button></div>`, 'more-sheet');
   navDots();
@@ -524,8 +450,8 @@ act('navGrp', (d) => {
   document.querySelectorAll(`#nav [data-g="${d.g}"]`).forEach((el) => el.classList.toggle('fold', on));
   document.querySelector(`#nav .nav-h[data-g="${d.g}"]`)?.setAttribute('aria-expanded', String(!on));
 });
-// ---------- 큰 분류(휴대폰 아래 탭 '기록'·'문파' 불 켜기에 씀). PC는 왼쪽 글자 메뉴(2026-11-29 되돌림) ----------
-const RAIL = [{ id: 'home', t: '홈', ic: 'home' }, { id: 'play', t: '내전', ic: 'today' }, { id: 'stat', t: '기록', ic: 'rank' }, { id: 'guild', t: '문파', ic: 'guilds' }, { id: 'fun', t: '즐길 거리', ic: 'gacha' }];
+// ---------- 큰 분류(휴대폰 아래 탭 '기록' 불 켜기에 씀). PC는 왼쪽 글자 메뉴(2026-11-29 되돌림) ----------
+const RAIL = [{ id: 'home', t: '홈', ic: 'home' }, { id: 'play', t: '내전', ic: 'today' }, { id: 'stat', t: '기록', ic: 'rank' }, { id: 'fun', t: '즐길 거리', ic: 'gacha' }];
 const RAIL_CAT = {};
 (() => { const g = navGroups(); RAIL.forEach((c, i) => { c.items = g[i]?.items || []; c.items.forEach(([p]) => (RAIL_CAT[p] = c.id)); }); Object.entries(PARENT).forEach(([p, r]) => (RAIL_CAT[p] = RAIL_CAT[r])); RAIL_CAT.recap = 'stat'; RAIL_CAT.recruit = 'play'; })();
 export function initShell() {
@@ -534,11 +460,11 @@ export function initShell() {
   tabbar();
   // 왼쪽 메뉴: 묶음(내전·기록·분석·즐길 거리) 제목을 누르면 접고 편다. 접은 묶음도 지금 보고 있는 메뉴 하나는 보여 준다. 접은 상태는 이 브라우저에 기억
   const fold = navFold();
-  const link = ([p, t, soon]) => `<a href="#/${p}" data-p="${p}">${navIc(p)}<span>${t}</span>${soon ? `<em>${soon}</em>` : ''}</a>`;
+  const link = ([p, t, soon]) => `<a href="#/${p}" data-p="${p}">${ic(p)}<span>${t}</span>${soon ? `<em>${soon}</em>` : ''}</a>`;
   document.getElementById('nav').innerHTML = navGroups().map(({ t, items }) => (t
     ? `<button type="button" class="nav-h ${fold.includes(t) ? 'fold' : ''}" data-a="navGrp" data-g="${t}" aria-expanded="${!fold.includes(t)}"><h6>${t}</h6><i class="nav-chev"></i></button><div class="nav-g ${fold.includes(t) ? 'fold' : ''}" data-g="${t}">${items.map(link).join('')}</div>`
     : `<div class="nav-g nav-top">${items.map(link).join('')}</div>`)).join('');
-  document.getElementById('nav').insertAdjacentHTML('afterend', `<div class="side-mini">${NAV_MINI.map(([p, t]) => `<a href="#/${p}" data-p="${p}" title="${t}">${navIc(p)}<span>${t}</span></a>`).join('')}</div>`);
+  document.getElementById('nav').insertAdjacentHTML('afterend', `<div class="side-mini">${NAV_MINI.map(([p, t]) => `<a href="#/${p}" data-p="${p}" title="${t}">${ic(p)}<span>${t}</span></a>`).join('')}</div>`);
   document.getElementById('mode').innerHTML = S.store.mode === 'local' ? '<span class="tag warn" title="이 브라우저에만 저장됩니다">체험 모드</span>' : ''; // 실제 리그에서는 표시하지 않는다(사이드바 공간 절약)
   // 누르는 사이에 화면이 다시 그려지면(다른 사람이 입찰·지원) 누른 버튼이 새 버튼으로 바뀌어 클릭이 사라진다(PC 마우스).
   // 누를 때의 버튼(이름·data 값)을 기억해 두고, 뗀 자리에 똑같은 버튼이 있으면 그 버튼을 누른 것으로 처리한다(이때 브라우저는 클릭을 아예 보내지 않음).
@@ -975,37 +901,3 @@ document.addEventListener('pointercancel', (e) => swEnd(e, true), { passive: tru
 document.addEventListener('click', (e) => { if (performance.now() < swClickBlock) { e.preventDefault(); e.stopPropagation(); } }, true);
 export const swiping = () => !!SW && SW.lock > 0;
 
-// 라인 지원 돈 지원(2026-12-10 코인 개편, board.js·market.js): 배율 = 1 + (낸 돈 ÷ k − 200) ÷ 1,600, ×1~×3에서 멈춤
-//  k = 시장가 보정(지금 총재산 중앙값 ÷ 개편 날 중앙값, market.js laneK). k = 1이면 600 G ×1.25 · 1,000 G ×1.5 · 1,800 G ×2 · 3,400 G ×3, 그 사이는 금액에 따라 연속
-//  낸 순간의 배율을 meta/board.bidw 에 적어 그 판 내내 그대로 쓴다. 2026-12-09 하루 있었던 돈 걸기(bid만 있고 bidw 없음)는 옛 공식 betW 로 읽는다
-export const LMON = { B: 200, K: 1600, WMAX: 3, PRE: [1.25, 1.5, 2, 3], KMIN: 0.5, KMAX: 3 }; // KMIN·KMAX: 시장가 배율 k(총재산 중앙값 ÷ 개편 날 중앙값)가 움직이는 범위
-export const laneW = (v, k = 1) => { const x = (+v || 0) / (k > 0 ? k : 1); return x > LMON.B ? Math.min(LMON.WMAX, 1 + (x - LMON.B) / LMON.K) : 1; };
-export const laneG = (w, k = 1) => Math.max(10, Math.ceil(((k > 0 ? k : 1) * (LMON.B + LMON.K * (Math.min(LMON.WMAX, w) - 1))) / 10) * 10); // 이 배율에 드는 돈(10 G 단위 올림)
-export const betW = (v) => ((+v || 0) >= 400 ? Math.min(3, 1 + Math.sqrt(+v / 6400)) : 1); // 옛 돈 걸기(2026-12-09) 읽기용
-// 추첨 확률 상승권(2026-12-09 ~ 2026-12-10, 코인 개편으로 없앰): 남은 상승권은 1장 800 G로 바꿔 준다(market.js legacyOf).
-// 개편 때 이미 라인 지원 창에 써 둔 판이 있으면 그 판만 가중치 ×w로 읽는다(board.js boostW)
-export const LBT = [
-  { k: 'lb1', g: '하', w: 1.25, r: 0.06, c: '#9fb4c8' },
-  { k: 'lb', g: '중', w: 1.5, r: 0.028, c: '#7fd4a8' },
-  { k: 'lb2', g: '상', w: 2, r: 0.01, c: '#b9adff' },
-  { k: 'lb3', g: '극', w: 3, r: 0.002, c: '#ffcf6b' },
-];
-export const lbtOf = (k) => LBT.find((t) => t.k === k) || null;
-export const lbtName = (t) => `추첨 상승권 · ${t.g}(×${t.w})`;
-// 1,000 G 지급(2026-12-08): 시장이 열려 있으면 모든 선수(새로 온 선수 포함) 돈에 더한다 — 저장하지 않고 계산(market.js money). (공지 창은 2026-12-10 없앰)
-// 시장 경기 수입(승 50 · 패 15 — market.js MK.WIN·LOSS 가 이 값을 씀)과, 경기를 지우거나 고칠 때 시장 돈이 어떻게 바뀌는지(2026-12-09).
-// 경기 수입은 저장하지 않고 경기 기록에서 매번 계산하므로, 지우거나 승패를 바꾸면 그만큼 지갑 돈이 바로 달라진다(이미 쓴 사람은 마이너스가 될 수 있음).
-// 그 경기로 움직인 주가·배당은 이미 정해진 값이라 그대로다(되돌리지 않음)
-export const MKINC = { WIN: 50, LOSS: 15 };
-// 화폐 연결(2026-12-09): 가챠 조각 ↔ G(파는 값 < 사는 값 → 돈 복사 불가), 크리스마스 아이템 → G(이벤트가 끝난 12/27부터, 희귀할수록 비싸게)
-// 아이템 값은 기본 확률(xevent.js ITEMS.p) 기준 — 0.5% 이하 1,500 · 1% 이하 800 · 3% 이하 400 · 6% 이하 200 · 그 밖 100. 조각 꾸러미는 조각을 판 값보다 싸지 않게
-export const SHARD_G = { SELL: 20, BUY: 50 };
-export const xevG = (p, shard = 0) => Math.max(p <= 0.5 ? 1500 : p <= 1 ? 800 : p <= 3 ? 400 : p <= 6 ? 200 : 100, (+shard || 0) * SHARD_G.SELL);
-const mkIncOf = (m, openAt) => { const r = {}; if (!m || m.deleted || !m.winner || +m.at < openAt) return r; for (const sd of ['blue', 'red']) for (const id of m[sd] || []) if (id) r[id] = (r[id] || 0) + (m.winner === sd ? MKINC.WIN : MKINC.LOSS); return r; };
-export function mkImpact(before, after) {
-  const c = settings().market || {}, at = +c.openAt || 0; if (!c.open || !at) return [];
-  const a = mkIncOf(before, at), b = mkIncOf(after, at);
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].map((id) => ({ id, d: (b[id] || 0) - (a[id] || 0) })).filter((x) => x.d).sort((x, y) => x.d - y.d);
-}
-export const mkImpactTxt = (list) => (list.length ? `\n\n코인 지갑의 경기 수입이 바뀌어요(${list.length}명): ${list.map((x) => `${S.st?.P[x.id]?.name || S.store.data.players?.[x.id]?.name || '?'} ${x.d > 0 ? '+' : ''}${x.d} G`).join(', ')}\n· 이미 쓴 사람은 쓸 수 있는 돈이 마이너스가 될 수 있어요(다음 수입으로 채워짐)\n· 이 경기로 움직인 코인 값·배당은 그대로예요` : '');
-export const MKGIFT = [{ id: 'g1', v: 1000, at: Date.UTC(2026, 11, 8, 0) }];

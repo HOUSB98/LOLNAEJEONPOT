@@ -12,25 +12,18 @@ import './players.js';
 import './finder.js';
 import './gacha.js';
 import { loginGate } from './login.js';
-import { loginId, mkImpact, mkImpactTxt } from './core.js';
-import { ntSync } from './mknote.js'; // 내 알림(시장·라인 추첨·선물·문파 이동): 내 알림 문서 하나만 구독, 오른쪽 위 종 버튼
-import { lazyPage, lazyCss, preloadCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, gOf, gAt, gem, guildOn, GUILDS, ghref, szStats } from './core.js';
+import { loginId } from './core.js';
+import { ntSync } from './mknote.js'; // 내 알림(라인 추첨 결과 등): 내 알림 문서 하나만 구독, 오른쪽 위 종 버튼
+import { lazyPage, lazyCss, preloadCss, szReset, swipeZone, swiping, recapSeason, recapYear, gname, szStats } from './core.js';
 // 자주 안 쓰는 화면은 들어갈 때 받는다(그 화면 전용 스타일 css/p-*.css 도 함께). 접속 후 한가할 때 미리 받아 두므로 보통은 기다림 없이 열린다.
 const LAZY_GET = [
   lazyPage('replay', () => Promise.all([import('./replay.js'), lazyCss('replay')]).then(([m]) => m), ['matchReplay']),
   lazyPage('auction', () => Promise.all([import('./auction.js'), lazyCss('auction')]).then(([m]) => m)),
-  lazyPage('admin', () => Promise.all([import('./admin.js'), lazyCss('admin'), lazyCss('gacha'), lazyCss('market')]).then(([m]) => m), ['slOpen']), // 관리 > 가챠 표시도 p-gacha
+  lazyPage('admin', () => Promise.all([import('./admin.js'), lazyCss('admin'), lazyCss('gacha')]).then(([m]) => m), ['slOpen']), // 관리 > 가챠 표시도 p-gacha
   lazyPage('scores', () => Promise.all([import('./scores.js'), lazyCss('scores')]).then(([m]) => m)),
   lazyPage('maker', () => Promise.all([import('./maker.js'), lazyCss('maker')]).then(([m]) => m)),
   lazyPage('me', () => Promise.all([import('./me.js'), lazyCss('me'), lazyCss('gacha')]).then(([m]) => m)), // 내 페이지의 뽑기권 표시도 p-gacha
   lazyPage('recap', () => Promise.all([import('./recap.js'), lazyCss('recap')]).then(([m]) => m)),
-  lazyPage('guild', () => import('./guild.js'), ['gJoin', 'gMove', 'gNotice']),
-  lazyPage('jeongpa', () => import('./guild.js')),
-  lazyPage('magyo', () => import('./guild.js')),
-  lazyPage('guilds', () => import('./guildx.js')),
-  lazyPage('gshop', () => import('./guildx.js')),
-  lazyPage('gterr', () => import('./guildx.js')),
-  ...['coin', 'ctrade', 'cwallet', 'cflow', 'crich', 'market', 'mshop', 'mauc', 'mbank', 'mstock'].map((p) => lazyPage(p, () => Promise.all([import('./coin.js'), lazyCss('market')]).then(([m]) => m))), // 코인(옛 시장 주소는 코인 화면으로 옮김)
   ...['xmas', 'xmasbag', 'xmasset'].map((p) => lazyPage(p, () => Promise.all([import('./xevent.js'), lazyCss('xevent')]).then(([m]) => m))),
 ];
 setTimeout(() => (window.requestIdleCallback || setTimeout)(() => LAZY_GET.forEach((g) => g().catch(() => {}))), 6000);
@@ -649,7 +642,7 @@ act('matchSwap', async (d) => {
 act('editMatch', (d) => go('#/today/edit/' + d.id));
 act('delMatch', (d) => needAdmin(async () => {
   const m = S.store.data.matches[d.id];
-  if (!m || !confirm(`#${S.st.MI[m.id].no} 경기를 삭제할까요? (관리 > 삭제된 경기에서 복구할 수 있습니다)${mkImpactTxt(mkImpact(m, null))}`)) return;
+  if (!m || !confirm(`#${S.st.MI[m.id].no} 경기를 삭제할까요? (관리 > 삭제된 경기에서 복구할 수 있습니다)`)) return;
   await history('match-delete', m);
   await S.store.patch('matches', m.id, { deleted: true });
   toast('삭제했습니다');
@@ -788,7 +781,7 @@ function metaDiff() {
   for (const k of new Set([...Object.keys(m), ...Object.keys(metaSig)])) { const v = JSON.stringify(m[k] ?? null); if (metaSig[k] !== v) { metaSig[k] = v; ch[k] = 1; } }
   return ch;
 }
-// 선수 문서 중 통계 계산에 쓰는 부분의 지문: 문파 소속(guild·glog)·수정 시각(upd)만 바뀌었으면 같다 → 통계 재계산 없이 화면만(바뀐 칸만) 다시 그림
+// 선수 문서 중 통계 계산에 쓰는 부분의 지문: 옛 문파 소속(guild·glog)·수정 시각(upd)·선물(xgift)만 바뀌었으면 같다 → 통계 재계산 없이 화면만(바뀐 칸만) 다시 그림
 let pSig = '';
 function playersSig() {
   const sig = JSON.stringify(Object.values(S.store.data.players || {}).map(({ guild, glog, upd, xgift, ...rest }) => rest).sort((a, b) => (a.id < b.id ? -1 : 1)));
@@ -798,7 +791,6 @@ function onStore(c) {
   if (c === 'chat') return renderChat();
   if (c === 'presence') { renderPresence(); if (S.page === 'home') homeOnline(); return; }
   if (c === 'auctions') { if (S.page === 'auction') refresh(); return; }
-  if (c === 'wallet' || c === 'mlist' || c === 'mkt' || c === 'mkh') { if (['coin', 'ctrade', 'cwallet', 'cflow', 'crich', 'admin'].includes(S.page)) refresh(); return; } // 코인 데이터는 코인·관리 화면만
   if (c === 'meta') {
     if (closedCheck()) return;
     const ch = metaDiff();
@@ -812,14 +804,12 @@ function onStore(c) {
     if (ch.scorelog && (S.page === 'home' || S.page === 'scores')) refresh();
     if (ch.pause) checkPause();
     if (ch.recruit) onRecruit();
-    if (ch.mkicons) refresh(); // 시장 관리자 아이콘(이름 옆 그림)
-    if (ch.guild) refresh(); // 문파 창설·공지·문파장: 이름 옆 엠블럼과 문파 화면(통계 재계산은 필요 없음)
     return;
   }
   if (c === 'posts') { watchPosts(); postsChanged(); if (S.page === 'talk') refresh(); return; }
   if (c === 'votes') return votesChanged();
   if (c === 'matches') noteMatches();
-  if (c === 'players') { S.pv = (S.pv || 0) + 1; giftCheck(); return refresh(playersSig()); } // 문파 배정처럼 통계와 상관없는 변경이면 통계를 다시 계산하지 않음
+  if (c === 'players') { S.pv = (S.pv || 0) + 1; giftCheck(); return refresh(playersSig()); } // 선물 표시처럼 통계와 상관없는 변경이면 통계를 다시 계산하지 않음
   if (c === 'matches') refresh(true);
 }
 // ---------- 사용량 자동 쉬기 ----------
@@ -928,8 +918,8 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   maintWatch(); // 열어 둔 화면도 폐쇄(MAINT)가 켜지면 스스로 막힌다(옛 화면·저장된 옛 페이지로 들어온 경우 대비)
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
-  siteBg(); offPause(); preloadCss(); // 선수 카드·팀 구성·가챠 전용 스타일은 첫 화면이 뜬 뒤 한가할 때 미리 받는다
-  checkPause(); closedCheck(); if (MAINT) maintBar(); mkPops(); giftCheck(); votePop();
+  offPause(); preloadCss(); // 선수 카드·팀 구성·가챠 전용 스타일은 첫 화면이 뜬 뒤 한가할 때 미리 받는다
+  checkPause(); closedCheck(); if (MAINT) maintBar(); giftCheck(); votePop();
   ntSync(); setInterval(ntSync, 15e3); // 로그인·로그아웃은 화면을 다시 그리지 않을 수 있어 15초마다 확인(같으면 아무것도 안 함)
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,
@@ -947,14 +937,6 @@ function offPause() {
   const grew = (ms) => ms.some((m) => { for (const n of m.addedNodes) if (n.nodeType === 1) return true; return false; });
   new MutationObserver((ms) => { if (!q && grew(ms)) q = requestAnimationFrame(scan); }).observe(main, { childList: true, subtree: true });
   scan();
-}
-// 사이트 배경 그림: 첫 화면·DB 연결이 끝나 한가할 때 받는다(첫 화면에 쓰는 파일과 경쟁하지 않게). 다 받은 뒤 CSS 층(#sitebg)에 붙여 서서히 나타나게.
-// CSS의 그림 주소와 같은 주소라 브라우저가 받은 것을 그대로 다시 씀(두 번 받지 않음). 화면을 돌리면 CSS가 알아서 다른 그림으로 바꾼다
-function siteBg() {
-  const el = document.getElementById('sitebg'); if (!el || el.classList.contains('on')) return;
-  const url = matchMedia('(max-aspect-ratio:4/5)').matches ? 'img/bg-m.webp' : 'img/bg-pc.webp';
-  const go = () => { const im = new Image(); im.decoding = 'async'; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => el.classList.add('on')); im.src = url; };
-  window.requestIdleCallback ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 1200);
 }
 // 초대 링크를 바꾼 뒤 옛 링크(meta/closed가 있는 리그)로 들어오면: 실시간 구독을 끊고 안내 화면만 보여 준다(새 링크는 알려 주지 않음)
 // 링크를 바꾼 관리자 본인 화면은 결과 창을 보고 있어야 하므로 이번 접속에서는 띄우지 않는다(S.rotating)
@@ -1034,28 +1016,3 @@ function giftCheck() {
     modal(`<div class="gift-pop"><img src="img/xmas/gift-g.webp${window.NP_V ? '?v=' + window.NP_V : ''}" alt="" width="120" height="109"><h2>🎁 선물 도착!</h2><p><b>${esc(x.from || '누군가')}</b>님이 크리스마스 가챠권을 보냈어요${n > 1 ? ` <small>(그동안 ${n}장)</small>` : ''}</p><div class="row"><button class="btn" data-a="close">닫기</button><a class="btn gold" href="#/xmas" data-a="close">뽑으러 가기</a></div></div>`, 'gift-popw');
   }, 500);
 }
-// 출석 바로가기 창: 코인 시장이 열려 있고 오늘 출석 안 했으면 접속할 때 띄운다(2026-12-10 코인 개편: 지급 공지·시장 안내 창은 없앰).
-// 한 번 띄우면 2시간 동안 다시 안 띄움(이 기기·선수별 naejeon:attpop:<선수> = 마지막으로 띄운 시각). 출석하면 그날은 당연히 안 뜸(attPending이 확인)
-const ATT_GAP = 2 * 3600e3;
-const PQ = { q: [], t: 0, busy: false };
-function popQ(fn) { PQ.q.push(fn); if (!PQ.t) PQ.t = setInterval(pqTick, 500); }
-async function pqTick() {
-  if (PQ.busy || document.getElementById('splash') || document.getElementById('modal').classList.contains('on') || document.getElementById('np-closed')) return;
-  const fn = PQ.q.shift(); if (!fn) { clearInterval(PQ.t); PQ.t = 0; return; }
-  PQ.busy = true; try { await fn(); } catch {} finally { PQ.busy = false; }
-}
-const mkMod = () => Promise.all([import('./mkpop.js').catch(() => null), lazyCss('market')]).then(([m]) => m); // 접속 창(market.js 도 함께 받음)
-function mkPops() {
-  const m = settings().market || {};
-  if (!m.open || !+m.openAt) return false;
-  const pid = loginId();
-  let aseen = !pid; try { aseen = aseen || Date.now() - (+localStorage.getItem('naejeon:attpop:' + pid) || 0) < ATT_GAP; } catch {}
-  if (aseen) return false;
-  popQ(async () => {
-    const mk = await mkMod(); const o = mk && (await mk.attPending(loginId())); if (!o || document.getElementById('modal').classList.contains('on')) return;
-    try { localStorage.setItem('naejeon:attpop:' + loginId(), String(Date.now())); } catch {} // 띄운 시각 — 2시간 안에는 다시 안 띄움('나중에'를 눌러도)
-    modal(mk.attHTML(o), 'np-popw mk-attw');
-  });
-  return true;
-}
-act('attPopGo', async (d, b) => { if (b) b.disabled = true; const ok = await (await import('./market.js')).attend(); closeModal(); if (ok && ['coin', 'ctrade', 'cwallet', 'cflow', 'crich'].includes(S.page)) refresh(); });

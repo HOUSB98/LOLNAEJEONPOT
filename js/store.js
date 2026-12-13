@@ -28,8 +28,8 @@ function localStore(key, onChange) {
   const k = (col) => `naejeon:${key}:${col}`;
   const load = (col) => { try { return JSON.parse(localStorage.getItem(k(col))) || {}; } catch { return {}; } };
   const data = {};
-  WATCHED.concat('auctions', 'history', 'reveals', 'gacha', 'wallet', 'mlist', 'mkt', 'mkh').forEach((c) => (data[c] = load(c)));
-  const recs = {}; // watchRecent(문파 채팅·게시판): 이 컬렉션이 바뀌면 최신 n개를 다시 넘긴다
+  WATCHED.concat('auctions', 'history', 'reveals', 'gacha').forEach((c) => (data[c] = load(c)));
+  const recs = {}; // watchRecent(크리스마스 당첨 기록 등): 이 컬렉션이 바뀌면 최신 n개를 다시 넘긴다
   const subs = {}; // 체험 모드에서도 다른 탭의 이벤트(승률 공개)를 받을 수 있게 한다
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('naejeon:' + key) : null;
   if (bc) bc.onmessage = (e) => {
@@ -110,7 +110,7 @@ async function firebaseStore(key, onChange, opt = {}) {
   };
 
   // Firestore serverTimestamp()로 서버 시각을 받아 브라우저 시계 오차를 보정한다.
-  // 돈·마감·기간이 걸린 판단(시장·문파·가챠·크리스마스 이벤트·경매·라인 지원)은 core.js xnow() = serverNow()로 통일(2026-12-10).
+  // 돈·마감·기간이 걸린 판단(가챠·크리스마스 이벤트·경매·라인 지원)은 core.js xnow() = serverNow()로 통일(2026-12-10).
   // 이 기기에서만 쓰는 간격 재기(캐시·연타 막기)는 Date.now() 그대로.
   const syncServerClock = async (force = false) => {
     if (!force && clockSyncedAt && performance.now() - clockSyncedAt < 5 * 60e3) return clockOffset;
@@ -235,7 +235,7 @@ async function firebaseStore(key, onChange, opt = {}) {
   // unneed 로 끊어도 30분 안에 다시 열면 서버는 바뀐 문서만 보낸다(Firestore 재개 토큰).
   // 경매는 방이 지워지지 않고 계속 쌓이므로 평소에는 최근 LZ_DAYS일 안에 만든 방만 구독한다(화면을 열 때 읽기 = 최근 방 수).
   // 그보다 오래된 방은 링크로 들어올 때 그 방 문서 하나만(needDoc), 백업·'이전 경매 보기'는 전체(need(col, true))를 받는다.
-  const LZ_DAYS = { auctions: ['createdAt', 14], mlist: ['upto', 7] }; // 시장 경매(mlist)는 끝난 지 7일 지난 방(upto)부터 안 받는다
+  const LZ_DAYS = { auctions: ['createdAt', 14] };
   const LZ = {};
   const lzMerge = (col, l) => { data[col] = { ...l.extra, ...l.docs }; };
   const need = (col, all = false) => {
@@ -325,7 +325,7 @@ async function firebaseStore(key, onChange, opt = {}) {
         : src;
       return fs.onSnapshot(q, onSnap, onError);
     },
-    // 최신 n개만 실시간으로(채팅창 길드 탭·길드 게시판). 화면을 떠나면 돌려준 함수로 끊는다. 단일 필드 정렬이라 색인을 따로 만들 필요 없음
+    // 최신 n개만 실시간으로(크리스마스 당첨 기록 등). 화면을 떠나면 돌려준 함수로 끊는다. 단일 필드 정렬이라 색인을 따로 만들 필요 없음
     watchRecent: (col, n, cb, onError) => fs.onSnapshot(fs.query(fs.collection(db, 'leagues', key, col), fs.orderBy('at', 'desc'), fs.limit(n)), (snap) => {
       if (snap.metadata.fromCache && snap.empty) return;
       cb(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
