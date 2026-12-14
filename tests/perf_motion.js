@@ -25,10 +25,10 @@ const infinite = () => document.getAnimations().filter((a) => a.effect?.getCompu
   ok(st.some((x) => x.far) && st.every((x) => x.far === x.oos), `화면 밖 구역에만 oos(${st.filter((x) => x.oos).length}/${st.length}개)`);
   const paused = await A.evaluate(() => document.getAnimations().filter((a) => a.effect?.target?.closest?.('.oos') && a.effect.getComputedTiming().iterations === Infinity).map((a) => a.playState));
   ok(paused.length === 0 || paused.every((p) => p === 'paused'), `화면 밖 반복 장식은 멈춤(${paused.length}개)`);
-  // 홈 구: 한 화면에 꼭 맞고(스크롤 없음) · 다른 화면으로 가면 구의 움직임 루프가 끝나고 · 돌아오면 다시 돎
+  // 홈 구: 첫 화면(제단)이 창에 꼭 맞고(카드는 아래로 스크롤 — 2026-12-14 소환의 제단) · 다른 화면으로 가면 구의 움직임 루프가 끝나고 · 돌아오면 다시 돎
   await open(A, 'home', 1200);
   const on = () => A.evaluate(async () => (await import('/js/home.js')).orbOn());
-  ok(await on() && await A.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), '홈: 구가 돌고, 화면이 한 화면에 꼭 맞음(스크롤 없음)');
+  ok(await on() && await A.evaluate(() => Math.abs(document.querySelector('#main .hm-hero').getBoundingClientRect().bottom - innerHeight) <= 22 && document.documentElement.scrollWidth <= innerWidth + 1), '홈: 구가 돌고, 첫 화면(제단)이 창에 꼭 맞음(가로 넘침 없음)');
   await A.evaluate(() => (location.hash = '#/rank')); await A.waitForTimeout(700);
   ok(!(await on()), '다른 화면으로 가면 구 루프가 스스로 멈춤(보이지 않는 홈이 계속 계산하지 않음)');
   await A.evaluate(() => (location.hash = '#/home')); await A.waitForTimeout(900);

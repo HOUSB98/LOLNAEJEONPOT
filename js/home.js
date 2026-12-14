@@ -1,30 +1,41 @@
-// 홈 가운데 '스킨 구'(2026-12-11): 챔피언 스킨 일러스트 한 장이 구 안을 꽉 채우고 천천히 돈다(사용자 요청: 작은 초상화 여러 개 대신 한 장으로 꽉).
-// 그림 파일·3D 라이브러리 없이 CSS 배경 두 장 + 한 개의 requestAnimationFrame 루프로 움직인다.
-//   · 돌기: 챔피언을 가운데 둔 채 회전각에 따라 그림이 좌우로 조금 흔들림(배경 위치), 가장자리는 어둡고 왼쪽 위는 유리처럼 빛나 공처럼 보임
-//   · 경선 3개·위선 3개(SVG)가 같은 회전각으로 돌아 지구본 느낌, 둘레 점선은 천천히 회전
-//   · 끌면 돌고(놓으면 관성), PC 마우스를 따라 살짝 기울고, 누르면 다음 스킨으로
-//   · 9초마다 다음 스킨으로(그림을 다 받은 뒤 두 장을 엇갈려 바꿔 깜빡임 없음) → 페이지 배경·이름표도 같이
+// 홈 가운데 '소환의 제단' 구(2026-12-14 개편, 예전 '스킨 구'): 챔피언 스킨 일러스트 한 장이 유리 구슬 안을 꽉 채우고 천천히 돈다.
+// 그림 파일·3D 라이브러리 없이 CSS·SVG + 한 개의 requestAnimationFrame 루프로 움직인다.
+//   · 유리 구슬: 금속 금테(보석 4개) · 왼쪽 위 반사광 · 아래쪽 맺힌 빛 · 가장자리 굴절(지구본 선은 없앰)
+//   · 룬 고리 3겹(눈금·끊긴 호·보석 고리)이 서로 반대로 돌고, 비스듬한 궤도 고리가 구 뒤→앞으로 감싼다(빛 한 점이 궤도를 돎)
+//   · 구 아래 마법진 받침(납작한 원판, 동심원이 돎)과 위로 솟는 옅은 빛 기둥
+//   · 돌기: 챔피언을 가운데 둔 채 회전각에 따라 그림이 좌우로 조금 흔들림(배경 위치)
+//   · 끌면 돌고(놓으면 관성), PC 마우스를 따라 살짝 기울고(궤도 고리·배경·큰 제목이 층마다 다르게 따라 움직임 = 깊이), 누르면 다음 스킨으로
+//   · 9초마다 다음 스킨으로(그림을 다 받은 뒤 두 장을 엇갈려 바꿔 깜빡임 없음) → 페이지 배경·이름표·오른쪽 챔피언 패널도 같이
 //   · 주변 금빛 불씨(캔버스 하나, 26개)도 같은 루프에서 움직인다
-// 가볍게: 탭이 가려지거나 창이 비활성(body.idle)이면 멈춤 · 가벼운 모드는 30fps에 불씨·기울기 없음 · '움직임 줄이기'는 멈춘 구(누르면 바뀜)
+// 가볍게: 탭이 가려지거나 창이 비활성(body.idle)이거나 구가 화면 밖(아래 카드까지 내림)이면 멈춤 · 가벼운 모드는 30fps에 불씨·기울기 없음 · '움직임 줄이기'는 멈춘 구(누르면 바뀜)
 // 화면을 떠나면(요소가 문서에서 빠지면) 루프가 스스로 끝난다. DB 읽기·쓰기 없음
 const TAU = Math.PI * 2, SPIN = TAU / 70; // 한 바퀴 70초
 const O = { root: null, raf: 0, items: [], rotY: 0.4, rotX: -0.2, vel: SPIN, tx: 0, ty: 0, tiltX: 0, tiltY: 0, R: 100,
-  drag: null, feat: -1, featT: 0, flip: 0, last: 0, parts: [], cv: null, ctx: null, dpr: 1, onPick: null, kick: 0, frame: 0, faces: [], mer: [], lat: [] };
+  drag: null, feat: -1, featT: 0, flip: 0, last: 0, parts: [], cv: null, ctx: null, dpr: 1, onPick: null, kick: 0, frame: 0, faces: [], orbits: [], hero: null, vis: true, io: null, px: 9, py: 9 };
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lite = () => document.body.classList.contains('lite');
-const paused = () => document.hidden || document.body.classList.contains('idle');
+const paused = () => document.hidden || document.body.classList.contains('idle') || !O.vis;
 
 // 구 마크업(문자열이 같으면 홈을 다시 그려도 이 구역은 그대로 남아 움직임이 끊기지 않는다)
+// 룬 고리(SVG, 구 지름 = 200 단위): 금빛 눈금 · 끊긴 호 · 보석 4개가 박힌 바깥 고리
+const GEMS = [0, 90, 180, 270].map((d) => `<path class="hm-gem" d="M0 -120.5 L2.2 -117.5 L0 -114.5 L-2.2 -117.5Z" transform="rotate(${d})"/>`).join('');
+// 궤도 고리(구를 비스듬히 감싸는 납작한 타원): 뒤쪽 절반은 구 뒤, 앞쪽 절반은 구 앞에 그려 구를 감싸 도는 것처럼
+const orbit = (side) => `<svg class="hm-orbit ${side}" viewBox="-160 -44 320 88" aria-hidden="true"><ellipse class="hm-ob" rx="150" ry="34"/><ellipse class="hm-ol" rx="150" ry="34" pathLength="100"/></svg>`;
 export function orbHTML(items) {
   return `<div class="hm-orb" data-k="orb">
     <canvas class="hm-fx" aria-hidden="true"></canvas>
     <div class="hm-sph" role="button" tabindex="0" aria-label="챔피언 스킨 ${items.length}종 · 끌어서 돌리고 눌러서 다음 스킨">
+      <div class="hm-beam" aria-hidden="true"></div>
+      <div class="hm-ped" aria-hidden="true"><svg viewBox="-100 -100 200 200"><circle class="hm-pc a" r="96"/><circle class="hm-pc b" r="84"/><circle class="hm-pc c" r="62"/><g class="hm-pr"><circle class="hm-pc t" r="90"/><path class="hm-pc s" d="M0 -84L73 42L-73 42Z"/><path class="hm-pc s" d="M0 84L-73 -42L73 -42Z"/></g></svg></div>
+      ${orbit('bk')}
       <div class="hm-glow" aria-hidden="true"></div>
       <div class="hm-face" aria-hidden="true"><i></i><i></i></div>
-      <svg class="hm-ring" viewBox="-110 -110 220 220" aria-hidden="true">
-        <ellipse class="hm-mer" rx="100" ry="100"/><ellipse class="hm-mer" rx="100" ry="100"/><ellipse class="hm-mer" rx="100" ry="100"/>
-        <ellipse class="hm-lat" rx="100" ry="10"/><ellipse class="hm-lat" rx="70" ry="7"/><ellipse class="hm-lat" rx="70" ry="7"/>
-        <circle class="hm-rim" r="100"/><circle class="hm-dash" r="106"/></svg>
+      <svg class="hm-ring" viewBox="-130 -130 260 260" aria-hidden="true">
+        <circle class="hm-rim" r="100"/>
+        <g class="hm-r1"><circle class="hm-tick" r="106"/></g>
+        <g class="hm-r2"><circle class="hm-arc" r="112.5" pathLength="360"/></g>
+        <g class="hm-r3"><circle class="hm-dash" r="117.5"/>${GEMS}</g></svg>
+      ${orbit('fr')}
       <div class="hm-sweep" aria-hidden="true"></div>
     </div>
     <button class="hm-cap" data-a="chPop" data-n="" title="이 챔피언을 누가 몇 판 했는지 보기"><small></small><b></b></button>
@@ -35,14 +46,18 @@ export function orbMount(root, items, onPick) {
   O.onPick = onPick;
   if (O.root === root && O.raf) return;
   O.root = root; O.items = items; O.faces = [...root.querySelectorAll('.hm-face i')];
-  O.mer = [...root.querySelectorAll('.hm-mer')]; O.lat = [...root.querySelectorAll('.hm-lat')];
+  O.orbits = [...root.querySelectorAll('.hm-orbit')];
+  O.hero = root.closest('.hm-hero'); O.px = O.py = 9;
+  // 아래 카드까지 내려 구가 화면 밖이면 루프를 쉰다(다시 보이면 이어서)
+  O.io?.disconnect(); O.vis = true;
+  if (window.IntersectionObserver) { O.io = new IntersectionObserver((es) => { O.vis = es[es.length - 1].isIntersecting; O.last = performance.now(); }); O.io.observe(root); }
   O.cv = root.querySelector('.hm-fx'); O.ctx = O.cv?.getContext('2d') || null; O.parts = [];
   O.drag = null; O.feat = -1; O.flip = 0;
   bind(root); size(); feature(Math.floor(Math.random() * items.length));
   if (window.ResizeObserver) { O.ro ||= new ResizeObserver(() => size()); O.ro.disconnect(); O.ro.observe(root); } // 채팅창을 열고 닫아 폭이 바뀌어도 맞춤
   cancelAnimationFrame(O.raf); O.last = performance.now(); O.raf = requestAnimationFrame(loop);
 }
-export const orbStop = () => { cancelAnimationFrame(O.raf); O.raf = 0; O.root = null; };
+export const orbStop = () => { cancelAnimationFrame(O.raf); O.raf = 0; O.root = null; O.io?.disconnect(); };
 // 크기: 구 칸의 작은 변에 맞춘다(창 크기·채팅창 열고 닫기에 따라)
 export function size() {
   const r = O.root; if (!r) return;
@@ -116,9 +131,11 @@ function draw(dt) {
   // (구는 정사각형이라 그림 높이에 맞춰 꽉 채우면 챔피언 전신이 들어오고 양옆 배경만 잘린다) · 위아래 기울기는 살짝 위아래로
   const px = (50 - 7 * Math.sin(yaw)).toFixed(2) + '%', py = (Math.max(-1, Math.min(1, (pit + 0.2) * 1.6)) * 2).toFixed(2) + '%';
   for (const f of O.faces) { f.style.backgroundPositionX = px; f.style.transform = `translate3d(0,${py},0)`; }
-  // 구 윤곽: 경선 3개는 회전에 따라 폭이 변하고, 위선은 기울기에 따라 납작해진다
-  O.mer.forEach((e, k) => { const a = yaw + (k * Math.PI) / 3; e.setAttribute('rx', (Math.abs(Math.sin(a)) * 100).toFixed(1)); e.style.opacity = (0.25 + 0.75 * Math.abs(Math.cos(a))).toFixed(2); });
-  O.lat.forEach((e, k) => { const lat = [0, 0.55, -0.55][k], r = Math.cos(lat) * 100, cy = -Math.sin(lat) * Math.cos(pit) * 100; e.setAttribute('rx', r.toFixed(1)); e.setAttribute('ry', Math.abs(Math.sin(pit) * r).toFixed(1) || '0.1'); e.setAttribute('cy', cy.toFixed(1)); });
+  // 궤도 고리: 좌우로 돌리면 기울기가 조금씩 바뀌고, 마우스 기울기를 따라 살짝 더 눕는다
+  const tilt = (-13 + 6 * Math.sin(yaw * 0.5) + O.tiltY * 10).toFixed(2), sq = (1 + Math.max(-0.35, Math.min(0.35, pit * 0.35))).toFixed(3);
+  for (const e of O.orbits) e.style.transform = `translate(-50%,-50%) rotate(${tilt}deg) scaleY(${sq})`;
+  // 깊이: 배경·큰 제목·양옆 패널이 층마다 다른 만큼 마우스를 따라 움직인다(값이 바뀔 때만 적음)
+  const h = O.hero; if (h) { const px = Math.round(O.tiltY * 300) / 100, py = Math.round(O.tiltX * 500) / 100; if (px !== O.px || py !== O.py) { O.px = px; O.py = py; h.style.setProperty('--mx', px); h.style.setProperty('--my', py); } }
   if (dt) fx(dt);
 }
 // 금빛 불씨: 아래에서 천천히 떠오르고 마우스 가까이 오면 살짝 밀려난다
@@ -158,4 +175,5 @@ function loop(now) {
 document.addEventListener('visibilitychange', () => { O.last = performance.now(); });
 export const orbOn = () => !!O.raf;
 export const orbFeat = () => O.items[O.feat] || null;
+export const orbIdx = () => ({ i: O.feat, n: O.items.length }); // 지금 몇 번째 스킨인지(오른쪽 패널 07 / 32)
 export const orbState = () => ({ rotY: O.rotY, rotX: O.rotX, feat: O.feat, n: O.items.length, img: O.faces.find((f) => f.classList.contains('on'))?.style.getPropertyValue('--img') || '' }); // 시험용
