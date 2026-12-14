@@ -3,6 +3,9 @@
 // 한 라인을 기간 안에 여러 번 바꿨으면 기간 첫 점수 → 지금 점수로 묶고, 결국 그대로면 '변화 없음'으로 본다.
 // 탭: 최근 변동 · 직전 변동(변동 1회 = 10분 안에 이어서 바꾼 묶음, 전체 선수 명단에 그 변동 전 → 후) · 기간별 모아보기
 import { S, page, act, esc, ic, refresh, fmtDT, LANES, LANE_NAME, LANE_ICON, LANE_COLOR } from './core.js';
+import { normLog } from './stats.js';
+// 기록은 100점 기준으로 읽는다(normLog: 2026-12-14 전 20점 기준 항목은 ×5)
+const logAll = () => normLog(S.store.data.meta?.scorelog?.items);
 
 const V = { tab: 'b0', days: 7, all: false, sort: 'recent', more: false, bsort: 'big', only: false };
 const TABS = [['b0', '최근 변동'], ['b1', '직전 변동'], ['period', '기간별 모아보기']];
@@ -17,7 +20,7 @@ const signed = (d) => (d > 0 ? '+' : '') + num(d);
 
 function collect() {
   const P = S.st.P, now = Date.now(), since = V.days ? now - V.days * 864e5 : 0;
-  const all = S.store.data.meta?.scorelog?.items || [];
+  const all = logAll();
   const items = all.filter((x) => x && +x.at >= since && P[x.pid] && LANES.includes(x.lane)).sort((a, b) => a.at - b.at);
   const cell = new Map(); // pid|lane → { from, at }
   for (const x of items) { const k = x.pid + '|' + x.lane, c = cell.get(k); if (c) c.at = +x.at; else cell.set(k, { from: +x.from || 0, at: +x.at }); }
@@ -39,7 +42,7 @@ function collect() {
 // 변동 묶음: 기록을 시간순으로 10분 간격 안이면 한 묶음. 지금 점수에서 거꾸로 되짚어 각 묶음의 '전'·'후' 전체 점수표를 만든다.
 // (가장 최근 묶음의 '후' = 지금 점수, '전' = 그 묶음 기록의 from. 그 앞 묶음의 '후' = 다음 묶음의 '전' …) 최근 2번만 계산한다.
 function batches(n = 2) {
-  const P = S.st.P, all = (S.store.data.meta?.scorelog?.items || []).filter((x) => x && P[x.pid] && LANES.includes(x.lane)).sort((a, b) => a.at - b.at);
+  const P = S.st.P, all = logAll().filter((x) => x && P[x.pid] && LANES.includes(x.lane)).sort((a, b) => a.at - b.at);
   const groups = [];
   for (const x of all) { const g = groups[groups.length - 1]; if (g && +x.at - g.end <= GAP) { g.items.push(x); g.end = +x.at; } else groups.push({ start: +x.at, end: +x.at, items: [x] }); }
   const state = Object.fromEntries(Object.values(P).map((s) => [s.id, Object.fromEntries(LANES.map((l) => [l, +s.p.scores?.[l] || 0]))]));

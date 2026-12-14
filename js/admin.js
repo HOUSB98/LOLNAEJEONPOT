@@ -1,7 +1,7 @@
 // 관리: 내보내기/백업, 선수 관리, 시트 데이터 가져오기, 설정, 삭제 복구, 칭호 도감
 import { S, page, act, esc, uid, col, settings, pname, refresh, fmtDT, toast, download, csv, modal, closeModal, mh, sha, needAdmin, isAdmin, history, ic, LANES, LANE_NAME, LANE_ICON } from './core.js';
 import { xevOn, xevOpen } from './core.js';
-import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, MASTER_G, MASTER_WR } from './stats.js';
+import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, MASTER_G, MASTER_WR, normP, normScores, normLog, SC_MAX } from './stats.js';
 import { exportMatches } from './app.js';
 import { callWorker, hookOn, USAGE, loadUsage, won, WORKER_VER, workerVer } from './hook.js';
 import { WORKER_URL } from './config.js';
@@ -14,11 +14,11 @@ const pc1 = (v) => (v == null ? '-' : (v * 100).toFixed(1) + '%');
 function calHTML(st, cfg) {
   const c = calibrate(st, cfg.scale), enough = c.n >= CAL_MIN;
   const gain = c.cur.loss - c.rec.loss, worth = enough && !c.capped && Math.abs(c.best - c.scale) >= 1 && gain >= 0.002;
-  const ten = (sc) => Math.round(winProb(10, sc) * 100);
+  const ten = (sc) => Math.round(winProb(10, sc) * 100); // 스케일은 20점 기준: 10점 = 100점 기준 50점 차
   const table = (b) => `<table class="tbl cal-t"><thead><tr><th>예상(유리한 팀)</th><th>경기</th><th>예상 평균</th><th>실제 승률</th></tr></thead><tbody>${b.map((x) => `<tr><td class="l">${x.hi > 1 ? `${Math.round(x.lo * 100)}% 이상` : `${Math.round(x.lo * 100)}~${Math.round(x.hi * 100)}%`}</td><td class="mono">${x.n}</td><td class="mono">${pc1(x.pred)}</td><td class="mono ${x.n >= 5 ? (Math.abs(x.real - x.pred) <= Math.max(0.05, 2 * Math.sqrt((x.pred * (1 - x.pred)) / x.n)) ? 'good' : 'bad') : ''}">${pc1(x.real)}</td></tr>`).join('')}</tbody></table>`;
   const msg = !enough ? `점수 차가 있었던 경기가 ${c.n}판이에요. ${CAL_MIN}판 이상 쌓이면 추천값을 계산해요(적으면 우연에 크게 흔들려요).`
     : c.capped ? '라인 점수 차와 실제 결과의 관계가 아주 약해요. 스케일을 바꾸기보다 선수 라인 점수를 다시 점검해 보는 게 좋아요.'
-    : worth ? `추천 스케일 <b class="mono">${c.best}</b> (지금 ${c.scale}) · 10점 차 예상 ${ten(c.scale)}% → <b>${ten(c.best)}%</b>`
+    : worth ? `추천 스케일 <b class="mono">${c.best}</b> (지금 ${c.scale}) · 50점 차 예상 ${ten(c.scale)}% → <b>${ten(c.best)}%</b>`
     : `지금 스케일 <b class="mono">${c.scale}</b>이 실제 결과와 잘 맞아요(추천 ${c.best}, 차이가 작아 바꿀 필요 없음).`;
   return `<div class="panel cal"><div class="ph"><b>${ic('target')}예측 보정</b><small class="mut">지금까지 ${c.total}판의 실제 결과로 예상승률 맞추기</small></div>
     <div class="cal-k"><span><small>라인 점수 예측 적중률</small><b class="mono">${c.hitScore.pct ?? '-'}%</b><em>${c.hitScore.n}판</em></span><span><small>MMR 예측 적중률(참고)</small><b class="mono">${c.hitMmr.pct ?? '-'}%</b><em>${c.hitMmr.n}판</em></span><span><small>블루 진영 승률</small><b class="mono">${c.blue ?? '-'}%</b><em>${c.total}판</em></span></div>
@@ -137,7 +137,7 @@ page('admin', {
       players: () => `<div class="panel"><div class="ph"><b>${ic('users')}선수 관리</b><span class="tag">${st.list.length}명</span><span class="grow"></span><button class="btn xs" data-a="scOut" title="점수 조정을 맡길 사람에게 줄 파일(이름·라인 점수만 들어 있음)">⬇ 점수표 파일</button><button class="btn xs" data-a="scIn" title="조정자가 고친 점수표 파일을 올려 반영(관리자 PIN 필요)">⬆ 점수표 올리기</button><button class="btn xs" data-a="slOpen" title="최근 라인 점수 변경을 익명 게시판 댓글·단톡방에 붙여 넣을 글로 정리">${ic('copy')}변경 내역 복사</button><button class="btn pri xs" data-a="plEdit" data-id="">＋ 선수 추가</button></div>
       <div class="lockbar ${adm ? 'open' : ''}">${adm ? `${ic('shield')}<b>관리자 모드</b><span>점수·주라인을 칸에서 바로 고치면 즉시 저장됩니다. 이 창을 닫기 전까지 유지됩니다.</span><button class="btn xs" data-a="admLock">잠그기</button>` : `${ic('shield')}<b>잠겨 있음</b><span>관리자 PIN을 한 번 입력하면 모든 선수의 점수를 바로 수정할 수 있습니다.</span><button class="btn gold xs" data-a="admUnlock">관리자 PIN 입력</button>`}</div>
       <div class="tw scw"><table class="tbl edit score ${adm ? '' : 'locked'}"><thead><tr><th class="no">#</th><th class="l">이름</th>${LANES.map((l) => `<th class="lh l-${l}">${LANE_ICON[l]}${LANE_NAME[l]}</th>`).join('')}<th>평균</th><th>주라인</th><th title="누구나 바꿀 수 있어요 · 라인 지원에서 기본으로 적용, 그날만 바꿀 수도 있음">소통</th><th class="l">솔랭 티어</th><th>시작 MMR</th><th></th></tr></thead>
-      <tbody>${st.list.map((s, i) => `<tr><td class="no mono">${i + 1}</td><td class="l nm"><span class="nmc">${LANE_ICON[s.mainLane]}${esc(s.name)}</span></td>${LANES.map((l) => `<td class="scd l-${l} ${s.mainLane === l ? 'main' : ''}" style="--v:${Math.min(100, (+s.p.scores?.[l] || 0) * 5)}%"><input id="sc-${s.id}-${l}" class="inp cell mono" type="number" min="0" max="20" step="0.5" value="${s.p.scores?.[l] ?? 0}" data-c="plScore" data-id="${s.id}" data-l="${l}" ${adm ? '' : 'disabled'}></td>`).join('')}<td class="num mono avg"><b>${s.avg.toFixed(1)}</b></td><td><select class="inp cell" data-c="plMain" data-id="${s.id}" ${adm ? '' : 'disabled'}>${LANES.map((l) => `<option value="${l}" ${s.mainLane === l ? 'selected' : ''}>${LANE_NAME[l]}</option>`).join('')}</select></td><td><select class="inp cell tk-cell" data-c="plTalk" data-id="${s.id}" title="누구나 바꿀 수 있어요" aria-label="${esc(s.name)} 소통"><option value="0">—</option>${TALK.map((t, k) => `<option value="${k + 1}" ${+s.p.talk === k + 1 ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td class="l tier">${esc(s.p.soloTier || '-')}</td><td class="num mono">${s.mmrInit}</td><td><button class="btn xs" data-a="plEdit" data-id="${s.id}">상세</button></td></tr>`).join('') || '<tr><td colspan="12" class="empty">선수가 없습니다.</td></tr>'}</tbody></table></div>
+      <tbody>${st.list.map((s, i) => `<tr><td class="no mono">${i + 1}</td><td class="l nm"><span class="nmc">${LANE_ICON[s.mainLane]}${esc(s.name)}</span></td>${LANES.map((l) => `<td class="scd l-${l} ${s.mainLane === l ? 'main' : ''}" style="--v:${Math.min(100, +s.p.scores?.[l] || 0)}%"><input id="sc-${s.id}-${l}" class="inp cell mono" type="number" min="0" max="100" step="0.5" value="${s.p.scores?.[l] ?? 0}" data-c="plScore" data-id="${s.id}" data-l="${l}" ${adm ? '' : 'disabled'}></td>`).join('')}<td class="num mono avg"><b>${s.avg.toFixed(1)}</b></td><td><select class="inp cell" data-c="plMain" data-id="${s.id}" ${adm ? '' : 'disabled'}>${LANES.map((l) => `<option value="${l}" ${s.mainLane === l ? 'selected' : ''}>${LANE_NAME[l]}</option>`).join('')}</select></td><td><select class="inp cell tk-cell" data-c="plTalk" data-id="${s.id}" title="누구나 바꿀 수 있어요" aria-label="${esc(s.name)} 소통"><option value="0">—</option>${TALK.map((t, k) => `<option value="${k + 1}" ${+s.p.talk === k + 1 ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td class="l tier">${esc(s.p.soloTier || '-')}</td><td class="num mono">${s.mmrInit}</td><td><button class="btn xs" data-a="plEdit" data-id="${s.id}">상세</button></td></tr>`).join('') || '<tr><td colspan="12" class="empty">선수가 없습니다.</td></tr>'}</tbody></table></div>
       ${gone.length ? `<p class="sm mut">숨긴 선수: ${gone.map((p) => `${esc(p.name)} <button class="btn xs ghost" data-a="plRestore" data-id="${p.id}">복구</button>`).join(' ')}</p>` : ''}</div>`,
       play: () => `${xevAdminHTML()}${luckAdminHTML(st)}${gachaAdminHTML()}`, // 가챠 설정은 안쪽이 3칸이라 반쪽 폭에서는 오히려 길어져서 위아래로 둔다
       server: () => `<div class="panel"><div class="ph"><b>${ic('bolt')}Firebase 사용량</b><small class="mut">무료 한도 대비 오늘 사용량</small><span class="grow"></span>${hookOn() && !/billing/i.test(USAGE.err) ? '<button class="btn xs" data-a="uzLoad">새로고침</button>' : ''}</div>
@@ -154,7 +154,7 @@ page('admin', {
         <label class="fld wide"><span>홈 고정 공지 <small class="mut">(첫 줄은 제목, 비우면 표시 안 함)</small></span><textarea class="inp" name="notice" rows="3" placeholder="예: 이번 주 토요일 밤 9시 내전&#10;참가 가능한 사람은 채팅에 남겨 주세요.">${esc(cfg.notice || '')}</textarea></label>
         <label class="fld"><span>&nbsp;</span><button class="btn pri">설정 저장</button></label>
       </form>
-      <p class="hint">예상승률 = 1 / (1 + 10^(−점수차/스케일)). 현재 10점 차 = ${Math.round(100 / (1 + Math.pow(10, -10 / cfg.scale)))}%. MMR은 솔랭 티어를 시작값으로 경기마다 Elo 방식으로 변합니다.</p>
+      <p class="hint">예상승률 = 1 / (1 + 10^(−(점수차÷5)/스케일)) · 라인 점수 100점 기준, 스케일은 예전 20점 기준 그대로. 현재 50점 차 = ${Math.round(100 / (1 + Math.pow(10, -10 / cfg.scale)))}%. MMR은 솔랭 티어를 시작값으로 경기마다 Elo 방식으로 변합니다.</p>
       <div class="row wrapr"><button class="btn ghost" data-a="pinChange">${ic('lock')}관리자 PIN 변경</button><span class="mut sm">리그 코드: ${esc(S.key)}</span></div></div>${calHTML(st, cfg)}${banHTML()}${rotHTML()}</div><div class="adm-col"><div class="panel"><div class="ph"><b>${ic('save')}내보내기 · 백업</b></div>
       <div class="row wrapr"><button class="btn" data-a="exportCsv">⬇ 경기 기록 CSV</button><button class="btn" data-a="exportPlayers">⬇ 선수 CSV</button><button class="btn" data-a="backup">⬇ 전체 백업 (JSON)</button><button class="btn ghost" data-a="restore">⬆ 백업 복원</button></div>
       <div class="row wrapr"><span class="mut sm">로고 내려받기</span><a class="btn xs" href="brand/naejeonpot-logo-1024.png" download>⬇ PNG 1024</a><a class="btn xs" href="brand/naejeonpot-logo-512.png" download>⬇ PNG 512</a><a class="btn xs" href="brand/naejeonpot-icon-512.png" download title="아래 MAISON 글씨 없는 아이콘">⬇ 아이콘 PNG</a><a class="btn xs ghost" href="brand/naejeonpot-logo.svg" download title="확대해도 깨지지 않는 벡터 파일">⬇ SVG</a></div>
@@ -210,12 +210,12 @@ act('lkReset', () => needAdmin(async () => {
 
 // ---------- 점수표 파일 (조정자에게 맡기기) ----------
 // 내려받기: 번호·이름·라인 점수만 든 CSV(엑셀·구글 시트에서 열림). 올리기: 바뀐 점수만 미리 보여 주고 '적용'하면 저장 + 점수 변경 기록.
-// 번호(선수 id)로 맞추고, 번호가 없거나 못 찾으면 이름으로 맞춘다. 점수는 0~20, 0.5 단위만 받는다.
+// 번호(선수 id)로 맞추고, 번호가 없거나 못 찾으면 이름으로 맞춘다. 점수는 0~100(2026-12-14, 예전 0~20), 0.5 단위만 받는다.
 const SC_HEAD = ['번호', '이름', ...LANES.map((l) => LANE_NAME[l])];
 act('scOut', () => {
   const list = S.st.list;
   download(`내전_점수표_${new Date().toISOString().slice(0, 10)}.csv`, csv([
-    ['※ 라인 점수만 고쳐 주세요(0~20점, 0.5점 단위). 번호·이름 칸과 이 줄은 그대로 두고, 저장할 때 CSV 형식을 유지해 주세요.'],
+    ['※ 라인 점수만 고쳐 주세요(0~100점, 0.5점 단위). 번호·이름 칸과 이 줄은 그대로 두고, 저장할 때 CSV 형식을 유지해 주세요.'],
     SC_HEAD, ...list.map((s) => [s.id, s.name, ...LANES.map((l) => s.p.scores?.[l] ?? 0)]),
   ]));
   toast(`점수표 파일을 내려받았어요 (${list.length}명)`);
@@ -255,8 +255,8 @@ function scorePlan(rows) {
     for (const l of LANES) {
       const raw = (r[ci(LANE_NAME[l])] ?? '').replace(/점$/, '').trim();
       if (raw === '') continue;
-      const v = Number(raw), from = +p.scores?.[l] || 0;
-      if (!Number.isFinite(v) || v < 0 || v > 20 || Math.round(v * 2) !== v * 2) { bad.push({ name: p.name, lane: l, raw }); continue; }
+      const v = Number(raw), from = +normScores(p)[l] || 0; // 지금 점수(100점 기준)
+      if (!Number.isFinite(v) || v < 0 || v > SC_MAX || Math.round(v * 2) !== v * 2) { bad.push({ name: p.name, lane: l, raw }); continue; }
       if (v !== from) changes.push({ pid: p.id, name: p.name, lane: l, from, to: v });
     }
   }
@@ -273,7 +273,7 @@ act('scIn', () => needAdmin(() => {
     const el = modal(`${mh(`${ic('users')}점수표 반영 미리보기`)}
       <p class="mut sm">${esc(f.name)} · 선수 ${matched}명 확인 · 바뀌는 점수 <b>${changes.length}칸</b></p>
       ${changes.length ? `<div class="sc-plan">${Object.values(by).map((cs) => `<div class="sc-pr"><b>${esc(cs[0].name)}</b>${cs.map((c) => `<span class="sc-ch">${LANE_ICON[c.lane]}${LANE_NAME[c.lane]} <s class="mono">${c.from}</s> → <em class="mono ${c.to > c.from ? 'good' : 'bad'}">${c.to}</em></span>`).join('')}</div>`).join('')}</div>` : '<p class="panel empty">바뀌는 점수가 없어요.</p>'}
-      ${bad.length ? `<p class="sm sc-bad">${ic('alert')}잘못된 값이라 반영하지 않는 칸 ${bad.length}개: ${bad.map((b) => `${esc(b.name)} ${LANE_NAME[b.lane]} "${esc(b.raw)}"`).join(', ')} <small>(0~20점, 0.5점 단위만)</small></p>` : ''}
+      ${bad.length ? `<p class="sm sc-bad">${ic('alert')}잘못된 값이라 반영하지 않는 칸 ${bad.length}개: ${bad.map((b) => `${esc(b.name)} ${LANE_NAME[b.lane]} "${esc(b.raw)}"`).join(', ')} <small>(0~100점, 0.5점 단위만)</small></p>` : ''}
       ${unknown.length ? `<p class="sm mut">사이트에 없는 선수라 건너뜀: ${unknown.map(esc).join(', ')}</p>` : ''}
       <div class="row"><span class="grow"></span><button class="btn ghost" data-a="close">취소</button>${changes.length ? `<button class="btn pri" id="scApply">적용 (${changes.length}칸)</button>` : ''}</div>`);
     el.querySelector('#scApply')?.addEventListener('click', async (e) => {
@@ -282,8 +282,8 @@ act('scIn', () => needAdmin(() => {
         await S.store.bulk(async () => { // 한 번에 여러 명을 고치므로 쓰기 안전장치 횟수에 넣지 않는다
           for (const [pid, cs] of Object.entries(by)) {
             const p = S.store.data.players[pid]; if (!p) continue;
-            const scores = { ...p.scores }; cs.forEach((c) => (scores[c.lane] = c.to));
-            await S.store.patch('players', pid, { scores });
+            const scores = normScores(p); cs.forEach((c) => (scores[c.lane] = c.to));
+            await S.store.patch('players', pid, { scores, sc100: true }); // 100점 기준 표시(sc100)와 함께 저장
           }
         });
         await logScores(changes);
@@ -310,12 +310,12 @@ act('restore', () => needAdmin(() => {
 }));
 
 act('plEdit', (d) => needAdmin(() => {
-  const p = S.store.data.players[d.id] || { scores: {}, solo: {} }, o = p.solo || {};
+  const p = normP(S.store.data.players[d.id]) || { scores: {}, solo: {} }, o = p.solo || {}; // 라인 점수는 100점 기준으로 보여 주고 저장
   const el = modal(`<div class="mh"><b>${p.id ? '선수 수정' : '선수 추가'}</b><button class="btn ghost" data-a="close">닫기</button></div>
   <form id="plf">
     <label class="fld"><span>이름</span><input class="inp" name="name" required value="${esc(p.name || '')}"></label>
-    <div class="ph"><b>라인 점수 (0~20)</b></div>
-    <div class="fgrid five">${LANES.map((l) => `<label class="fld"><span>${LANE_ICON[l]} ${LANE_NAME[l]}</span><input class="inp" name="s_${l}" type="number" min="0" max="20" step="0.5" value="${p.scores?.[l] ?? 10}"></label>`).join('')}</div>
+    <div class="ph"><b>라인 점수 (0~100)</b></div>
+    <div class="fgrid five">${LANES.map((l) => `<label class="fld"><span>${LANE_ICON[l]} ${LANE_NAME[l]}</span><input class="inp" name="s_${l}" type="number" min="0" max="100" step="0.5" value="${p.scores?.[l] ?? 50}"></label>`).join('')}</div>
     <div class="fgrid">
       <label class="fld"><span>주라인</span><select class="inp" name="mainLane">${LANES.map((l) => `<option value="${l}" ${p.mainLane === l ? 'selected' : ''}>${LANE_NAME[l]}</option>`).join('')}</select></label>
       <label class="fld"><span>소통 <small class="mut">라인 지원 기본값</small></span><select class="inp" name="talk"><option value="0">—</option>${TALK.map((t, k) => `<option value="${k + 1}" ${+p.talk === k + 1 ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -335,9 +335,9 @@ act('plEdit', (d) => needAdmin(() => {
     const f = new FormData(e.target), g = (k) => String(f.get(k) || '').trim(), id = p.id || 'p_' + uid();
     if (!p.id && col('players').some((x) => !x.deleted && x.name === g('name'))) return toast('같은 이름의 선수가 이미 있습니다');
     if (p.id) await history('player-edit', p);
-    const scores = Object.fromEntries(LANES.map((l) => [l, Math.max(0, Math.min(20, +f.get('s_' + l) || 0))]));
+    const scores = Object.fromEntries(LANES.map((l) => [l, Math.max(0, Math.min(SC_MAX, Math.round((+f.get('s_' + l) || 0) * 2) / 2))]));
     if (p.id) await logScores(LANES.filter((l) => (+p.scores?.[l] || 0) !== scores[l]).map((l) => ({ pid: id, name: g('name'), lane: l, from: +p.scores?.[l] || 0, to: scores[l] })));
-    await S.store.put('players', id, { ...p, id, name: g('name'), scores, mainLane: g('mainLane'), soloTier: g('soloTier'), riotId: g('riotId'), mmrInit: +g('mmrInit') || 0, talk: Math.max(0, Math.min(TALK.length, +g('talk') || 0)), solo: { ...o, record: g('record'), peak: g('peak'), pos: g('pos'), most: g('most'), comment: g('comment') }, deleted: false });
+    await S.store.put('players', id, { ...p, id, name: g('name'), scores, sc100: true, mainLane: g('mainLane'), soloTier: g('soloTier'), riotId: g('riotId'), mmrInit: +g('mmrInit') || 0, talk: Math.max(0, Math.min(TALK.length, +g('talk') || 0)), solo: { ...o, record: g('record'), peak: g('peak'), pos: g('pos'), most: g('most'), comment: g('comment') }, deleted: false });
     closeModal(); toast('저장했습니다');
   };
   const hide = el.querySelector('#plHide');
@@ -354,7 +354,7 @@ const SL_MAX = 500;
 const fmtSc = (v) => String(Math.round(v * 10) / 10);
 function scoreChanges(days) {
   const now = Date.now(), since = days ? now - days * 864e5 : 0, P = S.st.P;
-  const items = (S.store.data.meta?.scorelog?.items || []).filter((x) => x && +x.at >= since && P[x.pid] && LANES.includes(x.lane)).sort((a, b) => a.at - b.at);
+  const items = normLog(S.store.data.meta?.scorelog?.items).filter((x) => x && +x.at >= since && P[x.pid] && LANES.includes(x.lane)).sort((a, b) => a.at - b.at);
   const by = new Map();
   for (const x of items) if (!by.has(x.pid + '|' + x.lane)) by.set(x.pid + '|' + x.lane, { pid: x.pid, lane: x.lane, from: +x.from || 0 });
   const rows = [...by.values()].map((r) => ({ ...r, to: +P[r.pid].p.scores?.[r.lane] || 0 })).filter((r) => r.to !== r.from);
@@ -399,14 +399,14 @@ act('slCopy', async (d) => {
 async function logScores(list) {
   if (!list.length) return;
   const at = S.store.serverNow?.() || Date.now();
-  try { await S.store.tx('meta', 'scorelog', (r) => ({ items: [...(r?.items || []), ...list.map((x) => ({ ...x, at }))].slice(-300) })); } catch (e) { console.warn('[scorelog]', e); }
+  try { await S.store.tx('meta', 'scorelog', (r) => ({ items: [...(r?.items || []), ...list.map((x) => ({ ...x, at, s100: true }))].slice(-300) })); } catch (e) { console.warn('[scorelog]', e); } // s100: from·to가 100점 기준
 }
 // 표에서 바로 수정: 값이 바뀌면 즉시 저장
 act('plScore', async (d, el) => {
   const p = S.store.data.players[d.id]; if (!p || !isAdmin()) return refresh();
-  const v = Math.max(0, Math.min(20, Math.round((+el.value || 0) * 2) / 2));
-  const from = +p.scores?.[d.l] || 0;
-  await S.store.patch('players', d.id, { scores: { ...p.scores, [d.l]: v } }); toast(`${p.name} ${LANE_NAME[d.l]} ${v}점 저장`);
+  const v = Math.max(0, Math.min(SC_MAX, Math.round((+el.value || 0) * 2) / 2)), cur = normScores(p); // 100점 기준
+  const from = +cur[d.l] || 0;
+  await S.store.patch('players', d.id, { scores: { ...cur, [d.l]: v }, sc100: true }); toast(`${p.name} ${LANE_NAME[d.l]} ${v}점 저장`);
   if (from !== v) logScores([{ pid: d.id, name: p.name, lane: d.l, from, to: v }]);
 });
 act('plMain', async (d, el) => {

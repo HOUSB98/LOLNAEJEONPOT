@@ -25,12 +25,12 @@ const SHOT = process.env.SHOT; // 폴더를 주면 화면을 찍어 둔다
   ok(await A.$eval('.sv-tabs .on', (e) => e.textContent) === '최근 변동', '기본 탭 = 최근 변동');
   ok(await bRows() === 24, '최근 변동: 전체 선수 24명 명단: ' + await bRows());
   let ch = await changed();
-  ok(ch.length === 1 && ch[0] === `선수0:탑:${P.p0.scores.top - 3}→${P.p0.scores.top}`, '최근 변동 = 1시간 전 선수0 탑 (전→후): ' + ch.join(','));
+  ok(ch.length === 1 && ch[0] === `선수0:탑:${(P.p0.scores.top - 3) * 5}→${P.p0.scores.top * 5}`, '최근 변동 = 1시간 전 선수0 탑 (전→후): ' + ch.join(','));
   await A.click('[data-a=svTab][data-v=b1]'); await A.waitForTimeout(300);
   ch = await changed();
-  ok(ch.length === 1 && ch[0] === `선수0:미드:${P.p0.scores.mid + 2}→${P.p0.scores.mid}`, '직전 변동 = 2시간 전 선수0 미드: ' + ch.join(','));
+  ok(ch.length === 1 && ch[0] === `선수0:미드:${(P.p0.scores.mid + 2) * 5}→${P.p0.scores.mid * 5}`, '직전 변동 = 2시간 전 선수0 미드: ' + ch.join(','));
   const topInB1 = await A.evaluate(() => [...document.querySelectorAll('.sv-row')].find((r) => r.querySelector('.sv-nm b')?.textContent === '선수0').querySelectorAll('.sv-c')[0].querySelector('b').textContent);
-  ok(+topInB1 === P.p0.scores.top - 3, `직전 변동 시점의 선수0 탑 = 최근 변동 전 점수(${topInB1})`);
+  ok(+topInB1 === (P.p0.scores.top - 3) * 5, `직전 변동 시점의 선수0 탑 = 최근 변동 전 점수(${topInB1})`);
   await A.click('[data-a=svOnly]'); await A.waitForTimeout(300);
   ok(await bRows() === 1, '바뀐 선수만 보기: 1명');
   await A.click('[data-a=svOnly]'); await A.click('[data-a=svTab][data-v=period]'); await A.waitForTimeout(300);
@@ -40,7 +40,7 @@ const SHOT = process.env.SHOT; // 폴더를 주면 화면을 찍어 둔다
   ok(r[0] === '선수0', '최근 변경순 맨 위 = 선수0');
   const p1 = await A.$eval('.sv-row:nth-child(n) .sv-c.up[title*="→"]', () => true).catch(() => false);
   const p1cell = await A.evaluate(() => [...document.querySelectorAll('.sv-row')].find((x) => x.textContent.includes('선수1'))?.querySelector('.sv-c.up em')?.textContent);
-  ok(p1 && p1cell === '▲5', '같은 라인 두 번 바꾼 선수1 정글 = 처음→지금 묶음 ▲5: ' + p1cell);
+  ok(p1 && p1cell === '▲25', '같은 라인 두 번 바꾼 선수1 정글 = 처음→지금 묶음 ▲25(옛 20점 기준 기록 ×5): ' + p1cell);
   const sum = await A.$eval('.sv-sum', (e) => e.innerText.replace(/\s+/g, ' '));
   ok(/6\s*명/.test(sum) && /7\s*건/.test(sum), '요약: ' + sum);
   ok(await A.$('.sv-tl .sv-ev') !== null, '날짜별 기록 표시');
@@ -48,7 +48,7 @@ const SHOT = process.env.SHOT; // 폴더를 주면 화면을 찍어 둔다
   await A.click('[data-a=svDays][data-v="30"]'); await A.waitForTimeout(300); r = await rows();
   ok(r.includes('선수6') && r.length === 7, '30일: 선수6 추가 → 7명');
   await A.click('[data-a=svSort][data-v=big]'); await A.waitForTimeout(300); r = await rows();
-  ok(r[0] === '선수0' && r[1] === '선수1' && r[2] === '선수6', '변화 큰 순: 5점 둘(선수0·1, 같으면 이름순) → 4점 선수6: ' + r.slice(0, 3).join(','));
+  ok(r[0] === '선수0' && r[1] === '선수1' && r[2] === '선수6', '변화 큰 순: 25점 둘(선수0·1, 같으면 이름순) → 20점 선수6: ' + r.slice(0, 3).join(','));
   await A.click('[data-a=svAll]'); await A.waitForTimeout(300); r = await rows();
   ok(r.length === 24, '바뀌지 않은 선수도 보기: 24명 ' + r.length);
   await A.click('[data-a=svAll]'); await A.waitForTimeout(200);
@@ -58,9 +58,9 @@ const SHOT = process.env.SHOT; // 폴더를 주면 화면을 찍어 둔다
 
   // 다른 사람이 점수를 바꾸면 열려 있는 화면에 바로 반영(기간별 탭) + 변동 탭이 한 칸씩 밀림
   const B = await client(b, be, 'WORK', 'B'); await open(B, 'home', 600);
-  await B.evaluate(async () => { const { S } = await import('/js/core.js'); const p = S.store.data.players.p9; const to = p.scores.mid + 7;
-    await S.store.patch('players', 'p9', { scores: { ...p.scores, mid: to } });
-    await S.store.tx('meta', 'scorelog', (x) => ({ items: [...(x?.items || []), { at: Date.now(), pid: 'p9', name: p.name, lane: 'mid', from: p.scores.mid, to }] })); });
+  await B.evaluate(async () => { const { S } = await import('/js/core.js'); const { normScores } = await import('/js/stats.js'); const p = S.store.data.players.p9, cur = normScores(p), to = cur.mid + 7; // 새 형식(100점 기준·sc100/s100)으로 저장 → 옛 기록과 섞여도 맞게
+    await S.store.patch('players', 'p9', { scores: { ...cur, mid: to }, sc100: true });
+    await S.store.tx('meta', 'scorelog', (x) => ({ items: [...(x?.items || []), { at: Date.now(), pid: 'p9', name: p.name, lane: 'mid', from: cur.mid, to, s100: true }] })); });
   await A.waitForTimeout(1500);
   const p9 = await A.evaluate(() => [...document.querySelectorAll('.sv-row')].find((x) => x.querySelector('.sv-nm b')?.textContent === '선수9')?.querySelector('.sv-c.up em')?.textContent);
   ok(p9 === '▲7', '다른 기기에서 바꾼 점수가 실시간 반영: ' + p9);
