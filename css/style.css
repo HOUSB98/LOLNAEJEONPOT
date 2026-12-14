@@ -1788,33 +1788,44 @@ body.lite #chtb tr.ch-hit td{animation:none;background:rgba(217,164,65,.14)}
 .rc-until>small{font-size:12.5px;color:var(--text)}.rc-until>small b{color:#fee500}.rc-until>small em{margin-left:4px;font-style:normal;font-size:11px;color:var(--mut)}
 .rc-uts{display:flex;flex-wrap:wrap;gap:6px}.rc-uts button{min-height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--text);font-size:12.5px;font-weight:600;cursor:pointer}
 .rc-uts button:hover{border-color:rgba(254,229,0,.5)}.rc-uts button.on{background:linear-gradient(180deg,#ffe94d,#f2cf1c);border-color:#fee500;color:#1a1400}.rc-uts button.un.on{background:rgba(255,255,255,.08);border-color:var(--line2);color:var(--text)}
-.rc-tl{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:rgba(0,0,0,.18)}
-.rc-tl-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.rc-tl-h b{display:flex;align-items:center;gap:6px;font-size:13px}.rc-tl-h b .ic{width:15px;height:15px;color:#fee500}.rc-tl-h small{font-size:11px;color:var(--mut)}
-.rc-tl-h small i{display:inline-block;width:10px;height:10px;margin:0 3px 0 8px;border-radius:3px;vertical-align:-1px}.rc-tl-h small i:first-child{margin-left:0}
-.rc-tl-h small i.ok,.rc-hb-c.ok{background:linear-gradient(180deg,#ffe94d,#f2cf1c)}.rc-tl-h small i.near,.rc-hb-c.near{background:linear-gradient(180deg,#ffb347,#e88a1a)}.rc-tl-h small i.low,.rc-hb-c.low{background:linear-gradient(180deg,#ff7d96,#d94a66)}
-.rc-hb{display:flex;height:40px;margin:10px 0 4px;border-radius:10px;overflow:hidden;gap:2px;background:#0b111c}
-.rc-hb-c{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;color:#1a1400}.rc-hb-c.low{color:#2a0610}.rc-hb-c.near{color:#2a1500}
-.rc-hb-c b{font-size:14px;line-height:1}.rc-hb-c b small{font-size:10px;margin-left:1px;font-weight:700;color:inherit;opacity:.7}.rc-hb-c em{font-style:normal;font-size:11px;font-weight:800;padding:1px 5px;border-radius:99px;background:rgba(0,0,0,.18)}
-.rc-hb-t{position:relative;display:flex;margin-bottom:2px}.rc-hb-t span{flex:1;min-width:0;font:700 10.5px var(--mono);color:var(--mut);transform:translateX(-2px)}.rc-hb-t span.end{position:absolute;right:0;top:0;flex:none;transform:none}
-.rc-tl-unk{margin:2px 0 0;font-size:11px;color:var(--mut)}
-/* 한 줄 막대 고급 마감(2026-11-30): 어두운 유리 홈 + 금속 광택 칸(윗면 하이라이트·아랫면 그림자) + 은은한 빛 번짐 + 4.8초마다 빛줄기가 한 번 훑고 지나감
-   빛줄기는 transform만 움직여 가볍다. 가벼운 모드는 한 번만, 움직임 줄이기는 없음, 손을 안 대면 멈춤(core.js rest)·화면 밖이면 멈춤 */
-.rc-hb{position:relative;isolation:isolate;height:44px;padding:3px;gap:3px;border-radius:13px;background:linear-gradient(180deg,#05080f,#0d1422);border:1px solid rgba(217,164,65,.28);box-shadow:inset 0 2px 6px rgba(0,0,0,.65),0 0 0 1px rgba(0,0,0,.35),0 10px 24px -14px rgba(217,164,65,.45)}
-.rc-hb::after{content:"";position:absolute;inset:0;z-index:2;border-radius:inherit;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.07) 44%,rgba(255,250,225,.38) 50%,rgba(255,255,255,.07) 56%,transparent 65%);transform:translateX(-110%);animation:rchbSheen 4.8s cubic-bezier(.45,.05,.25,1) infinite}
-@keyframes rchbSheen{0%,8%{transform:translateX(-110%)}55%,100%{transform:translateX(110%)}}
-.rc-hb-c{position:relative;border-radius:9px;color:#241800;text-shadow:0 1px 0 rgba(255,255,255,.28)}
-.rc-hb-c::before{content:"";position:absolute;left:6%;right:6%;top:2px;height:42%;border-radius:7px 7px 50% 50%/7px 7px 100% 100%;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0));pointer-events:none}
-.rc-hb-c>*{position:relative}
-.rc-hb-c.ok{background:linear-gradient(180deg,#fff2b0 0%,#f6d05a 30%,#d9a441 68%,#a8761f 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 3px rgba(90,55,5,.45),0 0 14px rgba(246,208,90,.4)}
-.rc-hb-c.near{background:linear-gradient(180deg,#ffd9a8 0%,#f5a54e 32%,#d77a22 70%,#9c4f0e 100%);box-shadow:inset 0 1px 0 rgba(255,240,220,.6),inset 0 -2px 3px rgba(80,35,0,.45),0 0 12px rgba(245,165,78,.32);color:#2a1300}
-.rc-hb-c.low{background:linear-gradient(180deg,#ffc2cf 0%,#ec7f98 32%,#c94a68 70%,#8a2440 100%);box-shadow:inset 0 1px 0 rgba(255,230,236,.6),inset 0 -2px 3px rgba(70,5,20,.5),0 0 12px rgba(236,127,152,.3);color:#2b0610}
-.rc-hb-c b{font-size:15px;letter-spacing:.01em}.rc-hb-c em{background:rgba(20,10,0,.22);box-shadow:inset 0 1px 0 rgba(0,0,0,.15),0 1px 0 rgba(255,255,255,.25)}
-.rc-tl-h small i.ok{background:linear-gradient(180deg,#fff2b0,#d9a441);box-shadow:0 0 6px rgba(246,208,90,.5)}.rc-tl-h small i.near{background:linear-gradient(180deg,#ffd9a8,#d77a22)}.rc-tl-h small i.low{background:linear-gradient(180deg,#ffc2cf,#c94a68)}
-.rc-hb-t span{color:#8f99ab}.rc-hb-t span.end{color:#8f99ab}
-@media (prefers-reduced-motion:reduce){.rc-hb::after{animation:none;display:none}}
-@media (max-width:860px){.rc-hb{height:48px}.rc-hb-c b{font-size:13.5px}}
-.rc-tl-low,.rc-tl-ok,.rc-tl-tip{margin:4px 0 0;font-size:12px}.rc-tl-low{color:#ffb3c0}.rc-tl-low b{color:#ff9aad}.rc-tl-ok{color:#9fe0b0}.rc-tl-tip{margin-top:10px;color:var(--mut)}.rc-tl-tip b{color:var(--text)}
-@media (max-width:860px){.rc-uts button{min-height:38px;padding:0 13px}.rc-hb{height:44px}.rc-hb-c{flex-direction:column;gap:2px}.rc-hb-c b{font-size:13px}.rc-hb-c em{font-size:10px;padding:0 4px}}
+/* 내전 모집 블랙 골드(2026-12-14): 어두운 유리 판 + 금빛 머리선 · 얇은 금빛 10칸 · 각진 이름표 · 금빛 버튼(카톡·시간은 테두리만) */
+.panel.rc-box,.panel.rc-empty,.rc-how{border:1px solid rgba(217,180,100,.22);border-radius:16px;background:linear-gradient(180deg,rgba(20,18,14,.92),rgba(10,11,15,.94));box-shadow:inset 0 1px 0 rgba(255,236,190,.06),0 20px 50px -30px rgba(0,0,0,.9)}
+.panel.rc-box{position:relative;padding:22px 24px}
+.panel.rc-box::before{content:"";position:absolute;left:24px;right:24px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(246,227,168,.7),transparent);pointer-events:none}
+.rc-box .rc-ic,.rc-empty .rc-ic{background:none;border:1px solid rgba(217,180,100,.4);color:#e9cf8a;border-radius:50%}
+.rc-box .rc-h b{font-size:19px;font-weight:600;letter-spacing:-.01em;color:#f3ead2}.rc-box .rc-h small{color:#8a8578}
+.rc-box .rc-n{font:300 40px var(--disp);color:#f3ead2}.rc-box .rc-n small{font:500 15px var(--mono);color:#8a8578}.rc-box .rc-n.full{color:#e9cf8a}
+.rc-box .rc-slots{gap:6px;margin:18px 0 14px}
+.rc-box .rc-slots i{height:3px;border-radius:0;background:rgba(255,255,255,.08)}.rc-box .rc-slots i.on{background:linear-gradient(90deg,#b8893a,#f6e3a8);box-shadow:0 0 8px rgba(246,227,168,.35)}
+.rc-box .rc-ppl{gap:8px}
+.rc-box .rc-p{height:30px;padding:0 14px;border-radius:6px;border-color:rgba(217,180,100,.18);background:rgba(255,255,255,.025);color:#e8e2d2;font-weight:500}
+.rc-box .rc-p.me{border-color:#d9b464;color:#f6e3a8;background:rgba(217,180,100,.08)}.rc-box .rc-p.wait{border-style:dashed;background:transparent;color:#8a8578}
+.rc-box .rc-ut{color:#8a8578}.rc-box .rc-p.me .rc-ut{color:rgba(246,227,168,.7)}
+.rc-box .rc-p em,.rc-box .rc-wl{color:#e9cf8a}.rc-box .rc-wait{border-top-color:rgba(217,180,100,.18)}
+.rc-box .tag.rc-wt{background:rgba(217,180,100,.1);border-color:rgba(217,180,100,.4);color:#e9cf8a}
+.rc-box .rc-until{border-color:rgba(217,180,100,.2);background:rgba(217,180,100,.04)}.rc-box .rc-until>small b{color:#f6e3a8}
+.rc-box .rc-uts button{border-radius:8px;border-color:rgba(217,180,100,.2)}.rc-box .rc-uts button:hover{border-color:rgba(217,180,100,.55)}
+.rc-box .rc-uts button.on{background:linear-gradient(180deg,#f6e3a8,#c99a45);border-color:#e9cf8a;color:#1a1306}.rc-box .rc-uts button.un.on{background:rgba(255,255,255,.08);border-color:rgba(217,180,100,.25);color:#e8e2d2}
+.rc-box .rc-act .btn,.rc-empty .btn{border-radius:10px;font-weight:600}
+.rc-box .rc-join.pri,.rc-empty .kk-btn{background:linear-gradient(180deg,#f6e3a8,#c99a45);color:#1a1306;border:0;box-shadow:0 8px 24px -10px rgba(217,180,100,.6)}
+.rc-box .rc-join.ghost{border-color:rgba(217,180,100,.45);color:#f6e3a8;background:rgba(217,180,100,.06)}
+.rc-box .rc-sub .btn{background:transparent;border:1px solid rgba(217,180,100,.3);color:#e8e2d2;box-shadow:none}.rc-box .rc-sub .btn:hover{border-color:rgba(217,180,100,.6)}
+.rc-box .rc-sub .kk-btn .kk-ic{color:#fee500;filter:none}
+.rc-empty>b{color:#f3ead2}.rc-empty p{color:#8a8578}.rc-how>b .ic{color:#e9cf8a}
+/* 시간대별 인원: 점 격자(시간마다 칸, 점 10개 중 인원만큼 켜짐, 10명이면 칸이 금빛) */
+.rc-tl{margin-top:14px;padding:14px 16px;border-radius:12px;border:1px solid rgba(217,180,100,.16);background:rgba(0,0,0,.22)}
+.rc-tl-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:12px}.rc-tl-h b{display:flex;align-items:center;gap:6px;font-size:13px;color:#e8e2d2}.rc-tl-h b .ic{width:15px;height:15px;color:#e9cf8a}.rc-tl-h small{font-size:11px;color:#7d7a72}
+.rc-dg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+.rc-dc{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:10px 4px 8px;border-radius:10px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.05);transition:border-color .3s,background .3s}
+.rc-dc.ok{border-color:rgba(233,207,138,.45);background:rgba(233,207,138,.06);box-shadow:0 0 18px -8px rgba(233,207,138,.45)}
+.rc-dd{display:grid;grid-template-columns:repeat(5,8px);gap:4px}
+.rc-dd i{width:8px;height:8px;border-radius:50%;border:1px solid rgba(233,207,138,.35);transition:background .3s}
+.rc-dd i.on{background:#e9cf8a;border-color:#e9cf8a;box-shadow:0 0 6px rgba(233,207,138,.5)}
+.rc-dc b{font-size:16px;font-weight:600;line-height:1;color:#f3ead2}.rc-dc b small{font-size:10px;color:#7d7a72;margin-left:1px}.rc-dc.ok b{color:#f6e3a8}
+.rc-dc span{font-size:11px;font-weight:600;color:#8f8a7d}
+.rc-tl-low,.rc-tl-ok,.rc-tl-tip{margin:12px 0 0;font-size:12.5px}.rc-tl-low{color:#cfc6ae}.rc-tl-low b{color:#f6e3a8}.rc-tl-ok{color:#e9cf8a}.rc-tl-tip{margin-top:12px;color:#8a8578}.rc-tl-tip b{color:#e8e2d2}
+@media (max-width:860px){.rc-uts button{min-height:38px;padding:0 13px}.panel.rc-box{padding:16px 14px}.rc-box .rc-h b{font-size:16px}.rc-box .rc-n{font-size:32px}
+  .rc-tl{padding:12px}.rc-dg{gap:5px}.rc-dc{padding:8px 2px 7px}.rc-dd{grid-template-columns:repeat(2,7px);gap:3px}.rc-dd i{width:7px;height:7px}.rc-dc b{font-size:14px}}
 .rc-full{margin:-4px 0 2px}
 /* 왼쪽 메뉴 정리(2026-11-25): 맨 위 홈·내 페이지(묶음 제목 없음) · 맨 아래 관리·제작자 작은 버튼 줄 · 휴대폰 메뉴 창 '설정·정보' */
 #nav .nav-top{margin-bottom:4px}
