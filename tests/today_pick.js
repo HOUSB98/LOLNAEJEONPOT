@@ -1,4 +1,4 @@
-// 오늘의 내전: 팀 구성 개선(오늘 판수·점수 근거·승률 경고·챔피언 추천·저장 확인·휴대폰 해설 접기) · 챔피언·밴·선수 고르는 창을 연 동안 다른 사람이 라인업을 바꿔도, 고른 값이 사라지지 않고 입력된다
+// 오늘의 내전: 팀 구성 개선(오늘 판수·점수 근거·승률 경고·챔피언 추천·저장 확인·휴대폰 분석 창 접기) · 챔피언·밴·선수 고르는 창을 연 동안 다른 사람이 라인업을 바꿔도, 고른 값이 사라지지 않고 입력된다
 const { chromium } = require('playwright'); const { makeSeed, client, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -109,13 +109,13 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
     await E.click('#tsv-ok'); await E.waitForTimeout(1200);
     ok(Object.keys(be.db.matches).length === n1 + 1 && !E.errs.length, '저장은 평소대로 · 오류 없음 ' + E.errs.join(' | '));
   }
-  // 휴대폰: 해설 두 줄 → 누르면 펼침, 가로 넘침 없음
+  // 휴대폰: 분석 창 세 줄 → 누르면 여섯 줄 다, 가로 넘침 없음 (10명 배치 상태여야 지표가 나온다)
   const M = await client(b, be, 'WORK', 'M', { ctx: await require('./harness').device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
   await open(M, 'today', 1500);
-  const t1 = await M.evaluate(() => { const p = document.querySelector('.talk p'); return { h: p.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(p).lineHeight), w: document.documentElement.scrollWidth }; });
-  await M.click('.talk'); await M.waitForTimeout(300);
-  const t2 = await M.evaluate(() => ({ open: document.querySelector('.talk').classList.contains('open'), h: document.querySelector('.talk p').getBoundingClientRect().height }));
-  ok(t1.h <= t1.lh * 2 + 2 && t2.open && t2.h >= t1.h && t1.w <= 360, `휴대폰 해설: 처음 두 줄(${Math.round(t1.h)}px) → 누르면 펼침(${Math.round(t2.h)}px) · 넘침 없음`);
+  await M.evaluate(async () => { const { refresh, S } = await import('/js/core.js'); const { setDraftTeams } = await import('/js/today.js'); const ids = Object.keys(S.st.P); setDraftTeams(ids.slice(0, 5), ids.slice(5, 10)); refresh(); }); await M.waitForTimeout(600);
+  const vis = () => M.evaluate(() => ({ n: [...document.querySelectorAll('.ana .ar')].filter((e) => e.offsetParent).length, open: document.querySelector('.ana').classList.contains('open'), w: document.documentElement.scrollWidth }));
+  const t1 = await vis(); await M.click('.ana'); await M.waitForTimeout(300); const t2 = await vis();
+  ok(t1.n === 3 && t2.open && t2.n === 6 && t1.w <= 360, `휴대폰 분석 창: 처음 ${t1.n}줄 → 누르면 ${t2.n}줄 · 넘침 없음`);
   ok(!M.errs.length, '휴대폰 오류 없음 ' + M.errs.join(' | '));
   console.log('오류:', [...A.errs, ...B.errs].join(' | ') || '없음'); ok(!A.errs.length && !B.errs.length, '페이지 오류 없음');
   await b.close();

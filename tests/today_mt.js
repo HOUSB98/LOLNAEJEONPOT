@@ -1,0 +1,34 @@
+// 팀 구성하기(2026-12-14): 점수 차 단계 연출(균형·접전·도전) · 시리즈 점수판(VS 자리) · 분석 창
+const { chromium } = require('playwright'); const { makeSeed, client, open, Backend } = require('./harness');
+const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
+(async () => {
+  const b = await chromium.launch(); const seed = await makeSeed(b);
+  for (let i = 0; i < 10; i++) seed.players.push({ id: 'q' + i, name: '고정' + i, scores: { top: 10, jg: 10, mid: 10, adc: 10, sup: 10 }, mainLane: 'top' });
+  seed.players.push({ id: 'z1', name: '강자', scores: { top: 12, jg: 12, mid: 12, adc: 12, sup: 12 }, mainLane: 'top' });
+  seed.players.push({ id: 'z2', name: '초강자', scores: { top: 25, jg: 25, mid: 25, adc: 25, sup: 25 }, mainLane: 'top' });
+  seed.players.push({ id: 'z3', name: '중간', scores: { top: 16, jg: 16, mid: 16, adc: 16, sup: 16 }, mainLane: 'top' });
+  const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
+  const A = await client(b, be, 'WORK', 'A'); await A.addInitScript(() => localStorage.setItem('naejeon:lite', '0'));
+  await open(A, 'today', 1200);
+  const set = (bl, rd) => A.evaluate(async ([bl, rd]) => { const { refresh } = await import('/js/core.js'); const { setDraftTeams } = await import('/js/today.js'); setDraftTeams(bl, rd); refresh(); }, [bl, rd]).then(() => A.waitForTimeout(400));
+  const st = () => A.evaluate(() => { const a = document.querySelector('.arena'); return { mt: a.dataset.mt || '', fx: !!a.querySelector(':scope>.mtfx'), tag: document.querySelector('.mt-tag em')?.textContent || '', inn: a.classList.contains('mt-in'), ser: document.querySelector('.sb-vs.ser')?.innerText.replace(/\s/g, '') || '', ana: document.querySelectorAll('.ana .ar').length, empty: !!document.querySelector('.ana.empty') }; });
+  const R = ['q5', 'q6', 'q7', 'q8', 'q9'];
+  await set(['q0', 'q1', 'q2', 'q3'], R);
+  let s = await st(); ok(!s.mt && !s.tag && s.empty, '9명: 연출 없음 · 분석 창은 안내 문구');
+  await set(['q0', 'q1', 'q2', 'q3', 'q4'], R);
+  s = await st(); ok(s.mt === 'even' && s.fx && s.tag === '均衡' && s.inn && s.ana === 6, `점수 같음: 균형(均衡) · 분위기 칸 · 성립 연출 · 분석 6줄 (${JSON.stringify(s)})`);
+  await set(['z1', 'q1', 'q2', 'q3', 'q4'], R);
+  s = await st(); ok(s.mt === 'close' && s.tag === '接戰', '2점 차: 접전(接戰)');
+  await set(['z3', 'q1', 'q2', 'q3', 'q4'], R);
+  s = await st(); ok(!s.mt && !s.fx && !s.tag, '6점 차: 연출 없음(접전과 도전 사이)');
+  await set(['z2', 'q1', 'q2', 'q3', 'q4'], R);
+  s = await st(); ok(s.mt === 'chal' && s.tag === '挑戰', '15점 차: 도전(挑戰)');
+  // 시리즈 점수판: 저장하면 같은 열 명으로 이어지는 시리즈 → VS 자리에 1:0, 진영을 바꿔도 팀을 따라감
+  ok(!s.ser, '저장 전: VS 그대로');
+  const save = async (w) => { await A.click(`[data-a=tWin][data-w=${w}]`); await A.click('[data-a=tSave]'); await A.waitForSelector('#tsv-ok', { timeout: 8000 }); await A.click('#tsv-ok'); await A.waitForTimeout(900); };
+  await save('blue'); s = await st(); ok(s.ser === '1:0', `블루 승리 저장 → 1:0 (${s.ser})`);
+  await save('red'); s = await st(); ok(s.ser === '1:1', `레드 승리 저장 → 1:1 (${s.ser})`);
+  await save('blue'); await A.click('[data-a=tSwap]'); await A.waitForTimeout(400); s = await st(); ok(s.ser === '1:2', `진영 교체하면 점수도 따라감 → 1:2 (${s.ser})`);
+  console.log('오류:', A.errs.join(' | ') || '없음'); ok(!A.errs.length, '페이지 오류 없음');
+  await b.close();
+})();

@@ -1,7 +1,7 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
 import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
-import { evalLineup, commentary, bestDuo, aiBalance, todayG, adjWr } from './stats.js';
+import { evalLineup, bestDuo, aiBalance, todayG, adjWr } from './stats.js';
 import { notify } from './hook.js';
 import { seriesUsed, matchCard } from './app.js';
 import { sysChat } from './social.js';
@@ -170,12 +170,14 @@ function seriesFor(d) {
 page('today', {
   css: ['today'], // 화면 전용 스타일(css/p-today.css)
   keyed: true, // 라인업·점수판·결과 칸마다 바뀐 구역만 다시 그림(core.js keyedRender). 라인 지원 중 누가 누를 때마다 화면 전체를 다시 그리지 않음
+  after(entering) { mtAfter(entering); },
   render() {
     const d = D(), st = S.st, ev = evalLineup(d.blue, d.red, st);
     const sid = seriesFor(d), sr = sid && st.series.find((s) => s.id === sid);
     const any = d.blue.some(Boolean) || d.red.some(Boolean), pb = any ? Math.round(ev.pBlue * 100) : 50;
     const filled = [...d.blue, ...d.red].filter(Boolean).length;
     const full = isFull(d);
+    const mt = (MT.tier = full ? tierOf(ev) : ''), ss = serScore(sr, d);
     // 우세 팀(점수 합이 더 높은 팀 = 예상 승률이 더 높은 팀): 10명이 다 차고 점수가 다를 때만. 차이가 클수록 빛이 진해진다(--wi 0.35~1)
     const fav = full && pb !== 50 ? (pb > 50 ? 'blue' : 'red') : '', wi = Math.min(1, Math.max(0.35, (Math.max(pb, 100 - pb) - 50) / 30));
     // 팀 합 소통(보여 주기만, 팀 짜기에는 안 씀): 고른 사람들의 합 · 몇 명이 골랐는지. 아무도 안 골랐으면 표시 안 함
@@ -192,18 +194,18 @@ page('today', {
       </button><span class="sl-score mono" data-a="tWhy" data-s="${side}" data-i="${i}" role="button" tabindex="0" title="점수 근거 보기">${(+s.p.scores?.[l] || 0).toFixed(1)}</span></div>`;
     };
     const duo = (side) => { const b = bestDuo(d[side], st); return b ? `<span class="${side}">${gname(b.a)} + ${gname(b.b)} <b class="mono">${pct(b.w, b.g)}%</b> <small>${b.g}판</small></span>` : `<span class="mut">${side === 'blue' ? '블루' : '레드'} — 함께한 기록 부족</span>`; };
-    return `<div class="h2row td-h" data-k="hd"><h1>${ic('today')}${edit ? `경기 수정 <span class="mono">#${st.MI[edit.id]?.no ?? ''}</span>` : '팀 구성하기'}</h1><span class="tag ${full ? 'ok' : ''}">${filled}/10 배치</span><span class="grow"></span><span class="td-acts">
+    return `<div class="h2row td-h" data-k="hd"><h1>${ic('today')}${edit ? `경기 수정 <span class="mono">#${st.MI[edit.id]?.no ?? ''}</span>` : '팀 구성하기'}</h1><span class="tag ${full ? 'ok' : ''}">${filled}/10 배치</span>${mt ? `<span class="mt-tag mt-${mt}" title="${MTT[mt].tip}"><em>${MTT[mt].k}</em>${MTT[mt].ko}</span>` : ''}<span class="grow"></span><span class="td-acts">
       ${edit ? '<a class="btn" href="#/matches">취소</a>' : `<button class="btn gold" data-a="tAi" ${full ? '' : 'disabled'} title="${full ? '라인은 그대로 두고, 점수 차이가 가장 작아지도록 블루·레드를 나눕니다 (높은 원딜·높은 서폿은 같은 팀 안 됨)' : '10명을 모두 배치하면 쓸 수 있어요'}">${ic('bolt')}AI<span class="m-hide"> 추천</span></button><button class="btn gold gbtn ${boardLive() ? 'bd-on' : ''}" data-a="tBoard" title="라인 지원: 모두 함께 원하는 라인 고르기 → 몰린 라인은 추첨">${ic('users')}<span><span class="n-hide">라인 </span>${boardLive() ? '지원 중' : '지원'}</span></button><button class="btn gold" data-a="tDice">${ic('dice')}<span class="n-hide">라인 </span>주사위</button><span class="td-sub"><button class="btn td-mini" data-a="tSwap" title="블루·레드 진영 교체" aria-label="진영 교체">${ic('swap')}<span class="td-mt">진영 교체</span></button><button class="btn td-mini td-clr" data-a="tClear" title="라인업과 입력 내용 비우기" aria-label="비우기">${ic('trash')}<span class="td-mt">비우기</span></button></span><button class="btn td-mini td-more" data-a="tMenu" aria-label="더 보기" title="AI 추천 · 진영 교체 · 비우기">⋯</button>`}</span></div>
     <section class="arena">
       <div class="scorebar" data-k="sb" style="--wi:${fav ? wi.toFixed(2) : 0}"><div class="sb blue${fav === 'blue' ? ' fav' : ''}">${fav === 'blue' ? FAV_RING : ''}<small>BLUE TEAM</small><b class="mono" data-live="bs">${ev.bs.toFixed(1)}</b><span>평균 MMR ${ev.mmrB ? Math.round(ev.mmrB) : '—'}</span>${tkSum(d.blue)}</div>
-        <div class="sb-mid">${winRing(pb, full, any, filled, wi)}<i class="sb-vs" aria-hidden="true">VS</i></div>
+        <div class="sb-mid">${winRing(pb, full, any, filled, wi)}${mt ? mtIn(mt) : ''}${ss ? `<i class="sb-vs ser" title="이 시리즈(같은 열 명) ${ss.n}판 결과 · 다음은 ${ss.n + 1}번째 판" aria-label="시리즈 블루 ${ss.b} 대 레드 ${ss.r}"><b class="${ss.b > ss.r ? 'lead' : ''}">${ss.b}</b><span>:</span><b class="${ss.r > ss.b ? 'lead' : ''}">${ss.r}</b></i>` : '<i class="sb-vs" aria-hidden="true">VS</i>'}</div>
         <div class="sb red${fav === 'red' ? ' fav' : ''}">${fav === 'red' ? FAV_RING : ''}<small>RED TEAM</small><b class="mono" data-live="rs">${ev.rs.toFixed(1)}</b><span>평균 MMR ${ev.mmrR ? Math.round(ev.mmrR) : '—'}</span>${tkSum(d.red)}</div></div>
       <div class="prob" data-k="pb"><i style="width:${pb}%"></i></div>
       ${ev.lanes.map((x, i) => { const g = x.bs - x.rs, both = x.b && x.r, adv = both && g ? (g > 0 ? 'blue' : 'red') : ''; return `<div class="lrow" data-k="l${i}" style="--d:${i};--lc:${LANE_COLOR[x.lane]}">${slot('blue', i)}
         <div class="lmid"><span class="lm-ic">${LANE_ICON[x.lane]}</span><small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : LANE_NAME[x.lane]}</small></div>
         ${slot('red', i)}${adv ? `<i class="ladv ${adv}" style="--a:${Math.min(1, Math.abs(g) / 12).toFixed(2)}" aria-hidden="true"></i>` : ''}</div>`; }).join('')}
-      <div class="talk${TK.open ? ' open' : ''}" data-k="tk" data-a="tTalk">${ic('mega')}<p>${esc(commentary(ev, st).replace('🎙️ ', ''))}</p><button class="talk-more" aria-label="해설 펼치기">${TK.open ? '접기' : '더 보기'}</button></div>
-      <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}</div>
+      ${anaHTML(ev, st, d, full)}
+      <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}${mt ? `<button class="mt-snd" data-a="tMtSnd" title="균형·접전·도전 효과음 켜기·끄기" aria-label="연출 효과음" aria-pressed="${mtMuted() ? 'false' : 'true'}">${ic(mtMuted() ? 'mute' : 'sound')}</button>` : ''}</div>
     </section>
 
     <div class="sec-h" data-k="rh"><h2>${ic('rank')}경기 결과 기록</h2>${edit ? '' : sr ? `<span class="tag ok">시리즈 ${sr.ms.length + 1}번째 판</span><span class="mut sm">피어리스: 사용된 챔피언 ${Object.keys(seriesUsed(sid)).length}개 잠김</span><label class="mini"><input type="checkbox" data-c="tNew" ${d.newSeries ? 'checked' : ''}> 새 시리즈로 시작</label>` : '<span class="tag">새 시리즈 1번째 판</span>'}</div>
@@ -228,6 +230,101 @@ const RC = 2 * Math.PI * 50; // 호의 둘레(반지름 50)
 const FAV_RING = '<i class="sb-ring" aria-hidden="true"><i></i></i>';
 const TK = { open: false }; // 휴대폰 해설: 두 줄만 보이고 누르면 펼침(PC는 늘 다 보임, CSS)
 act('tTalk', (d, el) => { TK.open = !TK.open; el.classList.toggle('open', TK.open); const b = el.querySelector('.talk-more'); if (b) b.textContent = TK.open ? '접기' : '더 보기'; });
+
+// ---------- 분석 창(2026-12-14, 예전 해설 글 대신): 지표마다 가운데 축에서 앞선 팀 쪽으로 막대가 뻗는다 ----------
+// t: -1(레드 우세) ~ 1(블루 우세). 막대 길이 = |t| × 칸 절반. 휴대폰은 세 줄만 보이고 누르면 펼침(TK)
+function anaHTML(ev, st, d, full) {
+  if (!full) return `<div class="ana empty" data-k="tk">${ic('scores')}<p>양 팀 10명을 모두 배치하면 전력 분석이 나옵니다</p></div>`;
+  const P = (id) => st.P[id], sum = (ids, f) => ids.reduce((a, id) => a + (P(id) ? f(P(id)) : 0), 0);
+  const cl = (x) => Math.max(-1, Math.min(1, x));
+  const form = (ids) => { const g = sum(ids, (s) => s.recent.length), w = sum(ids, (s) => s.recent.filter(Boolean).length); return g ? (w / g) * 100 : null; };
+  const wr = (ids) => { const g = sum(ids, (s) => s.rg), w = sum(ids, (s) => s.rw); return g ? (w / g) * 100 : null; };
+  let hb = 0, hr = 0; ev.lanes.forEach((x) => { const v = st.laneVs[x.b]?.[x.lane + '|' + x.r]; if (v) { hb += v.w; hr += v.g - v.w; } });
+  const fb = form(d.blue), fr = form(d.red), wb = wr(d.blue), wrr = wr(d.red), gb = sum(d.blue, (s) => s.g), gr = sum(d.red, (s) => s.g);
+  const pc = (v) => (v === null ? '—' : Math.round(v) + '%');
+  const rows = [
+    ['라인 점수', ev.bs.toFixed(1), ev.rs.toFixed(1), cl((ev.bs - ev.rs) / 12)],
+    ['평균 MMR', Math.round(ev.mmrB), Math.round(ev.mmrR), cl((ev.mmrB - ev.mmrR) / 80)],
+    ['최근 폼', pc(fb), pc(fr), fb === null || fr === null ? 0 : cl((fb - fr) / 40)],
+    ['라인 맞대결', hb + hr ? hb + '승' : '—', hb + hr ? hr + '승' : '—', hb + hr ? cl((hb - hr) / (hb + hr)) : 0],
+    ['누적 승률', pc(wb), pc(wrr), wb === null || wrr === null ? 0 : cl((wb - wrr) / 20)],
+    ['경험', gb + '판', gr + '판', Math.max(gb, gr) ? cl((gb - gr) / Math.max(gb, gr)) : 0],
+  ];
+  const row = ([lb, a, b, t]) => { const w = Math.max(6, Math.abs(t) * 100).toFixed(0), s = t > 0.02 ? 'b' : t < -0.02 ? 'r' : ''; return `<div class="ar${s ? ' ' + s : ''}"><b class="mono av">${a}</b><span class="ab"><i style="width:${s === 'b' ? w : 0}%"></i></span><em>${lb}</em><span class="ab"><i style="width:${s === 'r' ? w : 0}%"></i></span><b class="mono av">${b}</b></div>`; };
+  const nb = rows.filter((r) => r[3] > 0.02).length, nr = rows.filter((r) => r[3] < -0.02).length;
+  const key = [...ev.lanes].sort((a, b) => Math.abs(b.bs - b.rs) - Math.abs(a.bs - a.rs))[0], kg = key.bs - key.rs;
+  const chips = [`<span class="ana-c">지표 우위 <b class="blue">${nb}</b> : <b class="red">${nr}</b></span>`,
+    Math.abs(kg) >= 1 ? `<span class="ana-c">승부처 ${LANE_ICON[key.lane]}${LANE_NAME[key.lane]} <b class="${kg > 0 ? 'blue' : 'red'} mono">${kg > 0 ? '◀' : ''}${Math.abs(kg).toFixed(1)}${kg < 0 ? '▶' : ''}</b></span>` : `<span class="ana-c">라인 차이 고름</span>`];
+  return `<div class="ana${TK.open ? ' open' : ''}" data-k="tk" data-a="tTalk"><div class="ana-h"><small>${ic('scores')}ANALYSIS</small>${chips.join('')}<button class="talk-more" aria-label="분석 펼치기">${TK.open ? '접기' : '더 보기'}</button></div><div class="ana-g">${rows.map(row).join('')}</div></div>`;
+}
+
+// ---------- 시리즈 점수판: 같은 열 명이 이어서 하는 판들의 승수(지금 블루 자리에 선 다섯 명 기준, 진영을 바꿔도 팀을 따라감) ----------
+function serScore(sr, d) {
+  if (!sr || !sr.ms.length) return null;
+  const k = (a) => [...a].sort().join(), kb = k(d.blue); let b = 0, r = 0;
+  for (const m of sr.ms) { if (!m.winner) continue; const same = k(m.blue) === kb; ((m.winner === 'blue') === same) ? b++ : r++; }
+  return { b, r, n: sr.ms.length };
+}
+
+// ---------- 균형·접전·도전 연출(2026-12-14, 옛 정마대전 연출을 점수 차 기준으로) ----------
+// 10명이 다 차면 팀 점수 합 차이로 단계를 정한다. 0점 = 균형(백금), MT_CLOSE 이하 = 접전(청록), MT_CHAL 이상 = 도전(불꽃). 그 사이는 연출 없음.
+// 단계가 바뀌는 순간 두 한자가 양쪽에서 날아와 가운데(예상 승률 원)에서 부딪혀 합쳐지고, 경기장 분위기(빛·입자)가 그 단계 색으로 바뀐다.
+const MT_CLOSE = 3, MT_CHAL = 10;
+const MTT = {
+  even: { k: '均衡', a: '均', b: '衡', ko: '균형', sub: '팽팽한 저울', tip: '두 팀 점수 합이 똑같아요' },
+  close: { k: '接戰', a: '接', b: '戰', ko: '접전', sub: '한 끗 차이', tip: `두 팀 점수 차이가 ${MT_CLOSE}점 이하예요` },
+  chal: { k: '挑戰', a: '挑', b: '戰', ko: '도전', sub: '언더독의 반란', tip: `두 팀 점수 차이가 ${MT_CHAL}점 이상이에요 · 약팀의 도전!` },
+};
+function tierOf(ev) { const g = Math.abs(ev.bs - ev.rs); return g < 0.05 ? 'even' : g <= MT_CLOSE ? 'close' : g >= MT_CHAL ? 'chal' : ''; }
+const mtBits = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+const MT_FX = {
+  even: `<i class="mt-axis"></i>${mtBits(14, (i) => `<i class="mt-dust" style="left:${(i * 37 + 5) % 96}%;animation-duration:${(9 + ((i * 5) % 6)).toFixed(1)}s;animation-delay:-${((i * 2.3) % 9).toFixed(1)}s;--s:${(0.6 + ((i * 3) % 5) * 0.15).toFixed(2)}"></i>`)}`,
+  close: mtBits(7, (i) => `<i class="mt-bolt" style="left:${(i * 29 + 4) % 92}%;animation-duration:${(2.6 + ((i * 3) % 5) * 0.7).toFixed(1)}s;animation-delay:-${((i * 1.3) % 4).toFixed(1)}s"></i>`),
+  chal: `<b class="mt-heat"></b>${mtBits(14, (i) => `<i class="mt-ember" style="left:${(i * 41 + 9) % 94}%;animation-duration:${(4.2 + ((i * 3) % 5) * 0.6).toFixed(1)}s;animation-delay:-${((i * 1.7) % 6).toFixed(1)}s;--s:${(0.6 + ((i * 7) % 5) * 0.15).toFixed(2)}"></i>`)}`,
+};
+const MT_BURST = mtBits(18, (i) => `<i class="${i % 3 ? '' : 'far'}" style="transform:rotate(${i * 20 + (i % 3) * 6}deg)"></i>`);
+// 성립 순간 연출 칸: 예상 승률 원 칸(.sb-mid) 안에 있어 원 가운데에서 부딪힘
+const mtIn = (t) => `<div class="mtin" aria-hidden="true"><b class="mti-a">${MTT[t].a}</b><b class="mti-b">${MTT[t].b}</b><i class="mti-flash"></i><i class="mti-ring"></i><i class="mti-ring r2"></i><span class="mti-burst">${MT_BURST}</span><span class="mti-t"><b>${MTT[t].k}</b><small>${MTT[t].sub}</small></span></div>`;
+const MT = { tier: '', k: '', t: 0, font: false };
+const mtMuted = () => { try { return localStorage.getItem('naejeon:mtmute') === '1'; } catch { return false; } };
+act('tMtSnd', (d, el) => { const m = !mtMuted(); try { localStorage.setItem('naejeon:mtmute', m ? '1' : '0'); } catch {} el.innerHTML = ic(m ? 'mute' : 'sound'); el.setAttribute('aria-pressed', m ? 'false' : 'true'); if (!m) mtSound(MT.tier || 'even'); toast(m ? '연출 효과음을 껐어요' : '연출 효과음을 켰어요'); });
+function mtAfter(entering) {
+  const a = document.querySelector('#main .arena'), k = a ? MT.tier : '';
+  if (a && (a.dataset.mt || '') !== k) { // 경기장 분위기 칸을 지금 단계에 맞춤(바뀔 때만)
+    a.classList.remove('mt', 'mt-even', 'mt-close', 'mt-chal', 'mt-in'); a.querySelector(':scope>.mtfx')?.remove();
+    if (k) { a.classList.add('mt', 'mt-' + k); a.insertAdjacentHTML('afterbegin', `<div class="mtfx" aria-hidden="true">${MT_FX[k]}</div>`); a.dataset.mt = k; } else delete a.dataset.mt;
+  }
+  if (entering) MT.k = '';
+  if (k && !MT.font) { MT.font = true; if (!document.getElementById('mt-font')) { const f = document.createElement('link'); f.id = 'mt-font'; f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap&text=' + encodeURIComponent('均衡接戰挑'); document.head.appendChild(f); } }
+  if (k && k !== MT.k) mtIntro(a, k, !entering);
+  MT.k = k;
+}
+function mtIntro(a, k, snd) {
+  clearTimeout(MT.t); a.classList.remove('mt-in');
+  requestAnimationFrame(() => {
+    if (!a.isConnected || !a.classList.contains('mt-' + k)) return;
+    if (snd && !mtMuted() && document.visibilityState === 'visible') setTimeout(() => mtSound(k), 0);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // 한 번뿐인 연출이라 가벼운 모드에서도 보여 줌(계속 도는 입자만 끔)
+    a.classList.add('mt-in'); MT.t = setTimeout(() => a.classList.remove('mt-in'), 2700);
+  });
+}
+// 효과음(파일 없이 Web Audio): 날아오는 바람 → 부딪힘 → 단계별 여운(균형: 맑은 종 · 접전: 전기 튀는 소리 · 도전: 낮은 굉음과 불길)
+let MAC = null, MNZ = null;
+document.addEventListener('pointerdown', () => { if (MAC?.state === 'suspended') MAC.resume(); }, { passive: true });
+function mtSound(k) {
+  try {
+    MAC ||= new (window.AudioContext || window.webkitAudioContext)(); if (MAC.state === 'suspended') MAC.resume();
+    const A = MAC, t0 = A.currentTime + 0.01, out = A.createGain(); out.gain.value = 0.85; out.connect(A.destination);
+    if (!MNZ) { MNZ = A.createBuffer(1, A.sampleRate, A.sampleRate); const ch = MNZ.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; }
+    const tone = (f, at, d, type = 'sine', v = 0.1, f2 = 0) => { const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0 + at); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + at + d); g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d); o.connect(g).connect(out); o.start(t0 + at); o.stop(t0 + at + d + 0.05); };
+    const noise = (at, d, f1, f2, v) => { const n = A.createBufferSource(); n.buffer = MNZ; const bp = A.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2; bp.frequency.setValueAtTime(f1, t0 + at); bp.frequency.exponentialRampToValueAtTime(f2, t0 + at + d); const g = A.createGain(); g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + d * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d); n.connect(bp).connect(g).connect(out); n.start(t0 + at); n.stop(t0 + at + d + 0.02); };
+    noise(0, 0.5, 400, 2600, 0.11); // 날아오는 바람
+    tone(120, 0.5, 0.6, 'sine', 0.38, 40); noise(0.5, 0.22, 1800, 300, 0.18); // 부딪힘
+    if (k === 'even') { [1, 1.5, 2, 3].forEach((m, i) => tone(523 * m, 0.55 + i * 0.01, 2.2 - i * 0.4, 'sine', 0.06 / (1 + i))); tone(1568, 0.8, 1.2, 'sine', 0.03); }
+    else if (k === 'close') { for (let i = 0; i < 5; i++) tone(900 + i * 260, 0.56 + i * 0.07, 0.09, 'square', 0.025, 2400); noise(0.56, 0.5, 5000, 2200, 0.06); tone(330, 0.6, 1.2, 'triangle', 0.05); }
+    else { tone(55, 0.52, 1.6, 'sawtooth', 0.06, 38); noise(0.6, 1.4, 300, 900, 0.09); tone(82, 0.55, 1.3, 'sine', 0.2, 50); }
+  } catch {}
+}
 // 점수 근거: 관리자가 매긴 라인 점수 = 팀 점수에 쓰는 값(그 라인 기록은 참고로만)
 act('tWhy', (d) => {
   const id = D()[d.s][+d.i], s = S.st.P[id], l = LANES[+d.i]; if (!s) return;
