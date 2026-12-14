@@ -2664,3 +2664,26 @@ body.lite .hm-hero::after,body.idle .hm-hero::after{animation:none}
 body.lite .hm-hero::before,body.idle .hm-hero::before{animation:none;opacity:.3}
 @media (prefers-reduced-motion:reduce){.hm-hero::after{animation:none}.hm-hero::before{animation:none;opacity:.3}}
 #main:has(>.hm){overflow:clip}
+/* 익명 게시판 목록 촘촘하게(2026-12-14): 여백·글자 정리, 왼쪽 금빛 선, 수정·삭제는 내 글만 바로(나머지는 ⋯) */
+.tk-list{gap:8px}
+.tk-post{gap:5px;padding:11px 14px 10px;position:relative;border-left:2px solid transparent;transition:border-color .2s,background .2s}
+.tk-post:hover{border-left-color:rgba(217,164,65,.55);background:linear-gradient(90deg,rgba(217,164,65,.05),transparent 40%)}
+.tk-post.new{border-left-color:var(--gold)}
+.tk-post header{gap:7px;min-height:28px}.tk-post header>b{font-size:13px;color:#c9d2e0}.tk-post header small{font-size:12px}
+.tk-av{width:24px;height:24px}
+.tk-post h3{font-size:15px;line-height:1.35;color:var(--gold2)}
+.tk-text{font-size:14px;line-height:1.6}
+.tk-foot{margin-top:4px}
+.tk-tools{display:inline-flex;align-items:center;gap:2px;position:relative}
+.tk-mine{font-style:normal;font-size:11px;font-weight:700;color:var(--gold2);padding:2px 7px;border-radius:99px;background:rgba(217,164,65,.14);margin-right:4px}
+details.tk-tools>summary{list-style:none;cursor:pointer;font-weight:800;letter-spacing:1px;color:var(--mut);min-width:32px;justify-content:center}
+details.tk-tools>summary::-webkit-details-marker{display:none}
+details.tk-tools[open]>summary{color:var(--gold2)}
+.tk-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:flex;gap:2px;padding:4px;border-radius:10px;background:#0e1626;border:1px solid var(--line2);box-shadow:0 12px 28px -10px #000}
+/* 빈 화면 안내(core.js emptyBox, 2026-12-14) */
+.emp{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:28px 20px 24px;background:radial-gradient(ellipse at 50% 0,rgba(217,164,65,.08),transparent 65%),var(--panel,#0e1626)}
+.emp-ic{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:rgba(217,164,65,.1);box-shadow:inset 0 0 0 1px rgba(217,164,65,.35),0 0 24px -8px var(--gold);color:var(--gold2)}
+.emp-ic .ic{width:24px;height:24px}
+.emp>b{font-size:15px;color:var(--text)}
+.emp>p{margin:0;max-width:420px;font-size:13px;line-height:1.6;color:var(--mut)}
+.emp-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}

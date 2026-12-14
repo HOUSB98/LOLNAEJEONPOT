@@ -10,10 +10,12 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await M.addInitScript(() => { if (location.origin !== 'https://site.test') return; const CH = ['Ahri', 'Garen', 'Lux', 'Jinx', 'Yasuo', 'Lee Sin', 'Thresh', 'Ezreal', 'Zed', 'Leona']; localStorage.setItem('naejeon:champs4', JSON.stringify({ ver: '16.23.1', at: Date.now(), list: CH.map((n, i) => ({ id: n.replace(' ', ''), key: i + 1, name: n, tags: ['Mage'], img: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' })) })); }); // 홈 스킨 구가 생기게(시험 환경은 라이엇 서버를 막아 둠)
   const cdp = await ctx.newCDPSession(M);
   // 실제 손가락처럼 여러 번 나눠 움직이는 터치
+  // 터치 이벤트마다 '일어난 시각'(timestamp)을 붙인다: 시험 환경에서 이벤트 전달이 느려도 손가락 빠르기는 ms 간격 그대로(사이트는 e.timeStamp로 잰다)
   const drag = async (x0, y0, x1, y1, steps = 10, ms = 16) => {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
-    for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + ((x1 - x0) * i) / steps, y: y0 + ((y1 - y0) * i) / steps }] }); await M.waitForTimeout(ms); }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await M.waitForTimeout(700);
+    const t0 = Date.now() / 1000, ts = (i) => t0 + (i * ms) / 1000;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }], timestamp: ts(0) });
+    for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + ((x1 - x0) * i) / steps, y: y0 + ((y1 - y0) * i) / steps }], timestamp: ts(i) }); await M.waitForTimeout(ms); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: ts(steps + 1) }); await M.waitForTimeout(700);
   };
   const center = async (sel) => { const L = M.locator(sel).first(); await L.scrollIntoViewIfNeeded(); await M.waitForTimeout(400); const bb = await L.boundingBox(); return { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2, w: bb.width }; };
 
@@ -56,7 +58,11 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(await M.$eval('#chatfab', (e) => getComputedStyle(e).display !== 'none'), '채팅 버튼 다시 보임');
   await M.tap('#chatfab'); await M.waitForTimeout(1200);
   ok(!(await closed()) && await M.$eval('#chat', (e) => getComputedStyle(e).visibility === 'visible'), '버튼으로 다시 열면 정상');
-  await drag(W * 0.15, H * 0.5, W * 0.15 + 66, H * 0.5, 3, 8); // 66px(화면 17%)만 빠르게
+  // 66px(화면 17%)만 빠르게: 시험 환경의 터치 주입은 한 번에 수십 ms씩 걸려 '빠른 튕김'이 안 되므로, 페이지 안에서 터치 포인터 이벤트를 8ms 간격으로 직접 보낸다
+  await M.evaluate(async ([x0, y]) => {
+    const el = document.getElementById('chat'), ev = (type, x) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 77, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y }));
+    ev('pointerdown', x0); for (let i = 1; i <= 3; i++) { await new Promise((r) => setTimeout(r, 8)); ev('pointermove', x0 + 22 * i); } ev('pointerup', x0 + 66);
+  }, [W * 0.15, H * 0.5]); await M.waitForTimeout(700);
   ok(await closed(), '빠르게 튕기면 짧게 밀어도 닫힘');
   console.log('오류:', M.errs.join(' | ') || '없음'); ok(!M.errs.length, '페이지 오류 없음');
 

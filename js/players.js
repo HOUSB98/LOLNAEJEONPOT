@@ -28,6 +28,7 @@ function listView() {
   const card = (s, i) => { const r = rarity(s, n); return `<a class="pcard ${r[2]} ${skinTier(s)}${xmf(s)}" href="#/players/${s.id}" style="--tc:${LANE_COLOR[s.mainLane]};--img:url('${tileUrl(cardChamp(s))}');--d:${Math.min(i, 16)}">${xmf(s) ? '<i class="pc-snow" aria-hidden="true"></i>' : ''}
     <div class="pc-art"></div><i class="pc-no mono">${i + 1}</i>
     <div class="pc-top"><span class="pc-type">${LANE_ICON[s.mainLane]}</span><b>${gname(s.id, s.name)}</b><span class="pc-ovr mono"><small>OVR</small>${s.ovr}</span></div>
+    <div class="pc-lanes" aria-label="라인 점수">${LANES.map((l) => { const v = +s.p.scores?.[l] || 0; return `<span class="${l === s.mainLane ? 'main' : ''}" style="--lc:${LANE_COLOR[l]};--h:${Math.min(100, (v / SC_MAX) * 100).toFixed(0)}%" title="${LANE_NAME[l]} ${v}"><i></i><small>${LANE_ICON[l]}</small></span>`; }).join('')}</div>
     <div class="pc-bot"><span class="mono">${s.g ? `${s.rg ? s.wr + '%' : '—'} · ${s.g}판` : '출전 없음'}</span><span class="pc-rar">${r[0]}</span></div>
     <div class="pc-title">${s.titles[0] ? `${s.titles[0].e} ${s.titles[0].n}` : '&nbsp;'}</div></a>`; };
   let k = 0;

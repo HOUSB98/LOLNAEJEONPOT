@@ -2,7 +2,7 @@
 // 기록은 meta/scorelog.items {at, pid, name, lane, from, to}(관리 화면이 남김, 최근 300건). 이미 실시간으로 받고 있는 문서라 DB 읽기가 늘지 않는다.
 // 한 라인을 기간 안에 여러 번 바꿨으면 기간 첫 점수 → 지금 점수로 묶고, 결국 그대로면 '변화 없음'으로 본다.
 // 탭: 최근 변동 · 직전 변동(변동 1회 = 10분 안에 이어서 바꾼 묶음, 전체 선수 명단에 그 변동 전 → 후) · 기간별 모아보기
-import { S, page, act, esc, ic, refresh, fmtDT, LANES, LANE_NAME, LANE_ICON, LANE_COLOR } from './core.js';
+import { S, page, act, esc, ic, refresh, fmtDT, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, emptyBox } from './core.js';
 import { normLog } from './stats.js';
 
 const V = { tab: 'b0', days: 7, all: false, sort: 'recent', more: false, bsort: 'big', only: false };
@@ -57,7 +57,7 @@ function batches(n = 2) {
 }
 function batchView(b, idx, total) {
   const P = S.st.P;
-  if (!b) return `<div class="panel empty">${idx ? '직전 변동 기록이 없어요. 점수를 두 번 이상 바꾸면 여기에 나와요.' : '아직 점수 변동 기록이 없어요.'}</div>`;
+  if (!b) return idx ? emptyBox('clock', '직전 변동이 아직 없어요', '라인 점수를 두 번 이상 바꾸면 그 전 변동이 여기에 나와요.') : emptyBox('scores', '아직 점수 변동이 없어요', '관리자가 관리 &gt; 선수 관리에서 라인 점수를 바꾸면 누가 몇 점에서 몇 점으로 바뀌었는지 여기에 쌓여요.', '<a class="btn sm" href="#/rank">랭킹 보기</a><a class="btn ghost sm" href="#/admin">선수 관리</a>');
   const ppl = new Set(b.cells.map((c) => c.pid)), up = b.cells.filter((c) => c.d > 0).length;
   const when = fmtDT(b.start) + (b.end - b.start >= 60e3 ? ` ~ ${fmtDT(b.end).split(' ')[1]}` : '');
   const rows = Object.values(P).map((s) => {
@@ -117,7 +117,7 @@ page('scores', {
       <div class="sv-ctl">${seg(PERIODS, V.days, 'svDays')}${seg(SORTS, V.sort, 'svSort')}<label class="sv-all"><input type="checkbox" data-a="svAll" ${V.all ? 'checked' : ''}>바뀌지 않은 선수도 보기</label></div>
       ${sum}
       ${c.list.length ? `<div class="panel sv-tbl"><div class="sv-row sv-h"><span>선수</span>${LANES.map((l) => `<span style="--lc:${LANE_COLOR[l]}">${LANE_ICON[l]}${LANE_NAME[l]}</span>`).join('')}<span>합계</span></div>${rows}</div>`
-        : '<div class="panel empty">이 기간에는 바뀐 라인 점수가 없어요.</div>'}
+        : emptyBox('cal', '이 기간에는 바뀐 점수가 없어요', '위에서 기간을 늘리거나 \'최근 변동\' 탭에서 마지막 변동을 확인해 보세요.')}
       ${c.cut ? `<p class="hint">점수 변경 기록은 최근 ${LOG_MAX}건까지만 남아서, ${fmtDT(c.cut)} 이전 변경은 빠져 있을 수 있어요.</p>` : ''}
       ${c.items.length ? `<h2 class="sv-h2">${ic('scroll')}날짜별 기록</h2><div class="panel sv-tl">${timeline(c.items)}</div>` : ''}`;
   },

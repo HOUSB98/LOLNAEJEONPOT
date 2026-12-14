@@ -112,3 +112,25 @@
 .rot-todo li{margin-bottom:6px}
 .rot-todo code{font-size:12px;overflow-wrap:anywhere}
 .rot-rule{margin:6px 0 0;padding:10px;border-radius:8px;background:#05080f;border:1px solid var(--line);font-size:11.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* 휴대폰: 선수 점수표를 선수별 카드로(옆으로 밀지 않고 5라인을 한 줄에, 2026-12-14) */
+@media (max-width:640px){
+  .panel .tw.scw{max-height:none;overflow:visible;border:0;background:none}
+  .tbl.edit.score,.tbl.edit.score tbody{display:block;width:100%}
+  .tbl.edit.score thead{display:none}
+  .tbl.edit.score tbody tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px 6px;padding:10px;margin-bottom:8px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(180deg,#0e1524,#090d16)}
+  .tbl.edit.score td{display:block;padding:0;border:0;background:none;min-width:0}
+  .tbl.edit.score td.no{display:none}
+  .tbl.edit.score td.nm{grid-column:1/5;grid-row:1;align-self:center;font-size:15px;font-weight:700}
+  .tbl.edit.score td.ed{grid-column:5;grid-row:1;justify-self:end}
+  .tbl.edit.score td.scd{grid-row:2;text-align:center}
+  .tbl.edit.score td[data-lab]::before{content:attr(data-lab);display:block;font-size:10.5px;font-weight:700;color:var(--mut);margin-bottom:3px;text-align:center}
+  .tbl.edit.score td.scd::before{color:var(--lc)}
+  .tbl.edit.score .scd .inp.cell{width:100%;font-size:15px;padding:0 2px;text-align:center}
+  .tbl.edit.score td.avg{grid-row:3;grid-column:1;text-align:center}
+  .tbl.edit.score td.mn{grid-row:3;grid-column:2/4}
+  .tbl.edit.score td.tkc{grid-row:3;grid-column:4/6}
+  .tbl.edit.score td.mn .inp,.tbl.edit.score td.tkc .inp{width:100%}
+  .tbl.edit.score td.tier{grid-row:4;grid-column:1/4;font-size:12px}
+  .tbl.edit.score td.mi{grid-row:4;grid-column:4/6;font-size:12px;text-align:center}
+  .tbl.edit.score td.tier::before,.tbl.edit.score td.mi::before{display:inline;margin:0 6px 0 0}
+}
