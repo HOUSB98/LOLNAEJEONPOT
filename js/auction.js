@@ -355,7 +355,7 @@ function roomView(id, token) {
   const blindCard = (pid) => {
     const s = st.P[pid]; if (!s) return '';
     const H = blindBase(st), tk = talkOf(pid), sc = (l) => +s.p.scores?.[l] || 0;
-    const ss = LANES.map(sc).sort((a, b) => b - a), ltype = ss[0] - ss[1] >= 20 ? '한 라인 특화' : ss[0] - ss[4] <= 15 ? '올라운더' : ss[1] - ss[2] >= 10 ? '두 라인형' : '여러 라인 가능'; // 라인 점수 100점 기준
+    const ss = LANES.map(sc).sort((a, b) => b - a), ltype = ss[0] - ss[1] >= 4 ? '한 라인 특화' : ss[0] - ss[4] <= 3 ? '올라운더' : ss[1] - ss[2] >= 2 ? '두 라인형' : '여러 라인 가능';
     const sub = LANES.filter((l) => l !== s.mainLane).sort((a, b) => sc(b) - sc(a))[0];
     const ml = s.lanes?.[s.mainLane], mwr = ml?.g >= 5 ? (ml.w / ml.g) * 100 : null;
     const g3 = (k) => `<b class="au-g g${k}">${['평균 이하', '평균', '평균 이상'][k]}</b>`;
@@ -365,7 +365,7 @@ function roomView(id, token) {
         ${tile('라인 유형', `<b>${ltype}</b>`)}
         ${tile('부라인', sub ? `<b>${LANE_ICON[sub]} ${LANE_NAME[sub]}</b>` : '<small>—</small>')}
         ${tile('주라인 실전 승률', mwr === null ? '<small>기록 적음(5판 미만)</small>' : g3(mwr < 45 ? 0 : mwr > 55 ? 2 : 1))}
-        ${tile('라인 점수 <small>(라인별 전체 평균 ±5점 = 평균)</small>', `<div class="au-shape">${LANES.map((l) => { const d = sc(l) - H.lavg[l], k = d < -5 ? 0 : d > 5 ? 2 : 1; return `<span class="g${k}" title="${LANE_NAME[l]} ${['평균 이하', '평균', '평균 이상'][k]}"><i>${LANE_ICON[l]}</i><em>${LANE_NAME[l]}</em><small>${['평균 이하', '평균', '평균 이상'][k]}</small></span>`; }).join('')}</div>`, ' wide')}
+        ${tile('라인 점수 <small>(라인별 전체 평균 ±1점 = 평균)</small>', `<div class="au-shape">${LANES.map((l) => { const d = sc(l) - H.lavg[l], k = d < -1 ? 0 : d > 1 ? 2 : 1; return `<span class="g${k}" title="${LANE_NAME[l]} ${['평균 이하', '평균', '평균 이상'][k]}"><i>${LANE_ICON[l]}</i><em>${LANE_NAME[l]}</em><small>${['평균 이하', '평균', '평균 이상'][k]}</small></span>`; }).join('')}</div>`, ' wide')}
         ${''/* 최근 흐름·최근 판 승률(최근 승패)은 2026-11-30 요청으로 보여 주지 않음 */}
         ${tile('플레이 스타일', kdaStyle(s, H) || '<small>KDA 기록 적음</small>')}
         ${tile('소통', tk ? talkIcon(tk) + `<small>${['과묵', '조용', '수다', '샷콜러'][tk - 1] || ''}</small>` : '<small>정보 없음</small>')}

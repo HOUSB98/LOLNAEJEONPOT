@@ -3,7 +3,7 @@
 // 숫자는 모두 다른 화면과 같은 계산을 그대로 쓴다(랭킹 = 1판 이상·OVR 순, 뽑기권 = 가챠 화면 계산, 보정 = 라인 지원 계산).
 // 무거운 계산은 통계(S.st)가 바뀔 때만 다시 하고, DB 읽기는 가챠 문서 1건(2분 캐시)과 실시간 목록에 없는 내 글뿐이다.
 import { gname, S, page, act, esc, ic, refresh, modal, closeModal, mh, toast, champIcon, artUrl, cardChamp, fmtDT, fmtDay, dots, titleChips, countUp, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
-import { chem, dayKey, ovrOf } from './stats.js';
+import { chem, dayKey, ovrOf, SC_MAX } from './stats.js';
 import { missOf, weightOf, LUCK_MAX, boardLive } from './board.js';
 import { ticketInfo } from './gacha.js';
 import { myPostAlerts } from './talk.js';
@@ -120,7 +120,7 @@ function laneHTML(s) {
   return `<div class="me-ls">${LANES.map((l) => {
     const v = +s.p.scores?.[l] || 0, o = s.lanes[l], r = pct(o.w, o.g);
     return `<div class="me-l ${l === s.mainLane ? 'main' : ''}" style="--lc:${LANE_COLOR[l]}"><span class="me-ln-n">${LANE_ICON[l]}${LANE_NAME[l]}${l === s.mainLane ? '<em>주</em>' : ''}</span>
-      <span class="me-bar"><i style="transform:scaleX(${Math.min(1, v / 100).toFixed(3)})"></i></span><b class="mono">${v}</b>
+      <span class="me-bar"><i style="transform:scaleX(${Math.min(1, v / SC_MAX).toFixed(3)})"></i></span><b class="mono">${v}</b>
       <span class="me-lw mono">${o.g ? `<b class="${r >= 60 ? 'good' : r <= 40 ? 'bad' : ''}">${r}%</b> ${o.g}판` : '<span class="mut">기록 없음</span>'}</span></div>`;
   }).join('')}</div>`;
 }
