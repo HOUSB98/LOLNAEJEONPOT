@@ -2,7 +2,7 @@
 // 라인 지원 상태, 뽑기권, 내가 쓴 익명 글의 새 댓글을 한 화면에 모은다.
 // 숫자는 모두 다른 화면과 같은 계산을 그대로 쓴다(랭킹 = 1판 이상·OVR 순, 뽑기권 = 가챠 화면 계산, 보정 = 라인 지원 계산).
 // 무거운 계산은 통계(S.st)가 바뀔 때만 다시 하고, DB 읽기는 가챠 문서 1건(2분 캐시)과 실시간 목록에 없는 내 글뿐이다.
-import { gname, S, page, act, esc, ic, refresh, modal, closeModal, mh, toast, champIcon, artUrl, cardChamp, fmtDT, fmtDay, dots, titleChips, countUp, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
+import { gname, S, page, act, esc, ic, refresh, modal, closeModal, mh, toast, champIcon, artUrl, tileUrl, cardChamp, fmtDT, fmtDay, dots, titleChips, countUp, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
 import { chem, dayKey, ovrOf, SC_MAX } from './stats.js';
 import { missOf, weightOf, LUCK_MAX, boardLive } from './board.js';
 import { ticketInfo } from './gacha.js';
@@ -168,10 +168,26 @@ act('meAcct', async (d, btn) => {
 });
 
 // ---------- 화면 ----------
+// 이름 고르기(2026-12-14 개편): 검색 + 라인 묶음 + 챔피언 그림 카드(OVR·주라인). 같은 함수를 '다른 선수 보기' 창에서도 쓴다
+const PK = { q: '', lane: '' };
 function picker(cur) {
   const list = [...S.st.list].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  return `<div class="me-pick">${list.map((s) => `<button class="${s.id === cur ? 'on' : ''}" data-a="meSet" data-id="${s.id}" style="--lc:${LANE_COLOR[s.mainLane]}">${LANE_ICON[s.mainLane]}<span>${esc(s.name)}</span></button>`).join('')}</div>`;
+  const tabs = [['', '전체'], ...LANES.map((l) => [l, LANE_NAME[l]])];
+  return `<div class="me-pick-w">
+    <div class="me-pk-bar"><label class="me-pk-q">${ic('search')}<input class="inp" type="search" placeholder="이름 검색" value="${esc(PK.q)}" data-i="meQ" autocomplete="off" aria-label="선수 이름 검색"></label>
+      <div class="me-pk-l" role="tablist">${tabs.map(([l, t]) => `<button class="${PK.lane === l ? 'on' : ''}" data-a="meLane" data-l="${l}" ${l ? `style="--lc:${LANE_COLOR[l]}"` : ''}>${l ? LANE_ICON[l] : ''}${t}</button>`).join('')}</div></div>
+    <div class="me-pick">${list.map((s) => `<button class="${s.id === cur ? 'on' : ''}" data-a="meSet" data-id="${s.id}" data-n="${esc(s.name.toLowerCase())}" data-l="${s.mainLane}" style="--lc:${LANE_COLOR[s.mainLane]};--img:url('${tileUrl(cardChamp(s))}')" ${pkHide(s) ? 'hidden' : ''}>
+      <i class="mp-art" aria-hidden="true"></i><span class="mp-l">${LANE_ICON[s.mainLane]}</span><span class="mp-n">${esc(s.name)}</span><small class="mp-o mono"><em>OVR</em>${s.ovr}</small></button>`).join('')}</div>
+    <p class="mut sm me-pk-none" ${list.some((s) => !pkHide(s)) ? 'hidden' : ''}>찾는 이름이 없어요</p></div>`;
 }
+const pkHide = (s) => (PK.lane && s.mainLane !== PK.lane) || (PK.q && !s.name.toLowerCase().includes(PK.q.toLowerCase()));
+const pkApply = () => document.querySelectorAll('.me-pick-w').forEach((w) => {
+  let n = 0; w.querySelectorAll('.me-pick button').forEach((b) => { const h = (PK.lane && b.dataset.l !== PK.lane) || (PK.q && !b.dataset.n.includes(PK.q.toLowerCase())); b.hidden = h; if (!h) n++; });
+  w.querySelectorAll('.me-pk-l button').forEach((b) => b.classList.toggle('on', b.dataset.l === PK.lane));
+  const none = w.querySelector('.me-pk-none'); if (none) none.hidden = n > 0;
+});
+act('meQ', (d, el) => { PK.q = el.value.trim(); pkApply(); });
+act('meLane', (d) => { PK.lane = d.l || ''; pkApply(); });
 page('me', {
   render() {
     const st = S.st;

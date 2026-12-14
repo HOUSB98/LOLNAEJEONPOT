@@ -147,7 +147,7 @@
 .holo-wrap.xmf{box-shadow:0 0 0 2px #e9c46a,0 0 28px rgba(255,205,110,.4)}
 
 /* 선수 카드: 라인 점수 미니 막대(2026-12-14) · 휴대폰에서는 이름을 둘째 줄로(잘림 방지) */
-.pc-lanes{display:flex;gap:4px;align-items:flex-end;height:30px;margin:auto 0 4px;padding:0 1px}
+.pc-lanes{display:flex;gap:4px;align-items:flex-end;height:40px;margin:auto 0 4px;padding:0 1px}
 .pc-lanes span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%;justify-content:flex-end}
 .pc-lanes i{display:block;width:100%;max-width:16px;height:var(--h);min-height:2px;border-radius:3px 3px 1px 1px;background:linear-gradient(180deg,var(--lc),color-mix(in srgb,var(--lc) 35%,#000));opacity:.55;box-shadow:0 0 6px -2px var(--lc)}
 .pc-lanes span.main i{opacity:1}
@@ -156,5 +156,5 @@
   .pc-top{flex-wrap:wrap;row-gap:2px}
   .pc-top b{order:3;flex-basis:100%;font-size:16px;white-space:normal;overflow:hidden;line-height:1.15;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .pc-top .pc-ovr{margin-left:auto}
-  .pc-lanes{height:24px}
+  .pc-lanes{height:34px}
 }

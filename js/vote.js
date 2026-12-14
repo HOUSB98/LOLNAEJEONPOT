@@ -171,6 +171,8 @@ function card(v, me) {
     <header class="vt-h"><span class="vt-by">${ic('user')}${pname(v.by)}</span><small class="mut">${ago(v.at)}${v.edited ? ' · 고침' : ''}</small><span class="grow"></span>
       <span class="vt-left ${done ? 'end' : +v.end - now() < 3600e3 ? 'soon' : ''}" title="마감 ${endAt(v.closed ? v.closedAt || v.end : v.end)}">${ic('clock')}${done ? '마감됨' : left(v)}</span>${menu}</header>
     <h3 class="vt-ti">${esc(v.title)}</h3>${v.desc ? `<p class="vt-desc">${esc(v.desc)}</p>` : ''}
+    ${(() => { const tp = done ? 100 : Math.max(0, Math.min(100, ((now() - +v.at) / Math.max(1, +v.end - +v.at)) * 100)), tot = S.st?.list?.length || 0, pp = tot ? Math.min(100, (n / tot) * 100) : 0;
+      return `<div class="vt-prog"><div class="vt-pb t ${done ? 'end' : tp > 85 ? 'soon' : ''}"><span>${done ? '마감' : '남은 시간'}</span><i style="--p:${tp.toFixed(1)}%"></i></div><div class="vt-pb p"><span>참여 ${n}${tot ? `/${tot}` : ''}명</span><i style="--p:${pp.toFixed(1)}%"></i></div></div>`; })()}
     <div class="vt-tags"><span>${v.multi ? '여러 개 선택' : '하나만 선택'}</span><span>${ic('lock')}비밀 투표</span>${done ? '' : `<span>마감 ${endAt(v.end)}</span>`}</div>
     ${optRows(v, me)}
     <footer class="vt-f">${foot}</footer>

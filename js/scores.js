@@ -94,7 +94,7 @@ function timeline(items) {
   const P = S.st.P;
   return [...by.entries()].map(([day, xs]) => `<div class="sv-day"><h4>${esc(day)}<small>${xs.length}건</small></h4>${xs.map((x) => {
     const d = (+x.to || 0) - (+x.from || 0);
-    return `<div class="sv-ev"><span class="mono">${fmtDT(+x.at).split(' ')[1] || ''}</span><b>${esc(P[x.pid]?.name || x.name || '')}</b><i style="--lc:${LANE_COLOR[x.lane]}">${LANE_ICON[x.lane]}${LANE_NAME[x.lane]}</i><span class="mono">${num(+x.from || 0)} → ${num(+x.to || 0)}</span><em class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d ? signed(d) : '±0'}</em></div>`;
+    return `<div class="sv-ev ${d > 0 ? 'up' : d < 0 ? 'dn' : 'eq'}"><span class="mono">${fmtDT(+x.at).split(' ')[1] || ''}</span><b>${esc(P[x.pid]?.name || x.name || '')}</b><i style="--lc:${LANE_COLOR[x.lane]}">${LANE_ICON[x.lane]}${LANE_NAME[x.lane]}</i><span class="mono">${num(+x.from || 0)} → ${num(+x.to || 0)}</span><em class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d > 0 ? '▲' : d < 0 ? '▼' : ''}${d ? signed(d) : '±0'}</em></div>`;
   }).join('')}</div>`).join('') + (rev.length > shown.length ? `<button class="btn ghost block sv-more" data-a="svMore">이전 기록 ${rev.length - shown.length}건 더 보기</button>` : '');
 }
 
