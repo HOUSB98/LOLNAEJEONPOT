@@ -4,7 +4,7 @@ import { createStore } from './store.js';
 import { cardChamp, prefetchChamps, isAdmin, sha, baseChamp, calm } from './core.js';
 import { S, page, act, ddMenu, cho, esc, settings, pname, go, refresh, initShell, loadChamps, fmtDT, fmtDay, wr, wrClass, wrBar, dots, streak, laneTag, titleChips, champIcon, tileUrl, artUrl, sigChamp, toast, download, csv, needAdmin, history, flipSides, modal, closeModal, mh, ic, logo, countUp, LANES, LANE_NAME, LANE_ICON, pct } from './core.js';
 import { initSocial, renderChat, renderPresence, onMeta, chatStartsOpen, online } from './social.js';
-import { duoRank, dayKey, szCur, szList, szName, szShort, szNo, szMonths } from './stats.js';
+import { duoRank, dayKey, szCur, szList, szName, szShort, szNo, szMonths, normLog } from './stats.js';
 import { watchDice } from './dice.js';
 import { watchBoard, boardLive, boardNow } from './board.js';
 import { orbHTML, orbMount, orbSweep, orbIdx, size as orbSize } from './home.js'; // 홈 가운데 스킨 구
@@ -42,7 +42,7 @@ export function stat(icon, label, value, sub, tone = '') {
 // ---------- 홈 ----------
 // 최근 7일 안에 바뀐 라인 점수를 공지 맨 위에 보여 준다(같은 선수·라인은 처음 값 → 마지막 값으로 묶는다)
 function scoreNotice(add) {
-  const items = S.store.data.meta?.scorelog?.items || [], since = Date.now() - 7 * 864e5, by = new Map();
+  const items = normLog(S.store.data.meta?.scorelog?.items), since = Date.now() - 7 * 864e5, by = new Map(); // 100점 기준으로(예전 기록 ×5)
   for (const x of items) {
     if (!x || +x.at < since || !S.st.P[x.pid]) continue;
     const k = x.pid + ':' + x.lane, o = by.get(k);
@@ -492,7 +492,7 @@ const COLS = {
     ['main', '주라인', (s) => LANES.indexOf(s.mainLane), (s) => laneTag(s.mainLane)],
     ['cond', '폼', (s) => s.recent.filter(Boolean).length / (s.recent.length || 1), (s) => `<span class="cond c${'⬆️↗️➡️↘️⬇️➖'.indexOf(s.cond) / 2 | 0}">${{ '⬆️': '최상', '↗️': '좋음', '➡️': '보통', '↘️': '주춤', '⬇️': '부진', '➖': '—' }[s.cond]}</span>`],
   ],
-  score: [...LANES.map((l) => [l, `${LANE_ICON[l]}${LANE_NAME[l]}`, (s) => +s.p.scores?.[l] || 0, (s) => `<span class="sc mono" style="--v:${(s.p.scores?.[l] || 0) * 5}%">${s.p.scores?.[l] ?? 0}</span>`]),
+  score: [...LANES.map((l) => [l, `${LANE_ICON[l]}${LANE_NAME[l]}`, (s) => +s.p.scores?.[l] || 0, (s) => `<span class="sc mono" style="--v:${Math.min(100, s.p.scores?.[l] || 0)}%">${s.p.scores?.[l] ?? 0}</span>`]),
     ['avg', '평균', (s) => s.avg, (s) => `<b class="mono">${s.avg.toFixed(1)}</b>`]],
   lane: LANES.map((l) => [l, `${LANE_ICON[l]}${LANE_NAME[l]}`, (s) => (s.lanes[l].g ? s.lanes[l].w / s.lanes[l].g : -1), (s) => `<span class="mono ${wrClass(pct(s.lanes[l].w, s.lanes[l].g))}">${wr(s.lanes[l])}</span>`]),
 };

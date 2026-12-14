@@ -120,7 +120,7 @@ function laneHTML(s) {
   return `<div class="me-ls">${LANES.map((l) => {
     const v = +s.p.scores?.[l] || 0, o = s.lanes[l], r = pct(o.w, o.g);
     return `<div class="me-l ${l === s.mainLane ? 'main' : ''}" style="--lc:${LANE_COLOR[l]}"><span class="me-ln-n">${LANE_ICON[l]}${LANE_NAME[l]}${l === s.mainLane ? '<em>주</em>' : ''}</span>
-      <span class="me-bar"><i style="transform:scaleX(${Math.min(1, v / 20).toFixed(3)})"></i></span><b class="mono">${v}</b>
+      <span class="me-bar"><i style="transform:scaleX(${Math.min(1, v / 100).toFixed(3)})"></i></span><b class="mono">${v}</b>
       <span class="me-lw mono">${o.g ? `<b class="${r >= 60 ? 'good' : r <= 40 ? 'bad' : ''}">${r}%</b> ${o.g}판` : '<span class="mut">기록 없음</span>'}</span></div>`;
   }).join('')}</div>`;
 }

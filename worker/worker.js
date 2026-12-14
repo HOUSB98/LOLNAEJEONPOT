@@ -18,7 +18,7 @@
 //   + 주간 결산(매주 금요일 저녁 8시)도 30분 예약 실행에서 시간이 됐는지 확인해 보낸다(Cron 추가 설정 필요 없음)
 
 // 버전: 이 파일을 고칠 때마다 올리고, 사이트 js/hook.js 의 WORKER_VER 도 같은 값으로 바꾼다(관리 화면이 비교해 '옛 버전' 경고를 띄움)
-const WORKER_VER = '2026-12-13a';
+const WORKER_VER = '2026-12-14a';
 const PROJECT = 'lolnaejeonpot';
 const API_KEY = 'AIzaSyBx9DdwpagQTZqFqkISJLPpRe7zHYKOgC0'; // Firebase 웹 API 키(공개값). 접근 권한은 LEAGUE_KEY와 Firestore 규칙이 정한다
 const LANES = ['top', 'jg', 'mid', 'adc', 'sup'];
@@ -248,7 +248,7 @@ async function matchMessage(env, id) {
     const ch = m.champs?.[s]?.[i], k = m.kda?.[pid];
     return `\`${LANE_NAME[LANES[i]]}\` **${nm[pid] || '?'}**${ch ? ` · ${ch}` : ''}${Array.isArray(k) ? ` · ${k.join('/')}` : ''}`;
   }).join('\n') || '-';
-  const score = (s) => (typeof m.snap?.[s] === 'number' ? ` · ${m.snap[s].toFixed(1)}점` : '');
+  const score = (s) => (typeof m.snap?.[s] === 'number' ? ` · ${(m.snap[s] * (m.snap.s100 ? 1 : 5)).toFixed(1)}점` : ''); // 라인 점수 100점 기준(s100 없는 옛 기록은 20점 기준 → ×5)
   return discord(env, {
     embeds: [{
       title: `${bw ? '🔵 블루' : '🔴 레드'} 승리!${pWin < 0.4 ? ' 🐶 업셋!' : ''}`, url: env.SITE_URL || undefined, color: bw ? 0x3b82f6 : 0xef4444,
@@ -455,7 +455,7 @@ function tierToMmr(t) {
   const div = +(t.match(/\s([1-4])(\s|$)/) || [0, 4])[1];
   return Math.round(TIER_BASE[name] + (4 - div) * 25 + lp * 0.25);
 }
-const initMmr = (p) => +p.mmrInit || tierToMmr(p.soloTier) || Math.round(900 + 40 * (LANES.reduce((s, l) => s + (+p.scores?.[l] || 0), 0) / 5));
+const initMmr = (p) => +p.mmrInit || tierToMmr(p.soloTier) || Math.round(900 + (p.sc100 ? 8 : 40) * (LANES.reduce((s, l) => s + (+p.scores?.[l] || 0), 0) / 5)); // sc100: 100점 기준 점수(20점 기준과 같은 MMR이 되게 40÷5)
 const mainRiotId = (p) => String(p.riotId || '').split(',')[0].trim();
 const kstDate = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t)).replace(/-/g, '.');
 async function riotGet(env, url) {

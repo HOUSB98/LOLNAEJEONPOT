@@ -34,16 +34,16 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const keys = await V.$$eval('.au-blind .au-hk', (x) => x.map((e) => e.firstChild.textContent.trim()));
   ok(/인재 A/.test(card.t) && card.shape === 5 && !/최근/.test(card.t) && /소통/.test(card.t), '매물 카드: 매물 A + 라인 점수(5칸)·소통, 최근 승패(최근 흐름·최근 판 승률)는 안 보임');
   ok(!keys.includes('주라인') && !keys.includes('챔피언 성향') && !/마법사/.test(card.t) && !(await V.$('.au-shape .main')), '주라인·챔피언 성향은 안 보임(라인 점수 칸의 주라인 강조도 없음): ' + keys.join(','));
-  const lt = await V.evaluate(async (pid) => { const { S } = await import('/js/core.js'), s = S.st.P[pid], ss = ['top', 'jg', 'mid', 'adc', 'sup'].map((l) => +s.p.scores?.[l] || 0).sort((a, b) => b - a); return ss[0] - ss[1] >= 4 ? '한 라인 특화' : ss[0] - ss[4] <= 3 ? '올라운더' : ss[1] - ss[2] >= 2 ? '두 라인형' : '여러 라인 가능'; }, R().cur.pid);
+  const lt = await V.evaluate(async (pid) => { const { S } = await import('/js/core.js'), s = S.st.P[pid], ss = ['top', 'jg', 'mid', 'adc', 'sup'].map((l) => +s.p.scores?.[l] || 0).sort((a, b) => b - a); return ss[0] - ss[1] >= 20 ? '한 라인 특화' : ss[0] - ss[4] <= 15 ? '올라운더' : ss[1] - ss[2] >= 10 ? '두 라인형' : '여러 라인 가능'; }, R().cur.pid);
   ok(keys.includes('라인 유형') && card.t.includes('라인 유형 ' + lt), '라인 유형: ' + lt);
-  // 라인 점수: 게이지 없이 평균 이하·평균·평균 이상(라인별 전체 평균 ±1점 = 평균)
+  // 라인 점수: 게이지 없이 평균 이하·평균·평균 이상(라인별 전체 평균 ±5점 = 평균, 라인 점수 100점 기준)
   const lv = await V.evaluate(async (pid) => {
     const { S } = await import('/js/core.js'), st = S.st, L = ['top', 'jg', 'mid', 'adc', 'sup'], s = st.P[pid];
-    const want = L.map((l) => { const avg = st.list.reduce((a, x) => a + (+x.p.scores?.[l] || 0), 0) / st.list.length, d = (+s.p.scores?.[l] || 0) - avg; return d < -1 ? '평균 이하' : d > 1 ? '평균 이상' : '평균'; });
+    const want = L.map((l) => { const avg = st.list.reduce((a, x) => a + (+x.p.scores?.[l] || 0), 0) / st.list.length, d = (+s.p.scores?.[l] || 0) - avg; return d < -5 ? '평균 이하' : d > 5 ? '평균 이상' : '평균'; });
     const got = [...document.querySelectorAll('.au-shape span small')].map((e) => e.textContent);
     return { want, got, gauge: document.querySelectorAll('.au-shape u, .au-shape em[style]').length };
   }, R().cur.pid);
-  ok(lv.gauge === 0 && JSON.stringify(lv.want) === JSON.stringify(lv.got), '라인 점수: 게이지 없이 평균 이하·평균·평균 이상(평균 ±1점): ' + lv.got.join(','));
+  ok(lv.gauge === 0 && JSON.stringify(lv.want) === JSON.stringify(lv.got), '라인 점수: 게이지 없이 평균 이하·평균·평균 이상(평균 ±5점): ' + lv.got.join(','));
   ok(/부라인/.test(card.t) && /주라인 실전 승률/.test(card.t) && /(평균 이하|평균|평균 이상|기록 적음)/.test(card.t), '추가 힌트: 부라인·주라인 실전 승률 등급');
   ok(/플레이 스타일/.test(card.t) && /(킬을 많이 내는 편|어시스트형|잘 안 죽는 편|과감한 편|무난한 편|KDA 기록 적음)/.test(card.t), '추가 힌트: 플레이 스타일(KDA 성향)');
   const sub = await V.evaluate(async (pid) => { const { S } = await import('/js/core.js'), s = S.st.P[pid], L = ['top', 'jg', 'mid', 'adc', 'sup']; return L.filter((l) => l !== s.mainLane).sort((a, b) => (+s.p.scores?.[b] || 0) - (+s.p.scores?.[a] || 0))[0]; }, R().cur.pid);
