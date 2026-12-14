@@ -207,3 +207,90 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 .slot.emp:hover .sl-ghost{opacity:.14}
 .slot.emp .sl-body{position:relative;z-index:1}
 @media (max-width:860px){.sl-ghost{width:46px;height:46px}}
+
+/* ===== 분석 창(2026-12-14, 예전 해설 글 대신 · today.js anaHTML): 지표마다 가운데 축에서 앞선 팀 쪽으로 막대 ===== */
+.ana{position:relative;margin-top:14px;padding:10px 14px 12px;border-radius:12px;border:1px solid #2a2414;background:linear-gradient(180deg,rgba(217,164,65,.05),rgba(10,13,20,.35))}
+.ana.empty{display:flex;gap:10px;align-items:center;color:var(--mut);font-size:13px}.ana.empty .ic{color:var(--gold);width:16px;height:16px}.ana.empty p{margin:0}
+.ana-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-bottom:9px}
+.ana-h small{display:inline-flex;align-items:center;gap:6px;margin-right:4px;font:700 11px var(--mono);letter-spacing:.2em;color:var(--gold)}.ana-h small .ic{width:14px;height:14px}
+.ana-c{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#b9c2d3;padding:2px 9px;border-radius:99px;border:1px solid var(--line2);background:rgba(255,255,255,.03);white-space:nowrap}
+.ana-c b{font-weight:700}.ana-c b.blue{color:#8fb0ff}.ana-c b.red{color:#ff8a9c}.ana-c svg{width:13px;height:13px}
+.ana .talk-more{display:none}
+.ana-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 22px}
+.ar{display:grid;grid-template-columns:46px minmax(0,1fr) 68px minmax(0,1fr) 46px;align-items:center;gap:6px}
+.ar em{font-style:normal;text-align:center;color:var(--mut);font-size:11.5px;white-space:nowrap}
+.av{color:#7f899c;font-size:12.5px;white-space:nowrap}.ar .av:first-child{text-align:right}
+.ar.b .av:first-child{color:#8fb0ff;font-weight:700}.ar.r .av:last-child{color:#ff8a9c;font-weight:700}
+.ab{position:relative;height:6px;border-radius:9px;background:rgba(255,255,255,.05);overflow:hidden}
+.ab i{position:absolute;top:0;bottom:0;border-radius:9px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.ar .ab:nth-child(2) i{right:0;background:linear-gradient(270deg,#3d64c4,#8fb0ff);box-shadow:0 0 8px -1px var(--blue)}
+.ar .ab:nth-child(4) i{left:0;background:linear-gradient(90deg,#a32a42,#ff8a9c);box-shadow:0 0 8px -1px var(--red)}
+.ab::after{content:"";position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.18)}
+.ar .ab:nth-child(2)::after{right:0}.ar .ab:nth-child(4)::after{left:0}
+@media (max-width:860px){.ana-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 16px}}
+@media (max-width:600px){.ana{cursor:pointer;padding:9px 11px 10px}.ana .talk-more{display:block;position:static;margin-left:auto;padding:0 2px;border:0;background:none;color:var(--gold);font-size:12px;font-weight:700;cursor:pointer}
+  .ana-g{grid-template-columns:minmax(0,1fr)}.ana:not(.open) .ar:nth-child(n+4){display:none}.ar{grid-template-columns:44px minmax(0,1fr) 64px minmax(0,1fr) 44px}}
+
+/* ===== 시리즈 점수판(VS 자리): 같은 열 명이 이어서 한 판들의 승수 ===== */
+.sb-vs.ser{display:inline-flex;align-items:center;gap:7px;bottom:-12px;padding:2px 13px;font:800 15px/1.15 var(--mono);letter-spacing:0;text-indent:0}
+.sb-vs.ser b{color:#c9d1df}.sb-vs.ser span{color:var(--gold);opacity:.75;font-weight:700}
+.sb-vs.ser b:first-child.lead{color:#8fb0ff;text-shadow:0 0 10px var(--blue)}.sb-vs.ser b:last-child.lead{color:#ff8a9c;text-shadow:0 0 10px var(--red)}
+@media (max-width:860px){.sb-vs.ser{bottom:-10px;font-size:12.5px;padding:1px 10px;gap:5px}}
+
+/* ===== 균형·접전·도전(today.js MTT): 10명이 다 차면 팀 점수 차로 단계를 정해 경기장 분위기를 바꿈 ===== */
+.mt-even{--mtc:#cfd8e6;--mtc2:#f4f7ff;--mtg:rgba(220,232,255,.6)}
+.mt-close{--mtc:#3fd0e0;--mtc2:#dcfbff;--mtg:rgba(80,230,255,.6)}
+.mt-chal{--mtc:#ff6a3a;--mtc2:#ffd9b8;--mtg:rgba(255,110,50,.65)}
+.mt-tag{display:inline-flex;align-items:center;gap:6px;padding:2px 11px 2px 9px;border-radius:99px;font:700 12px var(--sans);color:var(--mtc2);border:1px solid color-mix(in srgb,var(--mtc) 70%,transparent);background:color-mix(in srgb,var(--mtc) 12%,transparent);box-shadow:0 0 14px -6px var(--mtg)}
+.mt-tag em{font:400 17px/1 "Ma Shan Zheng","Song Myung",serif;font-style:normal;color:var(--mtc2);text-shadow:0 0 8px var(--mtg)}
+.arena.mt{border-color:color-mix(in srgb,var(--mtc) 50%,transparent);box-shadow:inset 0 0 70px -32px var(--mtg),0 0 34px -20px var(--mtg);transition:border-color .6s,box-shadow .6s}
+.arena.mt-even{background:radial-gradient(70% 55% at 50% 22%,rgba(200,214,240,.09),transparent 70%),linear-gradient(180deg,#0c111b,#070a11)}
+.arena.mt-close{background:radial-gradient(70% 55% at 50% 22%,rgba(63,208,224,.1),transparent 70%),linear-gradient(180deg,#07121a,#060a10)}
+.arena.mt-chal{background:radial-gradient(90% 55% at 50% 100%,rgba(255,90,40,.14),transparent 70%),linear-gradient(180deg,#130b0b,#0a0606)}
+.arena.mt>*:not(.mtfx){position:relative;z-index:1}.arena.mt>.scorebar{z-index:3}
+.arena>.mtfx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+/* 균형: 가운데 은빛 축 + 천천히 떠오르는 은빛 가루 */
+.mt-axis{position:absolute;left:50%;top:0;bottom:0;width:1px;background:linear-gradient(180deg,transparent,rgba(235,242,255,.32) 25%,rgba(235,242,255,.32) 75%,transparent);box-shadow:0 0 14px 1px rgba(220,232,255,.35)}
+.mt-dust,.mt-ember{position:absolute;top:0;width:8px;height:100%;animation:mtrise 10s linear infinite}
+.mt-dust::before{content:"";position:absolute;bottom:-6px;left:0;width:calc(4px * var(--s));height:calc(4px * var(--s));border-radius:50%;background:#f2f6ff;box-shadow:0 0 8px 2px rgba(220,232,255,.5);animation:mtsway 3.4s ease-in-out infinite alternate}
+/* 접전: 사선으로 번쩍이는 청록 번개 */
+.mt-bolt{position:absolute;top:-10%;height:120%;width:2px;transform:skewX(-24deg);background:linear-gradient(180deg,transparent 18%,rgba(140,245,255,.5) 46%,rgba(225,255,255,.95) 50%,rgba(140,245,255,.5) 54%,transparent 82%);filter:drop-shadow(0 0 6px rgba(80,230,255,.85));opacity:0;animation:mtzap 3s linear infinite}
+@keyframes mtzap{0%,84%,100%{opacity:0}86%{opacity:.9}88%{opacity:.15}90%{opacity:.75}95%{opacity:0}}
+/* 도전: 아래에서 일렁이는 열기 + 솟는 불씨 */
+.mt-heat{position:absolute;left:0;right:0;bottom:0;height:45%;background:radial-gradient(80% 100% at 50% 100%,rgba(255,80,30,.22),transparent 70%);animation:mtheat 3.2s ease-in-out infinite alternate}
+.mt-ember::before{content:"";position:absolute;bottom:-8px;left:0;width:calc(7px * var(--s));height:calc(7px * var(--s));border-radius:50%;background:radial-gradient(circle,#fff3d6 0,#ffae5a 40%,rgba(255,90,30,0) 72%);box-shadow:0 0 10px 2px rgba(255,110,40,.55);animation:mtsway .9s ease-in-out infinite alternate}
+@keyframes mtrise{0%{transform:translate3d(0,0,0);opacity:0}10%{opacity:1}80%{opacity:.8}100%{transform:translate3d(0,-100%,0);opacity:0}}
+@keyframes mtsway{from{transform:translate3d(-7px,0,0) scale(1)}to{transform:translate3d(7px,0,0) scale(.6)}}
+@keyframes mtheat{from{opacity:.55}to{opacity:1}}
+.mt-snd{margin-left:auto;display:grid;place-items:center;width:34px;height:34px;border-radius:9px;border:1px solid color-mix(in srgb,var(--mtc,#d9a441) 55%,transparent);background:rgba(10,12,18,.6);color:var(--mtc2,var(--gold2));cursor:pointer}.mt-snd .ic{width:16px;height:16px}
+/* 성립 순간(약 2.6초): 두 한자가 양쪽에서 날아와 0.54초에 원 가운데서 부딪힘 → 섬광·충격파·파편 → 합쳐진 두 글자 */
+.mtin{position:absolute;left:50%;top:50%;width:0;height:0;z-index:6;pointer-events:none;display:none}
+.arena.mt-in .mtin{display:block}
+.mtin>*{position:absolute;left:0;top:0}
+.mti-a,.mti-b{display:grid;place-items:center;width:100px;height:100px;margin:-50px 0 0 -50px;font:400 84px/1 "Ma Shan Zheng","Song Myung",serif;color:var(--mtc2);text-shadow:0 0 18px var(--mtg),0 0 40px var(--mtg);opacity:0}
+.mti-a{animation:mtia 1.5s both}.mti-b{animation:mtib 1.5s both}
+@keyframes mtia{0%{transform:translate3d(-46vw,0,0) rotate(-160deg) scale(.6);opacity:0;animation-timing-function:cubic-bezier(.55,0,.9,.45)}12%{opacity:1}36%{transform:translate3d(-44px,0,0) rotate(0) scale(1.12);opacity:1;animation-timing-function:cubic-bezier(.2,.8,.3,1)}56%{transform:translate3d(-60px,0,0) rotate(-8deg) scale(1);opacity:.9}100%{transform:translate3d(-70px,0,0) rotate(-10deg) scale(.9);opacity:0}}
+@keyframes mtib{0%{transform:translate3d(46vw,0,0) rotate(160deg) scale(.6);opacity:0;animation-timing-function:cubic-bezier(.55,0,.9,.45)}12%{opacity:1}36%{transform:translate3d(44px,0,0) rotate(0) scale(1.12);opacity:1;animation-timing-function:cubic-bezier(.2,.8,.3,1)}56%{transform:translate3d(60px,0,0) rotate(8deg) scale(1);opacity:.9}100%{transform:translate3d(70px,0,0) rotate(10deg) scale(.9);opacity:0}}
+.mti-flash{width:240px;height:240px;margin:-120px 0 0 -120px;border-radius:50%;background:radial-gradient(circle,#fff 0,color-mix(in srgb,var(--mtc2) 90%,transparent) 22%,var(--mtg) 46%,transparent 68%);opacity:0;animation:mtflash .75s ease-out .52s both}
+@keyframes mtflash{0%{transform:scale(.2);opacity:0}14%{opacity:1}100%{transform:scale(2.3);opacity:0}}
+.mti-ring{width:160px;height:160px;margin:-80px 0 0 -80px;border-radius:50%;border:3px solid var(--mtc);box-shadow:0 0 14px var(--mtg);opacity:0;animation:mtring .85s cubic-bezier(.2,.7,.3,1) .54s both}
+.mti-ring.r2{border-color:var(--red) var(--red) var(--blue) var(--blue);box-shadow:none;animation-delay:.66s;animation-duration:1s}
+@keyframes mtring{0%{transform:scale(.15);opacity:0}10%{opacity:1}100%{transform:scale(2.7);opacity:0}}
+.mti-burst{width:0;height:0}
+.mti-burst i{position:absolute;left:0;top:0;width:0;height:0}
+.mti-burst i::before{content:"";position:absolute;margin:-4px 0 0 -5px;width:10px;height:8px;opacity:0;animation:mtburst .95s cubic-bezier(.1,.7,.3,1) .55s both}
+.mti-burst i.far::before{animation-name:mtburst2;animation-duration:1.1s}
+.mt-even .mti-burst i::before{transform:rotate(45deg);background:linear-gradient(135deg,#fff,#c8d3e6);box-shadow:0 0 8px rgba(220,232,255,.8)}
+.mt-close .mti-burst i::before{width:16px;height:2px;background:linear-gradient(90deg,transparent,#dcfbff,#3fd0e0);box-shadow:0 0 8px rgba(80,230,255,.9)}
+.mt-chal .mti-burst i::before{width:8px;height:8px;border-radius:50%;background:radial-gradient(circle,#fff3d6,#ff9a4a 45%,rgba(255,80,30,0) 72%);box-shadow:0 0 10px 3px rgba(255,110,40,.6)}
+@keyframes mtburst{0%{transform:translate3d(8px,0,0) scale(1.2);opacity:0}6%{opacity:1}100%{transform:translate3d(105px,0,0) scale(.4);opacity:0}}
+@keyframes mtburst2{0%{transform:translate3d(8px,0,0) scale(1.3);opacity:0}6%{opacity:1}100%{transform:translate3d(165px,0,0) scale(.35);opacity:0}}
+.mti-t{display:flex;flex-direction:column;align-items:center;gap:6px;white-space:nowrap;transform:translate(-50%,-50%);opacity:0;animation:mttxt 1.9s cubic-bezier(.2,.8,.3,1) .62s both}
+.mti-t::before{content:"";position:absolute;inset:-20px -50px;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(6,7,12,.85),rgba(6,7,12,.5) 60%,transparent)}
+.mti-t b{font:400 72px/1 "Ma Shan Zheng","Song Myung",serif;letter-spacing:.08em;background:linear-gradient(180deg,#fff,var(--mtc2) 45%,var(--mtc));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px var(--mtg))}
+.mti-t small{font:700 13px var(--sans);letter-spacing:.32em;text-indent:.32em;color:var(--mtc2)}
+@keyframes mttxt{0%{opacity:0;transform:translate(-50%,-50%) scale(1.9)}12%{opacity:1;transform:translate(-50%,-50%) scale(.94)}20%{transform:translate(-50%,-50%) scale(1)}74%{opacity:1;transform:translate(-50%,-50%) scale(1.02)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.06)}}
+@media (max-width:860px){.mti-a,.mti-b{font-size:60px;width:72px;height:72px;margin:-36px 0 0 -36px}.mti-t b{font-size:50px}.mti-t small{font-size:11px}.mti-flash{width:180px;height:180px;margin:-90px 0 0 -90px}.mti-ring{width:120px;height:120px;margin:-60px 0 0 -60px}.mt-tag{font-size:11px;padding:2px 9px 2px 7px}.mt-tag em{font-size:15px}}
+@media (max-width:600px){.mt-dust:nth-child(n+10),.mt-ember:nth-child(n+10),.mt-bolt:nth-child(n+5){display:none}}
+body.lite .mtfx>*:not(.mt-axis){display:none}
+@media (prefers-reduced-motion:reduce){.mtfx>*:not(.mt-axis),.mtin{display:none}}
