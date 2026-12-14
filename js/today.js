@@ -203,7 +203,7 @@ page('today', {
         <div class="lmid"><span class="lm-ic">${LANE_ICON[x.lane]}</span><small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : LANE_NAME[x.lane]}</small></div>
         ${slot('red', i)}${adv ? `<i class="ladv ${adv}" style="--a:${Math.min(1, Math.abs(g) / 12).toFixed(2)}" aria-hidden="true"></i>` : ''}</div>`; }).join('')}
       <div class="talk${TK.open ? ' open' : ''}" data-k="tk" data-a="tTalk">${ic('mega')}<p>${esc(commentary(ev, st).replace('🎙️ ', ''))}</p><button class="talk-more" aria-label="해설 펼치기">${TK.open ? '접기' : '더 보기'}</button></div>
-      <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}}</div>
+      <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}</div>
     </section>
 
     <div class="sec-h" data-k="rh"><h2>${ic('rank')}경기 결과 기록</h2>${edit ? '' : sr ? `<span class="tag ok">시리즈 ${sr.ms.length + 1}번째 판</span><span class="mut sm">피어리스: 사용된 챔피언 ${Object.keys(seriesUsed(sid)).length}개 잠김</span><label class="mini"><input type="checkbox" data-c="tNew" ${d.newSeries ? 'checked' : ''}> 새 시리즈로 시작</label>` : '<span class="tag">새 시리즈 1번째 판</span>'}</div>

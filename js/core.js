@@ -221,6 +221,7 @@ export function render() {
   // 화면 전환 효과: 새 화면의 요소는 새로 만들어지므로, 내용을 넣기 전에 enter 를 붙여 두면 효과가 처음부터 걸린다.
   // (예전에는 넣은 뒤 void offsetWidth 로 페이지 전체 배치를 억지로 계산시켜 다시 걸어서 휴대폰 첫 화면이 0.4초 멈칫했다.)
   if (entering) { main.classList.add('enter'); clearTimeout(render.t); render.t = setTimeout(() => main.classList.remove('enter'), 900); }
+  if (main.dataset.pg !== S.page) main.dataset.pg = S.page; // 화면별 CSS(예: 팀 구성 팀 색)
   const html = subnav() + pages[S.page].render(...S.arg);
   if (pages[S.page].keyed) keyedRender(main, html, entering, pages[S.page].keyed === 'auto'); else { main.innerHTML = html; KR.shell = null; }
   const t = pageTitle(); if (document.title !== t) document.title = t;
