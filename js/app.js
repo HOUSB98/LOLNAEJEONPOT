@@ -7,7 +7,7 @@ import { initSocial, renderChat, renderPresence, onMeta, chatStartsOpen, online 
 import { duoRank, dayKey, szCur, szList, szName, szShort, szNo, szMonths } from './stats.js';
 import { watchDice } from './dice.js';
 import { watchBoard, boardLive, boardNow } from './board.js';
-import { orbHTML, orbMount, orbSweep, size as orbSize } from './home.js'; // 홈 가운데 스킨 구
+import { orbHTML, orbMount, orbSweep, orbIdx, size as orbSize } from './home.js'; // 홈 가운데 스킨 구
 import './players.js';
 import './finder.js';
 import './gacha.js';
@@ -220,6 +220,7 @@ function homePick(it, user) {
   c.querySelector('b').textContent = it.cap;
   c.classList.remove('sw'); void c.offsetWidth; c.classList.add('sw');
   c.classList.toggle('go', !!c.dataset.n);
+  sideFill(it);
   if (!user) try { localStorage.setItem(HERO_KEY, JSON.stringify({ url: it.art, cap: it.cap, xm: xmasOn() })); } catch {}
 }
 // ---- 머리 줄 ----
@@ -295,6 +296,56 @@ function lastCard() {
       <p class="hm-sub">${Number.isFinite(pw) ? `예상 승률 ${Math.round(pw * 100)}%${mi.upset ? '의 반란' : ''}` : fmtDT(m.at)}${m.dur ? ` · ${Math.round(m.dur / 60000)}분` : ''}</p>
     </button></section>`;
 }
+// ---- 소환의 제단(2026-12-14): 구 뒤 큰 제목 · 양옆 패널(넓은 PC만) ----
+// 큰 제목: 리그 이름을 구 뒤에 아주 크게(글자 길이에 맞춰 homeFit이 크기를 맞춤). 구가 가운데를 가리고 양끝 글자가 양옆을 채운다
+const titleHTML = () => `<div class="hm-title" data-k="title" aria-hidden="true"><b>${esc(settings().leagueName || '친구 내전 리그')}</b></div>`;
+// 왼쪽: 리그 계기판(누적 경기 · 시즌 · 출전 선수)
+function sideL() {
+  const x = S.st.sum, ps = S.st.list.filter((s) => s.g > 0).length;
+  let sz = '';
+  if (S.st.matches.length) { const k = szCur(), ss = szStats(k), left = szLeft(ss); sz = `<a class="hm-hud" href="#/rank" data-a="szHome"><small>SEASON</small><b>${esc(szName(k))}</b><span>${left <= 7 ? `종료 D-${left}` : `끝까지 ${left}일`} · ${ss.n}경기</span></a>`; }
+  return `<aside class="hm-side l" data-k="sideL">
+    <a class="hm-hud big" href="#/matches"><small>GAMES PLAYED</small><b class="mono">${x.n.toLocaleString()}</b><span>${x.n ? `블루 ${x.blueW}승 · 레드 ${x.redW}승` : '첫 경기를 기다리는 중'}</span></a>
+    ${sz}
+    <a class="hm-hud" href="#/rank"><small>PLAYERS</small><b class="mono">${ps}</b><span>내전에 나선 선수${x.days ? ` · ${x.days}일` : ''}</span></a>
+  </aside>`;
+}
+// 오른쪽: 지금 구에 나온 챔피언(9초마다 바뀜, homePick이 글자만 채움 — 이 칸은 다시 그려지지 않음)
+const sideR = () => `<aside class="hm-side r" data-k="sideR">
+    <div class="hm-hud big hm-now"><small>NOW SUMMONED</small><b class="hm-nn"></b><span class="hm-ns"></span></div>
+    <div class="hm-hud"><small>LEAGUE RECORD</small><b class="mono hm-ng">—</b><span class="hm-nw"></span></div>
+    <div class="hm-hud"><small>TOP PLAYER</small><b class="hm-nm">—</b><span class="hm-nu"></span></div>
+    <p class="hm-cnt mono" aria-hidden="true"><b></b><span></span></p>
+  </aside>`;
+function sideFill(it) {
+  const r = document.querySelector('#main .hm-side.r'); if (!r || !it) return;
+  const q = (c) => r.querySelector(c), c = S.st.champs.find((x) => x.name === it.n);
+  q('.hm-nn').textContent = it.n || it.cap;
+  q('.hm-ns').textContent = it.cap !== it.n ? it.cap : it.sk ? 'SKIN' : '기본 스킨';
+  q('.hm-ng').textContent = `${c?.g || 0}판`;
+  q('.hm-nw').textContent = c?.g ? `승률 ${Math.round((c.w / c.g) * 100)}%${c.ban ? ` · 밴 ${c.ban}회` : ''}` : '아직 내전 기록이 없어요';
+  const top = c ? Object.entries(c.users).sort((a, b) => b[1] - a[1])[0] : null;
+  q('.hm-nm').textContent = top ? pname(top[0]) : '없음';
+  q('.hm-nu').textContent = top ? `${top[1]}판 플레이` : '첫 주인을 기다리는 중';
+  const { i, n } = orbIdx();
+  q('.hm-cnt b').textContent = i >= 0 ? String(i + 1).padStart(2, '0') : ''; q('.hm-cnt span').textContent = n ? '/ ' + String(n).padStart(2, '0') : '';
+  r.classList.remove('sw'); void r.offsetWidth; r.classList.add('sw');
+}
+// ---- 아래 카드: 시즌 순위 Top 5 · 지금 뜨는 선수 ----
+function topCard() {
+  const has = S.st.matches.length, k = has ? szCur() : '', ss = has ? szStats(k) : null, top = ss ? ss.ranked.slice(0, 5) : [];
+  const body = top.length ? `<ol class="hm-rk">${top.map((s, i) => `<li><a href="#/players/${encodeURIComponent(s.id)}"><em class="mono r${i + 1}">${i + 1}</em><b>${esc(s.name)}</b><span class="mono">${s.wr}%</span><small class="mono">${s.g}판</small></a></li>`).join('')}</ol>`
+    : `<p class="hm-big hm-none"><b>순위 집계 전</b></p><p class="hm-sub">${has ? `시즌 경기를 ${ss.need || 1}판 이상 하면 순위에 올라요` : '경기를 기록하면 순위가 생겨요'}</p>`;
+  return `<section class="hm-card hm-top5" data-k="top5"><a class="hm-ch" href="#/rank" data-a="szHome"><b>${ic('crown')}시즌 순위</b><span class="grow"></span><small>${has ? esc(szName(k)) + ' →' : '→'}</small></a><div class="hm-cb">${body}</div></section>`;
+}
+function hotCard() {
+  const hot = S.st.list.filter((s) => s.cur >= 2).sort((a, b) => b.cur - a.cur || b.mmr - a.mmr).slice(0, 4);
+  const list = hot.length ? hot : [...S.st.list].filter((s) => s.g > 0).sort((a, b) => b.mmr - a.mmr).slice(0, 4);
+  const body = list.length ? `<ol class="hm-hot">${list.map((s) => `<li><a href="#/players/${encodeURIComponent(s.id)}"><b>${esc(s.name)}</b>${hot.length ? `<em class="mono">${s.cur}연승</em>` : `<em class="mono mm">MMR ${Math.round(s.mmr)}</em>`}<span class="hm-rf">${s.recent.map((w) => `<i class="${w ? 'w' : 'l'}"></i>`).join('')}</span></a></li>`).join('')}</ol>`
+    : `<p class="hm-big hm-none"><b>기록 없음</b></p><p class="hm-sub">경기를 기록하면 선수들이 보여요</p>`;
+  return `<section class="hm-card hm-hotc" data-k="hot"><a class="hm-ch" href="#/rank"><b>${ic(hot.length ? 'flame' : 'scores')}${hot.length ? '연승 중' : 'MMR 상위'}</b><span class="grow"></span><small>최근 5판 →</small></a><div class="hm-cb">${body}</div></section>`;
+}
+act('hmDown', () => { const d = document.querySelector('#main .hm-deck'); if (d) d.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); });
 // ---- 지금 할 일(가운데 아래 큰 버튼) ----
 function nowAct(ds) {
   const x = S.st.sum;
@@ -340,9 +391,27 @@ function homeFit() {
   const fd = document.querySelector('.fd-top'), fdw = !mob && fd && getComputedStyle(fd).display !== 'none' && getComputedStyle(fd).position === 'absolute' ? fd.offsetWidth + 14 : 0; // PC 오른쪽 위 '빠른 이동' 버튼 자리
   const v = { '--pt': pt + 'px', '--pl': cs.paddingLeft, '--pr': cs.paddingRight, '--hb': hb + 'px', '--fdw': fdw + 'px' };
   for (const k in v) hm.style.setProperty(k, v[k]);
-  hm.style.height = Math.max(mob ? 400 : 540, Math.floor(vh - top - hb)) + 'px';
+  const hero = hm.querySelector('.hm-hero'); if (hero) hero.style.height = Math.max(mob ? 400 : 540, Math.floor(vh - top - hb)) + 'px'; // 첫 화면(소환의 제단)이 화면을 꽉 채우고, 아래 카드는 내려서 봄
+  titleFit(hm);
   orbSize();
 }
+// 아래 카드: 처음 들어온 뒤 스크롤해서 보이는 순간 한 번 차례로 떠오른다(다시 그려진 카드는 연출 없이 바로). 움직임 줄이기면 바로 보임
+const DK = { io: null };
+function deckReveal(hm, entering) {
+  const d = hm.querySelector('.hm-deck'); if (!d || !entering) return; // 기다림(wait)은 이 요소에만 붙는다: 통째로 다시 그려진 새 요소는 그냥 보임
+  DK.io?.disconnect();
+  if (calm() || !window.IntersectionObserver) return;
+  d.classList.add('wait');
+  DK.io = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting)) return; DK.io.disconnect(); d.classList.remove('wait'); d.classList.add('reveal'); setTimeout(() => d.classList.remove('reveal'), 1800); }, { threshold: 0.08 });
+  DK.io.observe(d);
+}
+// 큰 제목: 한 줄로 무대 폭의 92%를 넘지 않게(리그 이름 길이에 따라). 글꼴을 다 받은 뒤 한 번 더 맞춘다
+function titleFit(hm) {
+  const t = hm.querySelector('.hm-title'), b = t?.firstElementChild; if (!t || !b) return;
+  b.style.fontSize = ''; const w = t.clientWidth, bw = b.scrollWidth; if (!w || !bw) return;
+  const fs = parseFloat(getComputedStyle(b).fontSize); if (bw > w * 0.92) b.style.fontSize = Math.max(28, Math.floor((fs * w * 0.92) / bw)) + 'px';
+}
+document.fonts?.ready.then(() => { if (S.page === 'home') { const hm = document.querySelector('#main .hm'); if (hm) titleFit(hm); } });
 addEventListener('resize', () => { if (S.page === 'home') { clearTimeout(homeFit.t); homeFit.t = setTimeout(homeFit, 100); } }, { passive: true });
 // ---- 실시간 연출: 지난번 그림과 비교해 달라진 것만(처음 열 때는 비교하지 않음) ----
 function homeLive(entering, ds, a) {
@@ -373,11 +442,18 @@ page('home', {
     const items = orbList(), ds = dayState(), a = nowAct(ds), bg = homeBg0();
     HM.ds = ds; HM.a = a;
     return `<div class="hm">
-      <div class="hm-bg" data-k="bg" aria-hidden="true"><i class="on"${bg ? ` style="--img:url('${esc(bg)}')"` : ''}></i><i></i></div>
-      <header class="hm-top" data-k="top"><h1 class="hm-brand"><b>${esc(settings().leagueName || '친구 내전 리그')}</b><small>IN-HOUSE LEAGUE${S.st.sum.n ? ` · ${S.st.sum.n.toLocaleString()} GAMES` : ''}</small></h1><span class="grow"></span>${szChip()}<span class="hm-on" title="지금 사이트에 접속한 사람"><i></i><b class="mono"></b><span>명 접속</span></span></header>
-      <div class="hm-stage">${dayCard(ds)}${items.length ? orbHTML(items) : '<div class="hm-orb empty" data-k="orb"></div>'}${lastCard()}</div>
-      ${actBtn(a)}
-      ${ntLine(homeNotes())}
+      <section class="hm-hero">
+        <div class="hm-bg" data-k="bg" aria-hidden="true"><i class="on"${bg ? ` style="--img:url('${esc(bg)}')"` : ''}></i><i></i></div>
+        <header class="hm-top" data-k="top"><h1 class="hm-brand"><b>${esc(settings().leagueName || '친구 내전 리그')}</b><small>IN-HOUSE LEAGUE${S.st.sum.n ? ` · ${S.st.sum.n.toLocaleString()} GAMES` : ''}</small></h1><span class="grow"></span>${szChip()}<span class="hm-on" title="지금 사이트에 접속한 사람"><i></i><b class="mono"></b><span>명 접속</span></span></header>
+        <div class="hm-stage">${titleHTML()}${sideL()}${items.length ? orbHTML(items) : '<div class="hm-orb empty" data-k="orb"></div>'}${sideR()}</div>
+        ${actBtn(a)}
+        ${ntLine(homeNotes())}
+        <button class="hm-cue" data-a="hmDown" aria-label="아래로: 오늘의 내전 · 지난 경기 · 시즌 순위"><span>LEAGUE PULSE</span><i></i></button>
+      </section>
+      <section class="hm-deck" aria-label="리그 소식">
+        <h2 class="hm-dh"><small>LEAGUE PULSE</small><b>지금 리그는</b></h2>
+        <div class="hm-grid">${dayCard(ds)}${lastCard()}${topCard()}${hotCard()}</div>
+      </section>
     </div>`;
   },
   after(entering) {
@@ -386,11 +462,13 @@ page('home', {
     if (entering) {
       HM.onN = -1; setTimeout(homeFit, 700);
       let seen = true; try { seen = sessionStorage.getItem('naejeon:hmin') === '1'; sessionStorage.setItem('naejeon:hmin', '1'); } catch {}
-      if (!seen && !calm()) { hm.classList.add('intro'); setTimeout(() => hm.classList.remove('intro'), 2400); }
+      if (!seen && !calm()) { hm.classList.add('intro'); setTimeout(() => hm.classList.remove('intro'), 2800); }
     }
     const orb = hm.querySelector('.hm-orb:not(.empty)');
     if (orb) orbMount(orb, HM.items, homePick);
     if (HM.cap && !hm.querySelector('.hm-cap b')?.textContent) homePick(HM.cap, true);
+    if (HM.cap && !hm.querySelector('.hm-nn')?.textContent) sideFill(HM.cap);
+    deckReveal(hm, entering);
     homeOnline();
     ntShow(entering ? 0 : HM.ntI, false);
     clearInterval(HM.ntT);

@@ -75,7 +75,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await open(F, 'home', 800);
   ok(!cssReq.some((u) => /season\.css/.test(u)) && cssReq.some((u) => /style\.css/.test(u)), '시즌이 아니면 season.css를 받지 않음: ' + cssReq.join(', '));
   const off = await F.evaluate(() => [document.body.classList.contains('xmas'), getComputedStyle(document.querySelector('.brand')).position, document.querySelectorAll('#main .hm-card').length, new Date().getMonth()]);
-  ok(!off[0] && off[1] === 'relative' && off[2] === 2, '시즌이 아니어도 화면 정상(장식 없음, 홈 카드 2개): ' + JSON.stringify(off));
+  ok(!off[0] && off[1] === 'relative' && off[2] === 4, '시즌이 아니어도 화면 정상(장식 없음, 홈 카드 4개 — 2026-12-14 소환의 제단): ' + JSON.stringify(off));
   errs.push(...F.errs); await F.context().close();
   // 5) 크리스마스 스킨: 라이엇 서버에 챔피언별 자료를 요청하지 않음
   const X = await client(b, be, 'WORK', 'X');

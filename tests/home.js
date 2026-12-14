@@ -1,5 +1,5 @@
-// 홈(2026-12-11 개편): 가운데 스킨 구 + 오늘의 내전 · 지난 경기 카드 + 지금 할 일 버튼 + 소식 한 줄 — 스크롤 없는 한 화면
-// ① 여러 화면 크기에서: 문서 높이 = 화면 높이(스크롤 없음) · 가로 넘침 없음 · 구역끼리 겹치지 않음 · 글자가 잘리지 않음(말줄임표만 허용)
+// 홈(2026-12-14 '소환의 제단'): 첫 화면(.hm-hero)이 창을 꽉 채움 — 구 + 양옆 계기판(넓은 PC) + 지금 할 일 + 소식 한 줄, 아래로 내리면 오늘의 내전 · 지난 경기 · 시즌 순위 · 연승 중 카드
+// ① 여러 화면 크기에서: 첫 화면이 창 높이에 딱 맞음 · 가로 넘침 없음 · 구역끼리 겹치지 않음 · 카드는 첫 화면 아래 · 글자가 잘리지 않음(말줄임표만 허용)
 // ② 상태: 예정 없음 → 모집 중(카드·버튼) → 누가 참가하면 그 칸만 톡 + '이름 참가!' · 버튼 바뀌면 한 번 툭 · 새 경기 저장되면 이긴 팀 색 빛 + 지난 경기 카드 뒤집힘
 // ③ 구(스킨 한 장이 꽉): 마우스로 끌면 돌고, 누르면 다음 스킨(구 안·배경·이름표) · 첫 진입 연출은 한 번만 · 움직임 줄이기/가벼운 모드에서도 같은 배치
 const { chromium, devices } = require('playwright'); const { makeSeed, client, device, open, Backend } = require('./harness');
@@ -8,7 +8,8 @@ const SHOT = process.env.SHOT;
 // 배치 측정(브라우저 안에서): 주요 구역 사각형 · 겹침 · 잘린 글자
 const measure = () => {
   const R = (q) => { const e = document.querySelector('#main ' + q); if (!e || !e.checkVisibility()) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
-  const box = { top: R('.hm-top'), day: R('.hm-day'), sph: R('.hm-sph'), cap: R('.hm-cap'), last: R('.hm-last'), act: R('.hm-act'), nt: R('.hm-nt') };
+  const box = { top: R('.hm-top'), sl: R('.hm-side.l'), sph: R('.hm-sph'), cap: R('.hm-cap'), sr: R('.hm-side.r'), act: R('.hm-act'), nt: R('.hm-nt'), cue: R('.hm-cue') };
+  const deck = ['.hm-day', '.hm-last', '.hm-top5', '.hm-hotc'].map(R), hero = R('.hm-hero');
   const tight = !!document.querySelector('#main .hm-orb.tight');
   const over = [], keys = Object.keys(box).filter((k) => box[k]);
   for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
@@ -18,9 +19,12 @@ const measure = () => {
     if (ix > 1 && iy > 1) over.push(pair + ` ${Math.round(ix)}×${Math.round(iy)}`);
   }
   // 둥근 구는 사각형보다 작다: 구 사각형과 카드가 겹치면 원과의 거리로 다시 본다
-  const realOver = over.filter((o) => { const [p] = o.split(' '); if (!/^(day|last)\/sph$|^sph\/(day|last|act|nt)$/.test(p)) return true; const k = p.split('/').find((x) => x !== 'sph'), s = box.sph, c = box[k], cx = (s.l + s.r) / 2, cy = (s.t + s.b) / 2, rad = s.w * 0.47, nx = Math.max(c.l, Math.min(cx, c.r)), ny = Math.max(c.t, Math.min(cy, c.b)); return Math.hypot(nx - cx, ny - cy) < rad; });
+  const realOver = over.filter((o) => { const [p] = o.split(' '); if (!/^(sl|sr)\/sph$|^sph\/(sl|sr|act|nt|cue)$/.test(p)) return true; const k = p.split('/').find((x) => x !== 'sph'), s = box.sph, c = box[k], cx = (s.l + s.r) / 2, cy = (s.t + s.b) / 2, rad = s.w * 0.47, nx = Math.max(c.l, Math.min(cx, c.r)), ny = Math.max(c.t, Math.min(cy, c.b)); return Math.hypot(nx - cx, ny - cy) < rad; });
   const tb = document.getElementById('tabbar'), tbh = tb && getComputedStyle(tb).display !== 'none' ? tb.getBoundingClientRect().height : 0;
   const out = keys.filter((k) => { const b = box[k]; return b.l < -1 || b.r > innerWidth + 1 || b.b > innerHeight - tbh + 1; });
+  // 아래 카드: 모두 있고 첫 화면 아래에서 시작 · 서로 겹치지 않음
+  if (deck.some((d) => !d)) out.push('카드 없음');
+  else { if (deck.some((d) => d.t < hero.b - 1)) out.push('카드가 첫 화면 안'); for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) { const a = deck[i], b = deck[j]; if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) over.push('카드' + i + '/' + j); } }
   const cut = [];
   document.querySelectorAll('#main .hm *').forEach((e) => {
     if (!e.checkVisibility() || e.closest('.hm-face,.hm-bg,.hm-float,svg,canvas,.hm-ntv>:not(.on)')) return;
@@ -29,7 +33,7 @@ const measure = () => {
     if (e.scrollWidth > e.clientWidth + 1 && cs.overflow !== 'visible' && e.clientWidth > 0) cut.push(e.className + ':' + e.textContent.trim().slice(0, 14));
   });
   const se = document.scrollingElement;
-  return { box, over: realOver, out, cut, sh: se.scrollHeight, ih: innerHeight, sw: se.scrollWidth - innerWidth, d: Math.round(box.sph?.w || 0), face: (() => { const f = document.querySelector('#main .hm-face'), r = f?.getBoundingClientRect(); return f ? Math.round(r.width) : 0; })(), tight };
+  return { box, over: realOver, out, cut, sh: se.scrollHeight, ih: innerHeight, hb: Math.round(hero.b + tbh), sw: se.scrollWidth - innerWidth, d: Math.round(box.sph?.w || 0), face: (() => { const f = document.querySelector('#main .hm-face'), r = f?.getBoundingClientRect(); return f ? Math.round(r.width) : 0; })(), tight };
 };
 // 시험 환경은 라이엇 서버(ddragon)를 막아 둔다 → 챔피언 목록은 저장해 둔 것처럼 넣고, 그림 요청은 작은 색 그림으로 답한다(실제 서버 요청 없음)
 const CH = ['Ahri', 'Braum', 'Corki', 'Draven', 'Gragas', 'Garen', 'Lux', 'Jinx', 'Yasuo', 'Zed', 'Ezreal', 'LeeSin', 'Thresh', 'Leona', 'Lulu', 'Annie', 'Ashe', 'Akali', 'Vayne', 'Teemo', 'Nami', 'Sona', 'Riven', 'Fiora', 'Katarina', 'Kayn', 'Viego', 'Sett', 'Yone', 'Seraphine', 'Senna', 'Pyke', 'Rakan', 'Xayah', 'Zoe', 'Neeko', 'Sylas', 'Qiyana', 'Aphelios', 'Samira'];
@@ -59,7 +63,7 @@ const champs = async (P) => {
     await champs(P); if (chat) await P.addInitScript(() => localStorage.setItem('naejeon:chatclosed', '0'));
     await open(P, 'home', 1600);
     const m = await P.evaluate(measure);
-    ok(m.sh <= m.ih + 1 && m.sw <= 1, `${name}: 스크롤 없음(문서 ${m.sh} / 화면 ${m.ih}) · 가로 넘침 없음`);
+    ok(Math.abs(m.hb - m.ih) <= 22 && m.sh > m.ih && m.sw <= 1, `${name}: 첫 화면이 창 높이에 맞음(첫 화면 끝 ${m.hb} / 창 ${m.ih}) · 아래 카드는 내려서 · 가로 넘침 없음`);
     ok(!m.over.length && !m.out.length, `${name}: 구역 겹침 없음·화면 안(구 지름 ${m.d}px${m.tight ? ', 이름표 겹침 모드' : ''})` + (m.over.length || m.out.length ? ' ' + JSON.stringify({ over: m.over, out: m.out }) : ''));
     ok(!m.cut.length, `${name}: 잘린 글자 없음` + (m.cut.length ? ' ' + m.cut.join(' | ') : ''));
     ok(m.d >= (m.ih < 600 ? 140 : 170) && Math.abs(m.face - m.d * 0.909) <= 2, `${name}: 구가 충분히 크고 스킨 그림이 구 안을 꽉 채움(구 ${m.d}px · 그림 ${m.face}px)`);
@@ -122,7 +126,7 @@ const champs = async (P) => {
   const rm = await R.evaluate(measure);
   await R.waitForTimeout(500);
   const placed = await R.evaluate(() => !!document.querySelector('#main .hm-face i.on')?.style.getPropertyValue('--img'));
-  ok(rm.sh <= rm.ih + 1 && !rm.over.length && placed, '움직임 줄이기: 스크롤·겹침 없음, 구 안에 스킨 그림이 멈춘 채 보임');
+  ok(Math.abs(rm.hb - rm.ih) <= 22 && !rm.over.length && placed, '움직임 줄이기: 첫 화면 맞음·겹침 없음, 구 안에 스킨 그림이 멈춘 채 보임');
   errs.push(...R.errs);
   console.log('오류:', errs.join(' | ') || '없음'); ok(!errs.length, '페이지 오류 없음');
   await b.close();

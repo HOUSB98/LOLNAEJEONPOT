@@ -143,8 +143,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   // 홈 소식(2026-12-11 홈 개편: 예전 '소식 n' 접기 대신 아래 한 줄로 돌고, 시즌은 머리 줄 칩) — 접기 없이도 홈이 한 화면에 꼭 맞음
   const F = await client(b, be, 'WORK', 'F');
   await open(F, 'home', 1500);
-  const f1 = await F.evaluate(() => ({ fold: !!document.querySelector('.hb-fold'), sz: !!document.querySelector('#main .sz-home')?.checkVisibility(), one: document.querySelectorAll('#main .hm-nt-i.on').length, fit: document.documentElement.scrollHeight <= innerHeight + 1 }));
-  ok(!f1.fold && f1.sz && f1.one === 1 && f1.fit, '홈: 접는 칸 없이 시즌 칩이 보이고, 소식은 한 줄에 하나, 스크롤 없음: ' + JSON.stringify(f1));
+  const f1 = await F.evaluate(() => ({ fold: !!document.querySelector('.hb-fold'), sz: !!document.querySelector('#main .sz-home')?.checkVisibility(), one: document.querySelectorAll('#main .hm-nt-i.on').length, fit: Math.abs(document.querySelector('#main .hm-hero').getBoundingClientRect().bottom - innerHeight) <= 22 }));
+  ok(!f1.fold && f1.sz && f1.one === 1 && f1.fit, '홈: 접는 칸 없이 시즌 칩이 보이고, 소식은 한 줄에 하나, 첫 화면(제단)이 창에 꼭 맞음: ' + JSON.stringify(f1));
   // PIN 하나로 안내 · 관리자 선수별 PIN 초기화(가챠 현황 표)
   await F.evaluate(async () => { (await import('/js/core.js')).S.admin = true; }); F.on('dialog', (d) => d.accept());
   await open(F, 'admin/play', 1200); await F.evaluate(async () => { (await import('/js/core.js')).S.admin = true; });
