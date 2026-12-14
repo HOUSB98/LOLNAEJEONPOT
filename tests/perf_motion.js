@@ -41,9 +41,11 @@ const infinite = () => document.getAnimations().filter((a) => a.effect?.getCompu
   ok(!(await F.evaluate(() => document.body.classList.contains('lite'))), '부드러운 PC: 가벼운 모드가 저절로 켜지지 않음');
   errs.push(...F.errs); await F.context().close();
   const J = await mk('J', {}, auto); await open(J, 'home', 0);
-  // 꾸준히 30fps 근처로 덜컥거리는 PC 흉내: 매 프레임 20~24ms 동안 일을 시킨다(예전 기준 40ms를 넘지 않는 끊김)
-  await J.evaluate(() => { const spin = () => { const t = performance.now() + 20 + Math.random() * 4; while (performance.now() < t); requestAnimationFrame(spin); }; requestAnimationFrame(spin); });
-  await J.waitForTimeout(15000); // 4초 뒤 재기 시작, 120프레임씩 두 번(끊기는 PC에서는 한 번에 약 4초)
+  // 꾸준히 30fps 근처로 덜컥거리는 PC 흉내: 매 프레임 30~33ms 동안 일을 시킨다(예전 기준 40ms를 넘지 않는 끊김).
+  // 실제 화면은 60Hz에 맞춰 20ms 일도 33ms 프레임이 되지만, 헤드리스 브라우저는 화면 주기에 안 맞춰 20ms면 약 45fps가 되므로 직접 30fps를 만든다
+  await J.evaluate(() => { const spin = () => { const t = performance.now() + 30 + Math.random() * 3; while (performance.now() < t); requestAnimationFrame(spin); }; requestAnimationFrame(spin); });
+  // 4초 뒤 재기 시작, 120프레임씩 두 번. 시험 기계가 바쁘면 프레임이 더 느려 한 번에 수 초 이상 걸리므로 켜질 때까지 최대 40초 기다린다
+  await J.waitForFunction(() => document.body.classList.contains('lite'), null, { timeout: 40000, polling: 500 }).catch(() => {});
   ok(await J.evaluate(() => document.body.classList.contains('lite')), '꾸준히 30~40fps로 끊기는 PC: 가벼운 모드가 저절로 켜짐(예전 기준으로는 못 잡던 경우)');
   ok(!(await J.evaluate(() => localStorage.getItem('naejeon:lite'))), '자동으로 켠 것은 저장하지 않음(나중에 다시 판단)');
   errs.push(...J.errs);

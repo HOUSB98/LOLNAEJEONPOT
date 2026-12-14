@@ -5,6 +5,8 @@ export const S = { store: null, key: 'local', st: null, dirty: true, page: 'home
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const col = (name) => Object.values(S.store.data[name] || {});
+// 빈 화면 안내(2026-12-14): 아이콘 · 제목 · 무엇을 하면 채워지는지 · 바로가기 버튼
+export const emptyBox = (icon, title, desc = '', actions = '') => `<div class="panel emp"><span class="emp-ic">${ic(icon)}</span><b>${title}</b>${desc ? `<p>${desc}</p>` : ''}${actions ? `<div class="emp-act">${actions}</div>` : ''}</div>`;
 export const settings = () => S.store.data.meta?.settings || {};
 export const pname = (id) => esc(S.st?.P[id]?.name || S.store.data.players?.[id]?.name || '?');
 
@@ -873,7 +875,7 @@ document.addEventListener('pointerdown', (e) => {
   for (const [sel, h] of SWZ) {
     const el = e.target.closest?.(sel);
     if (el && ((h.when && !h.when()) || (h.skip && e.target.closest(h.skip)))) return; // 조건이 안 맞거나 제외 영역(입력칸 등)에서 시작하면 평소대로
-    if (el) { SW = { el, h, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), lock: 0, dx: 0, w: el.getBoundingClientRect().width || 1 }; return; }
+    if (el) { SW = { el, h, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp || performance.now(), lock: 0, dx: 0, w: el.getBoundingClientRect().width || 1 }; return; }
   }
 }, { passive: true });
 document.addEventListener('pointermove', (e) => {
@@ -885,14 +887,14 @@ document.addEventListener('pointermove', (e) => {
     if (s.lock < 0) { SW = null; return; }
     s.x = e.clientX - Math.sign(dx) * 8; // 판정 거리만큼 튀지 않게
   }
-  const now = performance.now(), ndx = e.clientX - s.x;
+  const now = e.timeStamp || performance.now(), ndx = e.clientX - s.x; // 이벤트가 일어난 시각(처리 지연과 무관하게 실제 손가락 빠르기)
   if (now - (s.vt || 0) > 16) { s.vv = (ndx - (s.vdx ?? 0)) / Math.max(1, now - (s.vt || s.t)); s.vdx = ndx; s.vt = now; } // 마지막 움직임의 빠르기(튕김 판정)
   s.dx = ndx; s.h.move(s.el, s.dx, s.w);
 }, { passive: true });
 const swEnd = (e, cancel) => {
   const s = SW; if (!s || e.pointerId !== s.id) return;
   SW = null; if (s.lock < 1) return;
-  const v = Math.abs(s.vv || 0) > Math.abs(s.dx / Math.max(1, performance.now() - s.t)) ? s.vv : s.dx / Math.max(1, performance.now() - s.t); // 빠르게 튕기면 조금만 밀어도 넘어간다(마지막 움직임 또는 전체 평균 중 빠른 쪽)
+  const te = e.timeStamp || performance.now(), v = Math.abs(s.vv || 0) > Math.abs(s.dx / Math.max(1, te - s.t)) ? s.vv : s.dx / Math.max(1, te - s.t); // 빠르게 튕기면 조금만 밀어도 넘어간다(마지막 움직임 또는 전체 평균 중 빠른 쪽)
   const go = !cancel && (Math.abs(s.dx) > s.w * 0.18 || (Math.abs(s.dx) > 30 && Math.abs(v) > 0.35));
   s.h.end(s.el, go ? (s.dx < 0 ? 1 : -1) : 0);
   swClickBlock = performance.now() + 350; // 민 뒤 따라오는 눌림은 무시

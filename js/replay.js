@@ -107,12 +107,13 @@ page('replay', {
       ${team('blue')}${team('red')}
       <div class="panel"><p class="sm">내전 선수가 비어 있는 칸은 직접 골라 주세요. 롤 닉네임은 관리 › 선수 상세에서 등록하면 다음부터 자동으로 연결됩니다.</p>
         <button class="btn pri block big" data-a="rpSend">${ic('today')}팀 구성하기 화면으로 보내기</button><p class="hint center">보낸 뒤 입력 화면에서 확인하고 "경기 결과 저장"을 눌러야 기록됩니다. 피어리스·시리즈 판정도 그 화면에서 그대로 적용됩니다.</p></div>`
-    : Q.items.length ? '' : `<div class="grid2"><div class="panel"><div class="ph"><b>읽을 수 있는 정보</b></div><ul class="rlist">
+    : Q.items.length ? '' : `<ol class="rp-steps"><li><i>1</i><b>롤 클라이언트 › 프로필 › 전적</b><span>내전 경기를 찾아 다운로드 버튼</span></li><li><i>2</i><b>Replays 폴더의 .rofl 파일</b><span>문서\\League of Legends\\Replays</span></li><li><i>3</i><b>위 칸에 끌어다 놓기</b><span>같은 10명이 뛴 경기를 자동으로 찾아 연결</span></li></ol>
+      <div class="grid2 rp-more-g"><details class="panel rp-more"><summary class="ph"><b>읽을 수 있는 정보</b><span class="grow"></span><i class="rp-x">펼치기</i></summary><ul class="rlist">
         <li>챔피언, 소환사(롤 닉네임), 진영, 포지션, 승패</li><li>킬 · 데스 · 어시스트, 최대 연속 킬</li><li>CS(미니언 + 정글몹), 골드, 레벨</li>
-        <li>챔피언에게 가한 피해량, 받은 피해량</li><li>시야 점수, 와드 설치·제거, 제어 와드 구매</li><li>물리·마법·고정 피해 구성, 오브젝트·포탑 피해</li><li>치유·아군 보호막·피해 경감·CC 시간, 멀티킬, 사망 시간</li><li>최종 아이템 7칸, 경기 시간, 게임 버전</li></ul></div>
-      <div class="panel"><div class="ph"><b>알아 둘 점</b></div><ul class="rlist">
+        <li>챔피언에게 가한 피해량, 받은 피해량</li><li>시야 점수, 와드 설치·제거, 제어 와드 구매</li><li>물리·마법·고정 피해 구성, 오브젝트·포탑 피해</li><li>치유·아군 보호막·피해 경감·CC 시간, 멀티킬, 사망 시간</li><li>최종 아이템 7칸, 경기 시간, 게임 버전</li></ul></details>
+      <details class="panel rp-more"><summary class="ph"><b>알아 둘 점</b><span class="grow"></span><i class="rp-x">펼치기</i></summary><ul class="rlist">
         <li>리플레이는 롤 클라이언트에서 <b>현재 패치</b> 경기만 다운로드할 수 있습니다.</li><li>사용자 설정(내전) 경기도 전적에 남아 있으면 다운로드할 수 있습니다.</li>
-        <li>밴 정보와 타임라인(분당 골드 그래프 등)은 파일 앞부분 정보에 들어 있지 않아 읽지 않습니다.</li><li>읽은 상세 기록(CS·골드·피해량·시야)은 경기와 함께 저장되어 이후 통계에 쓸 수 있습니다.</li></ul></div></div>`}`;
+        <li>밴 정보와 타임라인(분당 골드 그래프 등)은 파일 앞부분 정보에 들어 있지 않아 읽지 않습니다.</li><li>읽은 상세 기록(CS·골드·피해량·시야)은 경기와 함께 저장되어 이후 통계에 쓸 수 있습니다.</li></ul></details></div>`}`;
   },
   after() {
     const drop = document.getElementById('rdrop'), inp = document.getElementById('rfile');

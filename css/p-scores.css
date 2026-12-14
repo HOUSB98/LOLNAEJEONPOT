@@ -98,3 +98,18 @@
 @media (max-width:860px){.sv-tabs button{flex:1;padding-left:6px;padding-right:6px}}
 @media (max-width:420px){.sv-tabs button{font-size:13px;white-space:nowrap;padding-left:4px;padding-right:4px}}
 @media (max-width:860px){.sv-bh>div:first-child b{font-size:17px}}
+
+/* 2026-12-14 타임라인 카드: 세로선 + 점 + ▲▼ 배지 */
+.sv-day{position:relative;padding-left:16px}
+.sv-day::before{content:"";position:absolute;left:4px;top:30px;bottom:4px;width:2px;border-radius:2px;background:linear-gradient(180deg,rgba(200,170,110,.45),rgba(200,170,110,.06))}
+.sv-day h4{margin-left:-16px}
+.sv-ev{position:relative;border-top:0;margin:5px 0;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.025);border:1px solid var(--line);border-left:3px solid var(--line)}
+.sv-ev::before{content:"";position:absolute;left:-17px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--bg,#0b0d12);border:2px solid var(--mut)}
+.sv-ev.up{border-left-color:var(--green);background:linear-gradient(90deg,rgba(79,208,139,.08),transparent 60%)}
+.sv-ev.dn{border-left-color:var(--red);background:linear-gradient(90deg,rgba(240,80,110,.08),transparent 60%)}
+.sv-ev.up::before{border-color:var(--green)}
+.sv-ev.dn::before{border-color:var(--red)}
+.sv-ev em{justify-self:end;padding:2px 6px;border-radius:6px;white-space:nowrap}
+.sv-ev em.up{background:rgba(79,208,139,.14)}
+.sv-ev em.dn{background:rgba(240,80,110,.14)}
+@media (max-width:860px){.sv-ev{grid-template-columns:36px minmax(0,1fr) 58px auto 50px;padding:6px 8px}}

@@ -2664,3 +2664,55 @@ body.lite .hm-hero::after,body.idle .hm-hero::after{animation:none}
 body.lite .hm-hero::before,body.idle .hm-hero::before{animation:none;opacity:.3}
 @media (prefers-reduced-motion:reduce){.hm-hero::after{animation:none}.hm-hero::before{animation:none;opacity:.3}}
 #main:has(>.hm){overflow:clip}
+/* 익명 게시판 목록 촘촘하게(2026-12-14): 여백·글자 정리, 왼쪽 금빛 선, 수정·삭제는 내 글만 바로(나머지는 ⋯) */
+.tk-list{gap:8px}
+.tk-post{gap:5px;padding:11px 14px 10px;position:relative;border-left:2px solid transparent;transition:border-color .2s,background .2s}
+.tk-post:hover{border-left-color:rgba(217,164,65,.55);background:linear-gradient(90deg,rgba(217,164,65,.05),transparent 40%)}
+.tk-post.new{border-left-color:var(--gold)}
+.tk-post header{gap:7px;min-height:28px}.tk-post header>b{font-size:13px;color:#c9d2e0}.tk-post header small{font-size:12px}
+.tk-av{width:24px;height:24px}
+.tk-post h3{font-size:15px;line-height:1.35;color:var(--gold2)}
+.tk-text{font-size:14px;line-height:1.6}
+.tk-foot{margin-top:4px}
+.tk-tools{display:inline-flex;align-items:center;gap:2px;position:relative}
+.tk-mine{font-style:normal;font-size:11px;font-weight:700;color:var(--gold2);padding:2px 7px;border-radius:99px;background:rgba(217,164,65,.14);margin-right:4px}
+details.tk-tools>summary{list-style:none;cursor:pointer;font-weight:800;letter-spacing:1px;color:var(--mut);min-width:32px;justify-content:center}
+details.tk-tools>summary::-webkit-details-marker{display:none}
+details.tk-tools[open]>summary{color:var(--gold2)}
+.tk-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:flex;gap:2px;padding:4px;border-radius:10px;background:#0e1626;border:1px solid var(--line2);box-shadow:0 12px 28px -10px #000}
+/* 빈 화면 안내(core.js emptyBox, 2026-12-14) */
+.emp{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:28px 20px 24px;background:radial-gradient(ellipse at 50% 0,rgba(217,164,65,.08),transparent 65%),var(--panel,#0e1626)}
+.emp-ic{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:rgba(217,164,65,.1);box-shadow:inset 0 0 0 1px rgba(217,164,65,.35),0 0 24px -8px var(--gold);color:var(--gold2)}
+.emp-ic .ic{width:24px;height:24px}
+.emp>b{font-size:15px;color:var(--text)}
+.emp>p{margin:0;max-width:420px;font-size:13px;line-height:1.6;color:var(--mut)}
+.emp-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+/* 투표 카드 진행 막대(2026-12-14): 지난 시간 비율 · 참여 인원 비율 */
+.vt-prog{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vt-pb{display:grid;gap:4px}
+.vt-pb span{font-size:11.5px;color:var(--mut);font-weight:600}
+.vt-pb i{position:relative;display:block;height:6px;border-radius:99px;background:#141d2e;overflow:hidden;box-shadow:inset 0 0 0 1px #1f2b40}
+.vt-pb i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);border-radius:99px;background:linear-gradient(90deg,#7a5418,var(--gold));transition:width .6s}
+.vt-pb.t.soon i::after{background:linear-gradient(90deg,#8a2a2a,#e05a5a)}
+.vt-pb.t.end i::after{background:#3a465c}
+.vt-pb.p i::after{background:linear-gradient(90deg,#1f5c7a,#4fb3e0)}
+.vt-card.live{background:radial-gradient(ellipse at 100% 0,rgba(217,164,65,.08),transparent 55%),var(--panel,#0e1626)}
+/* 2026-12-14 모집 이름 고르기 창 · 홈 모집 띠도 블랙 골드 */
+#modal .sheet.rc-pick-sheet{border:1px solid rgba(217,180,100,.28);background:linear-gradient(180deg,#15130f,#0a0b0f);box-shadow:inset 0 1px 0 rgba(255,236,190,.08),0 30px 70px -30px #000}
+.rc-pick-sheet .mh,.rc-pick-sheet h3{color:#f3ead2}
+.rc-pick-sheet .mh .ic{color:#e9cf8a}
+.rc-pick .ph b{color:#f3ead2;font-weight:600}
+.rc-pick .ph .tag{background:none;border:1px solid rgba(217,180,100,.4);color:#e9cf8a}
+.rc-pick .ph .tag.ok{background:linear-gradient(90deg,#b8893a,#f6e3a8);color:#1a1204;border-color:transparent}
+.rc-pick .rc-chips button{border-radius:4px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#cfc8b6}
+.rc-pick .rc-chips button:hover:not(:disabled){border-color:rgba(217,180,100,.5);color:#f3ead2}
+.rc-pick .rc-chips button.on{background:linear-gradient(180deg,rgba(246,227,168,.22),rgba(184,137,58,.16));border-color:rgba(233,207,138,.7);color:#f6e3a8;box-shadow:0 0 10px -4px rgba(246,227,168,.6)}
+.rc-pick .rc-chips button.mine{outline:1px dashed rgba(233,207,138,.55);outline-offset:2px}
+.rc-pick>.rc-guest{border-top-color:rgba(217,180,100,.18)}
+.rc-pick>.btn.block{background:none;border:1px solid rgba(217,180,100,.35);color:#e9cf8a}
+.hm-day.st0{border-color:rgba(217,180,100,.32);background:radial-gradient(rgba(233,207,138,.1) 1px,transparent 1.2px) 0 0/12px 12px,linear-gradient(160deg,rgba(28,24,16,.97),rgba(10,11,15,.97))}
+.hm-day.st0 .hm-big b{color:#f3ead2;font-weight:300}
+.hm-day.st0 .hm-big small{color:#8a8578}
+.hm-day.st0 .hm-dots{gap:5px}
+.hm-day.st0 .hm-dots i{height:4px;border-radius:0;background:rgba(255,255,255,.08);box-shadow:none}
+.hm-day.st0 .hm-dots i.on{background:linear-gradient(90deg,#b8893a,#f6e3a8);box-shadow:0 0 8px rgba(246,227,168,.35)}

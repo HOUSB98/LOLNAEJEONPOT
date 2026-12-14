@@ -205,3 +205,32 @@ a.me-ch[href]:hover{background:rgba(255,255,255,.05)}
 .me-sw+.me-sw{margin-left:6px}
 .me-out{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line,rgba(255,255,255,.08))}
 @media (max-width:400px){.me-pin{display:none!important}.me-pin+.me-sw{margin-left:auto}} /* 좁은 폰: 이름 줄이 좁아지지 않게(선수 바꾸기 창에서 PIN 바꾸기) */
+/* 이름 고르기 개편(2026-12-14): 검색·라인 묶음·챔피언 그림 카드 */
+.me-hello{max-width:960px}
+.me-hello h1{margin-bottom:4px}
+.me-hello>p{padding:14px 16px;border-radius:14px;border:1px solid rgba(217,164,65,.3);background:radial-gradient(ellipse at 0 0,rgba(217,164,65,.12),transparent 60%),#0b111c;line-height:1.6}
+.me-pick-w{display:grid;gap:10px}
+.me-pk-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:2;padding:6px 0;background:linear-gradient(180deg,var(--bg,#05070d) 70%,transparent)}
+.me-pk-q{flex:1 1 200px;display:flex;align-items:center;gap:6px;padding-left:10px;border:1px solid var(--line2);border-radius:10px;background:#080d17}
+.me-pk-q .ic{width:16px;height:16px;color:var(--mut);flex:none}.me-pk-q .inp{border:0;background:transparent;box-shadow:none!important;min-width:0}
+.me-pk-l{display:flex;gap:4px;flex-wrap:wrap}
+.me-pk-l button{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:0 10px;border-radius:99px;border:1px solid var(--line2);background:#0b111c;color:var(--mut);font:600 12.5px var(--sans,inherit);cursor:pointer}
+.me-pk-l button .lic{width:14px;height:14px;color:var(--lc)}
+.me-pk-l button.on{color:#1a1204;background:var(--gold);border-color:var(--gold)}
+.me-pk-l button.on .lic{color:#1a1204}
+.me-pick{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.me-pick button{position:relative;overflow:hidden;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;align-items:end;gap:2px 8px;min-height:84px;padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--lc) 40%,#1a2536);background:#0b111c;text-align:left;transition:transform .18s,border-color .18s,box-shadow .18s}
+.me-pick button[hidden]{display:none}
+.me-pick .mp-art{position:absolute;inset:0;background:var(--img) center 25%/cover;opacity:.38;transition:opacity .25s,transform .4s}
+.me-pick button::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,13,.2),rgba(5,7,13,.92) 72%),linear-gradient(120deg,color-mix(in srgb,var(--lc) 26%,transparent),transparent 55%);z-index:1}
+.me-pick button>*:not(.mp-art){position:relative;z-index:2}
+.me-pick .mp-l{grid-row:2;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--lc) 22%,#0b111c);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lc) 55%,transparent)}
+.me-pick .mp-l .lic{width:15px;height:15px;color:var(--lc)}
+.me-pick .mp-n{grid-row:2;font:700 15px var(--sans,inherit);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 6px #000}
+.me-pick .mp-o{position:absolute!important;top:8px;right:10px;font-size:15px;font-weight:700;color:var(--gold2);text-shadow:0 1px 6px #000}
+.me-pick .mp-o em{font-style:normal;font-size:9.5px;margin-right:3px;opacity:.8}
+.me-pick button:hover{transform:translateY(-2px);border-color:var(--lc);box-shadow:0 12px 26px -16px var(--lc)}
+.me-pick button:hover .mp-art{opacity:.6;transform:scale(1.06)}
+.me-pick button.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 22px -8px var(--gold)}
+@media (max-width:560px){.me-pick{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.me-pick button{min-height:74px}.me-pk-l{overflow-x:auto;flex-wrap:nowrap;width:100%;scrollbar-width:none}.me-pk-l button{flex:none}}
+.me-sheet .me-pk-bar{background:none;position:static}

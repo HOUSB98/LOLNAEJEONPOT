@@ -1,7 +1,7 @@
 // 익명 게시판: 글쓴이는 누구든 '익명'으로만 보인다(이름·닉네임·기기 정보를 아예 저장하지 않는다).
 // 글마다 비밀번호를 정하고, 그 비밀번호로 본인이 고치거나 지운다(글·댓글 모두). 비밀번호는 원문이 아니라 해시만 저장한다.
 // 지운 글은 문서를 없애지 않고 deleted:true 로 표시한다(사이트 공통 규칙).
-import { S, page, act, esc, uid, col, refresh, toast, modal, closeModal, mh, ic, sha, needAdmin, DOTS, navDots, loginId } from './core.js';
+import { S, page, act, esc, uid, col, refresh, toast, modal, closeModal, mh, ic, sha, needAdmin, isAdmin, DOTS, navDots, loginId } from './core.js';
 import { sysChat } from './social.js';
 import { notify as hookNotify } from './hook.js';
 
@@ -205,6 +205,12 @@ act('cmEdit', (d) => {
 });
 act('cmAdminDel', (d) => needAdmin(() => { if (confirm('관리자 권한으로 이 댓글을 지울까요?')) cmRemove(d.pid, d.id, 'admin'); }));
 
+// 수정·삭제 버튼: 이 기기에서 쓴 글(또는 관리자)만 바로 보이고, 나머지 글은 '⋯' 안에 접어 둔다(다른 기기에서 쓴 글도 비밀번호로 고칠 수 있게)
+function tools(p) {
+  const btns = `<button class="btn ghost xs" data-a="tkEdit" data-id="${p.id}" title="글 수정">${ic('edit')}</button><button class="btn ghost xs" data-a="tkDel" data-id="${p.id}" title="글 삭제">${ic('trash')}</button>`;
+  if (p.id in myPosts() || isAdmin()) return `<span class="tk-tools mine">${p.id in myPosts() ? '<i class="tk-mine">내 글</i>' : ''}${btns}</span>`;
+  return `<details class="tk-tools"><summary class="btn ghost xs" title="글 수정·삭제(비밀번호)" aria-label="글 수정·삭제">⋯</summary><span class="tk-pop">${btns}</span></details>`;
+}
 page('talk', {
   render() {
     const list = posts(), shown = list;
@@ -225,8 +231,7 @@ page('talk', {
       <p class="hint">누가 썼는지 아무도 모릅니다. 글쓴이 정보는 저장되지 않고 모두 <b>익명</b>으로 보입니다.</p>
       ${form}
       <div class="tk-list">${shown.map((p) => `<article class="panel tk-post ${fresh(p) ? 'new' : ''}">
-          <header>${mask(p.id, 'tk-av')}<b>익명</b><small class="mut" title="${new Date(p.at).toLocaleString('ko')}">${ago(p.at)}${p.edited ? ' · 수정됨' : ''}</small><span class="grow"></span>
-            <button class="btn ghost xs" data-a="tkEdit" data-id="${p.id}" title="글 수정">${ic('edit')}</button><button class="btn ghost xs" data-a="tkDel" data-id="${p.id}" title="글 삭제">${ic('trash')}</button></header>
+          <header>${mask(p.id, 'tk-av')}<b>익명</b><small class="mut" title="${new Date(p.at).toLocaleString('ko')}">${ago(p.at)}${p.edited ? ' · 수정됨' : ''}</small><span class="grow"></span>${tools(p)}</header>
           ${p.title ? `<h3>${esc(p.title)}</h3>` : ''}<p class="tk-text">${esc(p.body)}</p>
           ${(() => { const c = cmBox(p); return `<div class="tk-foot">${rxBar(p)}${c.btn}</div>${c.box}`; })()}
         </article>`).join('') || (S.store.got?.('posts') === false ? '<div class="panel empty">글을 불러오는 중…</div>' : '<div class="panel empty">아직 글이 없어요. 첫 글을 남겨 보세요!</div>')}</div>

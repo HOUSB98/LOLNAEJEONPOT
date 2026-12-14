@@ -182,11 +182,11 @@ function oddsHTML() {
   return `<details class="panel gc-odds" ${wide ? 'open' : ''}><summary class="ph"><b>${ic('scale')}뽑기 확률 공개</b><small class="mut">모든 뽑기는 아래 확률로 무작위 결정됩니다</small><span class="grow"></span><i class="gc-odds-x">펼치기</i></summary>
     <div class="gc-odds-g">
       <div><h4>챔피언 뽑기</h4><table class="tbl gc-tbl"><thead><tr><th class="l">결과</th><th>확률</th><th>대상</th><th>개당</th></tr></thead><tbody>
-        <tr class="miss"><td class="l"><i style="--c:${TIER.miss.c}"></i>꽝</td><td class="mono">${CH_MISS}%</td><td>-</td><td>-</td></tr>
-        <tr><td class="l"><i style="--c:${CHAMP_COLOR}"></i>챔피언 (전원 동일)</td><td class="mono">${100 - CH_MISS}%</td><td class="mono">${nc || '…'}종</td><td class="mono">${nc ? fmtPct((100 - CH_MISS) / nc) : '-'}</td></tr>
+        <tr class="miss"><td class="l"><i style="--c:${TIER.miss.c}"></i>꽝</td><td class="mono gc-pc" style="--c:${TIER.miss.c};--w:${Math.sqrt(CH_MISS / 100) * 100}%"><u></u>${CH_MISS}%</td><td>-</td><td>-</td></tr>
+        <tr><td class="l"><i style="--c:${CHAMP_COLOR}"></i>챔피언 (전원 동일)</td><td class="mono gc-pc" style="--c:${CHAMP_COLOR};--w:${Math.sqrt((100 - CH_MISS) / 100) * 100}%"><u></u>${100 - CH_MISS}%</td><td class="mono">${nc || '…'}종</td><td class="mono">${nc ? fmtPct((100 - CH_MISS) / nc) : '-'}</td></tr>
       </tbody></table><p class="hint">중복이면 조각 ${c.champDup}개</p></div>
       <div><h4>스킨 뽑기 <small class="mut">(가격이 비쌀수록 낮음)</small></h4><table class="tbl gc-tbl"><thead><tr><th class="l">등급</th><th>확률</th><th>스킨 수</th><th>개당</th><th>중복 조각</th></tr></thead><tbody>
-        ${rows.map((r) => `<tr class="${r.k}"><td class="l"><i style="--c:${r.c}"></i>${r.name}${r.price ? ` <small class="mut">${r.price}</small>` : ''}</td><td class="mono">${fmtPct(r.p)}</td><td class="mono">${r.k === 'miss' ? '-' : G.cat ? r.n : '…'}</td><td class="mono">${r.k === 'miss' || !r.n ? '-' : fmtPct(r.eff / r.n)}</td><td class="mono">${r.shard || '-'}</td></tr>`).join('')}
+        ${rows.map((r) => `<tr class="${r.k}"><td class="l"><i style="--c:${r.c}"></i>${r.name}${r.price ? ` <small class="mut">${r.price}</small>` : ''}</td><td class="mono gc-pc" style="--c:${r.c};--w:${Math.sqrt(Math.max(0, r.p) / 100) * 100}%"><u></u>${fmtPct(r.p)}</td><td class="mono">${r.k === 'miss' ? '-' : G.cat ? r.n : '…'}</td><td class="mono">${r.k === 'miss' || !r.n ? '-' : fmtPct(r.eff / r.n)}</td><td class="mono">${r.shard || '-'}</td></tr>`).join('')}
       </tbody></table>${G.cat && rows.some((r) => r.to && r.p) ? `<p class="hint">스킨이 없는 등급: ${rows.filter((r) => r.to && r.p).map((r) => `${r.name} → ${r.to}`).join(', ')} (그 등급이 뽑히면 아래 등급 스킨이 나와요)</p>` : ''}${G.catNote ? `<p class="hint bad">${esc(G.catNote)}</p>` : G.cat ? '' : '<p class="hint">스킨 목록을 불러오는 중…</p>'}</div>
     </div>
     <p class="hint">뽑기권: 오픈(11/17) 이후 내전 ${c.every.champ}판마다 챔피언 뽑기권 1장, ${c.every.skin}판마다 스킨 뽑기권 1장 · <b>희생 보너스</b> 주라인이 아닌 라인으로 ${c.sac}판마다 챔피언 뽑기권 1장 · 오픈 기념 챔피언 ${c.welcome.champ}장·스킨 ${c.welcome.skin}장 · <b>출석</b> 매일 챔피언 ${c.daily.champ}장·스킨 ${c.daily.skin}장(그날 안 쓰면 사라짐, 먼저 쓰임) · <b>조각</b> 챔피언 뽑기권 ${c.shop.champ}개 / 스킨 뽑기권 ${c.shop.skin}개로 교환</p></details>`;
@@ -194,9 +194,13 @@ function oddsHTML() {
 function lockHTML() {
   const list = [...S.st.list].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   const has = G.doc?.pinHash, sel = G.pid, wait = sel && G.docFor !== sel;
-  return `<div class="panel gc-lock">${ic('lock')}<div class="gc-lock-in"><b>내 선수로 들어가기</b>
+  const step = sel ? 2 : 1; // 1 선수 고르기 → 2 PIN → 3 뽑기(열고 나면 이 화면은 사라짐)
+  const st = (n) => (n < step ? 'done' : n === step ? 'now' : '');
+  return `<div class="panel gc-lock gc-lock2">
+    <div class="gc-hero" aria-hidden="true"><i class="gc-cap c1"></i><i class="gc-cap c2"></i><i class="gc-cap c3"></i><span class="gc-hero-ic">${ic('lock')}</span></div>
+    <div class="gc-lock-in"><b>내 선수로 들어가기</b>
     <p class="mut sm">뽑기권은 본인만 쓸 수 있도록 선수마다 PIN으로 잠가요. 처음이면 PIN을 새로 정하고, 이 기기에서는 다시 묻지 않아요.</p>${PIN_NOTE}
-    <ol class="gc-steps"><li>PIN 정하기</li><li>기본 챔피언 1개 고르기 <small>(처음 한 번만)</small></li><li>뽑기 · 카드에 적용</li></ol>
+    <ol class="gc-steps2"><li class="${st(1)}"><i>1</i><span>선수 고르기</span></li><li class="${st(2)}"><i>2</i><span>${sel && !wait && !has ? 'PIN 새로 정하기' : 'PIN 입력'}</span></li><li class="${st(3)}"><i>3</i><span>기본 챔피언 · 뽑기</span></li></ol>
     <form id="gcf" class="gc-lock-f"><select class="inp" id="gcp" data-c="gcPick"><option value="">선수 선택</option>${list.map((s) => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
       <input class="inp" id="gcpin" type="password" inputmode="numeric" maxlength="8" placeholder="${sel ? (wait ? '확인 중…' : has ? 'PIN 입력' : '새 PIN 정하기 (4~8자리)') : 'PIN'}" autocomplete="off" ${sel ? '' : 'disabled'}>
       ${sel && !wait && !has ? '<input class="inp" id="gcpin2" type="password" inputmode="numeric" maxlength="8" placeholder="PIN 한 번 더" autocomplete="off">' : ''}

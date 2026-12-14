@@ -4,7 +4,7 @@
 // 마감 뒤에 처음 본 사람이 한 번 세어 결과(res{키: 표 수}, resN)를 투표 문서에 적는다 → 진행 중에는 결과도, 누가 어디에 찍었는지도 안 보인다.
 // 만든 사람은 본인 PIN(로그인·가챠와 같은 PIN)을 넣어 고치기·마감·삭제를 한다. 관리자는 어떤 투표든(모두 한꺼번에도) 지울 수 있다.
 // 지우기는 문서를 없애지 않고 deleted:true. 새 투표는 만든 뒤 24시간 동안, 아직 참여하지 않은 접속자에게 알림 카드를 띄운다.
-import { S, page, act, esc, col, refresh, toast, modal, closeModal, mh, ic, needAdmin, isAdmin, DOTS, navDots, loginId, go, ddMenu, pname, moreTop } from './core.js';
+import { S, page, act, esc, col, refresh, toast, modal, closeModal, mh, ic, needAdmin, isAdmin, DOTS, navDots, loginId, go, ddMenu, pname, moreTop, emptyBox } from './core.js';
 import { pinHash } from './gacha.js';
 import { sysChat } from './social.js';
 
@@ -50,6 +50,7 @@ let popT = 0;
 // 아직 안 한 투표 → 마감이 가까운 순으로 하나를 크게 보여 주고, 여러 개면 개수 + 누르면 투표 화면. 받은 투표 목록으로만 그린다(읽기 없음)
 const leftShort = (v) => { const ms = +v.end - now(); return ms >= 864e5 ? `${Math.floor(ms / 864e5)}일 남음` : ms >= 3600e3 ? `${Math.floor(ms / 3600e3)}시간 남음` : `${Math.max(1, Math.ceil(ms / 60e3))}분 남음`; };
 function shortcut(m) {
+  if (!S.store) return '';
   const me = loginId(), list = votes().filter((v) => !ended(v)).sort((a, b) => (!!(me && a.voters?.[me]) - !!(me && b.voters?.[me])) || +a.end - +b.end);
   if (!list.length) return '';
   const v = list[0], done = !!(me && v.voters?.[me]), soon = +v.end - now() < 3600e3;
@@ -58,7 +59,7 @@ function shortcut(m) {
     <span class="vsc-r"><span class="vsc-t">${esc(v.title)}</span>${done ? '<i class="vsc-b ok">✓ 참여</i>' : me ? '<i class="vsc-b go">참여 전</i>' : ''}</span></a>`;
 }
 function sideDraw() {
-  const cta = document.querySelector('#side .side-cta'); if (!cta) return;
+  const cta = document.querySelector('#side .side-cta'); if (!cta || !S.store) return; // 초대 링크 없는 화면 등 DB 연결 전에는 그리지 않음
   let el = document.getElementById('vtside');
   const html = shortcut(false);
   if (!html) { el?.remove(); return; }
@@ -170,6 +171,8 @@ function card(v, me) {
     <header class="vt-h"><span class="vt-by">${ic('user')}${pname(v.by)}</span><small class="mut">${ago(v.at)}${v.edited ? ' · 고침' : ''}</small><span class="grow"></span>
       <span class="vt-left ${done ? 'end' : +v.end - now() < 3600e3 ? 'soon' : ''}" title="마감 ${endAt(v.closed ? v.closedAt || v.end : v.end)}">${ic('clock')}${done ? '마감됨' : left(v)}</span>${menu}</header>
     <h3 class="vt-ti">${esc(v.title)}</h3>${v.desc ? `<p class="vt-desc">${esc(v.desc)}</p>` : ''}
+    ${(() => { const tp = done ? 100 : Math.max(0, Math.min(100, ((now() - +v.at) / Math.max(1, +v.end - +v.at)) * 100)), tot = S.st?.list?.length || 0, pp = tot ? Math.min(100, (n / tot) * 100) : 0;
+      return `<div class="vt-prog"><div class="vt-pb t ${done ? 'end' : tp > 85 ? 'soon' : ''}"><span>${done ? '마감' : '남은 시간'}</span><i style="--p:${tp.toFixed(1)}%"></i></div><div class="vt-pb p"><span>참여 ${n}${tot ? `/${tot}` : ''}명</span><i style="--p:${pp.toFixed(1)}%"></i></div></div>`; })()}
     <div class="vt-tags"><span>${v.multi ? '여러 개 선택' : '하나만 선택'}</span><span>${ic('lock')}비밀 투표</span>${done ? '' : `<span>마감 ${endAt(v.end)}</span>`}</div>
     ${optRows(v, me)}
     <footer class="vt-f">${foot}</footer>
@@ -203,7 +206,7 @@ page('vote', {
       <p class="hint">${ic('lock')} 비밀 투표예요. <b>누가 참여했는지</b>만 보이고, 누가 어디에 찍었는지는 아무도 몰라요. 결과는 마감된 뒤에 공개돼요.</p>
       ${form(me)}
       <section class="vt-sec"><h2 class="vt-h2">진행 중 <small>${live.length}</small></h2>
-        <div class="vt-list">${live.map((v) => card(v, me)).join('') || `<div class="panel empty">${loading ? '투표를 불러오는 중…' : '진행 중인 투표가 없어요. 첫 투표를 만들어 보세요!'}</div>`}</div></section>
+        <div class="vt-list">${live.map((v) => card(v, me)).join('') || (loading ? '<div class="panel empty">투표를 불러오는 중…</div>' : emptyBox('vote', '진행 중인 투표가 없어요', '내전 날짜·규칙처럼 다 같이 정할 일이 있으면 투표를 열어 보세요. 누가 어디에 찍었는지는 아무도 몰라요.', me && !VT.open ? `<button class="btn pri sm" data-a="vtOpen">${ic('plus')}새 투표 만들기</button>` : ''))}</div></section>
       ${done.length ? `<section class="vt-sec"><h2 class="vt-h2">마감된 투표 <small>${done.length}</small></h2><div class="vt-list">${done.map((v) => card(v, me)).join('')}</div></section>` : ''}
       ${!loading && !VT.noMore && col('votes').length >= 8 ? `<button class="btn block ghost" data-a="vtMore" ${VT.loading ? 'disabled' : ''}>${VT.loading ? '불러오는 중…' : '이전 투표 더 보기'}</button>` : ''}
       ${isAdmin() ? `<div class="vt-adm"><button class="btn ghost sm danger" data-a="vtAdminAll">${ic('trash')}관리자: 투표 모두 지우기</button></div>` : ''}`;

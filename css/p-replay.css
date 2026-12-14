@@ -27,3 +27,15 @@
 .rq-teams span .ci{width:20px;height:20px;border-radius:50%}
 .rq-teams span.miss{opacity:.55;font-style:italic}
 @media (max-width:860px){.rq-teams{grid-template-columns:1fr}}
+/* 리플레이 첫 화면(2026-12-14): 3단계 안내 + 설명은 접기 */
+.rp-steps{list-style:none;margin:12px 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;counter-reset:none}
+.rp-steps li{position:relative;display:grid;gap:4px;padding:14px 14px 12px 50px;border-radius:14px;border:1px solid var(--line2);background:linear-gradient(180deg,#0e1524,#090d16)}
+.rp-steps li i{position:absolute;left:14px;top:14px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--mono);font-style:normal;background:var(--gold);color:#1a1204;box-shadow:0 0 14px -4px var(--gold)}
+.rp-steps li b{font-size:13.5px;color:var(--text)}
+.rp-steps li span{font-size:12px;color:var(--mut);word-break:break-all}
+.rp-steps li:not(:last-child)::after{content:"";position:absolute;right:-9px;top:50%;width:8px;height:2px;background:var(--gold);opacity:.5}
+.rp-more>summary{list-style:none;cursor:pointer}.rp-more>summary::-webkit-details-marker{display:none}
+.rp-more .rp-x{font-style:normal;font-size:12px;color:var(--gold2)}
+.rp-more[open] .rp-x{font-size:0}.rp-more[open] .rp-x::after{content:"접기";font-size:12px}
+.rp-more-g{align-items:start}
+@media (max-width:700px){.rp-steps{grid-template-columns:1fr}.rp-steps li:not(:last-child)::after{right:auto;left:26px;top:auto;bottom:-9px;width:2px;height:8px}}
