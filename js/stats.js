@@ -3,17 +3,14 @@ export const LANES = ['top', 'jg', 'mid', 'adc', 'sup'];
 export const LANE_NAME = { top: '탑', jg: '정글', mid: '미드', adc: '원딜', sup: '서폿' };
 export const LANE_ICON = { top: '🗡️', jg: '🌳', mid: '🪄', adc: '🏹', sup: '🛡️' };
 export const DEFAULTS = { scale: 23.5, k: 12, leagueName: '친구 내전 리그' };
-// 라인 점수 100점 만점(2026-12-14, 예전 20점 만점). 화면·저장·팀 점수 합은 100점 기준이고, 예전 20점 기준으로 맞춰 둔 값
-// (예상 승률 스케일 settings.scale·시작 MMR 식)은 점수 차를 SCU로 나눠 그대로 쓴다 → 같은 선수·같은 팀이면 예상 승률·MMR·OVR이 예전과 똑같다.
-// 예전 문서는 그대로 두고 읽을 때 ×5: 선수 문서는 sc100:true, 경기 snap은 s100:true, 점수 변경 기록 항목은 s100:true가 붙은 것만 100점 기준.
-// 점수를 저장할 때는 반드시 sc100:true(경기 snap·기록 항목은 s100:true)를 함께 쓴다.
-export const SC_MAX = 100, SCU = 5;
-export const normScores = (p) => (p?.sc100 ? { ...(p.scores || {}) } : Object.fromEntries(LANES.filter((l) => p?.scores?.[l] != null).map((l) => [l, (+p.scores[l] || 0) * SCU])));
-export const normP = (p) => (!p || p.sc100 ? p : { ...p, scores: normScores(p), sc100: true });
-export const normSnap = (sn) => (!sn || sn.s100 ? sn : { ...sn, ...(typeof sn.bs === 'number' ? { bs: sn.bs * SCU } : {}), ...(typeof sn.rs === 'number' ? { rs: sn.rs * SCU } : {}), s100: true });
-export const normLog = (items) => (items || []).map((x) => (!x || x.s100 ? x : { ...x, from: (+x.from || 0) * SCU, to: (+x.to || 0) * SCU, s100: true }));
-// 팀 점수 차(100점 기준) → 예상 승률. scale은 예전 20점 기준 그대로(관리 화면 보정 값과 호환)
-export const scoreProb = (diff, scale) => winProb(diff / SCU, scale);
+// 라인 점수 최대 30점(2026-12-14, 예전 20점). 점수 숫자·계산식은 예전 그대로(20점 이하 값의 의미가 같음).
+// 2026-12-14에 잠깐 100점 기준으로 저장된 문서(선수 sc100, 경기 snap.s100, 변경 기록 s100)는 읽을 때 ÷5로 되돌려 쓴다.
+export const SC_MAX = 30;
+const fix100 = (v) => Math.round((+v || 0) * 2) / 10; // 100점 기준 값 → 예전 기준(÷5, 소수 한 자리)
+export const normScores = (p) => (p?.sc100 ? Object.fromEntries(Object.entries(p.scores || {}).map(([l, v]) => [l, fix100(v)])) : { ...(p?.scores || {}) });
+export const normP = (p) => (p?.sc100 ? { ...p, scores: normScores(p), sc100: false } : p);
+export const normSnap = (sn) => (sn?.s100 ? { ...sn, ...(typeof sn.bs === 'number' ? { bs: sn.bs / 5 } : {}), ...(typeof sn.rs === 'number' ? { rs: sn.rs / 5 } : {}), s100: false } : sn);
+export const normLog = (items) => (items || []).map((x) => (x?.s100 ? { ...x, from: fix100(x.from), to: fix100(x.to), s100: false } : x));
 
 const TIER_BASE = { 아이언: 800, 브론즈: 900, 실버: 1000, 골드: 1100, 플래티넘: 1200, 에메랄드: 1300, 다이아몬드: 1400 };
 export function tierToMmr(t) {
@@ -25,10 +22,10 @@ export function tierToMmr(t) {
   const div = +(t.match(/\s([1-4])(\s|$)/) || [0, 4])[1];
   return Math.round(TIER_BASE[name] + (4 - div) * 25 + lp * 0.25);
 }
-export const avgScore = (p) => LANES.reduce((s, l) => s + (+p.scores?.[l] || 0), 0) / 5; // p는 100점 기준(normP)
-export const initMmr = (p) => +p.mmrInit || tierToMmr(p.soloTier) || Math.round(900 + (40 / SCU) * avgScore(normP(p))); // 예전 식 900 + 40×(20점 기준 평균)과 같은 값
-// OVR = 내전 MMR 50% + 상위 3개 라인 점수 50% (내 페이지의 '지난 내전 전 순위'도 같은 식으로 계산). 라인 점수는 100점 기준 그대로(예전 20점×5와 같음)
-export const ovrOf = (p, mmr) => { const q = normP(p), t = LANES.map((l) => +q.scores?.[l] || 0).sort((a, b) => b - a); return Math.round(0.5 * Math.max(0, Math.min(100, (mmr - 900) / 7)) + 0.5 * ((t[0] + t[1] + t[2]) / 3)); };
+export const avgScore = (p) => LANES.reduce((s, l) => s + (+p.scores?.[l] || 0), 0) / 5;
+export const initMmr = (p) => +p.mmrInit || tierToMmr(p.soloTier) || Math.round(900 + 40 * avgScore(normP(p)));
+// OVR = 내전 MMR 50% + 상위 3개 라인 점수 50% (내 페이지의 '지난 내전 전 순위'도 같은 식으로 계산)
+export const ovrOf = (p, mmr) => { const t = LANES.map((l) => +normP(p).scores?.[l] || 0).sort((a, b) => b - a); return Math.round(0.5 * Math.max(0, Math.min(100, (mmr - 900) / 7)) + 0.5 * Math.min(100, ((t[0] + t[1] + t[2]) / 3) * 5)); };
 export const winProb = (diff, scale) => 1 / (1 + Math.pow(10, -diff / scale));
 export const pct = (w, g) => (g ? Math.round((w / g) * 100) : null);
 export function dayKey(at) {
@@ -43,7 +40,7 @@ export const XKEYS = ['mk', 'jk', 'pd', 'md', 'td', 'obj', 'tur', 'heal', 'healT
 
 export function compute(playerList, matchList, settings, opt = {}) { // opt.mmr0: 선수별 시작 MMR(시즌 계산 때 그 시즌 직전의 통산 MMR로 이어 가기)
   const cfg = { ...DEFAULTS, ...settings };
-  const players = playerList.filter((p) => !p.deleted).map(normP); // 라인 점수를 100점 기준으로(예전 20점 문서는 ×5)
+  const players = playerList.filter((p) => !p.deleted).map(normP);
   const matches = matchList.filter((m) => !m.deleted && m.winner).sort((a, b) => a.at - b.at || (a.seq || 0) - (b.seq || 0));
   const P = {};
   for (const p of players) {
@@ -62,7 +59,7 @@ export function compute(playerList, matchList, settings, opt = {}) { // opt.mmr0
   matches.forEach((m, idx) => {
     const sc = (ids) => ids.reduce((s, id, i) => s + (+P[id]?.p.scores?.[LANES[i]] || 0), 0);
     const sn = normSnap(m.snap), bs = sn?.bs ?? sc(m.blue), rs = sn?.rs ?? sc(m.red);
-    const pBlue = sn?.pBlue ?? scoreProb(bs - rs, cfg.scale);
+    const pBlue = sn?.pBlue ?? winProb(bs - rs, cfg.scale);
     const avg = (ids) => ids.reduce((s, id) => s + (P[id]?.mmr || 1200), 0) / ids.length;
     const mb = avg(m.blue), mr = avg(m.red);
     const eb = 1 / (1 + Math.pow(10, (mr - mb) / 400));
@@ -251,8 +248,7 @@ export function seasonCompute(full, playerList, matchList, settings, k) {
 
 export const CAL_MIN = 30, CAL_BINS = [[0.5, 0.55], [0.55, 0.6], [0.6, 0.65], [0.65, 0.7], [0.7, 1.01]];
 export function calibrate(st, scale = st.cfg.scale) {
-  const rows = st.matches.map((m) => { const mi = st.MI[m.id]; return { d: (mi.bs - mi.rs) / SCU, // 스케일은 20점 기준
- w: m.winner === 'blue' ? 1 : 0, eb: mi.eb, snap: m.snap?.pBlue != null }; });
+  const rows = st.matches.map((m) => { const mi = st.MI[m.id]; return { d: mi.bs - mi.rs, w: m.winner === 'blue' ? 1 : 0, eb: mi.eb, snap: m.snap?.pBlue != null }; });
   const use = rows.filter((r) => Math.abs(r.d) > 1e-9), n = use.length; // 점수가 똑같았던 경기는 스케일과 상관없이 50%라 뺀다
   const loss = (sc) => use.reduce((a, r) => { const p = Math.min(1 - 1e-9, Math.max(1e-9, winProb(r.d, sc))); return a - Math.log(r.w ? p : 1 - p); }, 0) / (n || 1);
   const brier = (sc) => use.reduce((a, r) => a + (winProb(r.d, sc) - r.w) ** 2, 0) / (n || 1);
@@ -287,7 +283,7 @@ const pairIdx = (map, self) => {
 const anyPair = (s, c, map, self, min, ok) => (pairIdx(map, self).get(s.id) || []).some((v) => v.g >= min && ok((v.w / v.g) * 100));
 const first5 = (s) => s.results.slice(0, 5).filter(Boolean).length;
 const last5 = (s) => s.recent.filter(Boolean).length;
-const all8 = (s) => LANES.every((l) => (s.p.scores?.[l] || 0) >= 40);
+const all8 = (s) => LANES.every((l) => (s.p.scores?.[l] || 0) >= 8);
 export const MASTER_G = 10, MASTER_WR = 0.6; // 챔피언 장인 배지 기준(compute에서 칭호 맨 앞에 붙임)
 export const TITLES = [
   { e: '👑', n: '천하제일인', d: '15판 이상 출전자 중 승률 1위 (승률 55% 이상)', test: (s, c) => c.q15 === s && s.wr >= 55 },
@@ -331,8 +327,8 @@ export const TITLES = [
   { e: '🧲', n: '주작문도', d: '10판 이상, 80% 이상을 레드 진영에서만 출전', test: (s) => s.g >= 10 && s.side.red.g / s.g >= 0.8 },
   { e: '🎰', n: '도신', d: '10판 이상, 30% 이상을 예상 승률 40% 미만 팀에서 출전', test: (s) => s.g >= 10 && s.dogGames / s.g >= 0.3 },
   { e: '⚖️', n: '음양평형', d: '10판 이상, 승률이 딱 50%', test: (s) => s.g >= 10 && s.w * 2 === s.g },
-  { e: '🍚', n: '국밥', d: '모든 라인 점수 40점 이상, 어디 넣어도 든든', test: (s) => all8(s) },
-  { e: '🦄', n: '한우물', d: '한 라인 75점 이상, 나머지는 모두 30점 이하', test: (s) => { const v = LANES.map((l) => s.p.scores?.[l] || 0).sort((a, b) => b - a); return v[0] >= 75 && v[1] <= 30; } },
+  { e: '🍚', n: '국밥', d: '모든 라인 점수 8점 이상, 어디 넣어도 든든', test: (s) => all8(s) },
+  { e: '🦄', n: '한우물', d: '한 라인 15점 이상, 나머지는 모두 6점 이하', test: (s) => { const v = LANES.map((l) => s.p.scores?.[l] || 0).sort((a, b) => b - a); return v[0] >= 15 && v[1] <= 6; } },
   // --- 리플레이·KDA 기록 기반 ---
   { e: '💥', n: '파천신공', d: '리플레이 3판 이상, 팀 피해량의 평균 30% 이상을 혼자 담당', test: (s) => s.dx?.g >= 3 && s.dx.share >= 0.3 },
   { e: '🌾', n: '곡창지기', d: '리플레이 3판 이상, 분당 CS 7개 이상', test: (s) => s.dx?.g >= 3 && s.dx.cspm >= 7 },
@@ -391,7 +387,7 @@ export function evalLineup(blue, red, st) {
   const bs = lanes.reduce((a, x) => a + x.bs, 0), rs = lanes.reduce((a, x) => a + x.rs, 0);
   const mm = (ids) => { const v = ids.filter((id) => st.P[id]); return v.length ? v.reduce((a, id) => a + st.P[id].mmr, 0) / v.length : 0; };
   const full = blue.every(Boolean) && red.every(Boolean);
-  return { lanes, bs, rs, pBlue: scoreProb(bs - rs, st.cfg.scale), mmrB: mm(blue), mmrR: mm(red), full };
+  return { lanes, bs, rs, pBlue: winProb(bs - rs, st.cfg.scale), mmrB: mm(blue), mmrR: mm(red), full };
 }
 // AI 팀 배정: 라인마다 두 사람이 정해져 있을 때 누가 블루/레드로 갈지 2^5가지를 모두 따져 점수 합 차이가 가장 작은 배치를 고른다.
 // 규칙: 원딜 중 점수가 더 높은 사람과 서폿 중 점수가 더 높은 사람은 같은 팀이 될 수 없다(둘 중 한 라인이라도 동점이면 이 규칙은 적용하지 않음).
@@ -435,7 +431,7 @@ export function commentary(ev, st) {
   out.push(d < 0.04 ? '이야~ 이건 정말 누가 이길지 모르겠습니다!' : d < 0.1 ? `${ev.pBlue > 0.5 ? '블루' : '레드'}가 살짝 웃고 있지만 뚜껑은 열어봐야 압니다!` : `점수만 보면 ${ev.pBlue > 0.5 ? '블루' : '레드'} 쪽으로 기울었습니다. 팀 다시 짜야 하는 거 아닙니까?`);
   if (Math.abs(ev.mmrB - ev.mmrR) >= 5) out.push(d >= 0.04 && ev.mmrB > ev.mmrR === ev.pBlue > 0.5 ? `MMR도 ${ev.mmrB > ev.mmrR ? '블루' : '레드'}가 더 높아요!` : `그런데 MMR은 ${ev.mmrB > ev.mmrR ? '블루' : '레드'}가 더 높아요!`);
   const key = [...ev.lanes].sort((a, b) => Math.abs(b.bs - b.rs) - Math.abs(a.bs - a.rs))[0];
-  if (Math.abs(key.bs - key.rs) >= 15) out.push(`오늘 승부처는 ${LANE_NAME[key.lane]}! ${nm(key.bs > key.rs ? key.b : key.r)} 선수가 여기서 확실히 앞서 있어요!`);
+  if (Math.abs(key.bs - key.rs) >= 3) out.push(`오늘 승부처는 ${LANE_NAME[key.lane]}! ${nm(key.bs > key.rs ? key.b : key.r)} 선수가 여기서 확실히 앞서 있어요!`);
   let h2h = null;
   ev.lanes.forEach((x) => {
     const v = st.laneVs[x.b]?.[x.lane + '|' + x.r];
@@ -449,7 +445,7 @@ export function commentary(ev, st) {
 }
 export function playerLine(s, st) {
   const sc = LANES.map((l) => [l, +s.p.scores?.[l] || 0]).sort((a, b) => b[1] - a[1]);
-  const out = [`OVR ${s.ovrRank}위 · ${LANE_NAME[sc[0][0]]} ${sc[0][1]}점` + (sc[0][1] - sc[1][1] >= 20 ? `, 2순위보다 ${+(sc[0][1] - sc[1][1]).toFixed(1)}점 높은 뚜렷한 원포지션 강자입니다.` : sc[0][1] - sc[4][1] <= 15 ? '의 올라운더입니다.' : '가 주무기입니다.')];
+  const out = [`OVR ${s.ovrRank}위 · ${LANE_NAME[sc[0][0]]} ${sc[0][1]}점` + (sc[0][1] - sc[1][1] >= 4 ? `, 2순위보다 ${+(sc[0][1] - sc[1][1]).toFixed(1)}점 높은 뚜렷한 원포지션 강자입니다.` : sc[0][1] - sc[4][1] <= 3 ? '의 올라운더입니다.' : '가 주무기입니다.')];
   if (!s.g) return out[0] + ' 아직 내전 출전 기록이 없습니다.';
   const ml = LANES.map((l) => [l, s.lanes[l]]).sort((a, b) => b[1].g - a[1].g)[0];
   out.push(`실전 최다 출전은 ${LANE_NAME[ml[0]]}(${ml[1].g}판·${pct(ml[1].w, ml[1].g)}%)입니다.`);

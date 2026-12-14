@@ -1,6 +1,6 @@
 // 선수 카드(홀로 카드) / 솔랭 분석 (케미 화면은 2026-11-30 없앰)
 import { S, page, act, esc, pname, go, refresh, fmtDT, wrClass, wrBar, dots, streak, titleChips, champIcon, splashUrl, tileUrl, artUrl, sigChamp, baseChamp, skinList, skinBad, pickChamp, needAdmin, isAdmin, modal, closeModal, mh, toast, ic, logo, countUp, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
-import { chem, playerLine } from './stats.js';
+import { chem, playerLine, SC_MAX } from './stats.js';
 import { cardChamp, canPickChamp, gname, szStats } from './core.js';
 import { szList, szCur, szShort, szName } from './stats.js';
 // 크리스마스 이벤트 아이템 '카드 크리스마스 테두리'(players.xmf = 끝나는 시각)
@@ -42,7 +42,7 @@ const skinTier = (s) => { const k = s.p?.skin; return k && k.champ === s.p.champ
 function holo(s, n) {
   const p = s.p, r = rarity(s, n), sc = LANES.map((l) => [l, +p.scores?.[l] || 0]).sort((a, b) => b[1] - a[1]);
   const weak = sc[4][0], sig = cardChamp(s), line = playerLine(s, S.st).split('. ')[0].replace(/\.$/, '') + '.';
-  const move = ([l, v]) => `<div class="hc-move"><span class="en">${LANE_ICON[l].repeat(v >= 75 ? 3 : v >= 45 ? 2 : 1)}</span><div><b>${MOVE[l]}</b><small>${LANE_NAME[l]} 승률 ${s.lanes[l].g ? `${pct(s.lanes[l].w, s.lanes[l].g)}% (${s.lanes[l].g}판)` : '기록 없음'}</small></div><em class="mono">${Math.round(v * 10)}</em></div>`;
+  const move = ([l, v]) => `<div class="hc-move"><span class="en">${LANE_ICON[l].repeat(v >= 15 ? 3 : v >= 9 ? 2 : 1)}</span><div><b>${MOVE[l]}</b><small>${LANE_NAME[l]} 승률 ${s.lanes[l].g ? `${pct(s.lanes[l].w, s.lanes[l].g)}% (${s.lanes[l].g}판)` : '기록 없음'}</small></div><em class="mono">${Math.round(v * 10)}</em></div>`;
   return `<div class="holo-wrap ${r[2]} ${skinTier(s)}${xmf(s)}" style="--tc:${LANE_COLOR[s.mainLane]}">
     <div class="holo-tilt"><div class="holo ${r[2]}">
     <div class="hc-in">
@@ -182,8 +182,8 @@ function cardView(id) {
     <div class="chips big">${szBadges(id)}${titleChips(s) || '<span class="mut sm">아직 칭호 없음</span>'}</div>
     ${szPanel(id)}
     ${growthPanel(s)}
-    <div class="panel"><div class="ph"><b>라인 파워</b><small class="mut">점수(100점 만점) · 세로선은 리그 평균 · 오른쪽은 라인 승률</small></div>
-      ${LANES.map((l) => { const v = +p.scores?.[l] || 0, a = st.laneAvg[l], rk = st.laneRank[id][l]; return `<div class="pw">${LANE_ICON[l]}<span>${LANE_NAME[l]}</span><div class="bar"><i style="width:${Math.min(100, v)}%;background:${LANE_COLOR[l]}"></i><u style="left:${Math.min(100, a)}%"></u></div><b class="mono">${v}</b><small class="mono">${rk}위</small><small class="mono ${wrClass(pct(s.lanes[l].w, s.lanes[l].g))}">${s.lanes[l].g ? `${pct(s.lanes[l].w, s.lanes[l].g)}% (${s.lanes[l].g})` : '—'}</small></div>`; }).join('')}</div>
+    <div class="panel"><div class="ph"><b>라인 파워</b><small class="mut">점수(30점 만점) · 세로선은 리그 평균 · 오른쪽은 라인 승률</small></div>
+      ${LANES.map((l) => { const v = +p.scores?.[l] || 0, a = st.laneAvg[l], rk = st.laneRank[id][l]; return `<div class="pw">${LANE_ICON[l]}<span>${LANE_NAME[l]}</span><div class="bar"><i style="width:${Math.min(100, (v / SC_MAX) * 100)}%;background:${LANE_COLOR[l]}"></i><u style="left:${Math.min(100, (a / SC_MAX) * 100)}%"></u></div><b class="mono">${v}</b><small class="mono">${rk}위</small><small class="mono ${wrClass(pct(s.lanes[l].w, s.lanes[l].g))}">${s.lanes[l].g ? `${pct(s.lanes[l].w, s.lanes[l].g)}% (${s.lanes[l].g})` : '—'}</small></div>`; }).join('')}</div>
     <div class="grid2">
       <div class="panel"><div class="ph"><b>기록</b></div>
         ${row('전적', `${s.g}판 ${s.w}승 ${s.g - s.w}패`)}${row('최근 5판', dots(s.recent))}${row('연속 기록', streak(s.cur) || '—')}
