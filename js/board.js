@@ -4,7 +4,7 @@
 import { gname, S, act, go, isAdmin, esc, modal, closeModal, mh, toast, burst, refresh, ic, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, xevOpen } from './core.js';
 import { confirmPin, xevTake, xevGive } from './gacha.js';
 import { recruitIds } from './recruit.js'; // 오늘 내전 모집 참가자(라인 지원 참가자로 미리 골라 둠)
-import { setDraftTeams, placedIds } from './today.js';
+import { setDraftTeams, placedIds, mtCue } from './today.js';
 import { aiBalance } from './stats.js';
 import { notify, softErr } from './hook.js';
 import { ntPush } from './mknote.js'; // 라인 추첨 결과 알림
@@ -246,14 +246,15 @@ function finalHTML(d) {
   const drawn = new Set((d.steps || []).filter((s) => s.kind === 'roll' && !s.fill).flatMap((s) => s.pick));
   const tag = (id) => (fixOf(d, id) && d.result?.[fixOf(d, id)]?.includes(id) ? '<em class="fx">' + ic('lock', 'ie') + '고정</em>' : rk[id] ? `<em class="r${rk[id]}">${RANK[rk[id] - 1]}${drawn.has(id) ? '·추첨' : ''}</em>` : '<em>배치</em>');
   const cell = (id, side, i) => (id ? `<span class="lf-n ${side}" style="--i:${i}">${esc(nm(id))}${tag(id)}</span>` : '<span class="lf-n empty">빈 자리</span>');
-  return `<div class="lp-h"><div><small>RESULT</small><h2>${ic('today')}최종 라인업</h2></div><span class="grow"></span><button class="btn ghost xs" data-a="bdClose" title="닫기">${ic('x')}</button></div>
+  // 닫기 버튼 없음(2026-12-14): 누군가 '라인업 확인'을 누르면 모든 접속자의 창이 같이 닫히고 팀 구성하기로 간다. lock: Esc·바깥 누르기·뒤로 가기로도 안 닫힘
+  return `<i class="lock" hidden></i><div class="lp-h"><div><small>RESULT</small><h2>${ic('today')}최종 라인업</h2></div></div>
     <div class="lf"><span></span><b class="blue">BLUE</b><b class="red">RED</b>
       ${LANES.map((l, i) => `<span class="lf-l" style="--lc:${COLOR[l]}">${LANE_ICON[l]}${LANE_NAME[l]}</span>${cell(d.result?.[l]?.[0], 'blue', i * 2)}${cell(d.result?.[l]?.[1], 'red', i * 2 + 1)}`).join('')}</div>
     ${d.left?.length ? `<p class="mut center">대기: ${d.left.map((x) => esc(nm(x))).join(', ')}</p>` : ''}
     ${(() => { const { win, lose } = luckDelta(d.steps), reset = win.filter((id) => (luckDoc().rid === d.rid ? (luckDoc().last || []).some((c) => c.id === id && c.to === 0) : missOf(id) > 0)); return lose.length || reset.length ? `<p class="lf-luck center">${ic('target')}1지망 보정 · ${lose.length ? `다음 1지망 확률 증가: ${lose.map((x) => { const L = luckDoc(), applied = L.rid === d.rid, c = applied ? (L.last || []).find((y) => y.id === x) : null, max = applied ? c && c.from >= LUCK_MAX : missOf(x) >= LUCK_MAX; return esc(nm(x)) + (max ? '(최대 유지)' : ''); }).join(', ')}` : ''}${lose.length && reset.length ? ' · ' : ''}${reset.length ? `초기화: ${reset.map((x) => esc(nm(x))).join(', ')}` : ''}</p>` : ''; })()}
     <p class="hint center"><em class="lf-tag">N지망</em> 몇 지망으로 들어갔는지 (·추첨: 몰려서 뽑힘) · <em class="lf-tag">배치</em> 상관없음·지망 실패·미지원으로 빈 자리에 들어감 · <em class="lf-tag">${ic('lock', 'ie')}고정</em> 라인 고정으로 추첨 없이 배치 · 진영·자리 교체는 라인업에서 끌어다 놓으면 됩니다</p>
     ${d.ai ? `<p class="lf-ai center">${ic('bolt')}AI 추천 배치 · 점수 <b class="blue">${(+d.ai.bs).toFixed(1)}</b> : <b class="red">${(+d.ai.rs).toFixed(1)}</b> (차이 ${(+d.ai.diff).toFixed(1)})</p>` : ''}
-    <div class="lp-foot center">${isOwner(d) ? '' : '<span class="mut sm">AI 추천은 연 사람만 쓸 수 있어요</span>'}${isOwner(d) ? `<button class="btn gold" data-a="bdAi" ${LANES.every((l) => d.result?.[l]?.[0] && d.result?.[l]?.[1]) ? '' : 'disabled title="빈 자리가 있으면 쓸 수 없어요"'}>${ic('bolt')}AI 추천</button>` : ''}<button class="btn pri" data-a="bdLineup">${ic('today')}라인업 확인</button><button class="btn ghost" data-a="bdClose">닫기</button></div>`;
+    <div class="lp-foot center"><button class="btn gold" data-a="bdAi" ${LANES.every((l) => d.result?.[l]?.[0] && d.result?.[l]?.[1]) ? '' : 'disabled title="빈 자리가 있으면 쓸 수 없어요"'}>${ic('bolt')}AI 추천</button><button class="btn pri" data-a="bdLineup" title="모든 접속자의 창이 같이 닫히고 팀 구성하기로 이동해요">${ic('today')}라인업 확인</button></div>`;
 }
 // 다시 그리기: 바뀐 게 없으면 화면을 건드리지 않고, 누르고 있는 동안(손가락·마우스가 눌린 사이)에는 미뤘다가 뗀 뒤에 그린다
 // (여럿이 동시에 고를 때 누르는 사이에 카드가 새로 그려지면 클릭이 사라져 한 번에 안 눌리던 문제)
@@ -557,7 +558,32 @@ act('bdShut', async () => {
   await S.store.put('meta', 'board', { ...d, status: 'closed' }).catch(() => {});
   closeModal();
 });
-act('bdLineup', () => { closeModal(); go('#/today'); });
+// 라인업 확인(누구나): 판에 goAt(지금 + GO_LEAD)을 적으면 모든 접속자가 그 서버 시각에 함께 창을 닫고 팀 구성하기로 간다(어느 화면에 있든).
+// 팀 구성하기에서는 창이 닫히는 순간 미뤄 둔 균형·접전·도전 연출이 진행된다(today.js mtAfter). 이미 누가 눌렀으면 다시 적지 않는다
+const GO_LEAD = 700, GO_STALE = 20e3;
+act('bdLineup', async (_, btn) => {
+  const d = cur();
+  if (!d?.result || (d.status !== 'done' && d.status !== 'play')) { closeModal(); return go('#/today'); }
+  if (btn) btn.disabled = true;
+  if (d.status === 'play') await finishRun(d); // 건너뛰기로 결과를 먼저 본 경우: 라인업 반영(play→done)부터. 이미 누가 했으면 아무것도 안 함
+  let r = null;
+  if (!d.goAt) { try { r = await S.store.tx('meta', 'board', (x) => (x && x.rid === d.rid && (x.status === 'done' || x.status === 'play') && !x.goAt ? { ...x, goAt: S.store.serverNow() + GO_LEAD } : null)); } catch {} }
+  const n = r && typeof r === 'object' ? r : cur(); // 체험 모드의 tx는 true/false만 돌려준다
+  if (n?.rid === d.rid && n.goAt) goLineup(n, true); else { closeModal(); go('#/today'); }
+});
+function goLineup(d, mine) {
+  if (BD.went === d.rid + ':' + d.goAt) return;
+  BD.went = d.rid + ':' + d.goAt;
+  const late = S.store.serverNow() - d.goAt;
+  if (late > GO_STALE) return; // 한참 지난 신호(늦게 접속한 사람)는 무시
+  setTimeout(() => {
+    const typing = document.activeElement?.matches?.('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]') && (document.activeElement.value || document.activeElement.textContent || '').trim();
+    if (!mine && typing && !view()) return; // 다른 화면에서 글을 쓰던 중이면 끌고 가지 않음(쓰던 글이 날아가지 않게)
+    mtCue(); // 이번 연출은 효과음도 같이
+    if (view()) closeModal();
+    if (S.page !== 'today') go('#/today'); else refresh();
+  }, Math.max(0, -late));
+}
 
 // ---------- 추첨 계획: 지망 단계별 추첨 ----------
 // 1라운드: 모두 1지망으로. 남은 자리 이하면 바로 확정, 넘치면 무작위로 남은 자리만큼 뽑는다.
@@ -729,15 +755,14 @@ async function play(d) {
 }
 // AI 추천: 라인별 두 사람은 그대로 두고 블루/레드만 점수 차이가 가장 작게 다시 나눈다(높은 원딜·높은 서폿은 같은 팀 안 됨).
 // 결과는 meta/board에 적어 모든 화면에 같이 보이고, 라인업에 이미 반영됐으면 라인업도 바꾼다.
-act('bdAi', async () => {
+act('bdAi', async () => { // 최종 결과 창의 AI 추천: 누구나(2026-12-14, 예전엔 연 사람만)
   const d = cur(); if (!d?.result) return;
-  if (!isOwner(d)) return toast('라인 지원을 연 사람만 AI 추천을 적용할 수 있어요');
   const r = aiBalance(LANES.map((l) => [d.result[l]?.[0], d.result[l]?.[1]]), S.st);
   if (!r) return toast('빈 자리가 있으면 AI 추천을 쓸 수 없어요');
   const result = Object.fromEntries(LANES.map((l, i) => [l, [r.blue[i], r.red[i]]]));
   const ai = { bs: r.bs, rs: r.rs, diff: r.diff };
   let next = null;
-  try { next = await S.store.tx('meta', 'board', (x) => (x && x.rid === d.rid && isOwner(x) ? { ...x, result, ai } : null)); } catch (e) { return toast('AI 추천 실패: ' + (e.code || e.message)); }
+  try { next = await S.store.tx('meta', 'board', (x) => (x && x.rid === d.rid && !x.goAt ? { ...x, result, ai } : null)); } catch (e) { return toast('AI 추천 실패: ' + (e.code || e.message)); }
   if (!next) return;
   if (S.store.mode === 'local') next = cur(); // 체험 모드의 tx는 true/false만 돌려준다
   if (next.status === 'done') { setDraftTeams(r.blue, r.red); if (S.page === 'today') refresh(); }
@@ -800,7 +825,8 @@ export function laneNotes(d) {
 let bseen = null;
 function onBoard(d) {
   const k = d ? d.rid + d.status : '';
-  if (bseen === null) { bseen = k; return; }
+  if (bseen === null) { bseen = k; if (d?.goAt) BD.went = d.rid + ':' + d.goAt; return; }
+  if (d?.goAt && (d.status === 'done' || d.status === 'play') && BD.went !== d.rid + ':' + d.goAt) goLineup(d, false); // 누군가 라인업 확인 → 모두 같이 닫고 이동
   if (k === bseen) { if (d?.status === 'open' || (d?.status === 'done' && view())) draw(); return; }
   bseen = k;
   if (!d) return;
@@ -812,7 +838,7 @@ function onBoard(d) {
 }
 export function watchBoard(initial) {
   const d = cur();
-  if (initial) { if (bseen === null) bseen = d ? d.rid + d.status : ''; }
+  if (initial) { if (bseen === null) { bseen = d ? d.rid + d.status : ''; if (d?.goAt) BD.went = d.rid + ':' + d.goAt; } }
   else onBoard(d);
   // 문서를 따로 구독하지 않는다: meta 컬렉션 구독(app.js)이 바뀔 때마다 이 함수를 불러 준다(같은 변경을 두 번 읽지 않게)
 }
