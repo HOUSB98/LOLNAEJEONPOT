@@ -292,6 +292,8 @@ const MTT = {
 };
 function tierOf(ev) { mtSync(); const g = Math.abs(ev.bs - ev.rs); return g < 0.05 ? 'even' : g <= MT_CLOSE ? 'close' : g >= MT_CHAL ? 'chal' : 'lead'; }
 const mtBits = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+// 테두리 빛 흐름(2026-12-15, 모든 단계): 팀 구성 칸 테두리를 따라 두 빛줄기(단계 색 --mta·--mtb)가 서로 반대편에서 한 바퀴씩 돈다. 선명한 선 + 옅고 넓은 번짐 두 겹
+const MT_EDGE = '<i class="mt-edge"></i><i class="mt-edge soft"></i>';
 const MT_FX = {
   even: `<i class="mt-axis"></i>${mtBits(3, () => '<i class="mt-rip"></i>')}${mtBits(14, (i) => `<i class="mt-mote" style="left:${(i * 37 + 6) % 94}%;top:${(i * 53 + 12) % 86}%;animation-duration:${(5 + (i % 4) * 1.3).toFixed(1)}s;animation-delay:-${((i * 1.9) % 7).toFixed(1)}s"></i>`)}`,
   close: `<div class="mt-half l">${mtBits(14, (i) => `<i class="mt-petal" style="left:${(i * 37 + 5) % 96}%;animation-duration:${(7 + ((i * 5) % 6)).toFixed(1)}s;animation-delay:-${((i * 2.3) % 9).toFixed(1)}s;--sp:${(2.6 + ((i * 3) % 4) * 0.5).toFixed(1)}s;--s:${(0.7 + ((i * 3) % 5) * 0.12).toFixed(2)}"></i>`)}</div><div class="mt-half r">${mtBits(12, (i) => `<i class="mt-spark" style="left:${(i * 41 + 9) % 94}%;animation-duration:${(4.5 + ((i * 3) % 5) * 0.6).toFixed(1)}s;animation-delay:-${((i * 1.7) % 6).toFixed(1)}s;--sp:${(1.8 + ((i * 2) % 3) * 0.4).toFixed(1)}s;--s:${(0.6 + ((i * 7) % 5) * 0.15).toFixed(2)}"></i>`)}${mtBits(3, (i) => `<b class="mt-mist" style="left:${[8, 42, 70][i]}%;animation-duration:${[9, 11, 13][i]}s;animation-delay:-${[0, 4, 8][i]}s"></b>`)}</div>`,
@@ -318,7 +320,7 @@ function mtApply(k, fade) {
   const olds = [...a.querySelectorAll(':scope>.mtfx')];
   if (fade) olds.forEach((o) => { o.classList.add('out'); setTimeout(() => o.remove(), 950); }); else olds.forEach((o) => o.remove());
   if (!k) return;
-  a.insertAdjacentHTML('afterbegin', `<div class="mtfx${fade ? ' fresh' : ''}" data-k="${k}" aria-hidden="true">${MT_FX[k]}</div>`);
+  a.insertAdjacentHTML('afterbegin', `<div class="mtfx${fade ? ' fresh' : ''}" data-k="${k}" aria-hidden="true">${MT_EDGE}${MT_FX[k]}</div>`);
   if (fade) { const f = a.firstElementChild; requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('fresh'))); }
 }
 function mtAfter(entering) {
