@@ -1,0 +1,80 @@
+// 라인 등수(js/lrank.js, 2026-12-15): 관리자가 시작 → 로그인한 선수가 라인마다 1~10등 → 다시 제출(같은 용지 덮어씀)
+// → 진행 중엔 참여자 이름만, 결과 탭은 열람 PIN·관리자만, 마감 뒤 종합 등수(평균 점수)·전체 용지(익명, 이름 없음)
+const { chromium } = require('playwright'); const { makeSeed, client, device, open, Backend } = require('./harness');
+const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
+const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).digest('hex');
+(async () => {
+  const b = await chromium.launch(); const seed = await makeSeed(b);
+  seed.meta.find((x) => x.id === 'settings').pinHash = H('4321');
+  const live = seed.players.filter((p) => !p.deleted), [P1, P2, P3] = live;
+  const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
+  const errs = [];
+  const as = async (name, pl, o = {}) => {
+    const p = await client(b, be, 'WORK', name, o); p.on('pageerror', (e) => errs.push(e.message));
+    if (pl) await p.addInitScript((pid) => { if (location.origin === 'https://site.test') localStorage.setItem('naejeon:login:test', JSON.stringify({ pid, h: 'x', exp: Date.now() + 30 * 60e3 })); }, pl.id);
+    p.answers = []; p.on('dialog', (d) => d.accept(d.type() === 'prompt' ? p.answers.shift() ?? d.defaultValue() : undefined));
+    return p;
+  };
+  const pin = async (p, v) => { await p.waitForSelector('#modal.on #pin', { timeout: 4000 }); await p.fill('#pin', v); await p.press('#pin', 'Enter'); await p.waitForTimeout(700); };
+  const A = await as('A', P1), B = await as('B', P2);
+  await open(A, 'lrank', 1500);
+  ok(await A.evaluate(() => [...document.querySelectorAll('a[href="#/lrank"]')].some((a) => !a.closest('.subnav') && /라인 등수/.test(a.textContent)) && !document.querySelector('.subnav a[href="#/lrank"]')), "왼쪽 메뉴에 따로 '라인 등수'(랭킹 위쪽 탭 아님)");
+  ok(await A.$('[data-a=lrStart]').then(Boolean), '진행 중이 아니면 시작 버튼');
+  // 관리자 시작 + 열람 PIN
+  A.answers.push('12/15 테스트');
+  await A.click('[data-a=lrStart]'); await pin(A, '4321'); await A.waitForTimeout(800);
+  const m = be.db.meta.lrank;
+  ok(m?.cur && m.rounds?.[0]?.title === '12/15 테스트', '회차 시작: ' + JSON.stringify(m?.rounds));
+  A.answers.push('7777', '7777'); await A.click('[data-a=lrPinSet]'); await A.waitForTimeout(800);
+  ok(be.db.meta.settings.lrPinHash === H('lrank:7777'), '결과 열람 PIN 저장(해시)');
+  // A: 탑 3명, 미드 2명 제출
+  const pick = async (p, lane, ids) => { await p.click(`[data-a=lrLane][data-v=${lane}]`); for (const id of ids) await p.click(`.lr-chip[data-id="${id}"]`); };
+  await pick(A, 'top', [P3.id, P1.id, P2.id]); await pick(A, 'mid', [P2.id, P3.id]);
+  await A.waitForTimeout(300); const sl = await A.$$eval('.lr-slot.on > span', (e) => e.map((x) => x.textContent));
+  ok(sl.join() === [P2.name, P3.name].join(), '고른 순서대로 칸이 채워짐: ' + sl.join());
+  await A.click('[data-a=lrMove][data-i="1"][data-d="-1"]');
+  await A.click('[data-a=lrSubmit]'); await A.waitForTimeout(1200);
+  const docs = () => Object.values(be.db.lrb || {}).filter((x) => x.r === m.cur);
+  ok(docs().length === 1 && docs()[0].mid[0] === P3.id && docs()[0].top.join() === [P3.id, P1.id, P2.id].join(), '용지 저장(▲로 순서 바꿈 반영)');
+  ok(!('at' in docs()[0]) && !JSON.stringify(docs()[0]).includes('"' + P1.id + '":') && !docs()[0].by, '용지에 이름·시각 없음');
+  ok(be.db.meta.lrank.voters[m.cur][P1.id], '참여자 명단에 A');
+  // 다시 제출: 같은 용지 덮어씀
+  await A.click('[data-a=lrLane][data-v=top]'); await A.click(`.lr-chip[data-id="${P2.id}"]`); await A.click('[data-a=lrSubmit]'); await A.waitForTimeout(1200);
+  ok(docs().length === 1 && docs()[0].top.length === 2, '다시 제출하면 같은 용지가 바뀜(1장 그대로)');
+  // B: 다른 기기, 진행 중 화면
+  await open(B, 'lrank', 1500);
+  ok(await B.evaluate((n) => document.querySelector('.lr-who')?.textContent.includes(n), P1.name), '진행 중: 참여자 이름(실명) 보임');
+  await pick(B, 'top', [P1.id]); await B.click('[data-a=lrSubmit]'); await B.waitForTimeout(1200);
+  ok(docs().length === 2, 'B 용지 따로 1장');
+  await B.click('[data-a=lrTab][data-v=sum]'); await B.waitForTimeout(300);
+  ok(await B.$('#lrpin').then(Boolean) && !(await B.$('.lr-card')), '결과 탭: 열람 PIN 없으면 잠김');
+  await B.fill('#lrpin', '1111'); await B.click('[data-a=lrUnlock]'); await B.waitForTimeout(500);
+  ok(await B.$('#lrpin').then(Boolean), '틀린 PIN이면 그대로 잠김');
+  await B.fill('#lrpin', '7777'); await B.press('#lrpin', 'Enter'); await B.waitForTimeout(700);
+  ok(await B.evaluate(() => /마감 뒤에 볼 수 있어요/.test(document.querySelector('#main').textContent) && location.hash === '#/lrank'), '맞는 PIN(Enter) → 열림, 진행 중이라 마감 뒤에 보임');
+  // 마감 → 결과
+  await A.click('[data-a=lrTab][data-v=do]'); await A.click('[data-a=lrClose]'); await A.waitForTimeout(1500);
+  ok(!be.db.meta.lrank.cur && be.db.meta.lrank.rounds[0].closedAt > 0, '관리자 마감');
+  await B.waitForTimeout(1500);
+  const cards = await B.$$eval('.lr-card', (c) => c.map((x) => x.querySelector('.ph b').textContent.trim() + ':' + [...x.querySelectorAll('.nm')].map((n) => n.textContent).join(',')));
+  ok(cards.length === 6, '종합 등수: 합산 + 5라인 카드 ' + cards.length);
+  const top = cards.find((c) => /탑/.test(c));
+  ok(top && top.split(':')[1].split(',')[0] === P1.name, `탑: 1등 10점+2등 9점 평균 → ${P1.name} 1위: ` + top);
+  await B.click('[data-a=lrTab][data-v=all]'); await B.waitForTimeout(800);
+  const papers = await B.$$eval('.lr-paper', (p) => p.map((x) => x.textContent));
+  ok(papers.length === 2 && papers.every((t) => /용지 \d/.test(t) && /익명/.test(t)), '전체 용지 2장(익명 번호)');
+  ok(!papers.some((t) => t.includes('제출')), '용지에 낸 사람 표시 없음');
+  // 로그인 안 한 C(열람 PIN 없음)는 잠김, 관리자는 바로
+  const C = await as('C', P3); await open(C, 'lrank', 1200); await C.click('[data-a=lrTab][data-v=all]'); await C.waitForTimeout(300);
+  ok(await C.$('#lrpin').then(Boolean), '다른 기기는 결과 탭 잠김');
+  await C.click('[data-a=lrAdm]'); await pin(C, '4321');
+  ok(await C.$$eval('.lr-paper', (p) => p.length) === 2, '관리자 PIN으로도 열림');
+  // 휴대폰 배치
+  const M = await as('M', P3, { ctx: await device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 760 }, isMobile: true, hasTouch: true }) });
+  be.write('meta', 'lrank', { ...be.db.meta.lrank, cur: 'r2', rounds: [...be.db.meta.lrank.rounds, { id: 'r2', at: Date.now(), title: '두 번째', closedAt: 0 }] });
+  await open(M, 'lrank', 1500);
+  const ov = await M.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  ok(ov <= 0 && (await M.$$('.lr-chip')).length === live.length, '휴대폰 360px: 가로 넘침 없음, 선수 칩 전원 ' + ov);
+  ok(!errs.length, '오류 없음 ' + errs.join(' | '));
+  await b.close();
+})();
