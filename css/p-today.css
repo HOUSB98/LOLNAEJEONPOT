@@ -365,3 +365,7 @@ body.lite .mtfx>*:not(.mt-axis){display:none}body.lite #main[data-pg="today"]{tr
 .lbot .lb-mid{gap:4px}
 .lbot .lb-mid small.blue{color:var(--blue)}.lbot .lb-mid small.red{color:var(--red)}
 @media (max-width:860px){.lb-box{padding:4px;gap:4px;border-radius:12px}.lb-tot{padding:0 3px}.lb-tot em{font-size:9.5px;letter-spacing:0}.lb-tot b{font-size:18px}.lb-box .sl-score{font-size:11px!important}}
+/* 빈 자리: 공통 '빈 화면' 안내(.emp, style.css: 세로 배치·위아래 큰 여백)가 같이 먹어 칸이 커지던 것 → 사람이 든 칸과 같은 크기 */
+.slot.emp{flex-direction:row;align-items:center;text-align:left;gap:9px;padding:6px 10px}
+@media (max-width:860px){.slot.emp{gap:6px;padding:6px 7px}}
+@media (max-width:360px){.slot.emp{gap:5px;padding:5px 6px}}
