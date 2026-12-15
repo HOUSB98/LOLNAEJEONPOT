@@ -673,7 +673,12 @@ function dayMvp(list) {
   const best = Object.keys(w).sort((a, b) => w[b] - w[a] || g[a] - g[b] || pname(a).localeCompare(pname(b), 'ko'))[0];
   return best && w[best] >= 2 ? `<em class="mf-mvp" title="그날 가장 많이 이긴 사람">${ic('crown', 'ie')}${esc(pname(best))}<b class="mono">${w[best]}승</b></em>` : '';
 }
+// 경기 기록 선수 칩 줄(휴대폰에서 옆으로 밀림): 오른쪽에 더 있으면 끝을 흐리게(.mfx.more, 2026-12-15). 흐림은 바깥 틀 덧칠(스크롤 칸에 mask는 아이폰에서 안 보이는 문제)
+const mfFade = () => document.querySelectorAll('#main .mfx').forEach((x) => { const c = x.firstElementChild; if (c) x.classList.toggle('more', c.scrollWidth - c.clientWidth > 4 && c.scrollLeft + c.clientWidth < c.scrollWidth - 4); });
+document.addEventListener('scroll', (e) => { if (e.target.classList?.contains('mf-chips')) mfFade(); }, { capture: true, passive: true });
+addEventListener('resize', () => S.page === 'matches' && mfFade(), { passive: true });
 page('matches', {
+  after() { mfFade(); },
   render() {
     const st = S.st, days = [...st.days].reverse();
     if (!st.matches.length) return `<h1>${ic('matches')}경기 기록</h1><div class="panel empty">아직 기록된 경기가 없습니다.<br><a class="btn pri" href="#/today">첫 경기 기록하기</a></div>`;
@@ -686,7 +691,7 @@ page('matches', {
     const filters = `<div class="panel mf">
       <div class="mf-top"><label class="mf-q">${ic('target')}<input id="mfq" class="inp" placeholder="선수·챔피언·경기 번호 (초성 OK)" value="${esc(MF.q)}" data-i="mfQ" autocomplete="off"></label>
         ${filtering ? `<span class="tag ok">${hits.length}경기 일치</span><button class="btn ghost xs" data-a="mfClear">${ic('x')}필터 해제</button>` : ''}</div>
-      <div class="mf-chips">${shown.map(chip).join('')}${played.length > 12 ? `<button class="mf-more" data-a="mfChips">${MF.chips ? '접기' : `+${played.length - 12}명 더`}</button>` : ''}</div>
+      <div class="mfx"><div class="mf-chips">${shown.map(chip).join('')}${played.length > 12 ? `<button class="mf-more" data-a="mfChips">${MF.chips ? '접기' : `+${played.length - 12}명 더`}</button>` : ''}</div></div>
       ${MF.sel.length > 1 ? `<div class="seg mf-mode">${[['all', '모두 출전'], ['with', '같은 팀'], ['vs', '맞대결']].map(([k, t]) => `<button class="${MF.mode === k ? 'on' : ''}" data-a="mfMode" data-m="${k}">${t}</button>`).join('')}</div>` : ''}
     </div>`;
     const key = [MF.sel.join(','), MF.q.trim(), MF.mode].join('|');
