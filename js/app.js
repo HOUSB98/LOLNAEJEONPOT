@@ -21,6 +21,7 @@ const LAZY_GET = [
   lazyPage('auction', () => Promise.all([import('./auction.js'), lazyCss('auction')]).then(([m]) => m)),
   lazyPage('admin', () => Promise.all([import('./admin.js'), lazyCss('admin'), lazyCss('gacha')]).then(([m]) => m), ['slOpen']), // 관리 > 가챠 표시도 p-gacha
   lazyPage('scores', () => Promise.all([import('./scores.js'), lazyCss('scores')]).then(([m]) => m)),
+  lazyPage('lrank', () => Promise.all([import('./lrank.js'), lazyCss('lrank')]).then(([m]) => m)), // 라인 등수 매기기(2026-12-15)
   lazyPage('maker', () => Promise.all([import('./maker.js'), lazyCss('maker')]).then(([m]) => m)),
   lazyPage('me', () => Promise.all([import('./me.js'), lazyCss('me'), lazyCss('gacha')]).then(([m]) => m)), // 내 페이지의 뽑기권 표시도 p-gacha
   lazyPage('recap', () => Promise.all([import('./recap.js'), lazyCss('recap')]).then(([m]) => m)),
@@ -919,6 +920,7 @@ function onStore(c) {
     if (ch.settings || ch.kicks) onMeta();
     if (ch.settings) refresh(true); else if (ch.todayDraft && S.page === 'today') refresh();
     if (ch.scorelog && (S.page === 'home' || S.page === 'scores')) refresh();
+    if (ch.lrank && S.page === 'lrank') refresh(); // 라인 등수: 참여자·시작·마감
     if (ch.pause) checkPause();
     if (ch.recruit) onRecruit();
     return;

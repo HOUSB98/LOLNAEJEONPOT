@@ -3,10 +3,10 @@ export const LANES = ['top', 'jg', 'mid', 'adc', 'sup'];
 export const LANE_NAME = { top: '탑', jg: '정글', mid: '미드', adc: '원딜', sup: '서폿' };
 export const LANE_ICON = { top: '🗡️', jg: '🌳', mid: '🪄', adc: '🏹', sup: '🛡️' };
 export const DEFAULTS = { scale: 23.5, k: 12, leagueName: '친구 내전 리그' };
-// 라인 점수 최대 30점(2026-12-14, 예전 20점). 점수 숫자·계산식은 예전 그대로(20점 이하 값의 의미가 같음).
+// 라인 점수 최대: 2026-12-14 20→30점, 2026-12-15 기본 50점(관리 화면 설정 scMax가 있으면 그 값). 점수 숫자·계산식은 예전 그대로(낮은 점수 값의 의미가 같음).
 // 2026-12-14에 잠깐 100점 기준으로 저장된 문서(선수 sc100, 경기 snap.s100, 변경 기록 s100)는 읽을 때 ÷5로 되돌려 쓴다.
 // 2026-12-15: 관리 화면 설정(meta/settings.scMax)에서 바꿀 수 있음. compute()가 설정을 읽을 때마다 맞춘다(ES 모듈 live binding이라 가져다 쓴 곳 모두 새 값)
-export const SC_DEF = 30;
+export const SC_DEF = 50; // 2026-12-15 30 → 50
 export let SC_MAX = SC_DEF;
 export const setScMax = (v) => { v = Math.round(+v * 2) / 2; SC_MAX = v >= 1 && v <= 1000 ? v : SC_DEF; return SC_MAX; };
 const fix100 = (v) => Math.round((+v || 0) * 2) / 10; // 100점 기준 값 → 예전 기준(÷5, 소수 한 자리)

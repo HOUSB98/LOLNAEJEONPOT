@@ -10,8 +10,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const V = await client(b, be, 'WORK', 'V'); V.on('pageerror', (e) => errs.push(e.message));
   await open(W, 'admin', 1000); await tab(W); await W.waitForTimeout(400);
   await open(V, 'players/p0', 1500);
-  ok(await W.$eval('#scmax', (e) => e.value === '30'), '입력칸: 지금 최대 30');
-  ok(await V.evaluate(() => /30점 만점/.test(document.body.textContent)), "다른 접속자: '30점 만점'");
+  ok(await W.$eval('#scmax', (e) => e.value === '50'), '입력칸: 지금 최대 50(기본)');
+  ok(await V.evaluate(() => /50점 만점/.test(document.body.textContent)), "다른 접속자: '50점 만점'");
   W.on('dialog', (d) => d.accept());
   await W.fill('#scmax', '20'); await W.click('[data-a=scMaxSet]');
   await W.waitForSelector('#pin', { timeout: 3000 }).then(async () => { await W.fill('#pin', '1234'); await W.press('#pin', 'Enter'); }).catch(() => {});
