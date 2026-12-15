@@ -65,7 +65,12 @@
 .lr-pt td:first-child,.lr-pt th:first-child{width:24px;color:var(--mut)}
 @media (max-width:760px){
   .lr-grid{grid-template-columns:1fr}
-  .lr-pool{order:-1}
+  .lr-slots{grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);grid-auto-flow:column;gap:5px 6px}
+  .lr-slot{min-height:40px;padding:3px 3px 3px 2px;gap:4px;font-size:13.5px}
+  .lr-slot>b{width:26px;height:26px;font-size:12px}
+  .lr-slot [data-a=lrMove]{display:none}
+  .lr-slot .btn{min-width:32px;min-height:32px}
+  .lr-slot>span.mut{font-size:11px;white-space:normal;line-height:1.25}
   .lr-papers{grid-template-columns:1fr}
 }
 @media (max-width:420px){
@@ -75,3 +80,15 @@
 .lr-pin{display:flex;gap:8px;width:100%;max-width:300px}
 .lr-pin .inp{flex:1;min-width:0;min-height:42px;text-align:center;letter-spacing:.2em}
 .emp .emp-act:has(.lr-pin){flex-direction:column;align-items:center;gap:10px}
+/* 끌어서 놓기 */
+.lr-slot.on{cursor:grab}
+.lr-grip{flex:none;align-self:stretch;width:18px;margin-right:-2px;border-radius:6px;cursor:grab;touch-action:none;background:radial-gradient(circle,var(--mut) 1.2px,transparent 1.6px) 0 0/6px 6px;opacity:.55}
+.lr-slot.on:hover .lr-grip{opacity:.9}
+.lr-chip{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.lr-slot{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:border-color .12s,background .12s,box-shadow .12s}
+.lr-chip.full{opacity:.45}
+.lr-slot.drop{border-style:solid;border-color:var(--gold2);background:rgba(217,164,65,.12);box-shadow:0 0 0 2px rgba(217,164,65,.25) inset}
+.lr-pool.drop{outline:2px dashed rgba(255,107,129,.6);outline-offset:4px;border-radius:10px}
+.lr-drag-src{opacity:.4}
+body.lr-dragging,body.lr-dragging *{cursor:grabbing !important;-webkit-user-select:none;user-select:none}
+.lr-ghost{position:fixed;left:0;top:0;z-index:9999;pointer-events:none;padding:8px 14px;border-radius:99px;background:linear-gradient(180deg,#f3cf74,#c8952f);color:#1a1204;font-weight:800;font-size:14px;box-shadow:0 10px 24px rgba(0,0,0,.5);white-space:nowrap}

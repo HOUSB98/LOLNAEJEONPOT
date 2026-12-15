@@ -94,14 +94,14 @@ function doTab(cur) {
   const seg = `<div class="seg lr-lanes">${LANES.map((l) => `<button class="${L.lane === l ? 'on' : ''}" data-a="lrLane" data-v="${l}" style="--lc:${LANE_COLOR[l]}">${LANE_ICON[l]}${LANE_NAME[l]}<small class="mono ${d[l].length === TOP ? 'full' : ''}">${d[l].length}/${TOP}</small></button>`).join('')}</div>`;
   const slots = Array.from({ length: TOP }, (_, i) => {
     const pid = list[i];
-    return pid ? `<li class="lr-slot on"><b class="mono">${i + 1}</b><span>${esc(nameOf(pid))}</span><button class="btn xs ghost" data-a="lrMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="위로">▲</button><button class="btn xs ghost" data-a="lrMove" data-i="${i}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="아래로">▼</button><button class="btn xs ghost" data-a="lrDel" data-i="${i}" aria-label="빼기">${ic('x')}</button></li>`
-      : `<li class="lr-slot"><b class="mono">${i + 1}</b><span class="mut">${i === list.length ? '아래에서 선수를 누르세요' : '비어 있음'}</span></li>`;
+    return pid ? `<li class="lr-slot on" data-slot="${i}" data-drag="slot" data-id="${esc(pid)}"><i class="lr-grip" aria-hidden="true"></i><b class="mono">${i + 1}</b><span>${esc(nameOf(pid))}</span><button class="btn xs ghost" data-a="lrMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="위로">▲</button><button class="btn xs ghost" data-a="lrMove" data-i="${i}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="아래로">▼</button><button class="btn xs ghost" data-a="lrDel" data-i="${i}" aria-label="빼기">${ic('x')}</button></li>`
+      : `<li class="lr-slot" data-slot="${i}"><b class="mono">${i + 1}</b><span class="mut">${i === list.length ? '선수를 누르거나 여기로 끌어 오세요' : '비어 있음'}</span></li>`;
   }).join('');
-  const chips = players().map((s) => { const k = list.indexOf(s.id); return `<button class="lr-chip ${k >= 0 ? 'on' : ''}" data-a="lrPick" data-id="${esc(s.id)}" ${k < 0 && list.length >= TOP ? 'disabled' : ''}>${k >= 0 ? `<i class="mono">${k + 1}</i>` : ''}${esc(s.name)}</button>`; }).join('');
+  const chips = players().map((s) => { const k = list.indexOf(s.id); return `<button class="lr-chip ${k >= 0 ? 'on' : ''} ${k < 0 && list.length >= TOP ? 'full' : ''}" data-a="lrPick" data-drag="chip" data-id="${esc(s.id)}">${k >= 0 ? `<i class="mono">${k + 1}</i>` : ''}${esc(s.name)}</button>`; }).join('');
   const filled = LANES.filter((l) => d[l].length).length;
   return `${who(cur.id)}
     <div class="panel lr-do">
-      <p class="lr-help">라인마다 <b>잘한다고 생각하는 순서대로 ${TOP}명</b>을 골라 주세요. 누가 몇 등을 줬는지는 아무에게도 보이지 않아요(참여한 사람 이름만 보이고, 모은 결과는 점수 담당자·관리자만 마감 뒤에 봐요). 마감 전에는 몇 번이든 다시 제출할 수 있어요.</p>
+      <p class="lr-help">라인마다 <b>잘한다고 생각하는 순서대로 ${TOP}명</b>을 골라 주세요. 선수를 누르면 다음 칸에 들어가고, <b>끌어서 원하는 칸에 놓거나 칸끼리 순서를 바꿀 수 있어요</b>(휴대폰은 꾹 눌러서 끌기). 누가 몇 등을 줬는지는 아무에게도 보이지 않아요(참여한 사람 이름만 보이고, 모은 결과는 점수 담당자·관리자만 마감 뒤에 봐요). 마감 전에는 몇 번이든 다시 제출할 수 있어요.</p>
       ${seg}
       <div class="lr-grid"><ol class="lr-slots" aria-label="${LANE_NAME[L.lane]} 등수">${slots}</ol>
       <div class="lr-pool"><div class="lr-pool-h"><b>${LANE_ICON[L.lane]} ${LANE_NAME[L.lane]} 선수 고르기</b>${list.length ? `<button class="btn xs ghost" data-a="lrClear">이 라인 비우기</button>` : ''}</div><div class="lr-chips">${chips}</div></div></div>
@@ -226,3 +226,59 @@ act('lrPinSet', () => needAdmin(async () => {
   try { sessionStorage.setItem(viewKey(), h); } catch {}
   toast('결과 열람 PIN을 정했어요'); refresh();
 }));
+
+// ---------- 끌어서 놓기(2026-12-15) ----------
+// 선수 칩 → 칸에 놓으면 그 등수에 끼워 넣음(10명이 넘치면 맨 끝이 빠짐) · 칸 → 다른 칸이면 순서 바꿈, 선수 목록 쪽에 놓으면 빠짐.
+// 마우스는 5px 움직이면 바로, 손가락은 꾹(0.28초) 누른 뒤 끌기(그냥 밀면 화면 스크롤). 칸 왼쪽 손잡이는 손가락도 바로 끌림.
+export function place(list, id, j) {
+  const k = list.indexOf(id); if (k >= 0) list.splice(k, 1);
+  list.splice(Math.max(0, Math.min(j, list.length)), 0, id);
+  if (list.length > TOP) list.length = TOP;
+  return list;
+}
+const DG = { st: null, on: false, ghost: null, tm: 0, over: null, eat: 0 };
+function dgEnd() {
+  clearTimeout(DG.tm); DG.ghost?.remove(); DG.ghost = null;
+  document.querySelectorAll('.lr-slot.drop,.lr-pool.drop,.lr-drag-src').forEach((e) => e.classList.remove('drop', 'lr-drag-src'));
+  document.body.classList.remove('lr-dragging'); DG.st = null; DG.on = false; DG.over = null;
+}
+function dgStart() {
+  const st = DG.st; if (!st) return;
+  DG.on = true; document.body.classList.add('lr-dragging'); st.el.classList.add('lr-drag-src');
+  const g = DG.ghost = document.createElement('div'); g.className = 'lr-ghost'; g.textContent = st.name; document.body.appendChild(g);
+  try { navigator.vibrate?.(12); } catch {}
+  dgMove(st.x, st.y);
+}
+function dgMove(x, y) {
+  if (DG.ghost) DG.ghost.style.transform = `translate(${x}px,${y}px) translate(-50%,-120%)`;
+  const hit = document.elementFromPoint(x, y), slot = hit?.closest?.('#main .lr-slot'), pool = !slot && DG.st?.type === 'slot' ? hit?.closest?.('#main .lr-pool') : null, t = slot || pool;
+  if (t !== DG.over) { DG.over?.classList.remove('drop'); t?.classList.add('drop'); DG.over = t; }
+  const m = 56; if (y < m) scrollBy(0, -12); else if (y > innerHeight - m) scrollBy(0, 12); // 화면 끝에 가까우면 스크롤
+}
+function dgDrop() {
+  const cur = curRound(), st = DG.st, t = DG.over;
+  if (!cur || !st || !t) return;
+  const list = draft(cur.id)[L.lane];
+  if (t.classList.contains('lr-pool')) { const k = list.indexOf(st.id); if (k >= 0) list.splice(k, 1); }
+  else place(list, st.id, +t.dataset.slot);
+  save(); refresh();
+}
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest?.('#main [data-drag]'); if (!el || e.button > 0 || S.page !== 'lrank' || e.target.closest('button:not([data-drag])')) return;
+  dgEnd();
+  const touch = e.pointerType !== 'mouse', grip = !!e.target.closest('.lr-grip');
+  DG.st = { el, type: el.dataset.drag, id: el.dataset.id, name: el.querySelector('span')?.textContent || el.textContent.replace(/^\d+/, '').trim(), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch, grip, pid: e.pointerId };
+  if (touch && !grip) DG.tm = setTimeout(dgStart, 280);
+});
+addEventListener('pointermove', (e) => {
+  const st = DG.st; if (!st || e.pointerId !== st.pid) return;
+  st.x = e.clientX; st.y = e.clientY;
+  const dist = Math.hypot(st.x - st.x0, st.y - st.y0);
+  if (!DG.on) { if (st.touch && !st.grip) { if (dist > 8) dgEnd(); } else if (dist > 5) dgStart(); return; } // 꾹 누르기 전에 밀면 스크롤로 봄
+  e.preventDefault(); dgMove(st.x, st.y);
+}, { passive: false });
+addEventListener('touchmove', (e) => { if (DG.on || DG.st?.grip) e.preventDefault(); }, { passive: false }); // 끄는 동안 화면이 같이 밀리지 않게
+addEventListener('pointerup', (e) => { if (!DG.st || e.pointerId !== DG.st.pid) return; if (DG.on) { DG.eat = Date.now(); dgDrop(); } dgEnd(); });
+addEventListener('pointercancel', () => dgEnd());
+addEventListener('click', (e) => { if (Date.now() - DG.eat < 400 && e.target.closest?.('#main .lr-do')) { e.stopPropagation(); e.preventDefault(); DG.eat = 0; } }, true); // 끌고 놓은 뒤 따라오는 클릭은 무시
+addEventListener('contextmenu', (e) => { if (DG.st?.touch && e.target.closest?.('#main [data-drag]')) e.preventDefault(); }); // 꾹 누를 때 뜨는 메뉴 막기
