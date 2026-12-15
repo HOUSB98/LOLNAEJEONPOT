@@ -32,6 +32,20 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   await pick(A, 'top', [P3.id, P1.id, P2.id]); await pick(A, 'mid', [P2.id, P3.id]);
   await A.waitForTimeout(300); const sl = await A.$$eval('.lr-slot.on > span', (e) => e.map((x) => x.textContent));
   ok(sl.join() === [P2.name, P3.name].join(), '고른 순서대로 칸이 채워짐: ' + sl.join());
+  // 끌어서 놓기(마우스): 칩 → 칸, 칸 ↔ 칸, 칸 → 선수 목록(빼기)
+  const drag = async (p, from, to) => { await p.waitForTimeout(150); const f = await p.$(from), t = await p.$(to); const a = await f.boundingBox(), c = await t.boundingBox();
+    await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down(); await p.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 3 });
+    await p.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(250); };
+  const names = () => A.$$eval('.lr-slot.on > span', (e) => e.map((x) => x.textContent).join());
+  await A.click('[data-a=lrLane][data-v=jg]'); await A.waitForTimeout(250);
+  await drag(A, `.lr-chip[data-id="${P1.id}"]`, '.lr-slot[data-slot="0"]'); await drag(A, `.lr-chip[data-id="${P2.id}"]`, '.lr-slot[data-slot="0"]');
+  ok((await names()) === [P2.name, P1.name].join(), '칩을 끌어 1등 칸에 놓으면 그 자리에 끼워 넣음: ' + (await names()));
+  await drag(A, '.lr-slot[data-slot="1"]', '.lr-slot[data-slot="0"]');
+  ok((await names()) === [P1.name, P2.name].join(), '칸을 끌어 순서 바꿈: ' + (await names()));
+  await drag(A, '.lr-slot[data-slot="0"]', '.lr-pool');
+  ok((await names()) === P2.name, '칸을 선수 목록 쪽에 놓으면 빠짐: ' + (await names()));
+  ok(await A.evaluate(() => !document.querySelector('.lr-ghost') && !document.body.classList.contains('lr-dragging')), '놓은 뒤 끌기 표시 정리');
+  await A.click('[data-a=lrLane][data-v=mid]');
   await A.click('[data-a=lrMove][data-i="1"][data-d="-1"]');
   await A.click('[data-a=lrSubmit]'); await A.waitForTimeout(1200);
   const docs = () => Object.values(be.db.lrb || {}).filter((x) => x.r === m.cur);
@@ -75,6 +89,16 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   await open(M, 'lrank', 1500);
   const ov = await M.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   ok(ov <= 0 && (await M.$$('.lr-chip')).length === live.length, '휴대폰 360px: 가로 넘침 없음, 선수 칩 전원 ' + ov);
+  // 휴대폰: 꾹 눌러 끌기(칩 → 1등 칸), 그냥 밀면 스크롤
+  { const cdp = await M.context().newCDPSession(M); const t = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
+    const box = async (s) => { const r = await (await M.$(s)).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+    await M.evaluate(() => scrollTo({ top: document.querySelector('.lr-slots').getBoundingClientRect().top + scrollY - 200, behavior: 'instant' })); await M.waitForTimeout(300);
+    const a = await box(`.lr-chip[data-id="${P2.id}"]`), c = await box('.lr-slot[data-slot="0"]');
+    await t('touchStart', a); await M.waitForTimeout(400); for (let i = 1; i <= 10; i++) { await t('touchMove', { x: a.x + (c.x - a.x) * i / 10, y: a.y + (c.y - a.y) * i / 10 }); await M.waitForTimeout(16); } await t('touchEnd'); await M.waitForTimeout(400);
+    ok(await M.$eval('.lr-slot[data-slot="0"] > span', (e) => e.textContent) === P2.name, '휴대폰: 꾹 눌러 끌어 1등 칸에 넣기');
+    const y0 = await M.evaluate(() => scrollY), b2 = await box(`.lr-chip[data-id="${P1.id}"]`);
+    await t('touchStart', b2); for (let i = 1; i <= 8; i++) { await t('touchMove', { x: b2.x, y: b2.y - i * 20 }); await M.waitForTimeout(16); } await t('touchEnd'); await M.waitForTimeout(500);
+    ok((await M.evaluate(() => scrollY)) !== y0 && (await M.$$('.lr-slot.on')).length === 1, '휴대폰: 칩 위에서 그냥 밀면 스크롤(추가 안 됨)'); }
   ok(!errs.length, '오류 없음 ' + errs.join(' | '));
   await b.close();
 })();

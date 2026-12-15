@@ -27,8 +27,8 @@ export function tierToMmr(t) {
 }
 export const avgScore = (p) => LANES.reduce((s, l) => s + (+p.scores?.[l] || 0), 0) / 5;
 export const initMmr = (p) => +p.mmrInit || tierToMmr(p.soloTier) || Math.round(900 + 40 * avgScore(normP(p)));
-// OVR = 내전 MMR 50% + 상위 3개 라인 점수 50% (내 페이지의 '지난 내전 전 순위'도 같은 식으로 계산)
-export const ovrOf = (p, mmr) => { const t = LANES.map((l) => +normP(p).scores?.[l] || 0).sort((a, b) => b - a); return Math.round(0.5 * Math.max(0, Math.min(100, (mmr - 900) / 7)) + 0.5 * Math.min(100, ((t[0] + t[1] + t[2]) / 3) * 5)); };
+// OVR = 내전 MMR 50% + 상위 3개 라인 점수 50%(2026-12-15부터 라인 점수는 최대 점수(SC_MAX, 기본 50) 기준 백분율, 예전엔 20점 = 100) (내 페이지의 '지난 내전 전 순위'도 같은 식으로 계산)
+export const ovrOf = (p, mmr) => { const t = LANES.map((l) => +normP(p).scores?.[l] || 0).sort((a, b) => b - a); return Math.round(0.5 * Math.max(0, Math.min(100, (mmr - 900) / 7)) + 0.5 * Math.min(100, ((t[0] + t[1] + t[2]) / 3) * (100 / SC_MAX))); };
 export const winProb = (diff, scale) => 1 / (1 + Math.pow(10, -diff / scale));
 export const pct = (w, g) => (g ? Math.round((w / g) * 100) : null);
 export function dayKey(at) {
