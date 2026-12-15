@@ -63,17 +63,19 @@ async function load(rid) {
   } catch (e) { console.warn('[lrank] 용지 읽기 실패', e); toast('결과를 불러오지 못했어요'); }
   finally { L.loading = ''; refresh(); }
 }
-// 점수(2026-12-15~): 1등 N점, 2등 N−1점 …(N = 선수 수), 안 넣은 사람 0점. 라인 점수 = 받은 점수 합 ÷ 그 라인을 매긴 용지 수(안 뽑힌 용지는 0점) → 높은 순
+// 점수(2026-12-15~): 1등 N점, 2등 N−1점 …(N = 선수 수). 안 넣은 사람은 그 용지에서 제외(잘 모르는 사람은 빼고 매기라고, 2026-12-15 요청)
+// → 라인 점수 = 받은 점수 합 ÷ 그 사람을 넣은 용지 수. 넣은 용지가 그 라인 용지의 절반 미만이면 few(반영 적음 표시). 예전 설명: = 받은 점수 합 ÷ 그 라인을 매긴 용지 수(안 뽑힌 용지는 0점) → 높은 순
 export function tally(ballots, N = cap()) {
   const lane = {}, total = {};
   for (const l of LANES) {
     const bs = ballots.filter((b) => b[l]?.length), n = bs.length, m = {};
     for (const b of bs) b[l].forEach((pid, i) => { const x = (m[pid] ||= { pid, pts: 0, k: 0, rs: 0, first: 0 }); x.pts += Math.max(1, N - i); x.k++; x.rs += i + 1; if (!i) x.first++; });
-    lane[l] = Object.values(m).map((x) => ({ ...x, sc: n ? x.pts / n : 0, avg: x.rs / x.k })).sort((a, b) => b.sc - a.sc || b.first - a.first || a.avg - b.avg);
+    lane[l] = Object.values(m).map((x) => ({ ...x, sc: x.pts / x.k, avg: x.rs / x.k, n, few: x.k * 2 < n })).sort((a, b) => b.sc - a.sc || b.k - a.k || b.first - a.first || a.avg - b.avg);
     lane[l].n = n;
-    for (const x of lane[l]) { const t = (total[x.pid] ||= { pid: x.pid, sc: 0, lanes: {} }); t.sc += x.sc; t.lanes[l] = x.sc; }
+    for (const x of lane[l]) { const t = (total[x.pid] ||= { pid: x.pid, sc: 0, k: 0, rs: 0, lanes: {} }); t.sc += x.sc; t.lanes[l] = x.sc; t.k += x.k; t.rs += x.rs; }
   }
-  return { lane, total: Object.values(total).sort((a, b) => b.sc - a.sc) };
+  const tn = LANES.reduce((a, l) => a + lane[l].n, 0); // 합산: 다섯 라인 용지 수 합 중 넣어 준 횟수가 절반 미만이면 반영 적음
+  return { lane, total: Object.values(total).map((t) => ({ ...t, avg: t.rs / t.k, n: tn, few: t.k * 2 < tn })).sort((a, b) => b.sc - a.sc || b.k - a.k) };
 }
 
 // ---------- 화면 ----------
@@ -129,7 +131,7 @@ function doTab(cur) {
   const filled = LANES.filter((l) => d[l].length).length;
   return `${who(cur.id)}
     <div class="panel lr-do">
-      <p class="lr-help">라인마다 <b>잘한다고 생각하는 순서대로 원하는 등수까지만</b> 골라 주세요(전원 다 채우지 않아도 제출돼요). 선수를 누르면 다음 칸에 들어가고, <b>끌어서 원하는 칸에 놓거나 칸끼리 순서를 바꿀 수 있어요</b>(휴대폰은 꾹 눌러서 끌기). 누가 몇 등을 줬는지는 아무에게도 보이지 않아요(참여한 사람 이름만 보이고, 모은 결과는 점수 담당자·관리자만 마감 뒤에 봐요). 마감 전에는 몇 번이든 다시 제출할 수 있어요.</p>
+      <p class="lr-help">라인마다 <b>잘한다고 생각하는 순서대로 원하는 등수까지만</b> 골라 주세요(전원 다 채우지 않아도 제출돼요). <b>잘 모르는 사람은 넣지 마세요</b> — 안 넣은 사람은 내 용지에서 빠져 점수에 영향이 없어요(못한다고 생각하면 뒤쪽 등수에 넣어 주세요). 선수를 누르면 다음 칸에 들어가고, <b>끌어서 원하는 칸에 놓거나 칸끼리 순서를 바꿀 수 있어요</b>(휴대폰은 꾹 눌러서 끌기). 누가 몇 등을 줬는지는 아무에게도 보이지 않아요(참여한 사람 이름만 보이고, 모은 결과는 점수 담당자·관리자만 마감 뒤에 봐요). 마감 전에는 몇 번이든 다시 제출할 수 있어요.</p>
       ${seg}
       <div class="lr-grid"><ol class="lr-slots" style="--rows:${Math.ceil(N / 2)}" aria-label="${LANE_NAME[L.lane]} 등수">${slots}</ol>
       <div class="lr-pool"><div class="lr-pool-h"><b>${LANE_ICON[L.lane]} ${LANE_NAME[L.lane]} 선수 고르기</b>${list.length ? `<button class="btn xs ghost" data-a="lrClear">이 라인 비우기</button>` : ''}</div><div class="lr-chips">${chips}</div></div></div>
@@ -151,9 +153,9 @@ function sumTab(cur) {
   const bs = L.res[r.id]; if (!bs) { load(r.id); return `<div class="lr-bar">${roundSel(r)}</div>${who(r.id)}<div class="panel empty">결과를 모으는 중…</div>`; }
   if (!bs.length) return `<div class="lr-bar">${roundSel(r)}</div>${who(r.id)}${emptyBox('vote', '제출된 용지가 없어요')}`;
   const t = tally(bs), mx = (a) => Math.max(1e-9, ...a.map((x) => x.sc));
-  const card = (title, list, n, sub, color) => { const m = mx(list); return `<div class="panel lr-card" style="--lc:${color}"><div class="ph"><b>${title}</b><small class="mut">${sub}</small></div><ol>${list.map((x, i) => `<li class="${i < 3 ? 'lr-t' + (i + 1) : ''}"><b class="mono">${i + 1}</b><span class="nm">${esc(nameOf(x.pid))}</span><i class="bar"><u style="width:${((x.sc / m) * 100).toFixed(1)}%"></u></i><small class="mono">${x.k ? `평균 ${x.avg.toFixed(1)}위 · ${x.k}/${n}명` : x.sc.toFixed(1) + '점'}</small></li>`).join('') || '<li class="mut">매긴 사람이 없어요</li>'}</ol></div>`; };
-  return `<div class="lr-bar">${roundSel(r)}<small class="mut">용지 ${bs.length}장 · 1등 ${cap()}점·2등 ${cap() - 1}점 …, 안 넣으면 0점, 매긴 사람 수로 나눈 평균 점수 순</small></div>${who(r.id)}
-    <div class="lr-cards">${card(`${ic('crown')}라인 합산`, t.total, bs.length, '다섯 라인 평균 점수를 더한 순', 'var(--gold2)')}${LANES.map((l) => card(`${LANE_ICON[l]} ${LANE_NAME[l]}`, t.lane[l], t.lane[l].n, `${t.lane[l].n}명이 매김`, LANE_COLOR[l])).join('')}</div>`;
+  const card = (title, list, n, sub, color) => { const m = mx(list); return `<div class="panel lr-card" style="--lc:${color}"><div class="ph"><b>${title}</b><small class="mut">${sub}</small></div><ol>${list.map((x, i) => `<li class="${i < 3 ? 'lr-t' + (i + 1) : ''}${x.few ? ' few' : ''}"><b class="mono">${i + 1}</b><span class="nm">${esc(nameOf(x.pid))}${x.few ? '<em class="lr-few">반영 적음</em>' : ''}</span><i class="bar"><u style="width:${((x.sc / m) * 100).toFixed(1)}%"></u></i><small class="mono">${`평균 ${x.avg.toFixed(1)}위 · ${x.k}/${x.n}${n === x.n ? '명' : '회'}`}</small></li>`).join('') || '<li class="mut">매긴 사람이 없어요</li>'}</ol></div>`; };
+  return `<div class="lr-bar">${roundSel(r)}<small class="mut">용지 ${bs.length}장 · 1등 ${cap()}점·2등 ${cap() - 1}점 …, 안 넣은 용지는 빼고 넣어 준 사람 수로 나눈 평균 점수 순 · '반영 적음' = 그 라인 용지의 절반 미만에만 들어감</small></div>${who(r.id)}
+    <div class="lr-cards">${card(`${ic('crown')}라인 합산`, t.total, 0, '다섯 라인 평균 점수를 더한 순 · 넣어 준 횟수/다섯 라인 용지 수', 'var(--gold2)')}${LANES.map((l) => card(`${LANE_ICON[l]} ${LANE_NAME[l]}`, t.lane[l], t.lane[l].n, `${t.lane[l].n}명이 매김`, LANE_COLOR[l])).join('')}</div>`;
 }
 function allTab(cur) {
   const r = pickRound(cur); if (!r) return locked(cur);
