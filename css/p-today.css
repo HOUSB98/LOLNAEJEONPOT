@@ -371,3 +371,13 @@ body.lite .mtfx>*:not(.mt-axis){display:none}body.lite #main[data-pg="today"]{tr
 @media (max-width:360px){.slot.emp{gap:5px;padding:5px 6px}}
 .sb-hap{font-style:normal;color:var(--gold2);font-weight:600}
 .sb-dot{font-style:normal}@media (max-width:860px){.sb-hap{display:block}.sb-dot{display:none}}
+/* 테두리 빛 흐름(today.js MT_EDGE, 2026-12-15): 테두리 모양 틀(mask) 안에서 큰 원뿔 빛판을 돌린다(transform만 움직여 가벼움). 단계마다 색·빠르기 */
+.mt-edge{position:absolute;inset:0;border-radius:16px;padding:2px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);overflow:hidden;pointer-events:none}
+.mt-edge.soft{padding:8px;opacity:.45}
+.mt-edge::before{content:"";position:absolute;left:50%;top:50%;width:200vmax;height:200vmax;margin:-100vmax 0 0 -100vmax;background:conic-gradient(from 0deg,transparent 0deg 118deg,color-mix(in srgb,var(--mta) 35%,transparent) 150deg,var(--mta) 174deg,#fff 178.5deg,transparent 180deg 298deg,color-mix(in srgb,var(--mtb) 35%,transparent) 330deg,var(--mtb) 354deg,#fff 358.5deg,transparent 360deg);animation:mtEdge var(--es,11s) linear infinite;will-change:transform}
+@keyframes mtEdge{to{transform:rotate(1turn)}}
+.mt-even .mt-edge{--es:14s}.mt-close .mt-edge{--es:10s}.mt-lead .mt-edge{--es:11s}.mt-chal .mt-edge{--es:6.5s}
+.mt-even .mt-edge::before{--mta:#e8ecf4;--mtb:#c9d2e2}
+.mt-close .mt-edge::before{--mta:#ff9cc6;--mtb:#8fb4ff}
+.mt-lead .mt-edge::before{--mta:#ffd96b;--mtb:#ffab6e}
+.mt-chal .mt-edge::before{--mta:#7fa8ff;--mtb:#ff7088}
