@@ -7,7 +7,6 @@
 .lr-who b{display:inline-flex;align-items:center;gap:6px;color:var(--gold2);white-space:nowrap}
 .lr-who b .ic{width:15px;height:15px}
 .lr-who .lr-short{color:#ff5f6d;font-style:normal;font-weight:700}
-.lr-who .lr-short-k{flex-basis:100%;color:#ff5f6d;font-size:12px}
 .lr-who span{color:var(--text);word-break:keep-all}
 .lr-adm{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:10px 2px 0}
 .emp .lr-adm{justify-content:center;margin:0}

@@ -78,8 +78,8 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   const top = cards.find((c) => /탑/.test(c));
   ok(top && top.split(':')[1].split(',')[0] === P1.name, `탑: 1등 N점+2등 N−1점 평균 → ${P1.name} 1위: ` + top);
   await B.waitForTimeout(600);
-  { const r = await B.evaluate(() => [[...document.querySelectorAll('.lr-who .lr-short')].map((e) => e.textContent), !!document.querySelector('.lr-short-k')]);
-    ok(r[0].length === 1 && r[0][0] === P2.name && r[1], '결과 열람 가능: 모든 라인 합쳐 10명 미만(B 1명)만 빨간색, 13명 매긴 A는 그대로 ' + JSON.stringify(r)); }
+  { const r = await B.evaluate(() => [[...document.querySelectorAll('.lr-who .lr-short')].map((e) => e.textContent), !document.querySelector('.lr-short-k') && !document.querySelector('.lr-who [title]')]);
+    ok(r[0].length === 1 && r[0][0] === P2.name && r[1], '결과 열람 가능: 모든 라인 합쳐 10명 미만(B 1명)만 빨간색, 13명 매긴 A는 그대로, 설명·몇 명 표시 없음 ' + JSON.stringify(r)); }
   await B.click('[data-a=lrTab][data-v=all]'); await B.waitForTimeout(800);
   const papers = await B.$$eval('.lr-paper', (p) => p.map((x) => x.textContent));
   ok(papers.length === 2 && papers.every((t) => /용지 \d/.test(t) && /익명/.test(t)), '전체 용지 2장(익명 번호)');
