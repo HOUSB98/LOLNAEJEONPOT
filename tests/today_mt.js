@@ -1,4 +1,4 @@
-// 팀 구성하기(2026-12-14): 점수 차 단계 연출(균형·접전·도전) · 시리즈 점수판(VS 자리) · 분석 창
+// 팀 구성하기(2026-12-14): 점수 차 단계 연출(균형·접전·우세·도전, 문턱은 관리 화면 설정) · 시리즈 점수판(VS 자리) · 분석 창
 const { chromium } = require('playwright'); const { makeSeed, client, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -20,7 +20,15 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await set(['z1', 'q1', 'q2', 'q3', 'q4'], R);
   s = await st(); ok(s.mt === 'close' && s.fx === 'close' && s.tag === '接戰', '5점 차: 접전(接戰, 50점 만점에서 7.5점 이하)');
   await set(['z3', 'q1', 'q2', 'q3', 'q4'], R);
-  s = await st(); ok(!s.mt && !s.fx && !s.tag, '15점 차: 연출 없음(접전과 도전 사이)');
+  s = await st(); ok(s.mt === 'lead' && s.fx === 'lead' && s.tag === '優勢' && s.ac, '15점 차: 우세(優勢, 접전과 도전 사이 · 연노랑·연주황)');
+  await A.waitForTimeout(1500);
+  { const c = await A.evaluate(() => { const m = document.getElementById('main'), cs = getComputedStyle(m); return [cs.getPropertyValue('--blue').trim(), cs.getPropertyValue('--red').trim(), document.querySelectorAll('.arena>.mtfx .mt-sun').length]; });
+    ok(/ffd96b|255, 217, 107/i.test(c[0]) && /ffab6e|255, 171, 110/i.test(c[1]) && c[2] > 0, '우세 색(연노랑·연주황)·햇살 입자 ' + JSON.stringify(c)); }
+  // 관리 화면 설정(meta/settings.mtClose·mtChal)으로 문턱 바꾸기: 접전 20점 이하로 → 15점 차가 접전
+  be.write('meta', 'settings', { ...(be.db.meta.settings || {}), mtClose: 20, mtChal: 40, mtSm: 50 }); await A.waitForTimeout(1500);
+  s = await st(); ok(s.mt === 'close', '설정에서 접전 문턱 20점 → 15점 차도 접전');
+  be.write('meta', 'settings', { ...(be.db.meta.settings || {}), mtClose: 0, mtChal: 0 }); await A.waitForTimeout(1500);
+  s = await st(); ok(s.mt === 'lead', '설정을 비우면 기본값(7.5·25)');
   await set(['z2', 'q1', 'q2', 'q3', 'q4'], R);
   s = await st(); ok(s.mt === 'chal' && s.fx === 'chal' && s.tag === '挑戰', '35점 차: 도전(挑戰, 25점 이상)');
   // 시리즈 점수판: 저장하면 같은 열 명으로 이어지는 시리즈 → VS 자리에 1:0, 진영을 바꿔도 팀을 따라감

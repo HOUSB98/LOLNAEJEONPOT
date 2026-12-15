@@ -14,6 +14,13 @@ export const setScMax = (v) => { v = Math.round(+v * 2) / 2; SC_MAX = v >= 1 && 
 export const SC_BASE = 20;
 export const sk = (v) => Math.round(((v * SC_MAX) / SC_BASE) * 2) / 2;
 // 예상승률 스케일: 설정 scale은 scaleSm(그 값을 정할 때의 최대 점수, 없으면 20) 기준. 지금 최대 점수에 맞춰 늘린 값을 쓴다
+// 팀 구성하기 단계 연출 문턱(2026-12-15): 접전 ≤ close < 우세 < chal ≤ 도전. 관리 화면 설정 mtClose·mtChal(정할 때의 최대 점수 mtSm 기준), 없으면 20점 만점 때 3·10점을 늘린 값
+export const mtLimits = (c = {}) => {
+  const f = SC_MAX / (+c.mtSm || SC_MAX), r = (v) => Math.round(v * f * 2) / 2;
+  let close = +c.mtClose > 0 ? r(+c.mtClose) : sk(3), chal = +c.mtChal > 0 ? r(+c.mtChal) : sk(10);
+  if (!(chal > close)) { close = sk(3); chal = sk(10); }
+  return { close, chal };
+};
 export const effScale = (scale, sm) => Math.round(((+scale || DEFAULTS.scale) * SC_MAX) / (+sm || SC_BASE) * 100) / 100;
 const fix100 = (v) => Math.round((+v || 0) * 2) / 10; // 100점 기준 값 → 예전 기준(÷5, 소수 한 자리)
 export const normScores = (p) => (p?.sc100 ? Object.fromEntries(Object.entries(p.scores || {}).map(([l, v]) => [l, fix100(v)])) : { ...(p?.scores || {}) });

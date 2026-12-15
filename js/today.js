@@ -1,7 +1,7 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
-import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
+import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, settings, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
-import { evalLineup, bestDuo, aiBalance, todayG, adjWr, sk, SC_MAX } from './stats.js';
+import { evalLineup, bestDuo, aiBalance, todayG, adjWr, sk, SC_MAX, mtLimits } from './stats.js';
 import { notify } from './hook.js';
 import { seriesUsed, matchCard } from './app.js';
 import { sysChat } from './social.js';
@@ -201,11 +201,17 @@ page('today', {
         <div class="sb-mid">${winRing(pb, full, any, filled, wi)}${mt ? mtIn(mt) : ''}${ss ? `<i class="sb-vs ser" title="이 시리즈(같은 열 명) ${ss.n}판 결과 · 다음은 ${ss.n + 1}번째 판" aria-label="시리즈 블루 ${ss.b} 대 레드 ${ss.r}"><b class="${ss.b > ss.r ? 'lead' : ''}">${ss.b}</b><span>:</span><b class="${ss.r > ss.b ? 'lead' : ''}">${ss.r}</b></i>` : '<i class="sb-vs" aria-hidden="true">VS</i>'}</div>
         <div class="sb red${fav === 'red' ? ' fav' : ''}">${fav === 'red' ? FAV_RING : ''}<small>RED TEAM</small><b class="mono" data-live="rs">${ev.rs.toFixed(1)}</b><span>평균 MMR ${ev.mmrR ? Math.round(ev.mmrR) : '—'}</span>${tkSum(d.red)}</div></div>
       <div class="prob" data-k="pb"><i style="width:${pb}%"></i></div>
-      ${ev.lanes.map((x, i) => { const g = x.bs - x.rs, both = x.b && x.r, adv = both && g ? (g > 0 ? 'blue' : 'red') : ''; return `<div class="lrow" data-k="l${i}" style="--d:${i};--lc:${LANE_COLOR[x.lane]}">${slot('blue', i)}
-        <div class="lmid"><span class="lm-ic">${LANE_ICON[x.lane]}</span><small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : LANE_NAME[x.lane]}</small></div>
-        ${slot('red', i)}${adv ? `<i class="ladv ${adv}" style="--a:${Math.min(1, Math.abs(g) / sk(12)).toFixed(2)}" aria-hidden="true"></i>` : ''}</div>`; }).join('')}
+      ${(() => { // 2026-12-15: 원딜·서폿은 '바텀' 하나로 비교(두 사람 점수 합의 차이, 우위 빛도 하나). 칸·드래그는 그대로 두 줄
+        const gtxt = (g, both, nm) => `<small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : nm}</small>`;
+        const adv = (g, both) => (both && g ? `<i class="ladv ${g > 0 ? 'blue' : 'red'}" style="--a:${Math.min(1, Math.abs(g) / sk(12)).toFixed(2)}" aria-hidden="true"></i>` : '');
+        const row = (x, i, mid, k) => `<div class="lrow${k ? '' : ' lb-row'}"${k ? ` data-k="${k}"` : ''} style="--d:${i};--lc:${LANE_COLOR[x.lane]}">${slot('blue', i)}<div class="lmid">${mid}</div>${slot('red', i)}${k ? adv(x.bs - x.rs, x.b && x.r) : ''}</div>`;
+        const top3 = ev.lanes.slice(0, 3).map((x, i) => row(x, i, `<span class="lm-ic">${LANE_ICON[x.lane]}</span>${gtxt(x.bs - x.rs, x.b && x.r, LANE_NAME[x.lane])}`, 'l' + i)).join('');
+        const [A, U] = [ev.lanes[3], ev.lanes[4]], bg = A.bs + U.bs - (A.rs + U.rs), bboth = !!(A.b && A.r && U.b && U.r);
+        return top3 + `<div class="lbot" data-k="lb" style="--lc:${LANE_COLOR.adc};--lc2:${LANE_COLOR.sup}">${row(A, 3, `<span class="lm-ic">${LANE_ICON.adc}</span>`)}${row(U, 4, `<span class="lm-ic" style="--lc:${LANE_COLOR.sup}">${LANE_ICON.sup}</span>`)}
+          <div class="lb-mid" title="바텀(원딜+서폿) 점수 합: 블루 ${(A.bs + U.bs).toFixed(1)} · 레드 ${(A.rs + U.rs).toFixed(1)}"><em>바텀</em>${gtxt(bg, bboth, '')}</div>${adv(bg, bboth)}</div>`;
+      })()}
       ${anaHTML(ev, st, d, full)}
-      <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}${mt ? `<button class="mt-snd" data-a="tMtSnd" title="균형·접전·도전 효과음 켜기·끄기" aria-label="연출 효과음" aria-pressed="${mtMuted() ? 'false' : 'true'}">${ic(mtMuted() ? 'mute' : 'sound')}</button>` : ''}</div>
+      <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}${mt ? `<button class="mt-snd" data-a="tMtSnd" title="균형·접전·우세·도전 효과음 켜기·끄기" aria-label="연출 효과음" aria-pressed="${mtMuted() ? 'false' : 'true'}">${ic(mtMuted() ? 'mute' : 'sound')}</button>` : ''}</div>
     </section>
 
     <div class="sec-h" data-k="rh"><h2>${ic('rank')}경기 결과 기록</h2>${edit ? '' : sr ? `<span class="tag ok">시리즈 ${sr.ms.length + 1}번째 판</span><span class="mut sm">피어리스: 사용된 챔피언 ${Object.keys(seriesUsed(sid)).length}개 잠김</span><label class="mini"><input type="checkbox" data-c="tNew" ${d.newSeries ? 'checked' : ''}> 새 시리즈로 시작</label>` : '<span class="tag">새 시리즈 1번째 판</span>'}</div>
@@ -252,9 +258,10 @@ function anaHTML(ev, st, d, full) {
   ];
   const row = ([lb, a, b, t]) => { const w = Math.max(6, Math.abs(t) * 100).toFixed(0), s = t > 0.02 ? 'b' : t < -0.02 ? 'r' : ''; return `<div class="ar${s ? ' ' + s : ''}"><b class="mono av">${a}</b><span class="ab"><i style="width:${s === 'b' ? w : 0}%"></i></span><em>${lb}</em><span class="ab"><i style="width:${s === 'r' ? w : 0}%"></i></span><b class="mono av">${b}</b></div>`; };
   const nb = rows.filter((r) => r[3] > 0.02).length, nr = rows.filter((r) => r[3] < -0.02).length;
-  const key = [...ev.lanes].sort((a, b) => Math.abs(b.bs - b.rs) - Math.abs(a.bs - a.rs))[0], kg = key.bs - key.rs;
+  const L5 = ev.lanes, grp = [...L5.slice(0, 3).map((x) => ({ ic: LANE_ICON[x.lane], nm: LANE_NAME[x.lane], g: x.bs - x.rs })), { ic: LANE_ICON.adc, nm: '바텀', g: L5[3].bs + L5[4].bs - L5[3].rs - L5[4].rs }]; // 원딜·서폿은 바텀 하나로
+  const key = grp.sort((a, b) => Math.abs(b.g) - Math.abs(a.g))[0], kg = key.g;
   const chips = [`<span class="ana-c">지표 우위 <b class="blue">${nb}</b> : <b class="red">${nr}</b></span>`,
-    Math.abs(kg) >= sk(1) ? `<span class="ana-c">승부처 ${LANE_ICON[key.lane]}${LANE_NAME[key.lane]} <b class="${kg > 0 ? 'blue' : 'red'} mono">${kg > 0 ? '◀' : ''}${Math.abs(kg).toFixed(1)}${kg < 0 ? '▶' : ''}</b></span>` : `<span class="ana-c">라인 차이 고름</span>`];
+    Math.abs(kg) >= sk(1) ? `<span class="ana-c">승부처 ${key.ic}${key.nm} <b class="${kg > 0 ? 'blue' : 'red'} mono">${kg > 0 ? '◀' : ''}${Math.abs(kg).toFixed(1)}${kg < 0 ? '▶' : ''}</b></span>` : `<span class="ana-c">라인 차이 고름</span>`];
   return `<div class="ana${TK.open ? ' open' : ''}" data-k="tk" data-a="tTalk"><div class="ana-h"><small>${ic('scores')}ANALYSIS</small>${chips.join('')}<button class="talk-more" aria-label="분석 펼치기">${TK.open ? '접기' : '더 보기'}</button></div><div class="ana-g">${rows.map(row).join('')}</div></div>`;
 }
 
@@ -267,23 +274,26 @@ function serScore(sr, d) {
 }
 
 // ---------- 균형·접전·도전 연출(2026-12-14, 옛 정마대전 연출을 점수 차 기준으로) ----------
-// 10명이 다 차면 팀 점수 합 차이로 단계를 정한다. 0점 = 균형(흰·검 고요), MT_CLOSE 이하 = 접전(정마대전 매화·마교), MT_CHAL 이상 = 도전(사파이어·루비 열기). 그 사이는 없음.
+// 10명이 다 차면 팀 점수 합 차이로 단계를 정한다. 0점 = 균형(흰·검 고요), MT_CLOSE 이하 = 접전(정마대전 매화·마교), 그 사이 = 우세(연노랑·연주황 햇살), MT_CHAL 이상 = 도전(사파이어·루비 열기).
 // 단계가 바뀌면 두 한자가 양쪽에서 날아와 예상 승률 원 가운데서 부딪히고, 부딪히는 순간(MT_HIT) 화면 색(#main data-mt)·분위기 입자가 함께 바뀐다.
 // 라인업은 모두가 같이 보므로(meta/todayDraft) 접속자 모두 같은 때 바뀐다. 라인 지원 창이 떠 있는 동안은 미뤘다가 창이 닫히면 진행(board.js 라인업 확인 → 모두 같이 닫힘)
-// 문턱은 20점 만점 때 3·10점 → 최대 점수에 맞춰 늘림(sk)
+// 문턱은 20점 만점 때 3·10점 → 최대 점수에 맞춰 늘림(sk). 2026-12-15: 관리 화면에서 바꿀 수 있음(meta/settings.mtClose·mtChal, 정할 때의 최대 점수 mtSm 기준)
+// 2026-12-15: 접전과 도전 사이(예전엔 연출 없음)에 '우세(優勢)' 단계 추가 — 연노랑·연주황 햇살
 const MT_HIT = 540;
 let MT_CLOSE = 3, MT_CHAL = 10;
-const mtSync = () => { MT_CLOSE = sk(3); MT_CHAL = sk(10); };
+const mtSync = () => { ({ close: MT_CLOSE, chal: MT_CHAL } = mtLimits(settings())); };
 const MTT = {
   even: { k: '均衡', a: '均', b: '衡', ko: '균형', sub: '고요한 저울', tip: '두 팀 점수 합이 똑같아요' },
   close: { k: '接戰', a: '接', b: '戰', ko: '접전', sub: '한 끗 차이', get tip() { mtSync(); return `두 팀 점수 차이가 ${MT_CLOSE}점 이하예요`; } },
+  lead: { k: '優勢', a: '優', b: '勢', ko: '우세', sub: '기울어진 햇살', get tip() { mtSync(); return `두 팀 점수 차이가 ${MT_CLOSE}점 초과 ${MT_CHAL}점 미만이에요`; } },
   chal: { k: '挑戰', a: '挑', b: '戰', ko: '도전', sub: '뜨거운 도전', get tip() { mtSync(); return `두 팀 점수 차이가 ${MT_CHAL}점 이상이에요 · 약팀의 도전!`; } },
 };
-function tierOf(ev) { mtSync(); const g = Math.abs(ev.bs - ev.rs); return g < 0.05 ? 'even' : g <= MT_CLOSE ? 'close' : g >= MT_CHAL ? 'chal' : ''; }
+function tierOf(ev) { mtSync(); const g = Math.abs(ev.bs - ev.rs); return g < 0.05 ? 'even' : g <= MT_CLOSE ? 'close' : g >= MT_CHAL ? 'chal' : 'lead'; }
 const mtBits = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
 const MT_FX = {
   even: `<i class="mt-axis"></i>${mtBits(3, () => '<i class="mt-rip"></i>')}${mtBits(14, (i) => `<i class="mt-mote" style="left:${(i * 37 + 6) % 94}%;top:${(i * 53 + 12) % 86}%;animation-duration:${(5 + (i % 4) * 1.3).toFixed(1)}s;animation-delay:-${((i * 1.9) % 7).toFixed(1)}s"></i>`)}`,
   close: `<div class="mt-half l">${mtBits(14, (i) => `<i class="mt-petal" style="left:${(i * 37 + 5) % 96}%;animation-duration:${(7 + ((i * 5) % 6)).toFixed(1)}s;animation-delay:-${((i * 2.3) % 9).toFixed(1)}s;--sp:${(2.6 + ((i * 3) % 4) * 0.5).toFixed(1)}s;--s:${(0.7 + ((i * 3) % 5) * 0.12).toFixed(2)}"></i>`)}</div><div class="mt-half r">${mtBits(12, (i) => `<i class="mt-spark" style="left:${(i * 41 + 9) % 94}%;animation-duration:${(4.5 + ((i * 3) % 5) * 0.6).toFixed(1)}s;animation-delay:-${((i * 1.7) % 6).toFixed(1)}s;--sp:${(1.8 + ((i * 2) % 3) * 0.4).toFixed(1)}s;--s:${(0.6 + ((i * 7) % 5) * 0.15).toFixed(2)}"></i>`)}${mtBits(3, (i) => `<b class="mt-mist" style="left:${[8, 42, 70][i]}%;animation-duration:${[9, 11, 13][i]}s;animation-delay:-${[0, 4, 8][i]}s"></b>`)}</div>`,
+  lead: `<i class="mt-glow"></i>${mtBits(5, (i) => `<i class="mt-ray" style="left:${[14, 32, 50, 68, 86][i]}%;--r:${[-18, -8, 0, 8, 18][i]}deg;animation-delay:-${(i * 1.7).toFixed(1)}s"></i>`)}${mtBits(14, (i) => `<i class="mt-sun ${i % 2 ? 'o' : 'y'}" style="left:${(i * 37 + 4) % 95}%;animation-duration:${(7 + ((i * 3) % 5) * 0.9).toFixed(1)}s;animation-delay:-${((i * 1.9) % 8).toFixed(1)}s;--sp:${(2.4 + ((i * 2) % 4) * 0.5).toFixed(1)}s;--s:${(0.6 + ((i * 7) % 5) * 0.14).toFixed(2)}"></i>`)}`,
   chal: `<i class="mt-heat l"></i><i class="mt-heat r"></i>${mtBits(15, (i) => { const c = i % 5 === 4 ? 'g' : i % 2 ? 'r' : 'b', x = c === 'g' ? 44 + ((i * 7) % 12) : c === 'b' ? (i * 23 + 3) % 42 : 56 + ((i * 29) % 42); return `<i class="mt-ember ${c}" style="left:${x}%;animation-duration:${(3.6 + ((i * 3) % 5) * 0.55).toFixed(1)}s;animation-delay:-${((i * 1.3) % 5).toFixed(1)}s;--s:${(0.6 + ((i * 7) % 5) * 0.15).toFixed(2)}"></i>`; })}`,
 };
 const MT_BURST = mtBits(18, (i) => `<i class="${i % 2 ? 'b' : 'a'}${i % 3 ? '' : ' far'}" style="transform:rotate(${i * 20 + (i % 3) * 6}deg)"></i>`);
@@ -302,7 +312,7 @@ function mtApply(k, fade) {
   const main = document.getElementById('main'), a = main.querySelector('.arena'); if (!a || S.page !== 'today') return;
   MT.shown = k;
   if (k) main.dataset.mt = k; else delete main.dataset.mt;
-  a.classList.remove('mt', 'mt-even', 'mt-close', 'mt-chal'); if (k) a.classList.add('mt', 'mt-' + k);
+  a.classList.remove('mt', 'mt-even', 'mt-close', 'mt-lead', 'mt-chal'); if (k) a.classList.add('mt', 'mt-' + k);
   const olds = [...a.querySelectorAll(':scope>.mtfx')];
   if (fade) olds.forEach((o) => { o.classList.add('out'); setTimeout(() => o.remove(), 950); }); else olds.forEach((o) => o.remove());
   if (!k) return;
@@ -317,7 +327,7 @@ function mtAfter(entering) {
   const k = MT.tier;
   // 다시 그려져 경기장 칸이 새로 생겼으면 지금 보이는 단계로 맞춤(연출 없이)
   if ((a.querySelector(':scope>.mtfx')?.dataset.k || '') !== MT.shown || a.classList.contains('mt-' + MT.shown) !== !!MT.shown) mtApply(MT.shown, false);
-  if (k && !MT.font) { MT.font = true; if (!document.getElementById('mt-font')) { const f = document.createElement('link'); f.id = 'mt-font'; f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap&text=' + encodeURIComponent('均衡接戰挑'); document.head.appendChild(f); } }
+  if (k && !MT.font) { MT.font = true; if (!document.getElementById('mt-font')) { const f = document.createElement('link'); f.id = 'mt-font'; f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap&text=' + encodeURIComponent('均衡接戰挑優勢'); document.head.appendChild(f); } }
   if (k === MT.k) return;
   MT.k = k; clearTimeout(MT.h);
   const snd = !entering || MT.cue; MT.cue = false;
@@ -358,6 +368,9 @@ function mtSound(k) {
       noise(0, 0.5, 400, 2600, 0.12); tone(120, 0.5, 0.7, 'sine', 0.42, 38); tone(70, 0.5, 0.5, 'triangle', 0.2, 34); noise(0.5, 0.25, 1800, 300, 0.2);
       [1, 1.48, 2.1, 2.57, 3.12].forEach((m, i) => tone(92 * m, 0.52 + i * 0.004, 2.4 - i * 0.35, 'sine', 0.13 / (1 + i * 0.7)));
       tone(1318, 0.78, 1.1, 'sine', 0.045); tone(1976, 0.9, 0.9, 'sine', 0.03); tone(110, 0.8, 1.4, 'sawtooth', 0.025, 82);
+    } else if (k === 'lead') { // 우세: 부드러운 바람 → 따뜻한 맞닿음 → 밝은 장조 화음이 햇살처럼 퍼짐
+      noise(0, 0.5, 500, 2000, 0.08); tone(220, 0.5, 0.5, 'sine', 0.2, 140); noise(0.5, 0.2, 1500, 500, 0.08);
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.56 + i * 0.07, 1.8 - i * 0.2, i % 2 ? 'triangle' : 'sine', 0.05 - i * 0.008));
     } else { // 도전: 바람 → 낮은 북 → 타오르는 불길 + 금빛 울림
       noise(0, 0.5, 400, 2600, 0.12); tone(60, 0.5, 1, 'sine', 0.45, 35); tone(90, 0.5, 0.6, 'triangle', 0.22, 40); noise(0.5, 0.3, 1800, 300, 0.2);
       noise(0.6, 1.5, 250, 1100, 0.1); tone(784, 0.62, 1.2, 'triangle', 0.04); tone(1175, 0.7, 1, 'sine', 0.03);

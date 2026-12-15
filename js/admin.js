@@ -1,7 +1,7 @@
 // 관리: 내보내기/백업, 선수 관리, 시트 데이터 가져오기, 설정, 삭제 복구, 칭호 도감
 import { S, page, act, esc, uid, col, settings, pname, refresh, fmtDT, toast, download, csv, modal, closeModal, mh, sha, needAdmin, isAdmin, history, ic, LANES, LANE_NAME, LANE_ICON } from './core.js';
 import { xevOn, xevOpen } from './core.js';
-import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, sk, MASTER_G, MASTER_WR, SC_MAX, setScMax, normP, normScores, normLog } from './stats.js';
+import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, sk, mtLimits, MASTER_G, MASTER_WR, SC_MAX, setScMax, normP, normScores, normLog } from './stats.js';
 import { exportMatches } from './app.js';
 import { callWorker, hookOn, USAGE, loadUsage, won, WORKER_VER, workerVer } from './hook.js';
 import { WORKER_URL } from './config.js';
@@ -151,6 +151,8 @@ page('admin', {
       <form id="cfgf" class="fgrid">
         <label class="fld"><span>리그 이름</span><input class="inp" name="leagueName" value="${esc(cfg.leagueName)}"></label>
         <label class="fld"><span>예상승률 스케일 <small class="mut">(작을수록 점수 차에 민감)</small></span><input class="inp" name="scale" type="number" step="0.5" value="${cfg.scale}"></label>
+        <label class="fld"><span>접전 단계 <small class="mut">(팀 점수 차 ○점 이하)</small></span><input class="inp" name="mtClose" type="number" min="0.5" step="0.5" value="${mtLimits(settings()).close}"></label>
+        <label class="fld"><span>도전 단계 <small class="mut">(○점 이상 · 그 사이는 우세)</small></span><input class="inp" name="mtChal" type="number" min="1" step="0.5" value="${mtLimits(settings()).chal}"></label>
         <label class="fld"><span>MMR 변동폭 K</span><input class="inp" name="k" type="number" value="${cfg.k}"></label>
         <label class="fld wide"><span>홈 고정 공지 <small class="mut">(첫 줄은 제목, 비우면 표시 안 함)</small></span><textarea class="inp" name="notice" rows="3" placeholder="예: 이번 주 토요일 밤 9시 내전&#10;참가 가능한 사람은 채팅에 남겨 주세요.">${esc(cfg.notice || '')}</textarea></label>
         <label class="fld"><span>&nbsp;</span><button class="btn pri">설정 저장</button></label>
@@ -170,7 +172,9 @@ page('admin', {
     loadUsage(false);
     if (hookOn() && !WV.r && !WV.busy) { WV.busy = true; workerVer().then((r) => { WV.r = r; WV.busy = false; const el = document.getElementById('wkver'); if (el) el.innerHTML = verHTML(); admTabsRefresh(); }); }
     const f = document.getElementById('cfgf');
-    if (f) f.onsubmit = (e) => { e.preventDefault(); const d = new FormData(f); needAdmin(async () => { await S.store.patch('meta', 'settings', { leagueName: d.get('leagueName').trim() || DEFAULTS.leagueName, scale: Math.max(1, +d.get('scale') || cfg.scale), scaleSm: SC_MAX, k: Math.max(0, +d.get('k') || DEFAULTS.k), notice: String(d.get('notice') || '').trim().slice(0, 300) }); toast('설정을 저장했습니다'); }); };
+    if (f) f.onsubmit = (e) => { e.preventDefault(); const d = new FormData(f), mc = Math.round(+d.get('mtClose') * 2) / 2, mh2 = Math.round(+d.get('mtChal') * 2) / 2;
+      if (!(mc > 0 && mh2 > mc)) return toast('팀 구성 단계: 도전 점수가 접전 점수보다 커야 해요');
+      needAdmin(async () => { await S.store.patch('meta', 'settings', { mtClose: mc, mtChal: mh2, mtSm: SC_MAX, leagueName: d.get('leagueName').trim() || DEFAULTS.leagueName, scale: Math.max(1, +d.get('scale') || cfg.scale), scaleSm: SC_MAX, k: Math.max(0, +d.get('k') || DEFAULTS.k), notice: String(d.get('notice') || '').trim().slice(0, 300) }); toast('설정을 저장했습니다'); }); };
   },
 });
 
