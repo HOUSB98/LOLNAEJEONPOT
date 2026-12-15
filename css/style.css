@@ -1028,6 +1028,7 @@ body.chat-closed #chatfab{display:grid;animation:fabin .55s .15s cubic-bezier(.2
 .ks.ovr{animation:rise .6s cubic-bezier(.2,.8,.2,1) both;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 24px -8px rgba(217,164,65,.7),0 20px 34px -26px var(--c)}
 .tiers,.chtop{contain:layout style}
 #main>.tw{content-visibility:auto;contain-intrinsic-size:auto 900px}
+@media (max-width:860px){#main>.tw{content-visibility:visible}} /* 휴대폰: 옆으로 미는 표에 content-visibility가 걸리면 아이폰 사파리에서 끝쪽으로 밀 때 표가 안 보이는 일이 있어 끔(2026-12-15) */
 /* 챔피언 티어표: 휴대폰에선 화면 아래쪽이라, 가까워질 때 그린다(열 때 배치 계산 약 1/3 줄어듦). 한 번 그린 크기는 기억(auto) */
 #main>.tiers{content-visibility:auto;contain-intrinsic-size:auto 900px}
 #main.cv-off *{content-visibility:visible!important} /* 뒤로 가기로 돌아온 화면: 보던 위치를 정확히 되찾도록 잠깐 전부 그린다(core.js) */
@@ -1250,7 +1251,7 @@ body.lite .lp-name.new,body.lite .lf-n{animation:none!important}
 .mf-tg .ic{width:14px;height:14px;transition:transform .2s}.mf-day.open .mf-tg .ic{transform:rotate(180deg)}
 .mf-day + .mlist{margin-top:10px}
 .mf-lim{margin-top:14px}
-@media (max-width:860px){.mf-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.mf-chip,.mf-more{flex:none;padding:8px 12px}}
+@media (max-width:860px){.mfx{position:relative}.mfx::after{content:"";position:absolute;top:0;bottom:2px;right:-1px;width:36px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--panel) 85%);opacity:0;transition:opacity .2s}.mfx.more::after{opacity:1}.mf-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.mf-chip,.mf-more{flex:none;padding:8px 12px}}
 /* ---------- 익명 게시판 ---------- */
 .tk-open{display:flex;align-items:center;gap:10px;width:100%;margin:12px 0;padding:14px 16px;border-radius:var(--r);color:var(--mut);font:inherit;font-size:14px;text-align:left;cursor:text;transition:border-color .15s}
 .tk-open:hover{border-color:var(--gold)}.tk-open span{flex:1}.tk-open .ic{width:18px;height:18px}

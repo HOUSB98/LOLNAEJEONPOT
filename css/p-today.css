@@ -369,3 +369,5 @@ body.lite .mtfx>*:not(.mt-axis){display:none}body.lite #main[data-pg="today"]{tr
 .slot.emp{flex-direction:row;align-items:center;text-align:left;gap:9px;padding:6px 10px}
 @media (max-width:860px){.slot.emp{gap:6px;padding:6px 7px}}
 @media (max-width:360px){.slot.emp{gap:5px;padding:5px 6px}}
+.sb-hap{font-style:normal;color:var(--gold2);font-weight:600}
+.sb-dot{font-style:normal}@media (max-width:860px){.sb-hap{display:block}.sb-dot{display:none}}
