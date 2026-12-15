@@ -418,7 +418,7 @@ export function evalLineup(blue, red, st) {
 // 차이가 같으면 MMR 평균 차이가 작은 배치 → 지금 자리에서 덜 옮기는 배치 순으로 고른다.
 // pairs: LANES 순서로 [지금 블루, 지금 레드] 5쌍. 돌려주는 값: { blue, red, diff, mmrGap, swaps }
 // 2026-12-15 'AI 팀 나누기 기준'(관리 > 설정 settings.aiSplit): 라인을 탑·정글·미드·바텀(원딜+서폿) 넷으로 보고 둘씩 묶어
-// 한 팀은 앞 묶음이, 다른 팀은 뒤 묶음이 더 강하게 엇갈리도록(어느 팀이 어느 쪽인지는 상관없음) 나누고, 그중 전체 점수 차가 가장 작게.
+// 바텀은 원딜·서폿 평균(÷2)으로 봐서 네 덩어리를 같은 무게로. 한 팀은 앞 묶음이, 다른 팀은 뒤 묶음이 더 강하게 엇갈리도록(어느 팀이 어느 쪽인지는 상관없음) 나누고, 그중 전체 점수 차가 가장 작게.
 // '' = 예전처럼(바텀 합이 가장 비슷한 조합 중 전체 점수 차 최소), rot = 판마다 ①→②→③(저장된 경기 수 기준, 모든 기기 같음). 엇갈리게 못 나누면 예전 방식
 export const AI_SPLITS = { tj: [['top', 'jg'], ['mid', 'bot']], tb: [['top', 'bot'], ['jg', 'mid']], tm: [['top', 'mid'], ['jg', 'bot']] };
 export const AI_SPLIT_OPTS = [['', '전체 점수 차 최소(바텀 합 먼저)'], ['tj', '① 탑·정글 vs 미드·바텀'], ['tb', '② 탑·바텀 vs 정글·미드'], ['tm', '③ 탑·미드 vs 정글·바텀'], ['rot', '돌아가며(판마다 ①→②→③)']];
@@ -431,7 +431,7 @@ export function aiBalance(pairs, st) {
   if (pairs.length !== 5 || pairs.some((p) => !p[0] || !p[1])) return null;
   const A = LANES.indexOf('adc'), U = LANES.indexOf('sup');
   const sc = (id, l) => laneScore(st, id, l), mmr = (id) => st.P[id]?.mmr || 1200;
-  const unit = (team, g) => (g === 'bot' ? sc(team[A], 'adc') + sc(team[U], 'sup') : sc(team[LANES.indexOf(g)], g));
+  const unit = (team, g) => (g === 'bot' ? (sc(team[A], 'adc') + sc(team[U], 'sup')) / 2 : sc(team[LANES.indexOf(g)], g)); // 바텀 = 원딜·서폿 평균(다른 라인과 같은 무게, 2026-12-15)
   const better = (c, b) => !b || c.diff < b.diff || (c.diff === b.diff && (c.mmrGap < b.mmrGap - 0.5 || (Math.abs(c.mmrGap - b.mmrGap) <= 0.5 && c.swaps < b.swaps)));
   const k = aiSplitNow(st), G = AI_SPLITS[k];
   // 예전 방식: 바텀(원딜+서폿) 합 차이가 가장 작은 조합만 후보로 → 그중 전체 점수 차가 가장 작게

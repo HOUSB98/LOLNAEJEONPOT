@@ -354,14 +354,14 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 body.lite .mtfx>*:not(.mt-axis){display:none}body.lite #main[data-pg="today"]{transition:none}
 @media (prefers-reduced-motion:reduce){.mtfx>*:not(.mt-axis),.mtin,.mt-wash{display:none}#main[data-pg="today"]{transition:none}}
 /* 바텀 묶음(2026-12-15): 원딜·서폿 두 줄을 하나로 비교. 가운데 칸에 아이콘 둘을 세로 선으로 잇고, 사이에 바텀 점수 차 */
-.lbot{position:relative;margin:6px 0}
-.lbot .lrow.lb-row{margin:0!important}
-.lbot .lrow.lb-row+.lrow.lb-row{margin-top:6px!important}
-.lbot .lb-row .lmid{justify-content:flex-start;padding-top:4px}
-.lbot .lb-row+.lb-row .lmid{justify-content:flex-end;padding:0 0 4px}
-.lb-mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 7px;border-radius:8px;border:1px solid color-mix(in srgb,var(--lc) 40%,var(--line2));background:color-mix(in srgb,var(--panel) 92%,transparent);box-shadow:0 0 12px -4px color-mix(in srgb,var(--lc) 60%,transparent);white-space:nowrap}
-.lb-mid::before{content:"";position:absolute;left:50%;top:-30px;bottom:-30px;width:1px;z-index:-1;background:linear-gradient(180deg,color-mix(in srgb,var(--lc) 60%,transparent),color-mix(in srgb,var(--lc2) 60%,transparent))}
-.lb-mid em{font:700 10.5px var(--sans);font-style:normal;letter-spacing:.06em;color:var(--mut)}
-.lb-mid small{font-weight:700;font-size:12px}.lb-mid small:empty{display:none}
-.lb-mid small.blue{color:var(--blue)}.lb-mid small.red{color:var(--red)}
-@media (max-width:860px){.lb-mid{padding:2px 3px}.lb-mid em{font-size:9.5px;letter-spacing:0}.lb-mid small{font-size:10.5px}.lbot .lrow.lb-row+.lrow.lb-row{margin-top:5px!important}}
+.lb-box{display:flex;flex-direction:column;gap:5px;padding:5px;border-radius:14px;border:1px solid color-mix(in srgb,var(--lc) 45%,var(--line2));background:linear-gradient(180deg,color-mix(in srgb,var(--lc) 9%,transparent),color-mix(in srgb,var(--lc2) 9%,transparent));min-width:0}
+.lb-box .slot{min-height:48px}
+.lb-box .sl-score{font-size:13px!important;color:var(--mut);font-weight:600}
+.lb-tot{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 6px}
+.lb-box.red .lb-tot{flex-direction:row-reverse}
+.lb-tot em{font:700 11px var(--sans);font-style:normal;letter-spacing:.08em;color:var(--mut)}
+.lb-tot b{font-size:24px;font-weight:700;line-height:1.1;color:var(--gold2)}
+.lb-tot b.mut{color:var(--mut)}
+.lbot .lb-mid{gap:4px}
+.lbot .lb-mid small.blue{color:var(--blue)}.lbot .lb-mid small.red{color:var(--red)}
+@media (max-width:860px){.lb-box{padding:4px;gap:4px;border-radius:12px}.lb-tot{padding:0 3px}.lb-tot em{font-size:9.5px;letter-spacing:0}.lb-tot b{font-size:18px}.lb-box .sl-score{font-size:11px!important}}

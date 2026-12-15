@@ -201,14 +201,16 @@ page('today', {
         <div class="sb-mid">${winRing(pb, full, any, filled, wi)}${mt ? mtIn(mt) : ''}${ss ? `<i class="sb-vs ser" title="이 시리즈(같은 열 명) ${ss.n}판 결과 · 다음은 ${ss.n + 1}번째 판" aria-label="시리즈 블루 ${ss.b} 대 레드 ${ss.r}"><b class="${ss.b > ss.r ? 'lead' : ''}">${ss.b}</b><span>:</span><b class="${ss.r > ss.b ? 'lead' : ''}">${ss.r}</b></i>` : '<i class="sb-vs" aria-hidden="true">VS</i>'}</div>
         <div class="sb red${fav === 'red' ? ' fav' : ''}">${fav === 'red' ? FAV_RING : ''}<small>RED TEAM</small><b class="mono" data-live="rs">${ev.rs.toFixed(1)}</b><span>평균 MMR ${ev.mmrR ? Math.round(ev.mmrR) : '—'}</span>${tkSum(d.red)}</div></div>
       <div class="prob" data-k="pb"><i style="width:${pb}%"></i></div>
-      ${(() => { // 2026-12-15: 원딜·서폿은 '바텀' 하나로 비교(두 사람 점수 합의 차이, 우위 빛도 하나). 칸·드래그는 그대로 두 줄
+      ${(() => { // 2026-12-15: 원딜·서폿은 '바텀' 하나로 비교(두 사람 점수 평균의 차이 = 합 ÷ 2, 우위 빛도 하나). 블루·레드 각각 한 칸(바텀 점수 크게 · 두 사람 점수 작게), 자리·드래그는 그대로
         const gtxt = (g, both, nm) => `<small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : nm}</small>`;
         const adv = (g, both) => (both && g ? `<i class="ladv ${g > 0 ? 'blue' : 'red'}" style="--a:${Math.min(1, Math.abs(g) / sk(12)).toFixed(2)}" aria-hidden="true"></i>` : '');
-        const row = (x, i, mid, k) => `<div class="lrow${k ? '' : ' lb-row'}"${k ? ` data-k="${k}"` : ''} style="--d:${i};--lc:${LANE_COLOR[x.lane]}">${slot('blue', i)}<div class="lmid">${mid}</div>${slot('red', i)}${k ? adv(x.bs - x.rs, x.b && x.r) : ''}</div>`;
+        const row = (x, i, mid, k) => `<div class="lrow" data-k="${k}" style="--d:${i};--lc:${LANE_COLOR[x.lane]}">${slot('blue', i)}<div class="lmid">${mid}</div>${slot('red', i)}${adv(x.bs - x.rs, x.b && x.r)}</div>`;
         const top3 = ev.lanes.slice(0, 3).map((x, i) => row(x, i, `<span class="lm-ic">${LANE_ICON[x.lane]}</span>${gtxt(x.bs - x.rs, x.b && x.r, LANE_NAME[x.lane])}`, 'l' + i)).join('');
-        const [A, U] = [ev.lanes[3], ev.lanes[4]], bg = A.bs + U.bs - (A.rs + U.rs), bboth = !!(A.b && A.r && U.b && U.r);
-        return top3 + `<div class="lbot" data-k="lb" style="--lc:${LANE_COLOR.adc};--lc2:${LANE_COLOR.sup}">${row(A, 3, `<span class="lm-ic">${LANE_ICON.adc}</span>`)}${row(U, 4, `<span class="lm-ic" style="--lc:${LANE_COLOR.sup}">${LANE_ICON.sup}</span>`)}
-          <div class="lb-mid" title="바텀(원딜+서폿) 점수 합: 블루 ${(A.bs + U.bs).toFixed(1)} · 레드 ${(A.rs + U.rs).toFixed(1)}"><em>바텀</em>${gtxt(bg, bboth, '')}</div>${adv(bg, bboth)}</div>`;
+        const [A, U] = [ev.lanes[3], ev.lanes[4]], bg = (A.bs + U.bs - (A.rs + U.rs)) / 2, bboth = !!(A.b && A.r && U.b && U.r);
+        const bv = (a, b) => (a.b || b.b ? `<b class="mono">${((a.bs + b.bs) / 2).toFixed(1)}</b>` : '<b class="mono mut">—</b>'), bx = A.b || U.b, rx = A.r || U.r;
+        const box = (side) => { const sc = side === 'blue' ? bv({ b: A.b, bs: A.bs }, { b: U.b, bs: U.bs }) : bv({ b: A.r, bs: A.rs }, { b: U.r, bs: U.rs }); // 한 칸: 머리에 바텀 점수(원딜·서폿 평균) 크게, 안의 두 사람 점수는 작게
+          return `<div class="lb-box ${side}${(side === 'blue' ? bx : rx) ? '' : ' none'}"><div class="lb-tot" title="바텀 점수 = 원딜·서폿 평균"><em>바텀</em>${sc}</div>${slot(side, 3)}${slot(side, 4)}</div>`; };
+        return top3 + `<div class="lrow lbot" data-k="lb" style="--d:3;--lc:${LANE_COLOR.adc};--lc2:${LANE_COLOR.sup}">${box('blue')}<div class="lmid lb-mid" title="바텀 점수(원딜·서폿 평균): 블루 ${((A.bs + U.bs) / 2).toFixed(1)} · 레드 ${((A.rs + U.rs) / 2).toFixed(1)}"><span class="lm-ic">${LANE_ICON.adc}</span><span class="lm-ic" style="--lc:${LANE_COLOR.sup}">${LANE_ICON.sup}</span>${gtxt(bg, bboth, '바텀')}</div>${box('red')}${adv(bg, bboth)}</div>`;
       })()}
       ${anaHTML(ev, st, d, full)}
       <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}${mt ? `<button class="mt-snd" data-a="tMtSnd" title="균형·접전·우세·도전 효과음 켜기·끄기" aria-label="연출 효과음" aria-pressed="${mtMuted() ? 'false' : 'true'}">${ic(mtMuted() ? 'mute' : 'sound')}</button>` : ''}</div>
@@ -258,7 +260,7 @@ function anaHTML(ev, st, d, full) {
   ];
   const row = ([lb, a, b, t]) => { const w = Math.max(6, Math.abs(t) * 100).toFixed(0), s = t > 0.02 ? 'b' : t < -0.02 ? 'r' : ''; return `<div class="ar${s ? ' ' + s : ''}"><b class="mono av">${a}</b><span class="ab"><i style="width:${s === 'b' ? w : 0}%"></i></span><em>${lb}</em><span class="ab"><i style="width:${s === 'r' ? w : 0}%"></i></span><b class="mono av">${b}</b></div>`; };
   const nb = rows.filter((r) => r[3] > 0.02).length, nr = rows.filter((r) => r[3] < -0.02).length;
-  const L5 = ev.lanes, grp = [...L5.slice(0, 3).map((x) => ({ ic: LANE_ICON[x.lane], nm: LANE_NAME[x.lane], g: x.bs - x.rs })), { ic: LANE_ICON.adc, nm: '바텀', g: L5[3].bs + L5[4].bs - L5[3].rs - L5[4].rs }]; // 원딜·서폿은 바텀 하나로
+  const L5 = ev.lanes, grp = [...L5.slice(0, 3).map((x) => ({ ic: LANE_ICON[x.lane], nm: LANE_NAME[x.lane], g: x.bs - x.rs })), { ic: LANE_ICON.adc, nm: '바텀', g: (L5[3].bs + L5[4].bs - L5[3].rs - L5[4].rs) / 2 }]; // 원딜·서폿은 바텀 하나로(평균 = 합 ÷ 2)
   const key = grp.sort((a, b) => Math.abs(b.g) - Math.abs(a.g))[0], kg = key.g;
   const chips = [`<span class="ana-c">지표 우위 <b class="blue">${nb}</b> : <b class="red">${nr}</b></span>`,
     Math.abs(kg) >= sk(1) ? `<span class="ana-c">승부처 ${key.ic}${key.nm} <b class="${kg > 0 ? 'blue' : 'red'} mono">${kg > 0 ? '◀' : ''}${Math.abs(kg).toFixed(1)}${kg < 0 ? '▶' : ''}</b></span>` : `<span class="ana-c">라인 차이 고름</span>`];
