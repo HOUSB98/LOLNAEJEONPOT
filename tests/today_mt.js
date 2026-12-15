@@ -4,9 +4,9 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
 (async () => {
   const b = await chromium.launch(); const seed = await makeSeed(b);
   for (let i = 0; i < 10; i++) seed.players.push({ id: 'q' + i, name: '고정' + i, scores: { top: 10, jg: 10, mid: 10, adc: 10, sup: 10 }, mainLane: 'top' });
-  seed.players.push({ id: 'z1', name: '강자', scores: { top: 12, jg: 12, mid: 12, adc: 12, sup: 12 }, mainLane: 'top' });
-  seed.players.push({ id: 'z2', name: '초강자', scores: { top: 25, jg: 25, mid: 25, adc: 25, sup: 25 }, mainLane: 'top' });
-  seed.players.push({ id: 'z3', name: '중간', scores: { top: 16, jg: 16, mid: 16, adc: 16, sup: 16 }, mainLane: 'top' });
+  seed.players.push({ id: 'z1', name: '강자', scores: { top: 15, jg: 15, mid: 15, adc: 15, sup: 15 }, mainLane: 'top' });
+  seed.players.push({ id: 'z2', name: '초강자', scores: { top: 45, jg: 45, mid: 45, adc: 45, sup: 45 }, mainLane: 'top' });
+  seed.players.push({ id: 'z3', name: '중간', scores: { top: 25, jg: 25, mid: 25, adc: 25, sup: 25 }, mainLane: 'top' });
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
   const A = await client(b, be, 'WORK', 'A'); await A.addInitScript(() => localStorage.setItem('naejeon:lite', '0'));
   await open(A, 'today', 1200);
@@ -18,11 +18,11 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await set(['q0', 'q1', 'q2', 'q3', 'q4'], R);
   s = await st(); ok(s.mt === 'even' && s.ac && s.fx === 'even' && s.tag === '均衡' && s.inn && s.ana === 6, `점수 같음: 균형(均衡) · 분위기 칸 · 성립 연출 · 분석 6줄 (${JSON.stringify(s)})`);
   await set(['z1', 'q1', 'q2', 'q3', 'q4'], R);
-  s = await st(); ok(s.mt === 'close' && s.fx === 'close' && s.tag === '接戰', '2점 차: 접전(接戰)');
+  s = await st(); ok(s.mt === 'close' && s.fx === 'close' && s.tag === '接戰', '5점 차: 접전(接戰, 50점 만점에서 7.5점 이하)');
   await set(['z3', 'q1', 'q2', 'q3', 'q4'], R);
-  s = await st(); ok(!s.mt && !s.fx && !s.tag, '6점 차: 연출 없음(접전과 도전 사이)');
+  s = await st(); ok(!s.mt && !s.fx && !s.tag, '15점 차: 연출 없음(접전과 도전 사이)');
   await set(['z2', 'q1', 'q2', 'q3', 'q4'], R);
-  s = await st(); ok(s.mt === 'chal' && s.fx === 'chal' && s.tag === '挑戰', '15점 차: 도전(挑戰)');
+  s = await st(); ok(s.mt === 'chal' && s.fx === 'chal' && s.tag === '挑戰', '35점 차: 도전(挑戰, 25점 이상)');
   // 시리즈 점수판: 저장하면 같은 열 명으로 이어지는 시리즈 → VS 자리에 1:0, 진영을 바꿔도 팀을 따라감
   ok(!s.ser, '저장 전: VS 그대로');
   const save = async (w) => { await A.click(`[data-a=tWin][data-w=${w}]`); await A.click('[data-a=tSave]'); await A.waitForSelector('#tsv-ok', { timeout: 8000 }); await A.click('#tsv-ok'); await A.waitForTimeout(900); };

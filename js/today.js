@@ -1,7 +1,7 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
 import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
-import { evalLineup, bestDuo, aiBalance, todayG, adjWr } from './stats.js';
+import { evalLineup, bestDuo, aiBalance, todayG, adjWr, sk, SC_MAX } from './stats.js';
 import { notify } from './hook.js';
 import { seriesUsed, matchCard } from './app.js';
 import { sysChat } from './social.js';
@@ -203,7 +203,7 @@ page('today', {
       <div class="prob" data-k="pb"><i style="width:${pb}%"></i></div>
       ${ev.lanes.map((x, i) => { const g = x.bs - x.rs, both = x.b && x.r, adv = both && g ? (g > 0 ? 'blue' : 'red') : ''; return `<div class="lrow" data-k="l${i}" style="--d:${i};--lc:${LANE_COLOR[x.lane]}">${slot('blue', i)}
         <div class="lmid"><span class="lm-ic">${LANE_ICON[x.lane]}</span><small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : LANE_NAME[x.lane]}</small></div>
-        ${slot('red', i)}${adv ? `<i class="ladv ${adv}" style="--a:${Math.min(1, Math.abs(g) / 12).toFixed(2)}" aria-hidden="true"></i>` : ''}</div>`; }).join('')}
+        ${slot('red', i)}${adv ? `<i class="ladv ${adv}" style="--a:${Math.min(1, Math.abs(g) / sk(12)).toFixed(2)}" aria-hidden="true"></i>` : ''}</div>`; }).join('')}
       ${anaHTML(ev, st, d, full)}
       <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}${mt ? `<button class="mt-snd" data-a="tMtSnd" title="균형·접전·도전 효과음 켜기·끄기" aria-label="연출 효과음" aria-pressed="${mtMuted() ? 'false' : 'true'}">${ic(mtMuted() ? 'mute' : 'sound')}</button>` : ''}</div>
     </section>
@@ -243,7 +243,7 @@ function anaHTML(ev, st, d, full) {
   const fb = form(d.blue), fr = form(d.red), wb = wr(d.blue), wrr = wr(d.red), gb = sum(d.blue, (s) => s.g), gr = sum(d.red, (s) => s.g);
   const pc = (v) => (v === null ? '—' : Math.round(v) + '%');
   const rows = [
-    ['라인 점수', ev.bs.toFixed(1), ev.rs.toFixed(1), cl((ev.bs - ev.rs) / 12)],
+    ['라인 점수', ev.bs.toFixed(1), ev.rs.toFixed(1), cl((ev.bs - ev.rs) / sk(12))],
     ['평균 MMR', Math.round(ev.mmrB), Math.round(ev.mmrR), cl((ev.mmrB - ev.mmrR) / 80)],
     ['최근 폼', pc(fb), pc(fr), fb === null || fr === null ? 0 : cl((fb - fr) / 40)],
     ['라인 맞대결', hb + hr ? hb + '승' : '—', hb + hr ? hr + '승' : '—', hb + hr ? cl((hb - hr) / (hb + hr)) : 0],
@@ -254,7 +254,7 @@ function anaHTML(ev, st, d, full) {
   const nb = rows.filter((r) => r[3] > 0.02).length, nr = rows.filter((r) => r[3] < -0.02).length;
   const key = [...ev.lanes].sort((a, b) => Math.abs(b.bs - b.rs) - Math.abs(a.bs - a.rs))[0], kg = key.bs - key.rs;
   const chips = [`<span class="ana-c">지표 우위 <b class="blue">${nb}</b> : <b class="red">${nr}</b></span>`,
-    Math.abs(kg) >= 1 ? `<span class="ana-c">승부처 ${LANE_ICON[key.lane]}${LANE_NAME[key.lane]} <b class="${kg > 0 ? 'blue' : 'red'} mono">${kg > 0 ? '◀' : ''}${Math.abs(kg).toFixed(1)}${kg < 0 ? '▶' : ''}</b></span>` : `<span class="ana-c">라인 차이 고름</span>`];
+    Math.abs(kg) >= sk(1) ? `<span class="ana-c">승부처 ${LANE_ICON[key.lane]}${LANE_NAME[key.lane]} <b class="${kg > 0 ? 'blue' : 'red'} mono">${kg > 0 ? '◀' : ''}${Math.abs(kg).toFixed(1)}${kg < 0 ? '▶' : ''}</b></span>` : `<span class="ana-c">라인 차이 고름</span>`];
   return `<div class="ana${TK.open ? ' open' : ''}" data-k="tk" data-a="tTalk"><div class="ana-h"><small>${ic('scores')}ANALYSIS</small>${chips.join('')}<button class="talk-more" aria-label="분석 펼치기">${TK.open ? '접기' : '더 보기'}</button></div><div class="ana-g">${rows.map(row).join('')}</div></div>`;
 }
 
@@ -270,13 +270,16 @@ function serScore(sr, d) {
 // 10명이 다 차면 팀 점수 합 차이로 단계를 정한다. 0점 = 균형(흰·검 고요), MT_CLOSE 이하 = 접전(정마대전 매화·마교), MT_CHAL 이상 = 도전(사파이어·루비 열기). 그 사이는 없음.
 // 단계가 바뀌면 두 한자가 양쪽에서 날아와 예상 승률 원 가운데서 부딪히고, 부딪히는 순간(MT_HIT) 화면 색(#main data-mt)·분위기 입자가 함께 바뀐다.
 // 라인업은 모두가 같이 보므로(meta/todayDraft) 접속자 모두 같은 때 바뀐다. 라인 지원 창이 떠 있는 동안은 미뤘다가 창이 닫히면 진행(board.js 라인업 확인 → 모두 같이 닫힘)
-const MT_CLOSE = 3, MT_CHAL = 10, MT_HIT = 540;
+// 문턱은 20점 만점 때 3·10점 → 최대 점수에 맞춰 늘림(sk)
+const MT_HIT = 540;
+let MT_CLOSE = 3, MT_CHAL = 10;
+const mtSync = () => { MT_CLOSE = sk(3); MT_CHAL = sk(10); };
 const MTT = {
   even: { k: '均衡', a: '均', b: '衡', ko: '균형', sub: '고요한 저울', tip: '두 팀 점수 합이 똑같아요' },
-  close: { k: '接戰', a: '接', b: '戰', ko: '접전', sub: '한 끗 차이', tip: `두 팀 점수 차이가 ${MT_CLOSE}점 이하예요` },
-  chal: { k: '挑戰', a: '挑', b: '戰', ko: '도전', sub: '뜨거운 도전', tip: `두 팀 점수 차이가 ${MT_CHAL}점 이상이에요 · 약팀의 도전!` },
+  close: { k: '接戰', a: '接', b: '戰', ko: '접전', sub: '한 끗 차이', get tip() { mtSync(); return `두 팀 점수 차이가 ${MT_CLOSE}점 이하예요`; } },
+  chal: { k: '挑戰', a: '挑', b: '戰', ko: '도전', sub: '뜨거운 도전', get tip() { mtSync(); return `두 팀 점수 차이가 ${MT_CHAL}점 이상이에요 · 약팀의 도전!`; } },
 };
-function tierOf(ev) { const g = Math.abs(ev.bs - ev.rs); return g < 0.05 ? 'even' : g <= MT_CLOSE ? 'close' : g >= MT_CHAL ? 'chal' : ''; }
+function tierOf(ev) { mtSync(); const g = Math.abs(ev.bs - ev.rs); return g < 0.05 ? 'even' : g <= MT_CLOSE ? 'close' : g >= MT_CHAL ? 'chal' : ''; }
 const mtBits = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
 const MT_FX = {
   even: `<i class="mt-axis"></i>${mtBits(3, () => '<i class="mt-rip"></i>')}${mtBits(14, (i) => `<i class="mt-mote" style="left:${(i * 37 + 6) % 94}%;top:${(i * 53 + 12) % 86}%;animation-duration:${(5 + (i % 4) * 1.3).toFixed(1)}s;animation-delay:-${((i * 1.9) % 7).toFixed(1)}s"></i>`)}`,
@@ -489,7 +492,7 @@ act('tSave', async (d, btn) => {
   const m = {
     id, at, seq: old?.seq || 0, seriesId: seriesFor(dr) || id, blue: [...dr.blue], red: [...dr.red], winner: dr.winner,
     champs: { blue: [...dr.champs.blue], red: [...dr.champs.red] }, bans: { blue: dr.bans.blue.filter(Boolean), red: dr.bans.red.filter(Boolean) }, kda,
-    snap: sameLine && old.snap ? old.snap : { bs: ev.bs, rs: ev.rs, pBlue: +ev.pBlue.toFixed(4) },
+    snap: sameLine && old.snap ? old.snap : { bs: ev.bs, rs: ev.rs, pBlue: +ev.pBlue.toFixed(4), sm: SC_MAX },
     ...((dr.gw ?? old?.gw) ? { gw: true } : {}), // 옛 문파전 표시는 고쳐도 그대로 둔다(문파 기능은 2026-12-13 없앰)
     ...(dr.stats || old?.stats ? { stats: dr.stats || old.stats } : {}), ...(dr.dur || old?.dur ? { dur: dr.dur || old.dur } : {}), // 리플레이에서 읽은 상세 기록
   };

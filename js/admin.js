@@ -1,7 +1,7 @@
 // 관리: 내보내기/백업, 선수 관리, 시트 데이터 가져오기, 설정, 삭제 복구, 칭호 도감
 import { S, page, act, esc, uid, col, settings, pname, refresh, fmtDT, toast, download, csv, modal, closeModal, mh, sha, needAdmin, isAdmin, history, ic, LANES, LANE_NAME, LANE_ICON } from './core.js';
 import { xevOn, xevOpen } from './core.js';
-import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, MASTER_G, MASTER_WR, SC_MAX, setScMax, normP, normScores, normLog } from './stats.js';
+import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, sk, MASTER_G, MASTER_WR, SC_MAX, setScMax, normP, normScores, normLog } from './stats.js';
 import { exportMatches } from './app.js';
 import { callWorker, hookOn, USAGE, loadUsage, won, WORKER_VER, workerVer } from './hook.js';
 import { WORKER_URL } from './config.js';
@@ -14,11 +14,11 @@ const pc1 = (v) => (v == null ? '-' : (v * 100).toFixed(1) + '%');
 function calHTML(st, cfg) {
   const c = calibrate(st, cfg.scale), enough = c.n >= CAL_MIN;
   const gain = c.cur.loss - c.rec.loss, worth = enough && !c.capped && Math.abs(c.best - c.scale) >= 1 && gain >= 0.002;
-  const ten = (sc) => Math.round(winProb(10, sc) * 100);
+  const ten = (sc) => Math.round(winProb(sk(10), sc) * 100); // 10점 차(20점 만점 기준) = 최대 점수의 절반 차
   const table = (b) => `<table class="tbl cal-t"><thead><tr><th>예상(유리한 팀)</th><th>경기</th><th>예상 평균</th><th>실제 승률</th></tr></thead><tbody>${b.map((x) => `<tr><td class="l">${x.hi > 1 ? `${Math.round(x.lo * 100)}% 이상` : `${Math.round(x.lo * 100)}~${Math.round(x.hi * 100)}%`}</td><td class="mono">${x.n}</td><td class="mono">${pc1(x.pred)}</td><td class="mono ${x.n >= 5 ? (Math.abs(x.real - x.pred) <= Math.max(0.05, 2 * Math.sqrt((x.pred * (1 - x.pred)) / x.n)) ? 'good' : 'bad') : ''}">${pc1(x.real)}</td></tr>`).join('')}</tbody></table>`;
   const msg = !enough ? `점수 차가 있었던 경기가 ${c.n}판이에요. ${CAL_MIN}판 이상 쌓이면 추천값을 계산해요(적으면 우연에 크게 흔들려요).`
     : c.capped ? '라인 점수 차와 실제 결과의 관계가 아주 약해요. 스케일을 바꾸기보다 선수 라인 점수를 다시 점검해 보는 게 좋아요.'
-    : worth ? `추천 스케일 <b class="mono">${c.best}</b> (지금 ${c.scale}) · 10점 차 예상 ${ten(c.scale)}% → <b>${ten(c.best)}%</b>`
+    : worth ? `추천 스케일 <b class="mono">${c.best}</b> (지금 ${c.scale}) · ${sk(10)}점 차 예상 ${ten(c.scale)}% → <b>${ten(c.best)}%</b>`
     : `지금 스케일 <b class="mono">${c.scale}</b>이 실제 결과와 잘 맞아요(추천 ${c.best}, 차이가 작아 바꿀 필요 없음).`;
   return `<div class="panel cal"><div class="ph"><b>${ic('target')}예측 보정</b><small class="mut">지금까지 ${c.total}판의 실제 결과로 예상승률 맞추기</small></div>
     <div class="cal-k"><span><small>라인 점수 예측 적중률</small><b class="mono">${c.hitScore.pct ?? '-'}%</b><em>${c.hitScore.n}판</em></span><span><small>MMR 예측 적중률(참고)</small><b class="mono">${c.hitMmr.pct ?? '-'}%</b><em>${c.hitMmr.n}판</em></span><span><small>블루 진영 승률</small><b class="mono">${c.blue ?? '-'}%</b><em>${c.total}판</em></span></div>
@@ -70,7 +70,7 @@ act('keyRotate', () => needAdmin(async () => {
 }));
 act('rotCopy', async () => { const v = document.getElementById('rot-url')?.value || ''; try { await navigator.clipboard.writeText(v); toast('새 링크를 복사했어요'); } catch { prompt('아래 링크를 복사해 주세요', v); } });
 
-act('calApply', (d) => { const v = +d.v; if (!(v >= 1)) return; if (!confirm(`예상승률 스케일을 ${settings().scale ?? DEFAULTS.scale} → ${v}(으)로 바꿀까요?`)) return; needAdmin(async () => { await S.store.patch('meta', 'settings', { scale: v }); toast(`스케일을 ${v}(으)로 바꿨어요`); }); });
+act('calApply', (d) => { const v = +d.v; if (!(v >= 1)) return; if (!confirm(`예상승률 스케일을 ${S.st.cfg.scale} → ${v}(으)로 바꿀까요?`)) return; needAdmin(async () => { await S.store.patch('meta', 'settings', { scale: v, scaleSm: SC_MAX }); toast(`스케일을 ${v}(으)로 바꿨어요`); }); });
 
 // ---------- 연동 서버: Firebase 사용량 · 디스코드 테스트 · 라이엇 갱신 ----------
 const UZ = { riot: null };
@@ -130,7 +130,7 @@ const admTabsRefresh = () => { const el = document.querySelector('.adm-tabs'); i
 
 page('admin', {
   render() {
-    const st = S.st, cfg = { ...DEFAULTS, ...settings() };
+    const st = S.st, cfg = { ...DEFAULTS, ...settings(), scale: st.cfg.scale }; // 스케일은 지금 최대 점수 기준 값(compute가 맞춤)
     const del = col('matches').filter((m) => m.deleted).sort((a, b) => b.at - a.at);
     const gone = col('players').filter((p) => p.deleted), adm = isAdmin();
     const tab = admTab(), V = {
@@ -155,7 +155,7 @@ page('admin', {
         <label class="fld wide"><span>홈 고정 공지 <small class="mut">(첫 줄은 제목, 비우면 표시 안 함)</small></span><textarea class="inp" name="notice" rows="3" placeholder="예: 이번 주 토요일 밤 9시 내전&#10;참가 가능한 사람은 채팅에 남겨 주세요.">${esc(cfg.notice || '')}</textarea></label>
         <label class="fld"><span>&nbsp;</span><button class="btn pri">설정 저장</button></label>
       </form>
-      <p class="hint">예상승률 = 1 / (1 + 10^(−점수차/스케일)). 현재 10점 차 = ${Math.round(100 / (1 + Math.pow(10, -10 / cfg.scale)))}%. MMR은 솔랭 티어를 시작값으로 경기마다 Elo 방식으로 변합니다.</p>
+      <p class="hint">예상승률 = 1 / (1 + 10^(−점수차/스케일)). 점수는 ${SC_MAX}점 만점 기준이라 현재 ${sk(10)}점 차 = ${Math.round(winProb(sk(10), cfg.scale) * 100)}%. MMR은 솔랭 티어를 시작값으로 경기마다 Elo 방식으로 변합니다.</p>
       <div class="row wrapr"><button class="btn ghost" data-a="pinChange">${ic('lock')}관리자 PIN 변경</button><span class="mut sm">리그 코드: ${esc(S.key)}</span></div></div>${calHTML(st, cfg)}${banHTML()}${rotHTML()}</div><div class="adm-col"><div class="panel"><div class="ph"><b>${ic('save')}내보내기 · 백업</b></div>
       <div class="row wrapr"><button class="btn" data-a="exportCsv">⬇ 경기 기록 CSV</button><button class="btn" data-a="exportPlayers">⬇ 선수 CSV</button><button class="btn" data-a="backup">⬇ 전체 백업 (JSON)</button><button class="btn ghost" data-a="restore">⬆ 백업 복원</button></div>
       <div class="row wrapr"><span class="mut sm">로고 내려받기</span><a class="btn xs" href="brand/naejeonpot-logo-1024.png" download>⬇ PNG 1024</a><a class="btn xs" href="brand/naejeonpot-logo-512.png" download>⬇ PNG 512</a><a class="btn xs" href="brand/naejeonpot-icon-512.png" download title="아래 MAISON 글씨 없는 아이콘">⬇ 아이콘 PNG</a><a class="btn xs ghost" href="brand/naejeonpot-logo.svg" download title="확대해도 깨지지 않는 벡터 파일">⬇ SVG</a></div>
@@ -170,7 +170,7 @@ page('admin', {
     loadUsage(false);
     if (hookOn() && !WV.r && !WV.busy) { WV.busy = true; workerVer().then((r) => { WV.r = r; WV.busy = false; const el = document.getElementById('wkver'); if (el) el.innerHTML = verHTML(); admTabsRefresh(); }); }
     const f = document.getElementById('cfgf');
-    if (f) f.onsubmit = (e) => { e.preventDefault(); const d = new FormData(f); needAdmin(async () => { await S.store.patch('meta', 'settings', { leagueName: d.get('leagueName').trim() || DEFAULTS.leagueName, scale: Math.max(1, +d.get('scale') || DEFAULTS.scale), k: Math.max(0, +d.get('k') || DEFAULTS.k), notice: String(d.get('notice') || '').trim().slice(0, 300) }); toast('설정을 저장했습니다'); }); };
+    if (f) f.onsubmit = (e) => { e.preventDefault(); const d = new FormData(f); needAdmin(async () => { await S.store.patch('meta', 'settings', { leagueName: d.get('leagueName').trim() || DEFAULTS.leagueName, scale: Math.max(1, +d.get('scale') || cfg.scale), scaleSm: SC_MAX, k: Math.max(0, +d.get('k') || DEFAULTS.k), notice: String(d.get('notice') || '').trim().slice(0, 300) }); toast('설정을 저장했습니다'); }); };
   },
 });
 
