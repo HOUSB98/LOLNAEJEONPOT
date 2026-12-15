@@ -365,7 +365,7 @@ function splash() {
   if (first) {
     setTimeout(() => el.querySelector('#spn')?.focus(), 1200);
     el.querySelector('#spf').onsubmit = (e) => { e.preventDefault(); if (setNick(el.querySelector('#spn').value)) close(); };
-  } else { const left = Math.max(1400, 3000 - (Date.now() - (globalThis.NP_BOOT || Date.now()))); setTimeout(close, left); el.addEventListener('click', close); } // 먹물 연출(약 2.4초)이 끝난 뒤 닫는다. 처음 화면부터 돌았으면 남은 만큼만
+  } else { const left = Math.max(1400, (el.querySelector('.ik-stamp') ? 3900 : 3000) - (Date.now() - (globalThis.NP_BOOT || Date.now()))); setTimeout(close, left); el.addEventListener('click', close); } // 먹물 연출(약 2.4초)이 끝난 뒤 닫는다(크리스마스 연출은 낙관·눈을 보도록 0.9초 더). 처음 화면부터 돌았으면 남은 만큼만
 }
 
 export function initSocial() {
