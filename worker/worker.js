@@ -18,7 +18,7 @@
 //   + 주간 결산(매주 금요일 저녁 8시)도 30분 예약 실행에서 시간이 됐는지 확인해 보낸다(Cron 추가 설정 필요 없음)
 
 // 버전: 이 파일을 고칠 때마다 올리고, 사이트 js/hook.js 의 WORKER_VER 도 같은 값으로 바꾼다(관리 화면이 비교해 '옛 버전' 경고를 띄움)
-const WORKER_VER = '2026-12-14b';
+const WORKER_VER = '2026-12-15a';
 const PROJECT = 'lolnaejeonpot';
 const API_KEY = 'AIzaSyBx9DdwpagQTZqFqkISJLPpRe7zHYKOgC0'; // Firebase 웹 API 키(공개값). 접근 권한은 LEAGUE_KEY와 Firestore 규칙이 정한다
 const LANES = ['top', 'jg', 'mid', 'adc', 'sup'];
@@ -455,7 +455,8 @@ function tierToMmr(t) {
   const div = +(t.match(/\s([1-4])(\s|$)/) || [0, 4])[1];
   return Math.round(TIER_BASE[name] + (4 - div) * 25 + lp * 0.25);
 }
-const initMmr = (p) => +p.mmrInit || tierToMmr(p.soloTier) || Math.round(900 + (p.sc100 ? 8 : 40) * (LANES.reduce((s, l) => s + (+p.scores?.[l] || 0), 0) / 5)); // sc100: 잠깐 100점 기준으로 저장된 문서(÷5와 같음)
+// 점수 몫은 평균 점수를 20점 만점 기준으로 환산(2026-12-15, 사이트와 같음): 최대 점수 scMax(meta/settings, 기본 50). sc100: 잠깐 100점 기준으로 저장된 문서
+const initMmr = (p, scMax = 50) => +p.mmrInit || tierToMmr(p.soloTier) || Math.round(900 + (40 * 20 * (LANES.reduce((s, l) => s + (+p.scores?.[l] || 0), 0) / 5)) / (p.sc100 ? 100 : scMax));
 const mainRiotId = (p) => String(p.riotId || '').split(',')[0].trim();
 const kstDate = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t)).replace(/-/g, '.');
 async function riotGet(env, url) {
@@ -471,6 +472,7 @@ async function riotUpdate(env, manual) {
   const todo = docs.filter((p) => !p.deleted && mainRiotId(p).includes('#'))
     .filter((p) => !(p.riot?.at && now - p.riot.at < FRESH) && (manual || !(p.riot?.errAt && now - p.riot.errAt < FRESH)))
     .sort((a, b) => (a.riot?.at || 0) - (b.riot?.at || 0));
+  let scMax = null;
   const writes = [], out = { updated: [], failed: [], left: 0, total: docs.filter((p) => !p.deleted && mainRiotId(p).includes('#')).length };
   for (let i = 0; i < todo.length; i++) {
     const p = todo[i], rid = mainRiotId(p), cached = p.riot?.puuid && p.riot.id === rid;
@@ -486,7 +488,13 @@ async function riotUpdate(env, manual) {
       const f = { riot: { id: rid, puuid, at: now, ...(solo ? { tier: solo.tier, rank: solo.rank, lp: solo.leaguePoints, w: solo.wins, l: solo.losses } : { unranked: true }) } };
       if (solo) {
         const t = tierText(solo);
-        if (t !== p.soloTier) { f.soloTier = t; if (!+p.mmrInit) f.mmrInit = initMmr(p); }
+        if (t !== p.soloTier) {
+          f.soloTier = t;
+          if (!+p.mmrInit) {
+            if (!tierToMmr(p.soloTier) && scMax === null) { budget--; const v = +(await getDoc(env, 'meta', 'settings').catch(() => null))?.scMax; scMax = v >= 1 && v <= 1000 ? v : 50; } // 점수로 시작 MMR을 정할 때만 설정을 한 번 읽는다
+            f.mmrInit = initMmr(p, scMax || 50);
+          }
+        }
         const g = solo.wins + solo.losses;
         f['solo.record'] = `${solo.wins}승 ${solo.losses}패${g ? ` (${Math.round((solo.wins / g) * 100)}%)` : ''}`;
         f['solo.asOf'] = kstDate(now);

@@ -1,6 +1,6 @@
 // 선수 카드(홀로 카드) / 솔랭 분석 (케미 화면은 2026-11-30 없앰)
 import { S, page, act, esc, pname, go, refresh, fmtDT, wrClass, wrBar, dots, streak, titleChips, champIcon, splashUrl, tileUrl, artUrl, sigChamp, baseChamp, skinList, skinBad, pickChamp, needAdmin, isAdmin, modal, closeModal, mh, toast, ic, logo, countUp, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
-import { chem, playerLine, SC_MAX } from './stats.js';
+import { chem, playerLine, SC_MAX, sk } from './stats.js';
 import { cardChamp, canPickChamp, gname, szStats } from './core.js';
 import { szList, szCur, szShort, szName } from './stats.js';
 // 크리스마스 이벤트 아이템 '카드 크리스마스 테두리'(players.xmf = 끝나는 시각)
@@ -43,7 +43,7 @@ const skinTier = (s) => { const k = s.p?.skin; return k && k.champ === s.p.champ
 function holo(s, n) {
   const p = s.p, r = rarity(s, n), sc = LANES.map((l) => [l, +p.scores?.[l] || 0]).sort((a, b) => b[1] - a[1]);
   const weak = sc[4][0], sig = cardChamp(s), line = playerLine(s, S.st).split('. ')[0].replace(/\.$/, '') + '.';
-  const move = ([l, v]) => `<div class="hc-move"><span class="en">${LANE_ICON[l].repeat(v >= 15 ? 3 : v >= 9 ? 2 : 1)}</span><div><b>${MOVE[l]}</b><small>${LANE_NAME[l]} 승률 ${s.lanes[l].g ? `${pct(s.lanes[l].w, s.lanes[l].g)}% (${s.lanes[l].g}판)` : '기록 없음'}</small></div><em class="mono">${Math.round(v * 10)}</em></div>`;
+  const move = ([l, v]) => `<div class="hc-move"><span class="en">${LANE_ICON[l].repeat(v >= sk(15) ? 3 : v >= sk(9) ? 2 : 1)}</span><div><b>${MOVE[l]}</b><small>${LANE_NAME[l]} 승률 ${s.lanes[l].g ? `${pct(s.lanes[l].w, s.lanes[l].g)}% (${s.lanes[l].g}판)` : '기록 없음'}</small></div><em class="mono">${Math.round(v * 10)}</em></div>`;
   return `<div class="holo-wrap ${r[2]} ${skinTier(s)}${xmf(s)}" style="--tc:${LANE_COLOR[s.mainLane]}">
     <div class="holo-tilt"><div class="holo ${r[2]}">
     <div class="hc-in">

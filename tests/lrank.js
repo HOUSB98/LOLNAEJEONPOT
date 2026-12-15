@@ -1,4 +1,4 @@
-// 라인 등수(js/lrank.js, 2026-12-15): 관리자가 시작 → 로그인한 선수가 라인마다 1~10등 → 다시 제출(같은 용지 덮어씀)
+// 라인 등수(js/lrank.js, 2026-12-15): 관리자가 시작 → 로그인한 선수가 라인마다 원하는 등수까지(10명 제한 없음, 2026-12-15) → 다시 제출(같은 용지 덮어씀)
 // → 진행 중엔 참여자 이름만, 결과 탭은 열람 PIN·관리자만, 마감 뒤 종합 등수(평균 점수)·전체 용지(익명, 이름 없음)
 const { chromium } = require('playwright'); const { makeSeed, client, device, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
@@ -46,6 +46,8 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok((await names()) === P2.name, '칸을 선수 목록 쪽에 놓으면 빠짐: ' + (await names()));
   ok(await A.evaluate(() => !document.querySelector('.lr-ghost') && !document.body.classList.contains('lr-dragging')), '놓은 뒤 끌기 표시 정리');
   await A.click('[data-a=lrLane][data-v=mid]');
+  { const n = await A.evaluate(async () => { const { S } = await import('/js/core.js'); return [document.querySelectorAll('.lr-slot').length, S.st.list.length, document.querySelectorAll('.lr-chip.full').length]; });
+    ok(n[0] === n[1] && n[0] > 10 && n[2] === 0, `10명 제한 없음: 칸 수 = 선수 수(${n[0]}/${n[1]}), 막힌 칩 없음`); }
   await A.click('[data-a=lrMove][data-i="1"][data-d="-1"]');
   await A.click('[data-a=lrSubmit]'); await A.waitForTimeout(1200);
   const docs = () => Object.values(be.db.lrb || {}).filter((x) => x.r === m.cur);
@@ -73,7 +75,7 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   const cards = await B.$$eval('.lr-card', (c) => c.map((x) => x.querySelector('.ph b').textContent.trim() + ':' + [...x.querySelectorAll('.nm')].map((n) => n.textContent).join(',')));
   ok(cards.length === 6, '종합 등수: 합산 + 5라인 카드 ' + cards.length);
   const top = cards.find((c) => /탑/.test(c));
-  ok(top && top.split(':')[1].split(',')[0] === P1.name, `탑: 1등 10점+2등 9점 평균 → ${P1.name} 1위: ` + top);
+  ok(top && top.split(':')[1].split(',')[0] === P1.name, `탑: 1등 N점+2등 N−1점 평균 → ${P1.name} 1위: ` + top);
   await B.click('[data-a=lrTab][data-v=all]'); await B.waitForTimeout(800);
   const papers = await B.$$eval('.lr-paper', (p) => p.map((x) => x.textContent));
   ok(papers.length === 2 && papers.every((t) => /용지 \d/.test(t) && /익명/.test(t)), '전체 용지 2장(익명 번호)');

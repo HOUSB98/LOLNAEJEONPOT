@@ -10,7 +10,8 @@
 import { S, page, act, esc, refresh, toast, ic, needAdmin, isAdmin, loginId, sha, emptyBox, settings, LANES, LANE_NAME, LANE_ICON, LANE_COLOR } from './core.js';
 import { sysChat } from './social.js';
 
-const TOP = 10; // 라인마다 매기는 사람 수
+// 2026-12-15: 10명 제한 없앰. 라인마다 등록 선수 전원까지 원하는 등수만큼만 넣고 제출 가능
+const cap = () => Math.max(1, players().length); // 칸 수 = 선수 수
 const TABS = [['do', '등수 매기기'], ['sum', '종합 등수'], ['all', '전체 용지']];
 const L = { tab: 'do', lane: 'top', view: '', draft: null, dkey: '', mineAsk: '', busy: false, res: {}, loading: '' };
 const now = () => Math.round(S.store?.serverNow?.() || Date.now());
@@ -23,7 +24,7 @@ const nameOf = (pid) => S.st?.P?.[pid]?.name || '(지운 선수)';
 const md = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const ballotId = async (rid, pid) => (await sha(`lrank:${rid}:${pid}`)).slice(0, 24);
 const empty = () => Object.fromEntries(LANES.map((l) => [l, []]));
-const clean = (b) => Object.fromEntries(LANES.map((l) => [l, (Array.isArray(b?.[l]) ? b[l] : []).filter((x, i, a) => typeof x === 'string' && x && a.indexOf(x) === i).slice(0, TOP)]));
+const clean = (b) => Object.fromEntries(LANES.map((l) => [l, (Array.isArray(b?.[l]) ? b[l] : []).filter((x, i, a) => typeof x === 'string' && x && a.indexOf(x) === i).slice(0, 100)]));
 const viewKey = () => 'naejeon:lrview:' + S.key;
 const canSee = () => isAdmin() || (!!settings().lrPinHash && (() => { try { return sessionStorage.getItem(viewKey()) === settings().lrPinHash; } catch { return false; } })());
 const dkey = (rid) => `naejeon:lrank:${S.key}:${rid}:${loginId()}`;
@@ -62,12 +63,12 @@ async function load(rid) {
   } catch (e) { console.warn('[lrank] 용지 읽기 실패', e); toast('결과를 불러오지 못했어요'); }
   finally { L.loading = ''; refresh(); }
 }
-// 점수: 1등 10점 … 10등 1점. 라인 점수 = 받은 점수 합 ÷ 그 라인을 매긴 용지 수(안 뽑힌 용지는 0점) → 높은 순
-export function tally(ballots) {
+// 점수(2026-12-15~): 1등 N점, 2등 N−1점 …(N = 선수 수), 안 넣은 사람 0점. 라인 점수 = 받은 점수 합 ÷ 그 라인을 매긴 용지 수(안 뽑힌 용지는 0점) → 높은 순
+export function tally(ballots, N = cap()) {
   const lane = {}, total = {};
   for (const l of LANES) {
     const bs = ballots.filter((b) => b[l]?.length), n = bs.length, m = {};
-    for (const b of bs) b[l].forEach((pid, i) => { const x = (m[pid] ||= { pid, pts: 0, k: 0, rs: 0, first: 0 }); x.pts += TOP - i; x.k++; x.rs += i + 1; if (!i) x.first++; });
+    for (const b of bs) b[l].forEach((pid, i) => { const x = (m[pid] ||= { pid, pts: 0, k: 0, rs: 0, first: 0 }); x.pts += Math.max(1, N - i); x.k++; x.rs += i + 1; if (!i) x.first++; });
     lane[l] = Object.values(m).map((x) => ({ ...x, sc: n ? x.pts / n : 0, avg: x.rs / x.k })).sort((a, b) => b.sc - a.sc || b.first - a.first || a.avg - b.avg);
     lane[l].n = n;
     for (const x of lane[l]) { const t = (total[x.pid] ||= { pid: x.pid, sc: 0, lanes: {} }); t.sc += x.sc; t.lanes[l] = x.sc; }
@@ -91,19 +92,19 @@ function doTab(cur) {
   const me = loginId();
   if (!me) return `${who(cur.id)}${emptyBox('lock', '선수로 로그인해야 참여할 수 있어요', '등록된 선수 이름으로 들어오면 등수를 매길 수 있어요.')}${adminRow(cur)}`;
   const d = draft(cur.id), list = d[L.lane], done = !!meta().voters?.[cur.id]?.[me];
-  const seg = `<div class="seg lr-lanes">${LANES.map((l) => `<button class="${L.lane === l ? 'on' : ''}" data-a="lrLane" data-v="${l}" style="--lc:${LANE_COLOR[l]}">${LANE_ICON[l]}${LANE_NAME[l]}<small class="mono ${d[l].length === TOP ? 'full' : ''}">${d[l].length}/${TOP}</small></button>`).join('')}</div>`;
-  const slots = Array.from({ length: TOP }, (_, i) => {
+  const seg = `<div class="seg lr-lanes">${LANES.map((l) => `<button class="${L.lane === l ? 'on' : ''}" data-a="lrLane" data-v="${l}" style="--lc:${LANE_COLOR[l]}">${LANE_ICON[l]}${LANE_NAME[l]}<small class="mono">${d[l].length}명</small></button>`).join('')}</div>`;
+  const N = cap(), slots = Array.from({ length: N }, (_, i) => {
     const pid = list[i];
     return pid ? `<li class="lr-slot on" data-slot="${i}" data-drag="slot" data-id="${esc(pid)}"><i class="lr-grip" aria-hidden="true"></i><b class="mono">${i + 1}</b><span>${esc(nameOf(pid))}</span><button class="btn xs ghost" data-a="lrMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="위로">▲</button><button class="btn xs ghost" data-a="lrMove" data-i="${i}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="아래로">▼</button><button class="btn xs ghost" data-a="lrDel" data-i="${i}" aria-label="빼기">${ic('x')}</button></li>`
       : `<li class="lr-slot" data-slot="${i}"><b class="mono">${i + 1}</b><span class="mut">${i === list.length ? '선수를 누르거나 여기로 끌어 오세요' : '비어 있음'}</span></li>`;
   }).join('');
-  const chips = players().map((s) => { const k = list.indexOf(s.id); return `<button class="lr-chip ${k >= 0 ? 'on' : ''} ${k < 0 && list.length >= TOP ? 'full' : ''}" data-a="lrPick" data-drag="chip" data-id="${esc(s.id)}">${k >= 0 ? `<i class="mono">${k + 1}</i>` : ''}${esc(s.name)}</button>`; }).join('');
+  const chips = players().map((s) => { const k = list.indexOf(s.id); return `<button class="lr-chip ${k >= 0 ? 'on' : ''}" data-a="lrPick" data-drag="chip" data-id="${esc(s.id)}">${k >= 0 ? `<i class="mono">${k + 1}</i>` : ''}${esc(s.name)}</button>`; }).join('');
   const filled = LANES.filter((l) => d[l].length).length;
   return `${who(cur.id)}
     <div class="panel lr-do">
-      <p class="lr-help">라인마다 <b>잘한다고 생각하는 순서대로 ${TOP}명</b>을 골라 주세요. 선수를 누르면 다음 칸에 들어가고, <b>끌어서 원하는 칸에 놓거나 칸끼리 순서를 바꿀 수 있어요</b>(휴대폰은 꾹 눌러서 끌기). 누가 몇 등을 줬는지는 아무에게도 보이지 않아요(참여한 사람 이름만 보이고, 모은 결과는 점수 담당자·관리자만 마감 뒤에 봐요). 마감 전에는 몇 번이든 다시 제출할 수 있어요.</p>
+      <p class="lr-help">라인마다 <b>잘한다고 생각하는 순서대로 원하는 등수까지만</b> 골라 주세요(전원 다 채우지 않아도 제출돼요). 선수를 누르면 다음 칸에 들어가고, <b>끌어서 원하는 칸에 놓거나 칸끼리 순서를 바꿀 수 있어요</b>(휴대폰은 꾹 눌러서 끌기). 누가 몇 등을 줬는지는 아무에게도 보이지 않아요(참여한 사람 이름만 보이고, 모은 결과는 점수 담당자·관리자만 마감 뒤에 봐요). 마감 전에는 몇 번이든 다시 제출할 수 있어요.</p>
       ${seg}
-      <div class="lr-grid"><ol class="lr-slots" aria-label="${LANE_NAME[L.lane]} 등수">${slots}</ol>
+      <div class="lr-grid"><ol class="lr-slots" style="--rows:${Math.ceil(N / 2)}" aria-label="${LANE_NAME[L.lane]} 등수">${slots}</ol>
       <div class="lr-pool"><div class="lr-pool-h"><b>${LANE_ICON[L.lane]} ${LANE_NAME[L.lane]} 선수 고르기</b>${list.length ? `<button class="btn xs ghost" data-a="lrClear">이 라인 비우기</button>` : ''}</div><div class="lr-chips">${chips}</div></div></div>
       <div class="lr-foot"><span class="mut sm">${done ? `${ic('star')}제출했어요 · 고친 뒤 다시 제출하면 바뀌어요` : `${filled}/5 라인 작성 중 · 이 기기에 임시 저장돼요`}</span><button class="btn pri" data-a="lrSubmit" ${L.busy ? 'disabled' : ''}>${L.busy ? '제출 중…' : done ? '다시 제출' : '제출하기'}</button></div>
     </div>${adminRow(cur)}`;
@@ -123,8 +124,8 @@ function sumTab(cur) {
   const bs = L.res[r.id]; if (!bs) { load(r.id); return `<div class="lr-bar">${roundSel(r)}</div>${who(r.id)}<div class="panel empty">결과를 모으는 중…</div>`; }
   if (!bs.length) return `<div class="lr-bar">${roundSel(r)}</div>${who(r.id)}${emptyBox('vote', '제출된 용지가 없어요')}`;
   const t = tally(bs), mx = (a) => Math.max(1e-9, ...a.map((x) => x.sc));
-  const card = (title, list, n, sub, color) => { const m = mx(list); return `<div class="panel lr-card" style="--lc:${color}"><div class="ph"><b>${title}</b><small class="mut">${sub}</small></div><ol>${list.slice(0, TOP).map((x, i) => `<li class="${i < 3 ? 'lr-t' + (i + 1) : ''}"><b class="mono">${i + 1}</b><span class="nm">${esc(nameOf(x.pid))}</span><i class="bar"><u style="width:${((x.sc / m) * 100).toFixed(1)}%"></u></i><small class="mono">${x.k ? `평균 ${x.avg.toFixed(1)}위 · ${x.k}/${n}명` : x.sc.toFixed(1) + '점'}</small></li>`).join('') || '<li class="mut">매긴 사람이 없어요</li>'}</ol></div>`; };
-  return `<div class="lr-bar">${roundSel(r)}<small class="mut">용지 ${bs.length}장 · 1등 10점 … 10등 1점, 매긴 사람 수로 나눈 평균 점수 순</small></div>${who(r.id)}
+  const card = (title, list, n, sub, color) => { const m = mx(list); return `<div class="panel lr-card" style="--lc:${color}"><div class="ph"><b>${title}</b><small class="mut">${sub}</small></div><ol>${list.slice(0, 10).map((x, i) => `<li class="${i < 3 ? 'lr-t' + (i + 1) : ''}"><b class="mono">${i + 1}</b><span class="nm">${esc(nameOf(x.pid))}</span><i class="bar"><u style="width:${((x.sc / m) * 100).toFixed(1)}%"></u></i><small class="mono">${x.k ? `평균 ${x.avg.toFixed(1)}위 · ${x.k}/${n}명` : x.sc.toFixed(1) + '점'}</small></li>`).join('') || '<li class="mut">매긴 사람이 없어요</li>'}</ol></div>`; };
+  return `<div class="lr-bar">${roundSel(r)}<small class="mut">용지 ${bs.length}장 · 1등 ${cap()}점·2등 ${cap() - 1}점 …, 안 넣으면 0점, 매긴 사람 수로 나눈 평균 점수 순 · 상위 10명 표시</small></div>${who(r.id)}
     <div class="lr-cards">${card(`${ic('crown')}라인 합산`, t.total, bs.length, '다섯 라인 평균 점수를 더한 순', 'var(--gold2)')}${LANES.map((l) => card(`${LANE_ICON[l]} ${LANE_NAME[l]}`, t.lane[l], t.lane[l].n, `${t.lane[l].n}명이 매김`, LANE_COLOR[l])).join('')}</div>`;
 }
 function allTab(cur) {
@@ -155,7 +156,7 @@ act('lrView', (d, el) => { L.view = el.value; refresh(); });
 act('lrPick', (d) => {
   const cur = curRound(); if (!cur) return;
   const list = draft(cur.id)[L.lane], k = list.indexOf(d.id);
-  if (k >= 0) list.splice(k, 1); else if (list.length < TOP) list.push(d.id); else return toast(`${TOP}명까지 매길 수 있어요`);
+  if (k >= 0) list.splice(k, 1); else list.push(d.id);
   save(); refresh();
 });
 act('lrDel', (d) => { const cur = curRound(); if (!cur) return; draft(cur.id)[L.lane].splice(+d.i, 1); save(); refresh(); });
@@ -169,9 +170,8 @@ act('lrClear', () => { const cur = curRound(); if (!cur) return; draft(cur.id)[L
 act('lrSubmit', async () => {
   const cur = curRound(), me = loginId();
   if (!cur || !me || L.busy) return;
-  const d = clean(draft(cur.id)), short = LANES.filter((l) => d[l].length < TOP);
+  const d = clean(draft(cur.id));
   if (!LANES.some((l) => d[l].length)) return toast('한 명 이상 골라 주세요');
-  if (short.length && !confirm(`${short.map((l) => `${LANE_NAME[l]} ${d[l].length}명`).join(', ')} — ${TOP}명을 다 채우지 않은 라인이 있어요.\n그대로 제출할까요? (빈 칸은 점수 없음)`)) return;
   L.busy = true; refresh();
   try {
     let ok = false;
@@ -228,12 +228,11 @@ act('lrPinSet', () => needAdmin(async () => {
 }));
 
 // ---------- 끌어서 놓기(2026-12-15) ----------
-// 선수 칩 → 칸에 놓으면 그 등수에 끼워 넣음(10명이 넘치면 맨 끝이 빠짐) · 칸 → 다른 칸이면 순서 바꿈, 선수 목록 쪽에 놓으면 빠짐.
+// 선수 칩 → 칸에 놓으면 그 등수에 끼워 넣음 · 칸 → 다른 칸이면 순서 바꿈, 선수 목록 쪽에 놓으면 빠짐.
 // 마우스는 5px 움직이면 바로, 손가락은 꾹(0.28초) 누른 뒤 끌기(그냥 밀면 화면 스크롤). 칸 왼쪽 손잡이는 손가락도 바로 끌림.
 export function place(list, id, j) {
   const k = list.indexOf(id); if (k >= 0) list.splice(k, 1);
   list.splice(Math.max(0, Math.min(j, list.length)), 0, id);
-  if (list.length > TOP) list.length = TOP;
   return list;
 }
 const DG = { st: null, on: false, ghost: null, tm: 0, over: null, eat: 0 };
@@ -254,6 +253,8 @@ function dgMove(x, y) {
   const hit = document.elementFromPoint(x, y), slot = hit?.closest?.('#main .lr-slot'), pool = !slot && DG.st?.type === 'slot' ? hit?.closest?.('#main .lr-pool') : null, t = slot || pool;
   if (t !== DG.over) { DG.over?.classList.remove('drop'); t?.classList.add('drop'); DG.over = t; }
   const m = 56; if (y < m) scrollBy(0, -12); else if (y > innerHeight - m) scrollBy(0, 12); // 화면 끝에 가까우면 스크롤
+  const box = document.querySelector('#main .lr-slots'); // 휴대폰은 칸 상자 안에서 스크롤 → 상자 위·아래 끝에서도 스크롤
+  if (box && box.scrollHeight > box.clientHeight + 1) { const r = box.getBoundingClientRect(); if (x >= r.left && x <= r.right) { if (y >= r.top - 20 && y < r.top + 28) box.scrollTop -= 10; else if (y > r.bottom - 28 && y <= r.bottom + 20) box.scrollTop += 10; } }
 }
 function dgDrop() {
   const cur = curRound(), st = DG.st, t = DG.over;

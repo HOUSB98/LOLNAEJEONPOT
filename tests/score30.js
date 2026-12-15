@@ -1,11 +1,11 @@
-// 라인 점수 최대(2026-12-14 20→30점, 2026-12-15 기본 50점·관리 화면에서 설정): 점수 숫자·계산식은 예전 그대로.
+// 라인 점수 최대(2026-12-14 20→30점, 2026-12-15 기본 50점·관리 화면에서 설정): 점수 숫자는 그대로, 점수 크기에 따른 기준(문턱·스케일·시작 MMR·옛 스냅샷)은 최대 점수에 맞춰 늘린다.
 // 잠깐 100점 기준으로 저장됐던 문서(선수 sc100, 경기 snap.s100, 변경 기록 s100)는 ÷5로 읽어 예전 문서와 MMR·OVR·예상 승률이 같고,
 // 관리 표·상세 창 입력은 최대 30, 다시 저장하면 sc100 표시가 풀린다.
 const { chromium } = require('playwright'); const { makeSeed, client, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 const path = require('path'), url = require('url');
 (async () => {
-  const { compute, calibrate, initMmr, ovrOf, normP, normSnap, normLog, SC_MAX } = await import(url.pathToFileURL(path.join(__dirname, '../js/stats.js')).href);
+  const { compute, calibrate, initMmr, ovrOf, normP, normSnap, normLog, SC_MAX, sk, effScale, winProb } = await import(url.pathToFileURL(path.join(__dirname, '../js/stats.js')).href);
   const L = ['top', 'jg', 'mid', 'adc', 'sup'];
   let z = 7; const rnd = () => (z = (z * 16807) % 2147483647) / 2147483647;
   const old = Array.from({ length: 16 }, (_, i) => ({ id: 'p' + i, name: 'P' + i, scores: Object.fromEntries(L.map((l) => [l, Math.round(rnd() * 40) / 2])) }));
@@ -22,7 +22,10 @@ const path = require('path'), url = require('url');
   ok(calibrate(A).best === calibrate(B).best, '예측 보정 같음');
   ok(old.every((p, i) => initMmr(p) === initMmr(h100[i])) && ovrOf(old[1], 1300) === ovrOf(h100[1], 1300), '시작 MMR·ovrOf 같음');
   ok(A.P.p0.p.scores.top === old[0].scores.top && B.P.p1.p.scores.top === old[1].scores.top && B.P.p1.p.sc100 === false, '화면용 점수 = 예전 숫자 그대로');
-  ok(normP(old[0]) === old[0] && normSnap({ bs: 50 }).bs === 50 && normSnap({ bs: 250, s100: true }).bs === 50 && normLog([{ from: 60, to: 63, s100: true }])[0].to === 12.6 && normLog([{ from: 10, to: 12 }])[0].to === 12, '변환: 표시 있는 것만 ÷5');
+  ok(normP(old[0]) === old[0] && normSnap({ bs: 50, sm: 50 }).bs === 50 && normSnap({ bs: 20 }).bs === 50 && normSnap({ bs: 250, s100: true }).bs === 125 && normLog([{ from: 60, to: 63, s100: true }])[0].to === 12.6 && normLog([{ from: 10, to: 12 }])[0].to === 12, '변환: 100점 표시는 ÷5, 표시 없는 옛 스냅샷은 20점 기준 → 50점 기준(×2.5)');
+  ok(sk(4) === 10 && sk(3) === 7.5 && effScale(23.5) === 58.75 && effScale(58.75, 50) === 58.75 && A.cfg.scale === 58.75, '점수 기준값은 최대 점수에 맞춤(4점→10점, 스케일 23.5→58.75)');
+  ok(Math.abs(winProb(25, 58.75) - winProb(10, 23.5)) < 1e-9, '50점 만점 25점 차 = 예전 20점 만점 10점 차와 같은 예상 승률');
+  ok(initMmr({ scores: { top: 25, jg: 25, mid: 25, adc: 25, sup: 25 } }) === 1300 && initMmr({ scores: { top: 10, jg: 10, mid: 10, adc: 10, sup: 10 } }) === 1060, '시작 MMR: 평균 점수를 20점 기준으로 환산(50점 만점 25점 = 예전 10점 → 1300)');
   ok(ovrOf({ scores: { top: 30, jg: 30, mid: 30, adc: 0, sup: 0 } }, 1600) <= 100, 'OVR은 30점이어도 100을 넘지 않음');
 
   // 화면: 관리 > 선수 관리 표·상세 창
