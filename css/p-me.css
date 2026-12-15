@@ -234,3 +234,5 @@ a.me-ch[href]:hover{background:rgba(255,255,255,.05)}
 .me-pick button.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 22px -8px var(--gold)}
 @media (max-width:560px){.me-pick{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.me-pick button{min-height:74px}.me-pk-l{overflow-x:auto;flex-wrap:nowrap;width:100%;scrollbar-width:none}.me-pk-l button{flex:none}}
 .me-sheet .me-pk-bar{background:none;position:static}
+/* 좁은 폰(360px)에서 선수 고르기 카드 오른쪽 줄이 화면 밖으로 32px 밀리던 것(2026-12-15): 라인 버튼 줄(가로 스크롤)의 길이가 목록 폭을 넓히지 않게 */
+.me-pick-w{grid-template-columns:minmax(0,1fr)}.me-pk-bar,.me-pk-l,.me-pick{min-width:0}
