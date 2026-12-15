@@ -1,4 +1,4 @@
-// 팀 경매: 팀장가 한정 P로 선수를 한 명씩 호가. 타이머·호가는 DB 트랜잭션으로 모든 접속자에게 동기화된다.
+// 팀 경매: 팀장이 한정 P로 선수를 한 명씩 호가. 타이머·호가는 DB 트랜잭션으로 모든 접속자에게 동기화된다.
 import { gname, S, page, act, esc, uid, col, pname, go, refresh, toast, needAdmin, isAdmin, ic, champIcon, sigChamp, dots, streak, titleChips, LANES, LANE_NAME, LANE_ICON, LANE_COLOR } from './core.js';
 import { kakaoBtn } from './kakao.js';
 import { dayKey } from './stats.js';
@@ -193,7 +193,7 @@ function lobbyList() {
       ['live', 'bolt', '실시간 경매', '이름을 보고 실시간으로 호가'],
       ['blind', 'mask', '익명 경매', '누구인지 숨기고 힌트만 보고 호가 · 끝나면 한꺼번에 공개'],
       ['batch', 'edit', '일괄 입찰', '모든 선수 가격을 제출한 뒤 한 번에 공개'],
-    ].map(([v, i, t, d]) => { const on = v === 'sect' ? AU.mode === 'live' && AU.sect : v === 'blind' ? AU.mode === 'live' && AU.blind && !AU.sect : v === 'live' ? AU.mode === 'live' && !AU.blind : AU.mode === v; return `<label class="au-mode m-${v}${on ? ' on' : ''}"><input type="radio" name="auMode" value="${v}" data-c="auMode" ${on ? 'checked' : ''}><span class="mdi">${ic(i)}</span><b>${t}</b><small>${d}</small></label>`; }).join('')}</div>${AU.mode === 'live' && AU.blind ? `<small class="mut">${AU.sect ? '선수 쟁탈전: 익명 경매와 같고 팀 인원 제한이 없어요. 팀장는 정파·마교 대장으로 정하면 팀 이름이 문파 이름이 돼요. ' : '익명 경매: '}라인 유형·라인 점수 등급·주라인 실전 승률·플레이 스타일·소통 같은 힌트만 보여요(최근 승패는 안 보여요).</small>` : ''}</div>
+    ].map(([v, i, t, d]) => { const on = v === 'sect' ? AU.mode === 'live' && AU.sect : v === 'blind' ? AU.mode === 'live' && AU.blind && !AU.sect : v === 'live' ? AU.mode === 'live' && !AU.blind : AU.mode === v; return `<label class="au-mode m-${v}${on ? ' on' : ''}"><input type="radio" name="auMode" value="${v}" data-c="auMode" ${on ? 'checked' : ''}><span class="mdi">${ic(i)}</span><b>${t}</b><small>${d}</small></label>`; }).join('')}</div>${AU.mode === 'live' && AU.blind ? `<small class="mut">${AU.sect ? '무제한 영입전: 익명 경매와 같고 팀 인원 제한이 없어요. ' : '익명 경매: '}라인 유형·라인 점수 등급·주라인 실전 승률·플레이 스타일·소통 같은 힌트만 보여요(최근 승패는 안 보여요).</small>` : ''}</div>
     <div class="ausel">
       <div class="au-pool">
         <div class="ph"><b>참가자</b><span class="tag ok">${parts.length + caps.length}명 선택</span><small class="mut">이름을 누르면 참가 ↔ 제외 · 왕관을 누르면 팀장</small><span class="grow"></span><button class="btn xs" data-a="auRecent">최근 내전 참가자</button><button class="btn xs" data-a="auAll">전원</button><button class="btn xs ghost" data-a="auNone">해제</button></div>
@@ -202,9 +202,9 @@ function lobbyList() {
       </div>
       <div class="au-caps">
         <div class="ph">${ic('crown')}<b>팀장</b><span class="tag gold">${caps.length}팀</span><span class="grow"></span><small class="mut">핸디캡 = 시작 포인트에서 차감</small></div>
-        ${caps.map((id, i) => { const c = st.P[id]; return c ? `<div class="aucap" style="--tc:${LANE_COLOR[c.mainLane]}"><i class="mono">${i + 1}</i>${champIcon(sigChamp(c), 'face')}<div><b>${esc(c.name)}</b><small>${LANE_ICON[c.mainLane]} ${LANE_NAME[c.mainLane]} · OVR ${c.ovr}</small></div><label title="시작 포인트에서 차감할 P"><span>핸디캡</span><input id="auH${id}" class="inp xs mono" type="number" value="${AU.hcap[id] || 0}" data-i="auHc" data-id="${id}"></label><button class="btn ghost xs" data-a="auRole" data-id="${id}" data-r="2" title="팀장 해제">${ic('x')}</button></div>` : ''; }).join('') || `<div class="aucap-emp">${ic('crown')}<p>왼쪽 참가자 이름 옆의 <b>왕관</b>을 눌러<br>팀장를 2명 이상 지정하세요.</p></div>`}
+        ${caps.map((id, i) => { const c = st.P[id]; return c ? `<div class="aucap" style="--tc:${LANE_COLOR[c.mainLane]}"><i class="mono">${i + 1}</i>${champIcon(sigChamp(c), 'face')}<div><b>${esc(c.name)}</b><small>${LANE_ICON[c.mainLane]} ${LANE_NAME[c.mainLane]} · OVR ${c.ovr}</small></div><label title="시작 포인트에서 차감할 P"><span>핸디캡</span><input id="auH${id}" class="inp xs mono" type="number" value="${AU.hcap[id] || 0}" data-i="auHc" data-id="${id}"></label><button class="btn ghost xs" data-a="auRole" data-id="${id}" data-r="2" title="팀장 해제">${ic('x')}</button></div>` : ''; }).join('') || `<div class="aucap-emp">${ic('crown')}<p>왼쪽 참가자 이름 옆의 <b>왕관</b>을 눌러<br>팀장을 2명 이상 지정하세요.</p></div>`}
         <div class="au-sum"><div><small>팀장</small><b class="mono">${caps.length}</b></div><div><small>선수</small><b class="mono">${parts.length}</b></div><div><small>필요</small><b class="mono">${AU.sect ? '제한 없음' : caps.length * 4}</b></div></div>
-        ${AU.sect && AU.mode === 'live' ? '<p class="sm mut">선수 쟁탈전: 팀 인원 제한 없이 선수 전원을 영입할 때까지 진행합니다.</p>' : ''}<p class="sm ${caps.length >= 2 && parts.length < caps.length * 4 ? 'bad' : 'mut'}"${AU.sect && AU.mode === 'live' ? ' hidden' : ''}>${caps.length < 2 ? '팀장가 정해지면 필요한 인원이 계산됩니다.' : parts.length < caps.length * 4 ? `팀당 4명이 필요합니다 · 선수가 ${caps.length * 4 - parts.length}명 부족합니다.` : parts.length > caps.length * 4 ? `${caps.length * 4}명 배정 · ${parts.length - caps.length * 4}명은 예비가 됩니다.` : '인원이 딱 맞습니다.'}</p>
+        ${AU.sect && AU.mode === 'live' ? '<p class="sm mut">무제한 영입전: 팀 인원 제한 없이 선수 전원을 영입할 때까지 진행합니다.</p>' : ''}<p class="sm ${caps.length >= 2 && parts.length < caps.length * 4 ? 'bad' : 'mut'}"${AU.sect && AU.mode === 'live' ? ' hidden' : ''}>${caps.length < 2 ? '팀장이 정해지면 필요한 인원이 계산됩니다.' : parts.length < caps.length * 4 ? `팀당 4명이 필요합니다 · 선수가 ${caps.length * 4 - parts.length}명 부족합니다.` : parts.length > caps.length * 4 ? `${caps.length * 4}명 배정 · ${parts.length - caps.length * 4}명은 예비가 됩니다.` : '인원이 딱 맞습니다.'}</p>
       </div>
     </div>
     <div class="fgrid">
@@ -215,7 +215,7 @@ function lobbyList() {
       <label class="fld"><span>선수 사이 대기(초)</span><select id="auD" class="inp" data-c="auDelay">${[5, 10, 15].map((v) => `<option value="${v}" ${AU.delay === v ? 'selected' : ''}>${v}초</option>`).join('')}</select></label>` : ''}
     </div>
     ${AU.mode === 'live' ? `<p class="au-est" id="au-est">${estHTML(formEst())}</p>` : ''}
-    ${AU.mode === 'live' ? '<label class="mini"><input type="checkbox" data-c="auHide" ' + (AU.hide ? 'checked' : '') + '> 경매 순서 비공개 (무작위)</label>' : '<p class="hint">팀장는 선수별 호가 합계가 보유 P을 넘지 않도록 제출합니다. 낙찰된 금액만 차감됩니다.</p>'}
+    ${AU.mode === 'live' ? '<label class="mini"><input type="checkbox" data-c="auHide" ' + (AU.hide ? 'checked' : '') + '> 경매 순서 비공개 (무작위)</label>' : '<p class="hint">팀장은 선수별 호가 합계가 보유 P을 넘지 않도록 제출합니다. 낙찰된 금액만 차감됩니다.</p>'}
     <button class="btn pri block big au-go" data-a="auCreate">${ic('auction')}경매 방 만들기<i aria-hidden="true"></i></button>
   </div>`;
 }
@@ -300,9 +300,9 @@ function cues(r, me) {
   }
   AW = { id: r.id, pid: c?.pid || '', lead: c?.team ?? -1, n };
 }
-// 팀 카드 아래: 주라인 구성(없는 라인·겹친 라인)과 남은 자리당 평균 P. 팀장는 다음 선수 판단, 구경꾼는 '저 팀 미드 급하다' 보는 재미
+// 팀 카드 아래: 주라인 구성(없는 라인·겹친 라인)과 남은 자리당 평균 P. 팀장은 다음 선수 판단, 구경꾼는 '저 팀 미드 급하다' 보는 재미
 function teamFoot(r, t) {
-  if (r.cfg.sect) return `<div class="au-tf"><div class="au-tfn"><span class="au-per">영입 <b class="mono">${t.members.length}</b>명 · 남은 <b class="mono">${t.points}P</b></span></div></div>`; // 선수 쟁탈전: 인원 제한 없음
+  if (r.cfg.sect) return `<div class="au-tf"><div class="au-tfn"><span class="au-per">영입 <b class="mono">${t.members.length}</b>명 · 남은 <b class="mono">${t.points}P</b></span></div></div>`; // 무제한 영입전: 인원 제한 없음
   if (blindOn(r)) { // 익명 경매: 주라인 구성은 선수 주라인을 알려 주므로 숨기고 자리·P만
     const left = Math.max(0, r.cfg.size - 1 - t.members.length);
     return `<div class="au-tf"><div class="au-tfn">${left ? `<span class="au-per">남은 ${left}자리 · 자리당 <b class="mono">${Math.floor(t.points / left)}P</b></span>` : '<span class="au-full">팀 완성</span>'}</div></div>`;
@@ -378,7 +378,7 @@ function roomView(id, token) {
   let stage = '';
   if (r.status === 'lobby') {
     stage = `<div class="panel stage"><h2 class="au-wait"><i aria-hidden="true"></i>시작 대기</h2><p class="mut">팀장에게 각자의 링크를 보내고, 모두 들어오면 시작하세요.</p>
-      ${r.cfg.blind ? '<p class="au-blindnote">' + ic('mask', 'ie') + (r.cfg.sect ? '<b>선수 쟁탈전</b> · 팀 인원 제한 없음 · ' : '<b>익명 경매</b> · ') + '선수는 \'선수 A·B…\'로만 보이고 힌트만 공개돼요. 누구인지는 경매가 모두 끝나면 한꺼번에 공개!</p>' : ''}
+      ${r.cfg.blind ? '<p class="au-blindnote">' + ic('mask', 'ie') + (r.cfg.sect ? '<b>무제한 영입전</b> · 팀 인원 제한 없음 · ' : '<b>익명 경매</b> · ') + '선수는 \'선수 A·B…\'로만 보이고 힌트만 공개돼요. 누구인지는 경매가 모두 끝나면 한꺼번에 공개!</p>' : ''}
       ${r.cfg.mode !== 'batch' ? `<p class="au-est">${estHTML(auEstimate(r.cfg, r.pool.length, r.teams.length))}<small class="au-rule">선수마다 대기 ${r.cfg.delay ?? 15}초 + 경매 ${r.cfg.sec}초 · 마감 ${r.cfg.ext}초 전에 호가하면 ${r.cfg.ext}초로 연장</small></p>` : ''}
       ${me.host ? `<div class="links"><div class="kv"><span>${ic('eye')}구경 링크</span><span class="grow"></span><button class="btn xs" data-a="auCopy" data-u="${esc(base)}">복사</button><button class="btn xs" data-a="auSendLink" data-u="${esc(base)}" data-label="구경 링크">채팅 전송</button></div>
         <div class="au-online">${r.teams.map((t) => { const on = t.seen && S.store.serverNow() - t.seen < 90e3; return `<span class="au-on ${on ? 'on' : ''}"><i></i>${pname(t.captain)}<small>${on ? '접속 중' : t.seen ? '나감' : '아직 안 들어옴'}</small></span>`; }).join('')}</div>
@@ -442,7 +442,7 @@ function tick() {
   if (S.page !== 'auction' || !S.arg[0]) { clearInterval(timer); timer = 0; return; }
   const r = room(S.arg[0]), el = document.getElementById('au-timer');
   if (!r || r.deleted || r.status === 'deleted') { clearInterval(timer); timer = 0; return; }
-  if (r.status === 'lobby') { // 대기실: 팀장는 1분마다 '접속 중' 표시를 남기고(시작하면 멈춤), 진행자 화면은 20초마다 표시를 새로 그린다
+  if (r.status === 'lobby') { // 대기실: 팀장은 1분마다 '접속 중' 표시를 남기고(시작하면 멈춤), 진행자 화면은 20초마다 표시를 새로 그린다
     const me = myRole(r, S.arg[1]);
     if (me.team >= 0 && document.visibilityState === 'visible' && Date.now() - (AU.seenAt || 0) > 60e3) {
       AU.seenAt = Date.now(); const ti = me.team;
@@ -562,7 +562,7 @@ act('auHc', (d, el) => { AU.hcap[d.id] = +el.value || 0; });
 act('auHide', (d, el) => { AU.hide = el.checked; });
 act('auDelay', (d, el) => { AU.delay = +el.value || 15; formLive(); });
 act('auMode', (d, el) => { AU.sect = el.value === 'sect'; AU.blind = el.value === 'blind' || AU.sect; AU.mode = el.value === 'batch' ? 'batch' : 'live'; refresh(); }); // 익명 경매 = 실시간 경매 + 이름 숨김
-// r=1: 이름(참가 ↔ 제외, 팀장가면 일반 참가자로) · r=2: 왕관(팀장 ↔ 참가자)
+// r=1: 이름(참가 ↔ 제외, 팀장이면 일반 참가자로) · r=2: 왕관(팀장 ↔ 참가자)
 act('auRole', (d) => { const cur = AU.role[d.id] || 0; AU.role[d.id] = d.r === '2' ? (cur === 2 ? 1 : 2) : cur === 1 ? 0 : 1; refresh(); });
 act('auAll', () => { S.st.list.forEach((s) => { AU.role[s.id] ||= 1; }); refresh(); });
 act('auNone', () => { AU.role = {}; refresh(); });
@@ -579,7 +579,7 @@ act('auCopy', async (d) => { try { await navigator.clipboard.writeText(d.u); toa
 act('auSendLink', (d) => { if (d.u && sendLobbyChat(`${d.label || '경매 링크'}: ${d.u}`)) toast('공용 채팅에 링크를 보냈습니다'); });
 act('auCreate', async () => {
   const caps = Object.keys(AU.role).filter((k) => AU.role[k] === 2), parts = Object.keys(AU.role).filter((k) => AU.role[k] === 1);
-  if (caps.length < 2) return toast('팀장를 2명 이상 지정해 주세요 (이름 옆 왕관 누르기)');
+  if (caps.length < 2) return toast('팀장을 2명 이상 지정해 주세요 (이름 옆 왕관 누르기)');
   if (!parts.length) return toast('경매에 나올 참가자를 선택해 주세요');
   if (!Number.isInteger(AU.unit) || AU.unit < 1 || (AU.mode === 'live' && AU.sec < 5)) return toast('호가 단위는 1 이상의 정수여야 하며, 실시간 경매 시간은 5초 이상이어야 합니다');
   if (AU.mode === 'live' && AU.ext < 1) return toast('호가 시 최소 남은 시간은 1초 이상이어야 합니다');

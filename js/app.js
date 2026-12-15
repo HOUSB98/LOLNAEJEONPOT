@@ -58,6 +58,24 @@ function scChip() {
   const nw = seen < ch[0].at;
   return `<a class="hm-sz hm-sc${nw ? ' new' : ''}" href="#/scores" title="최근 7일 라인 점수 변경 ${ppl}명 · ${ch.length}건 · 누르면 점수 변동 화면">${nw ? '<i class="hm-scd" aria-label="새 변경"></i>' : ''}${ic('scores')}<b>점수 변동</b><em>${up ? `<u class="up">▲${up}</u>` : ''}${dn ? `<u class="dn">▼${dn}</u>` : ''}</em></a>`;
 }
+// 점수 변동 안내 창(2026-12-15): 들어왔을 때 최근 3일 안에 라인 점수가 바뀌었으면 짧은 안내 창을 한 번 띄운다.
+// 이 기기에서 같은 변경을 이미 봤거나(naejeon:scpop = 마지막으로 띄운 변경 시각) 점수 변동 화면을 이미 봤으면 띄우지 않음. X·바깥·Esc로 그냥 닫힘
+let scPopT = 0;
+function scorePop() {
+  if (scPopT) return;
+  let tries = 0;
+  scPopT = setInterval(() => {
+    if (++tries > 240) { clearInterval(scPopT); scPopT = 0; return; }
+    if (document.getElementById('splash') || document.body.classList.contains('np-locked') || document.getElementById('np-closed') || document.getElementById('modal').classList.contains('on') || document.getElementById('pause')?.classList.contains('on')) return;
+    clearInterval(scPopT); scPopT = 0;
+    if (S.page === 'auction' || S.page === 'scores') return;
+    const since = Date.now() - 3 * 864e5, ch = scoreChg().filter((x) => +x.at >= since); if (!ch.length) return;
+    let seen = 0; try { seen = Math.max(+localStorage.getItem('naejeon:scpop') || 0, +localStorage.getItem('naejeon:scseen') || 0); localStorage.setItem('naejeon:scpop', String(ch[0].at)); } catch { return; }
+    if (seen >= ch[0].at) return;
+    const d = new Date(ch[0].at), row = (x) => `<li class="${x.to > x.from ? 'up' : 'dn'}"><b>${esc(pname(x.pid))}</b><span>${LANE_ICON[x.lane] || ''} ${LANE_NAME[x.lane]}</span><em class="mono">${x.from} → ${x.to} ${x.to > x.from ? '▲' : '▼'}</em></li>`;
+    modal(`${mh('점수 변동 안내')}<div class="scpop"><p>${d.getMonth() + 1}/${d.getDate()} 라인 점수가 바뀌었어요.</p><ul>${ch.slice(0, 5).map(row).join('')}</ul>${ch.length > 5 ? `<p class="sm mut">외 ${ch.length - 5}건</p>` : ''}<a class="btn gold block" href="#/scores" data-a="close">${ic('scores')} 점수 변동 보기</a></div>`, 'scpop-w');
+  }, 500);
+}
 function scoreNotice(add) {
   const ch = scoreChg();
   if (!ch.length) return;
@@ -1008,7 +1026,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
   offPause(); preloadCss(); // 선수 카드·팀 구성·가챠 전용 스타일은 첫 화면이 뜬 뒤 한가할 때 미리 받는다
-  checkPause(); closedCheck(); if (MAINT) maintBar(); giftCheck(); votePop();
+  checkPause(); closedCheck(); if (MAINT) maintBar(); giftCheck(); votePop(); scorePop();
   ntSync(); setInterval(ntSync, 15e3); // 로그인·로그아웃은 화면을 다시 그리지 않을 수 있어 15초마다 확인(같으면 아무것도 안 함)
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,
