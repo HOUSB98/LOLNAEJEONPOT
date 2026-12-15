@@ -76,7 +76,13 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   const cards = await B.$$eval('.lr-card', (c) => c.map((x) => x.querySelector('.ph b').textContent.trim() + ':' + [...x.querySelectorAll('.nm')].map((n) => n.textContent).join(',')));
   ok(cards.length === 6, '종합 등수: 합산 + 5라인 카드 ' + cards.length);
   const top = cards.find((c) => /탑/.test(c));
-  ok(top && top.split(':')[1].split(',')[0] === P1.name, `탑: 1등 N점+2등 N−1점 평균 → ${P1.name} 1위: ` + top);
+  const nameA1 = await B.evaluate((id) => import('/js/core.js').then(({ S }) => S.st.P[id].name), docs()[0].top[0]);
+  ok(top && top.split(':')[1].split(',').slice(0, 2).join() === [nameA1, P1.name].join(), `탑: 안 넣은 용지는 제외 → A만 1등 준 ${nameA1}(평균 N점)이 1등+2등 받은 ${P1.name}(평균 N−0.5점)보다 위: ` + top);
+  { const r = await B.evaluate(async () => { const { tally } = await import('/js/lrank.js'); const E = (o) => ({ top: [], jg: [], mid: [], adc: [], sup: [], ...o });
+      const t = tally([E({ top: ['a', 'b'] }), E({ top: ['b'] }), E({ top: ['b', 'c'] }), E({ top: ['b'] })], 10);
+      return { order: t.lane.top.map((x) => x.pid).join(), sc: t.lane.top.map((x) => x.sc).join(), few: t.lane.top.filter((x) => x.few).map((x) => x.pid).join(), tot: t.total.filter((x) => x.few).map((x) => x.pid).join() }; });
+    ok(r.order === 'a,b,c' && r.sc === '10,9.75,9' && r.few === 'a,c' && r.tot === 'a,c', '안 넣은 용지는 제외(넣어 준 용지 수로 평균), 절반 미만에만 들어가면 반영 적음 ' + JSON.stringify(r)); }
+  ok(await B.evaluate(() => document.querySelectorAll('.lr-card .lr-few').length > 0), '종합 등수 카드에 반영 적음 표시');
   await B.waitForTimeout(600);
   { const r = await B.evaluate(() => [[...document.querySelectorAll('.lr-who .lr-short')].map((e) => e.textContent), !document.querySelector('.lr-short-k') && !document.querySelector('.lr-who [title]')]);
     ok(r[0].length === 1 && r[0][0] === P2.name && r[1], '결과 열람 가능: 모든 라인 합쳐 10명 미만(B 1명)만 빨간색, 13명 매긴 A는 그대로, 설명·몇 명 표시 없음 ' + JSON.stringify(r)); }

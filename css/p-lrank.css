@@ -49,6 +49,8 @@
 .lr-card .ph b{display:inline-flex;align-items:center;gap:6px}
 .lr-card ol{list-style:none;margin:0;padding:0}
 .lr-card li{display:grid;grid-template-columns:26px minmax(0,1fr) 54px;grid-template-areas:'no nm bar' 'no sub sub';align-items:center;column-gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.lr-card .lr-few{margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(255,95,109,.14);color:#ff5f6d;font-size:10.5px;font-style:normal;font-weight:700;white-space:nowrap;vertical-align:1px}
+.lr-card li.few .nm{opacity:.75}
 .lr-card li:first-child{border-top:0}
 .lr-card li>b{grid-area:no;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--panel2);color:var(--mut);font-size:12px}
 .lr-card li.lr-t1>b{background:linear-gradient(180deg,#f3cf74,#c8952f);color:#1a1204}
