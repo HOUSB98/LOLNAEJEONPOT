@@ -46,7 +46,7 @@
 </script>
 <script>
 (function () {
-  var V = '20261215c'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
+  var V = '20261215d'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
   var JS = ['app', 'core', 'stats', 'store', 'config', 'social', 'season', 'today', 'board', 'dice', 'talk', 'vote', 'players', 'hook', 'gacha', 'login', 'finder', 'kakao', 'recruit', 'me', 'admin', 'auction', 'replay', 'maker', 'scores', 'xmas', 'newyear', 'recap', 'xevent', 'mknote', 'home'];
   var ok = !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'));
   var q = ok ? '?v=' + V : '', map = {};
@@ -85,8 +85,51 @@ window.NP_INK = function () {
     + '<g mask="url(#ikm)"><image class="ik-txt" href="' + IMG + '"' + WH + '/></g>'
     + '<g mask="url(#ikt)"><rect class="ik-sh" x="-220" y="0" width="220" height="241" fill="url(#iks)"/></g></svg>';
   var sp = ''; for (var i = 1; i <= 7; i++) sp += '<i class="ik-sp" style="--a:' + (i * 51 - 20) + 'deg;--r:' + (40 + (i * 37) % 70) + 'px;--s:' + (4 + (i * 5) % 8) + 'px"></i>';
-  return '<div class="ik-bg" aria-hidden="true"></div><div class="sp-box"><div class="ik-logo"><div class="ik-pool" aria-hidden="true"><i class="ik-rim"></i><i class="ik-b b1"></i><i class="ik-b b2"></i><i class="ik-b b3"></i><i class="ik-wave"></i>' + sp + '</div><i class="ik-drop" aria-hidden="true"></i>' + svg + '</div><div class="ik-rest"></div></div>';
+  // 크리스마스(11/16~12/26, 장식을 끄지 않았으면): 먹 위로 눈이 내리고, 글자 윗면에 눈이 내려앉고, 끝에 붉은 'MERRY CHRISTMAS' 낙관이 찍힌다
+  var xm = window.NP_XM(), V = window.NP_V ? '?v=' + window.NP_V : '';
+  var snow = xm ? '<div class="ik-snowf" aria-hidden="true"><canvas class="ik-sb"></canvas><canvas class="ik-sf"></canvas></div><i class="ik-haze" aria-hidden="true"></i>' : '';
+  var deco = '';
+  if (xm) {
+    var puff = ''; for (var j = 0; j < 9; j++) puff += '<i style="--a:' + (j * 40 + 8) + 'deg;--r:' + (16 + (j * 13) % 22) + 'px;--s:' + (2 + (j * 7) % 3) + 'px"></i>';
+    deco = '<img class="ik-cap" src="img/xmas/logo-snow.webp' + V + '" alt="" width="1100" height="241" decoding="async">'
+      + '<span class="ik-stamp" aria-hidden="true"><i class="ik-bleed"></i><img src="img/xmas/seal.svg' + V + '" alt="" width="158" height="88" decoding="async"><b class="ik-puff">' + puff + '</b></span>';
+    setTimeout(window.NP_SNOW, 0);
+  }
+  return '<div class="ik-bg' + (xm ? ' xm' : '') + '" aria-hidden="true"></div>' + snow + '<div class="sp-box' + (xm ? ' xm' : '') + '"><div class="ik-logo"><div class="ik-pool" aria-hidden="true"><i class="ik-rim"></i><i class="ik-b b1"></i><i class="ik-b b2"></i><i class="ik-b b3"></i><i class="ik-wave"></i>' + sp + '</div><i class="ik-drop" aria-hidden="true"></i>' + svg + deco + '</div><div class="ik-rest"></div></div>';
 };
+// 크리스마스 기간인지(js/season.js inSeason·xmasOn과 같은 규칙: 11/16 ~ 12/26, 설정에서 장식을 껐으면 아님)
+window.NP_XM = function () { try { var d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate(); return md >= 1116 && md <= 1226 && localStorage.getItem('naejeon:xmas') !== '0'; } catch (x) { return false; } };
+// 로딩창 눈: 캔버스 2장(뒤 = 작은 눈 두 겹, 앞 = 크게 흐린 눈 몇 송이). 눈송이 그림은 한 번만 만들어 두고 위치만 옮긴다.
+// 로딩창이 사라지면 스스로 멈춘다. 움직임 줄이기면 그리지 않고, 가벼운 모드면 눈을 줄이고 앞 눈은 뺀다
+window.NP_SNOW = function () { try {
+  var box = document.querySelector('#splash .ik-snowf'); if (!box || box.dataset.on) return; box.dataset.on = '1';
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var lite = localStorage.getItem('naejeon:lite') === '1', cb = box.querySelector('.ik-sb'), cf = box.querySelector('.ik-sf'), xb = cb.getContext('2d'), xf = cf.getContext('2d');
+  var dpr = Math.min(2, window.devicePixelRatio || 1), W = 0, H = 0, F = [], B = [];
+  function sprite(r, soft) { var c = document.createElement('canvas'), n = Math.ceil(r * 2 * dpr) + 2, g; c.width = c.height = n; g = c.getContext('2d').createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(soft ? 0.25 : 0.55, 'rgba(250,252,255,' + (soft ? 0.55 : 0.9) + ')'); g.addColorStop(1, 'rgba(240,246,255,0)'); var x = c.getContext('2d'); x.fillStyle = g; x.fillRect(0, 0, n, n); return c; }
+  var S = [sprite(1.2), sprite(2), sprite(3), sprite(10, 1)];
+  function flake(top) { var z = Math.random(), r = 0.7 + z * z * 2.6; return { x: Math.random() * W, y: top ? -10 - Math.random() * 40 : Math.random() * H, r: r, z: z, s: r < 1.3 ? S[0] : r < 2.2 ? S[1] : S[2], v: 16 + z * 46 + Math.random() * 8, a: 0.32 + z * 0.6, w: 0.5 + Math.random() * 1.1, p: Math.random() * 6.3, m: 6 + Math.random() * 16, tw: Math.random() < 0.12 }; }
+  function bokeh(top) { var r = 7 + Math.random() * 9; return { x: Math.random() * W, y: top ? -40 : Math.random() * H, r: r, v: 55 + Math.random() * 40, a: 0.1 + Math.random() * 0.12, w: 0.3 + Math.random() * 0.5, p: Math.random() * 6.3, m: 18 + Math.random() * 24 }; }
+  function size() { W = innerWidth; H = innerHeight; [cb, cf].forEach(function (c) { c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px'; });
+    var n = Math.min(170, Math.max(lite ? 30 : 70, Math.round(W * H / (lite ? 13000 : 6500)))); while (F.length < n) F.push(flake()); F.length = n;
+    var m = lite ? 0 : Math.min(9, Math.round(W / 170)); while (B.length < m) B.push(bokeh()); B.length = m; }
+  size(); addEventListener('resize', size);
+  var t0 = performance.now(), last = t0;
+  function draw(now) {
+    if (!box.isConnected) { removeEventListener('resize', size); return; }
+    var dt = Math.min(0.05, (now - last) / 1000), t = (now - t0) / 1000, k = Math.min(1, Math.max(0, (t - 0.45) / 1.3)); last = now;
+    xb.setTransform(dpr, 0, 0, dpr, 0, 0); xb.clearRect(0, 0, W, H); xf.setTransform(dpr, 0, 0, dpr, 0, 0); xf.clearRect(0, 0, W, H);
+    for (var i = 0; i < F.length; i++) { var f = F[i]; f.y += f.v * dt; f.x += (Math.sin(t * f.w + f.p) * f.m * 0.6 + 7) * dt;
+      if (f.y > H + 8 || f.x > W + 10) { F[i] = f = flake(true); f.x = Math.random() * (W + 40) - 40; }
+      xb.globalAlpha = k * f.a * (f.tw ? 0.55 + 0.45 * Math.sin(t * 3 + f.p) : 1); var d = f.r * 2 + 2 / dpr; xb.drawImage(f.s, f.x - d / 2, f.y - d / 2, d, d); }
+    for (var j = 0; j < B.length; j++) { var b = B[j]; b.y += b.v * dt; b.x += (Math.sin(t * b.w + b.p) * b.m * 0.5 + 10) * dt;
+      if (b.y > H + 30) { B[j] = b = bokeh(true); }
+      xf.globalAlpha = k * b.a; xf.drawImage(S[3], b.x - b.r, b.y - b.r, b.r * 2, b.r * 2); }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+} catch (x) {} };
 // 첫 화면부터 로딩창을 바로 덮는다(모듈·DB 연결을 기다리는 동안 홈 화면이 잠깐 보이는 문제 방지).
 (function () { try {
   var n = localStorage.getItem('naejeon:nick'), qs = location.search;
