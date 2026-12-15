@@ -55,6 +55,7 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(!('at' in docs()[0]) && !JSON.stringify(docs()[0]).includes('"' + P1.id + '":') && !docs()[0].by, '용지에 이름·시각 없음');
   ok(be.db.meta.lrank.voters[m.cur][P1.id], '참여자 명단에 A');
   // 다시 제출: 같은 용지 덮어씀
+  await A.click('[data-a=lrLane][data-v=sup]'); for (let i = 0; i < 8; i++) await A.click(`.lr-chip:not(.on) >> nth=0`);
   await A.click('[data-a=lrLane][data-v=top]'); await A.click(`.lr-chip[data-id="${P2.id}"]`); await A.click('[data-a=lrSubmit]'); await A.waitForTimeout(1200);
   ok(docs().length === 1 && docs()[0].top.length === 2, '다시 제출하면 같은 용지가 바뀜(1장 그대로)');
   // B: 다른 기기, 진행 중 화면
@@ -76,6 +77,9 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(cards.length === 6, '종합 등수: 합산 + 5라인 카드 ' + cards.length);
   const top = cards.find((c) => /탑/.test(c));
   ok(top && top.split(':')[1].split(',')[0] === P1.name, `탑: 1등 N점+2등 N−1점 평균 → ${P1.name} 1위: ` + top);
+  await B.waitForTimeout(600);
+  { const r = await B.evaluate(() => [[...document.querySelectorAll('.lr-who .lr-short')].map((e) => e.textContent), !!document.querySelector('.lr-short-k')]);
+    ok(r[0].length === 1 && r[0][0] === P2.name && r[1], '결과 열람 가능: 모든 라인 합쳐 10명 미만(B 1명)만 빨간색, 13명 매긴 A는 그대로 ' + JSON.stringify(r)); }
   await B.click('[data-a=lrTab][data-v=all]'); await B.waitForTimeout(800);
   const papers = await B.$$eval('.lr-paper', (p) => p.map((x) => x.textContent));
   ok(papers.length === 2 && papers.every((t) => /용지 \d/.test(t) && /익명/.test(t)), '전체 용지 2장(익명 번호)');

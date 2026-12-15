@@ -13,7 +13,7 @@ import { sysChat } from './social.js';
 // 2026-12-15: 10명 제한 없앰. 라인마다 등록 선수 전원까지 원하는 등수만큼만 넣고 제출 가능
 const cap = () => Math.max(1, players().length); // 칸 수 = 선수 수
 const TABS = [['do', '등수 매기기'], ['sum', '종합 등수'], ['all', '전체 용지']];
-const L = { tab: 'do', lane: 'top', view: '', draft: null, dkey: '', mineAsk: '', busy: false, res: {}, loading: '' };
+const L = { tab: 'do', lane: 'top', view: '', draft: null, dkey: '', mineAsk: '', busy: false, res: {}, loading: '', cnt: {} };
 const now = () => Math.round(S.store?.serverNow?.() || Date.now());
 const meta = () => S.store.data.meta?.lrank || {};
 const rounds = () => (Array.isArray(meta().rounds) ? meta().rounds : []).filter((r) => r && r.id).sort((a, b) => b.at - a.at);
@@ -77,7 +77,34 @@ export function tally(ballots, N = cap()) {
 }
 
 // ---------- 화면 ----------
-const who = (rid) => { const v = voters(rid); return `<div class="lr-who"><b>${ic('users')}참여 ${v.length}명</b>${v.length ? `<span>${v.map((p) => esc(nameOf(p))).join(' · ')}</span>` : '<span class="mut">아직 없어요</span>'}</div>`; };
+// 결과 열람 가능한 사람(점수 담당자·관리자)에게만: 모든 라인 합쳐 10명 미만으로 매긴 참여자 이름을 빨간색으로(2026-12-15 요청).
+// 용지 id = 회차+선수 해시라 이 기기에서 맞춰 볼 수 있다. 참여자 명단(제출 시각 포함)이 바뀌면 다시 센다
+const SHORT = 10;
+const vsig = (rid) => Object.entries(meta().voters?.[rid] || {}).map((x) => x.join(':')).sort().join();
+async function loadCnt(rid, sig) {
+  const c = (L.cnt[rid] = { sig, n: null });
+  try {
+    let bs = L.res[rid];
+    if (!bs || curRound()?.id === rid) {
+      bs = []; let after = '';
+      for (let i = 0; i < 20; i++) { const b = await S.store.byField('lrb', 'r', rid, after, 100); bs.push(...b.map((x) => ({ id: x.id, ...clean(x) }))); if (b.length < 100) break; after = b[b.length - 1].id; }
+    }
+    const by = Object.fromEntries(bs.map((b) => [b.id, LANES.reduce((a, l) => a + b[l].length, 0)])), n = {};
+    for (const pid of voters(rid)) n[pid] = by[await ballotId(rid, pid)] ?? 0;
+    if (L.cnt[rid] === c) { c.n = n; refresh(); }
+  } catch (e) { console.warn('[lrank] 참여자 용지 세기 실패', e); }
+}
+const shortOf = (rid) => {
+  if (!canSee()) return null;
+  const sig = vsig(rid), c = L.cnt[rid];
+  if (!c || c.sig !== sig) { loadCnt(rid, sig); return null; }
+  return c.n;
+};
+const who = (rid) => {
+  const v = voters(rid), n = shortOf(rid), red = (p) => n && n[p] < SHORT;
+  const nm = (p) => (red(p) ? `<em class="lr-short" title="모든 라인 합쳐 ${n[p]}명만 매김">${esc(nameOf(p))}</em>` : esc(nameOf(p)));
+  return `<div class="lr-who"><b>${ic('users')}참여 ${v.length}명</b>${v.length ? `<span>${v.map(nm).join(' · ')}</span>` : '<span class="mut">아직 없어요</span>'}${n && v.some(red) ? `<small class="lr-short-k">빨간 이름 = 모든 라인 합쳐 ${SHORT}명 미만으로 매김</small>` : ''}</div>`;
+};
 const adminRow = (cur) => `<div class="lr-adm">${cur ? `<button class="btn xs ghost" data-a="lrClose">${ic('lock')}마감하기</button>` : `<button class="btn xs gold" data-a="lrStart">${ic('plus')}새로 시작</button>`}<button class="btn xs ghost" data-a="lrPinSet">${ic('eye')}결과 열람 PIN ${settings().lrPinHash ? '바꾸기' : '정하기'}</button><small class="mut">관리자 PIN 필요</small></div>`;
 // 결과 탭 잠금: 관리자 또는 열람 PIN
 const gate = () => settings().lrPinHash
@@ -124,8 +151,8 @@ function sumTab(cur) {
   const bs = L.res[r.id]; if (!bs) { load(r.id); return `<div class="lr-bar">${roundSel(r)}</div>${who(r.id)}<div class="panel empty">결과를 모으는 중…</div>`; }
   if (!bs.length) return `<div class="lr-bar">${roundSel(r)}</div>${who(r.id)}${emptyBox('vote', '제출된 용지가 없어요')}`;
   const t = tally(bs), mx = (a) => Math.max(1e-9, ...a.map((x) => x.sc));
-  const card = (title, list, n, sub, color) => { const m = mx(list); return `<div class="panel lr-card" style="--lc:${color}"><div class="ph"><b>${title}</b><small class="mut">${sub}</small></div><ol>${list.slice(0, 10).map((x, i) => `<li class="${i < 3 ? 'lr-t' + (i + 1) : ''}"><b class="mono">${i + 1}</b><span class="nm">${esc(nameOf(x.pid))}</span><i class="bar"><u style="width:${((x.sc / m) * 100).toFixed(1)}%"></u></i><small class="mono">${x.k ? `평균 ${x.avg.toFixed(1)}위 · ${x.k}/${n}명` : x.sc.toFixed(1) + '점'}</small></li>`).join('') || '<li class="mut">매긴 사람이 없어요</li>'}</ol></div>`; };
-  return `<div class="lr-bar">${roundSel(r)}<small class="mut">용지 ${bs.length}장 · 1등 ${cap()}점·2등 ${cap() - 1}점 …, 안 넣으면 0점, 매긴 사람 수로 나눈 평균 점수 순 · 상위 10명 표시</small></div>${who(r.id)}
+  const card = (title, list, n, sub, color) => { const m = mx(list); return `<div class="panel lr-card" style="--lc:${color}"><div class="ph"><b>${title}</b><small class="mut">${sub}</small></div><ol>${list.map((x, i) => `<li class="${i < 3 ? 'lr-t' + (i + 1) : ''}"><b class="mono">${i + 1}</b><span class="nm">${esc(nameOf(x.pid))}</span><i class="bar"><u style="width:${((x.sc / m) * 100).toFixed(1)}%"></u></i><small class="mono">${x.k ? `평균 ${x.avg.toFixed(1)}위 · ${x.k}/${n}명` : x.sc.toFixed(1) + '점'}</small></li>`).join('') || '<li class="mut">매긴 사람이 없어요</li>'}</ol></div>`; };
+  return `<div class="lr-bar">${roundSel(r)}<small class="mut">용지 ${bs.length}장 · 1등 ${cap()}점·2등 ${cap() - 1}점 …, 안 넣으면 0점, 매긴 사람 수로 나눈 평균 점수 순</small></div>${who(r.id)}
     <div class="lr-cards">${card(`${ic('crown')}라인 합산`, t.total, bs.length, '다섯 라인 평균 점수를 더한 순', 'var(--gold2)')}${LANES.map((l) => card(`${LANE_ICON[l]} ${LANE_NAME[l]}`, t.lane[l], t.lane[l].n, `${t.lane[l].n}명이 매김`, LANE_COLOR[l])).join('')}</div>`;
 }
 function allTab(cur) {
