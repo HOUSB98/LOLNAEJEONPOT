@@ -134,3 +134,9 @@
   .tbl.edit.score td.mi{grid-row:4;grid-column:4/6;font-size:12px;text-align:center}
   .tbl.edit.score td.tier::before,.tbl.edit.score td.mi::before{display:inline;margin:0 6px 0 0}
 }
+/* 라인 점수 최대(2026-12-15) */
+.scmax{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;padding:9px 12px;border:1px solid rgba(217,164,65,.22);border-radius:10px;background:rgba(217,164,65,.05);font-size:13px}
+.scmax label{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--gold2)}
+.scmax .inp{width:76px;min-height:36px;text-align:center;font-weight:700}
+.scmax small{flex-basis:100%;line-height:1.5}
+.scmax small .bad{font-weight:700}
