@@ -49,9 +49,9 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.waitForTimeout(700);
   const same = await A.evaluate(() => Object.fromEntries(Object.entries(window.__k).map(([k, e]) => [k, document.querySelector(`#main [data-k="${k}"]`) === e])));
   ok(same.l0 && same.l1 && same.l2 && same.rh && !same.lb, '레드 서폿만 바꾸면 바텀 묶음(원딜·서폿, 2026-12-15)만 새로 그림(나머지 줄·결과 칸은 그대로): ' + JSON.stringify(same));
-  ok(await A.evaluate(() => document.querySelectorAll('#main .lrow').length === 5 && document.querySelectorAll('#main .slot:not(.emp)').length === 10), '라인업 10명 그대로 보임');
+  ok(await A.evaluate(() => document.querySelectorAll('#main .lrow').length === 4 && document.querySelectorAll('#main .slot:not(.emp)').length === 10), '라인업 10명 그대로 보임(줄 4개: 탑·정글·미드 + 바텀 한 칸)');
   await A.evaluate(() => (location.hash = '#/rank')); await A.waitForTimeout(500); await A.evaluate(() => (location.hash = '#/today')); await A.waitForTimeout(700);
-  ok(await A.evaluate(() => document.querySelectorAll('#main .lrow').length === 5 && !!document.querySelector('#main .scorebar')), '다른 화면에 다녀와도 정상');
+  ok(await A.evaluate(() => document.querySelectorAll('#main .lrow').length === 4 && !!document.querySelector('#main .scorebar')), '다른 화면에 다녀와도 정상');
   // 화면 이모지 대신 선 아이콘: 소통 합 마이크
   await A.evaluate(async (id) => { const { S } = await import('/js/core.js'); await S.store.patch('players', id, { talk: 3 }); }, ids[0]); await A.waitForTimeout(900);
   ok(await A.evaluate(() => { const e = document.querySelector('.scorebar .sb-tk'); return !!e && !!e.querySelector('svg.ic') && !/🎙/.test(e.textContent); }), '점수판 소통 합: 이모지 대신 선 아이콘');

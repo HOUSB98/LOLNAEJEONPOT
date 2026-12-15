@@ -417,26 +417,41 @@ export function evalLineup(blue, red, st) {
 // 규칙: 원딜 중 점수가 더 높은 사람과 서폿 중 점수가 더 높은 사람은 같은 팀이 될 수 없다(둘 중 한 라인이라도 동점이면 이 규칙은 적용하지 않음).
 // 차이가 같으면 MMR 평균 차이가 작은 배치 → 지금 자리에서 덜 옮기는 배치 순으로 고른다.
 // pairs: LANES 순서로 [지금 블루, 지금 레드] 5쌍. 돌려주는 값: { blue, red, diff, mmrGap, swaps }
+// 2026-12-15 'AI 팀 나누기 기준'(관리 > 설정 settings.aiSplit): 라인을 탑·정글·미드·바텀(원딜+서폿) 넷으로 보고 둘씩 묶어
+// 바텀은 원딜·서폿 평균(÷2)으로 봐서 네 덩어리를 같은 무게로. 한 팀은 앞 묶음이, 다른 팀은 뒤 묶음이 더 강하게 엇갈리도록(어느 팀이 어느 쪽인지는 상관없음) 나누고, 그중 전체 점수 차가 가장 작게.
+// '' = 예전처럼(바텀 합이 가장 비슷한 조합 중 전체 점수 차 최소), rot = 판마다 ①→②→③(저장된 경기 수 기준, 모든 기기 같음). 엇갈리게 못 나누면 예전 방식
+export const AI_SPLITS = { tj: [['top', 'jg'], ['mid', 'bot']], tb: [['top', 'bot'], ['jg', 'mid']], tm: [['top', 'mid'], ['jg', 'bot']] };
+export const AI_SPLIT_OPTS = [['', '전체 점수 차 최소(바텀 합 먼저)'], ['tj', '① 탑·정글 vs 미드·바텀'], ['tb', '② 탑·바텀 vs 정글·미드'], ['tm', '③ 탑·미드 vs 정글·바텀'], ['rot', '돌아가며(판마다 ①→②→③)']];
+const GNAME = { top: '탑', jg: '정글', mid: '미드', bot: '바텀' };
+export const splitName = (k) => (AI_SPLITS[k] ? AI_SPLITS[k].map((g) => g.map((x) => GNAME[x]).join('·')).join(' vs ') : '');
+export const aiSplitNow = (st) => { const k = st?.cfg?.aiSplit || ''; return k === 'rot' ? ['tj', 'tb', 'tm'][(st.matches?.length || 0) % 3] : AI_SPLITS[k] ? k : ''; };
+// 알림 문구: '탑·정글 vs 미드·바텀 기준 · 블루 탑·정글 강세 / 레드 미드·바텀 강세'(못 맞췄으면 그 사실)
+export const splitMsg = (sp) => { if (!sp) return ''; if (sp.fail) return `${sp.name} 기준으로 엇갈리게 나눌 수 없어 점수 차만 맞춤`; const [ga, gb] = sp.name.split(' vs '), o = sp.a === 'blue' ? 'red' : 'blue', T = { blue: '블루', red: '레드' }; return `${sp.name} 기준 · ${T[sp.a]} ${ga} 강세 / ${T[o]} ${gb} 강세`; };
 export function aiBalance(pairs, st) {
   if (pairs.length !== 5 || pairs.some((p) => !p[0] || !p[1])) return null;
   const A = LANES.indexOf('adc'), U = LANES.indexOf('sup');
   const sc = (id, l) => laneScore(st, id, l), mmr = (id) => st.P[id]?.mmr || 1200;
-  // 2026-12-15: 예전 규칙(높은 원딜·높은 서폿은 같은 팀 안 됨) 대신 바텀(원딜+서폿) 합 차이가 가장 작은 조합만 후보로 → 그중 전체 점수 차가 가장 작게
-  const bot = (b, r) => Math.abs(sc(b[A], 'adc') + sc(b[U], 'sup') - sc(r[A], 'adc') - sc(r[U], 'sup'));
-  const botMin = Math.min(...[0, 1, 2, 3].map((m) => { const b = [m & 1 ? pairs[A][1] : pairs[A][0], m & 2 ? pairs[U][1] : pairs[U][0]], r = [m & 1 ? pairs[A][0] : pairs[A][1], m & 2 ? pairs[U][0] : pairs[U][1]]; return Math.abs(sc(b[0], 'adc') + sc(b[1], 'sup') - sc(r[0], 'adc') - sc(r[1], 'sup')); }));
-  let best = null;
+  const unit = (team, g) => (g === 'bot' ? (sc(team[A], 'adc') + sc(team[U], 'sup')) / 2 : sc(team[LANES.indexOf(g)], g)); // 바텀 = 원딜·서폿 평균(다른 라인과 같은 무게, 2026-12-15)
+  const better = (c, b) => !b || c.diff < b.diff || (c.diff === b.diff && (c.mmrGap < b.mmrGap - 0.5 || (Math.abs(c.mmrGap - b.mmrGap) <= 0.5 && c.swaps < b.swaps)));
+  const k = aiSplitNow(st), G = AI_SPLITS[k];
+  // 예전 방식: 바텀(원딜+서폿) 합 차이가 가장 작은 조합만 후보로 → 그중 전체 점수 차가 가장 작게
+  const bot = (b, r) => Math.abs(unit(b, 'bot') - unit(r, 'bot'));
+  let botMin = Infinity, best = null, bestG = null;
+  const cands = [];
   for (let mask = 0; mask < 32; mask++) {
     const blue = [], red = [];
     pairs.forEach(([x, y], i) => { const sw = (mask >> i) & 1; blue.push(sw ? y : x); red.push(sw ? x : y); });
-    if (bot(blue, red) > botMin + 1e-9) continue; // 바텀 합이 가장 비슷한 조합만
     const bs = blue.reduce((s, id, i) => s + sc(id, LANES[i]), 0), rs = red.reduce((s, id, i) => s + sc(id, LANES[i]), 0);
-    const diff = Math.round(Math.abs(bs - rs) * 100) / 100;
-    const mmrGap = Math.abs(blue.reduce((s, id) => s + mmr(id), 0) - red.reduce((s, id) => s + mmr(id), 0)) / 5;
-    const swaps = [...Array(5).keys()].filter((i) => (mask >> i) & 1).length;
-    const c = { blue, red, diff, mmrGap, swaps, bs, rs, bot: Math.round(bot(blue, red) * 100) / 100 };
-    if (!best || c.diff < best.diff || (c.diff === best.diff && (c.mmrGap < best.mmrGap - 0.5 || (Math.abs(c.mmrGap - best.mmrGap) <= 0.5 && c.swaps < best.swaps)))) best = c;
+    const c = { blue, red, bs, rs, diff: Math.round(Math.abs(bs - rs) * 100) / 100, mmrGap: Math.abs(blue.reduce((s, id) => s + mmr(id), 0) - red.reduce((s, id) => s + mmr(id), 0)) / 5, swaps: [...Array(5).keys()].filter((i) => (mask >> i) & 1).length, bot: Math.round(bot(blue, red) * 100) / 100 };
+    botMin = Math.min(botMin, c.bot); cands.push(c);
+    if (G) {
+      const da = G[0].reduce((s, g) => s + unit(blue, g) - unit(red, g), 0), db = G[1].reduce((s, g) => s + unit(blue, g) - unit(red, g), 0);
+      if (da * db < 0 && better(c, bestG)) bestG = { ...c, split: { k, name: splitName(k), da: Math.round(da * 100) / 100, db: Math.round(db * 100) / 100, a: da > 0 ? 'blue' : 'red' } }; // 묶음 강한 쪽이 엇갈림
+    }
   }
-  return best;
+  if (bestG) return bestG;
+  for (const c of cands) if (c.bot <= botMin + 1e-9 && better(c, best)) best = c;
+  return G ? { ...best, split: { k, name: splitName(k), fail: true } } : best;
 }
 export function bestDuo(ids, st, min = 3) {
   let best = null;

@@ -5,7 +5,7 @@ import { gname, S, act, go, isAdmin, esc, modal, closeModal, mh, toast, burst, r
 import { confirmPin, xevTake, xevGive } from './gacha.js';
 import { recruitIds } from './recruit.js'; // 오늘 내전 모집 참가자(라인 지원 참가자로 미리 골라 둠)
 import { setDraftTeams, placedIds, mtCue } from './today.js';
-import { aiBalance } from './stats.js';
+import { aiBalance, splitMsg } from './stats.js';
 import { notify, softErr } from './hook.js';
 import { ntPush } from './mknote.js'; // 라인 추첨 결과 알림
 const soft = (w) => softErr(w, import.meta.url); // 고정권 돌려주기 실패는 오류 보고
@@ -253,7 +253,7 @@ function finalHTML(d) {
     ${d.left?.length ? `<p class="mut center">대기: ${d.left.map((x) => esc(nm(x))).join(', ')}</p>` : ''}
     ${(() => { const { win, lose } = luckDelta(d.steps), reset = win.filter((id) => (luckDoc().rid === d.rid ? (luckDoc().last || []).some((c) => c.id === id && c.to === 0) : missOf(id) > 0)); return lose.length || reset.length ? `<p class="lf-luck center">${ic('target')}1지망 보정 · ${lose.length ? `다음 1지망 확률 증가: ${lose.map((x) => { const L = luckDoc(), applied = L.rid === d.rid, c = applied ? (L.last || []).find((y) => y.id === x) : null, max = applied ? c && c.from >= LUCK_MAX : missOf(x) >= LUCK_MAX; return esc(nm(x)) + (max ? '(최대 유지)' : ''); }).join(', ')}` : ''}${lose.length && reset.length ? ' · ' : ''}${reset.length ? `초기화: ${reset.map((x) => esc(nm(x))).join(', ')}` : ''}</p>` : ''; })()}
     <p class="hint center"><em class="lf-tag">N지망</em> 몇 지망으로 들어갔는지 (·추첨: 몰려서 뽑힘) · <em class="lf-tag">배치</em> 상관없음·지망 실패·미지원으로 빈 자리에 들어감 · <em class="lf-tag">${ic('lock', 'ie')}고정</em> 라인 고정으로 추첨 없이 배치 · 진영·자리 교체는 라인업에서 끌어다 놓으면 됩니다</p>
-    ${d.ai ? `<p class="lf-ai center">${ic('bolt')}AI 추천 배치 · 점수 <b class="blue">${(+d.ai.bs).toFixed(1)}</b> : <b class="red">${(+d.ai.rs).toFixed(1)}</b> (차이 ${(+d.ai.diff).toFixed(1)})</p>` : ''}
+    ${d.ai ? `<p class="lf-ai center">${ic('bolt')}AI 추천 배치 · 점수 <b class="blue">${(+d.ai.bs).toFixed(1)}</b> : <b class="red">${(+d.ai.rs).toFixed(1)}</b> (차이 ${(+d.ai.diff).toFixed(1)})${d.ai.sm ? `<br><small class="mut">${esc(d.ai.sm)}</small>` : ''}</p>` : ''}
     <div class="lp-foot center"><button class="btn gold" data-a="bdAi" ${LANES.every((l) => d.result?.[l]?.[0] && d.result?.[l]?.[1]) ? '' : 'disabled title="빈 자리가 있으면 쓸 수 없어요"'}>${ic('bolt')}AI 추천</button><button class="btn pri" data-a="bdLineup" title="모든 접속자의 창이 같이 닫히고 팀 구성하기로 이동해요">${ic('today')}라인업 확인</button></div>`;
 }
 // 다시 그리기: 바뀐 게 없으면 화면을 건드리지 않고, 누르고 있는 동안(손가락·마우스가 눌린 사이)에는 미뤘다가 뗀 뒤에 그린다
@@ -753,14 +753,14 @@ async function play(d) {
   await wait(end - now());
   if (alive()) finish(el, d);
 }
-// AI 추천: 라인별 두 사람은 그대로 두고 블루/레드만 점수 차이가 가장 작게 다시 나눈다(바텀은 원딜+서폿 합이 가장 비슷한 조합 중에서, 2026-12-15).
+// AI 추천: 라인별 두 사람은 그대로 두고 블루/레드만 다시 나눈다(관리 화면 'AI 팀 나누기 기준' settings.aiSplit, stats.js aiBalance).
 // 결과는 meta/board에 적어 모든 화면에 같이 보이고, 라인업에 이미 반영됐으면 라인업도 바꾼다.
 act('bdAi', async () => { // 최종 결과 창의 AI 추천: 누구나(2026-12-14, 예전엔 연 사람만)
   const d = cur(); if (!d?.result) return;
   const r = aiBalance(LANES.map((l) => [d.result[l]?.[0], d.result[l]?.[1]]), S.st);
   if (!r) return toast('빈 자리가 있으면 AI 추천을 쓸 수 없어요');
   const result = Object.fromEntries(LANES.map((l, i) => [l, [r.blue[i], r.red[i]]]));
-  const ai = { bs: r.bs, rs: r.rs, diff: r.diff };
+  const sm = splitMsg(r.split), ai = { bs: r.bs, rs: r.rs, diff: r.diff, sm };
   let next = null;
   try { next = await S.store.tx('meta', 'board', (x) => (x && x.rid === d.rid && !x.goAt ? { ...x, result, ai } : null)); } catch (e) { return toast('AI 추천 실패: ' + (e.code || e.message)); }
   if (!next) return;
@@ -768,8 +768,8 @@ act('bdAi', async () => { // 최종 결과 창의 AI 추천: 누구나(2026-12-1
   if (next.status === 'done') { setDraftTeams(r.blue, r.red); if (S.page === 'today') refresh(); }
   const el = view(); if (el && BD.playing !== d.rid) { el.classList.remove('drawing'); el.innerHTML = finalHTML(next); }
   sfx('lock'); burst(innerWidth / 2, innerHeight / 3, 80);
-  toast(r.swaps ? `AI 추천 배치 · 점수 차 ${r.diff.toFixed(1)}` : `이미 가장 균형 잡힌 배치예요 · 점수 차 ${r.diff.toFixed(1)}`);
-  sysChat(`AI 추천 배치 · 블루 ${r.blue.map(nm).join('/')} vs 레드 ${r.red.map(nm).join('/')} (점수 차 ${r.diff.toFixed(1)})`);
+  toast((r.swaps ? `AI 추천 배치 · 점수 차 ${r.diff.toFixed(1)}` : `이미 ${r.split && !r.split.fail ? '기준에 맞는' : '가장 균형 잡힌'} 배치예요 · 점수 차 ${r.diff.toFixed(1)}`) + (sm ? ' · ' + sm : ''));
+  sysChat(`AI 추천 배치 · 블루 ${r.blue.map(nm).join('/')} vs 레드 ${r.red.map(nm).join('/')} (점수 차 ${r.diff.toFixed(1)}${sm ? ' · ' + sm : ''})`);
 });
 act('bdSkip', () => { BD.skipped = true; finish(view(), BD.d || cur()); });
 act('bdClose', () => closeModal());

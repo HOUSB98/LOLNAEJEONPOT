@@ -5,7 +5,7 @@
 //   -j 2                                  동시에 돌릴 개수(기본 3, 1이면 하나씩)
 // 각 시험의 ✓/✗ 개수를 모아 보여 준다. 실패한 시험은 끝에 혼자 한 번 더 돌린다(동시 실행 부하로 가끔 늦는 시험 구분)
 const { spawn, execSync } = require('child_process'); const path = require('path');
-const ALL = ['worker_live.mjs', 'worker_report.mjs', 'worker_upd.mjs', 'write_fuse.js', 'error_report.js', 'chat_posts_limit.js', 'chat_pc_open.js', 'chat_keyboard.js', 'reads.js', 'reads_sync.js', 'swap_and_edit.js', 'replay_flip.js', 'me_account.js', 'scores_presence.js', 'score30.js', 'home_score_chip.js', 'score_pop.js', 'sc_max.js', 'lrank.js', 'intro_xmas.js', 'board_select.js', 'today_fav.js', 'today_pick.js', 'today_mt.js', 'board_go.js', 'finder.js', 'champ_search.js', 'stats_pairs.js', 'swipe.js', 'xmas_chat.js', 'nav_detail.js', 'perf_motion.js', 'polish.js', 'kakao_share.js', 'recruit.js', 'recap_year.js', 'calib.js', 'key_rotate.js', 'board_hide.js', 'maint.js', 'home_more.js', 'home.js', 'perf_rest.js', 'season.js', 'auction_flow.js', 'auction_more.js', 'auction_time.js', 'auction_view.js', 'auction_blind.js', 'kick_perm.js', 'board_more.js', 'board_talk.js', 'vote.js', 'draw_look.js', 'highlights.js', 'auction_clock.js', 'multi_device.js', 'xmas_event.js', 'login.js', 'quality.js', 'doze.js'];
+const ALL = ['worker_live.mjs', 'worker_report.mjs', 'worker_upd.mjs', 'write_fuse.js', 'error_report.js', 'chat_posts_limit.js', 'chat_pc_open.js', 'chat_keyboard.js', 'reads.js', 'reads_sync.js', 'swap_and_edit.js', 'replay_flip.js', 'me_account.js', 'scores_presence.js', 'score30.js', 'home_score_chip.js', 'score_pop.js', 'sc_max.js', 'lrank.js', 'intro_xmas.js', 'board_select.js', 'today_fav.js', 'today_pick.js', 'today_mt.js', 'today_ai.js', 'board_go.js', 'finder.js', 'champ_search.js', 'stats_pairs.js', 'swipe.js', 'xmas_chat.js', 'nav_detail.js', 'perf_motion.js', 'polish.js', 'kakao_share.js', 'recruit.js', 'recap_year.js', 'calib.js', 'key_rotate.js', 'board_hide.js', 'maint.js', 'home_more.js', 'home.js', 'perf_rest.js', 'season.js', 'auction_flow.js', 'auction_more.js', 'auction_time.js', 'auction_view.js', 'auction_blind.js', 'kick_perm.js', 'board_more.js', 'board_talk.js', 'vote.js', 'draw_look.js', 'highlights.js', 'auction_clock.js', 'multi_device.js', 'xmas_event.js', 'login.js', 'quality.js', 'doze.js'];
 // 바뀐 파일 → 돌릴 시험(이름 앞부분). 여기 없는 js/css는 CORE 묶음, tests/ 파일은 그 시험 자체
 const CORE = ['reads', 'write_fuse', 'nav_detail', 'polish', 'home', 'perf_motion', 'swipe', 'login', 'today_pick', 'draw_look'];
 const MAP = {
@@ -18,11 +18,11 @@ const MAP = {
   'js/login.js': ['login', 'multi_device', 'me_account'], 'js/me.js': ['me_account', 'login'], 'css/p-me.css': ['me_account'],
   'js/social.js': ['chat_', 'login', 'intro_xmas', 'write_fuse', 'multi_device', 'perf_rest', 'xmas_chat', 'kakao_share'],
   'js/kakao.js': ['kakao_share'], 'js/recruit.js': ['recruit', 'kakao_share'],
-  'js/admin.js': ['maint', 'key_rotate', 'kick_perm', 'calib', 'error_report', 'score30', 'scores_presence', 'sc_max'], 'css/p-admin.css': ['maint', 'key_rotate', 'kick_perm', 'sc_max'],
+  'js/admin.js': ['today_ai', 'maint', 'key_rotate', 'kick_perm', 'calib', 'error_report', 'score30', 'scores_presence', 'sc_max'], 'css/p-admin.css': ['maint', 'key_rotate', 'kick_perm', 'sc_max'],
   'js/hook.js': ['worker_', 'error_report'], 'worker/worker.js': ['worker_'],
   'js/replay.js': ['replay_flip'], 'css/p-replay.css': ['replay_flip'], 'js/scores.js': ['scores_presence', 'highlights', 'home_score_chip', 'score_pop'], 'css/p-scores.css': ['scores_presence'],
   'js/maker.js': ['polish'], 'css/p-maker.css': ['polish'], 'js/recap.js': ['recap_year'], 'css/p-recap.css': ['recap_year'],
-  'js/lrank.js': ['lrank'], 'css/p-lrank.css': ['lrank'], 'js/finder.js': ['finder', 'champ_search'], 'js/stats.js': ['stats_pairs', 'calib', 'season', 'today_pick', 'error_report', 'score30', 'scores_presence', 'sc_max'], 'js/season.js': ['season', 'xmas_chat', 'perf_rest'],
+  'js/lrank.js': ['lrank'], 'css/p-lrank.css': ['lrank'], 'js/finder.js': ['finder', 'champ_search'], 'js/stats.js': ['today_ai', 'stats_pairs', 'calib', 'season', 'today_pick', 'error_report', 'score30', 'scores_presence', 'sc_max'], 'js/season.js': ['season', 'xmas_chat', 'perf_rest'],
   'js/mknote.js': ['quality'],
   'js/xmas.js': ['xmas_', 'perf_rest'], 'js/xevent.js': ['xmas_event'], 'css/p-xevent.css': ['xmas_event'], 'css/season.css': ['xmas_', 'perf_rest'], 'js/newyear.js': ['season'],
 };

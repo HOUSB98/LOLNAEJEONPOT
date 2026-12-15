@@ -1,7 +1,7 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
 import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, settings, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
-import { evalLineup, bestDuo, aiBalance, todayG, adjWr, sk, SC_MAX, mtLimits } from './stats.js';
+import { evalLineup, bestDuo, aiBalance, todayG, adjWr, sk, SC_MAX, mtLimits, splitMsg } from './stats.js';
 import { notify } from './hook.js';
 import { seriesUsed, matchCard } from './app.js';
 import { sysChat } from './social.js';
@@ -195,20 +195,22 @@ page('today', {
     };
     const duo = (side) => { const b = bestDuo(d[side], st); return b ? `<span class="${side}">${gname(b.a)} + ${gname(b.b)} <b class="mono">${pct(b.w, b.g)}%</b> <small>${b.g}판</small></span>` : `<span class="mut">${side === 'blue' ? '블루' : '레드'} — 함께한 기록 부족</span>`; };
     return `<div class="h2row td-h" data-k="hd"><h1>${ic('today')}${edit ? `경기 수정 <span class="mono">#${st.MI[edit.id]?.no ?? ''}</span>` : '팀 구성하기'}</h1><span class="tag ${full ? 'ok' : ''}">${filled}/10 배치</span>${mt ? `<span class="mt-tag mt-${mt}" title="${MTT[mt].tip}"><em>${MTT[mt].k}</em>${MTT[mt].ko}</span>` : ''}<span class="grow"></span><span class="td-acts">
-      ${edit ? '<a class="btn" href="#/matches">취소</a>' : `<button class="btn gold" data-a="tAi" ${full ? '' : 'disabled'} title="${full ? '라인은 그대로 두고, 점수 차이가 가장 작아지도록 블루·레드를 나눕니다 (바텀은 원딜+서폿 합이 가장 비슷하게)' : '10명을 모두 배치하면 쓸 수 있어요'}">${ic('bolt')}AI<span class="m-hide"> 추천</span></button><button class="btn gold gbtn ${boardLive() ? 'bd-on' : ''}" data-a="tBoard" title="라인 지원: 모두 함께 원하는 라인 고르기 → 몰린 라인은 추첨">${ic('users')}<span><span class="n-hide">라인 </span>${boardLive() ? '지원 중' : '지원'}</span></button><button class="btn gold" data-a="tDice">${ic('dice')}<span class="n-hide">라인 </span>주사위</button><span class="td-sub"><button class="btn td-mini" data-a="tSwap" title="블루·레드 진영 교체" aria-label="진영 교체">${ic('swap')}<span class="td-mt">진영 교체</span></button><button class="btn td-mini td-clr" data-a="tClear" title="라인업과 입력 내용 비우기" aria-label="비우기">${ic('trash')}<span class="td-mt">비우기</span></button></span><button class="btn td-mini td-more" data-a="tMenu" aria-label="더 보기" title="AI 추천 · 진영 교체 · 비우기">⋯</button>`}</span></div>
+      ${edit ? '<a class="btn" href="#/matches">취소</a>' : `<button class="btn gold" data-a="tAi" ${full ? '' : 'disabled'} title="${full ? '라인은 그대로 두고 블루·레드를 다시 나눕니다 (관리 화면의 AI 팀 나누기 기준에 맞춰, 그중 점수 차가 가장 작게)' : '10명을 모두 배치하면 쓸 수 있어요'}">${ic('bolt')}AI<span class="m-hide"> 추천</span></button><button class="btn gold gbtn ${boardLive() ? 'bd-on' : ''}" data-a="tBoard" title="라인 지원: 모두 함께 원하는 라인 고르기 → 몰린 라인은 추첨">${ic('users')}<span><span class="n-hide">라인 </span>${boardLive() ? '지원 중' : '지원'}</span></button><button class="btn gold" data-a="tDice">${ic('dice')}<span class="n-hide">라인 </span>주사위</button><span class="td-sub"><button class="btn td-mini" data-a="tSwap" title="블루·레드 진영 교체" aria-label="진영 교체">${ic('swap')}<span class="td-mt">진영 교체</span></button><button class="btn td-mini td-clr" data-a="tClear" title="라인업과 입력 내용 비우기" aria-label="비우기">${ic('trash')}<span class="td-mt">비우기</span></button></span><button class="btn td-mini td-more" data-a="tMenu" aria-label="더 보기" title="AI 추천 · 진영 교체 · 비우기">⋯</button>`}</span></div>
     <section class="arena">
       <div class="scorebar" data-k="sb" style="--wi:${fav ? wi.toFixed(2) : 0}"><div class="sb blue${fav === 'blue' ? ' fav' : ''}">${fav === 'blue' ? FAV_RING : ''}<small>BLUE TEAM</small><b class="mono" data-live="bs">${ev.bs.toFixed(1)}</b><span>평균 MMR ${ev.mmrB ? Math.round(ev.mmrB) : '—'}</span>${tkSum(d.blue)}</div>
         <div class="sb-mid">${winRing(pb, full, any, filled, wi)}${mt ? mtIn(mt) : ''}${ss ? `<i class="sb-vs ser" title="이 시리즈(같은 열 명) ${ss.n}판 결과 · 다음은 ${ss.n + 1}번째 판" aria-label="시리즈 블루 ${ss.b} 대 레드 ${ss.r}"><b class="${ss.b > ss.r ? 'lead' : ''}">${ss.b}</b><span>:</span><b class="${ss.r > ss.b ? 'lead' : ''}">${ss.r}</b></i>` : '<i class="sb-vs" aria-hidden="true">VS</i>'}</div>
         <div class="sb red${fav === 'red' ? ' fav' : ''}">${fav === 'red' ? FAV_RING : ''}<small>RED TEAM</small><b class="mono" data-live="rs">${ev.rs.toFixed(1)}</b><span>평균 MMR ${ev.mmrR ? Math.round(ev.mmrR) : '—'}</span>${tkSum(d.red)}</div></div>
       <div class="prob" data-k="pb"><i style="width:${pb}%"></i></div>
-      ${(() => { // 2026-12-15: 원딜·서폿은 '바텀' 하나로 비교(두 사람 점수 합의 차이, 우위 빛도 하나). 칸·드래그는 그대로 두 줄
+      ${(() => { // 2026-12-15: 원딜·서폿은 '바텀' 하나로 비교(두 사람 점수 평균의 차이 = 합 ÷ 2, 우위 빛도 하나). 블루·레드 각각 한 칸(바텀 점수 크게 · 두 사람 점수 작게), 자리·드래그는 그대로
         const gtxt = (g, both, nm) => `<small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : nm}</small>`;
         const adv = (g, both) => (both && g ? `<i class="ladv ${g > 0 ? 'blue' : 'red'}" style="--a:${Math.min(1, Math.abs(g) / sk(12)).toFixed(2)}" aria-hidden="true"></i>` : '');
-        const row = (x, i, mid, k) => `<div class="lrow${k ? '' : ' lb-row'}"${k ? ` data-k="${k}"` : ''} style="--d:${i};--lc:${LANE_COLOR[x.lane]}">${slot('blue', i)}<div class="lmid">${mid}</div>${slot('red', i)}${k ? adv(x.bs - x.rs, x.b && x.r) : ''}</div>`;
+        const row = (x, i, mid, k) => `<div class="lrow" data-k="${k}" style="--d:${i};--lc:${LANE_COLOR[x.lane]}">${slot('blue', i)}<div class="lmid">${mid}</div>${slot('red', i)}${adv(x.bs - x.rs, x.b && x.r)}</div>`;
         const top3 = ev.lanes.slice(0, 3).map((x, i) => row(x, i, `<span class="lm-ic">${LANE_ICON[x.lane]}</span>${gtxt(x.bs - x.rs, x.b && x.r, LANE_NAME[x.lane])}`, 'l' + i)).join('');
-        const [A, U] = [ev.lanes[3], ev.lanes[4]], bg = A.bs + U.bs - (A.rs + U.rs), bboth = !!(A.b && A.r && U.b && U.r);
-        return top3 + `<div class="lbot" data-k="lb" style="--lc:${LANE_COLOR.adc};--lc2:${LANE_COLOR.sup}">${row(A, 3, `<span class="lm-ic">${LANE_ICON.adc}</span>`)}${row(U, 4, `<span class="lm-ic" style="--lc:${LANE_COLOR.sup}">${LANE_ICON.sup}</span>`)}
-          <div class="lb-mid" title="바텀(원딜+서폿) 점수 합: 블루 ${(A.bs + U.bs).toFixed(1)} · 레드 ${(A.rs + U.rs).toFixed(1)}"><em>바텀</em>${gtxt(bg, bboth, '')}</div>${adv(bg, bboth)}</div>`;
+        const [A, U] = [ev.lanes[3], ev.lanes[4]], bg = (A.bs + U.bs - (A.rs + U.rs)) / 2, bboth = !!(A.b && A.r && U.b && U.r);
+        const bv = (a, b) => (a.b || b.b ? `<b class="mono">${((a.bs + b.bs) / 2).toFixed(1)}</b>` : '<b class="mono mut">—</b>'), bx = A.b || U.b, rx = A.r || U.r;
+        const box = (side) => { const sc = side === 'blue' ? bv({ b: A.b, bs: A.bs }, { b: U.b, bs: U.bs }) : bv({ b: A.r, bs: A.rs }, { b: U.r, bs: U.rs }); // 한 칸: 머리에 바텀 점수(원딜·서폿 평균) 크게, 안의 두 사람 점수는 작게
+          return `<div class="lb-box ${side}${(side === 'blue' ? bx : rx) ? '' : ' none'}"><div class="lb-tot" title="바텀 점수 = 원딜·서폿 평균"><em>바텀</em>${sc}</div>${slot(side, 3)}${slot(side, 4)}</div>`; };
+        return top3 + `<div class="lrow lbot" data-k="lb" style="--d:3;--lc:${LANE_COLOR.adc};--lc2:${LANE_COLOR.sup}">${box('blue')}<div class="lmid lb-mid" title="바텀 점수(원딜·서폿 평균): 블루 ${((A.bs + U.bs) / 2).toFixed(1)} · 레드 ${((A.rs + U.rs) / 2).toFixed(1)}"><span class="lm-ic">${LANE_ICON.adc}</span><span class="lm-ic" style="--lc:${LANE_COLOR.sup}">${LANE_ICON.sup}</span>${gtxt(bg, bboth, '바텀')}</div>${box('red')}${adv(bg, bboth)}</div>`;
       })()}
       ${anaHTML(ev, st, d, full)}
       <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}${mt ? `<button class="mt-snd" data-a="tMtSnd" title="균형·접전·우세·도전 효과음 켜기·끄기" aria-label="연출 효과음" aria-pressed="${mtMuted() ? 'false' : 'true'}">${ic(mtMuted() ? 'mute' : 'sound')}</button>` : ''}</div>
@@ -258,7 +260,7 @@ function anaHTML(ev, st, d, full) {
   ];
   const row = ([lb, a, b, t]) => { const w = Math.max(6, Math.abs(t) * 100).toFixed(0), s = t > 0.02 ? 'b' : t < -0.02 ? 'r' : ''; return `<div class="ar${s ? ' ' + s : ''}"><b class="mono av">${a}</b><span class="ab"><i style="width:${s === 'b' ? w : 0}%"></i></span><em>${lb}</em><span class="ab"><i style="width:${s === 'r' ? w : 0}%"></i></span><b class="mono av">${b}</b></div>`; };
   const nb = rows.filter((r) => r[3] > 0.02).length, nr = rows.filter((r) => r[3] < -0.02).length;
-  const L5 = ev.lanes, grp = [...L5.slice(0, 3).map((x) => ({ ic: LANE_ICON[x.lane], nm: LANE_NAME[x.lane], g: x.bs - x.rs })), { ic: LANE_ICON.adc, nm: '바텀', g: L5[3].bs + L5[4].bs - L5[3].rs - L5[4].rs }]; // 원딜·서폿은 바텀 하나로
+  const L5 = ev.lanes, grp = [...L5.slice(0, 3).map((x) => ({ ic: LANE_ICON[x.lane], nm: LANE_NAME[x.lane], g: x.bs - x.rs })), { ic: LANE_ICON.adc, nm: '바텀', g: (L5[3].bs + L5[4].bs - L5[3].rs - L5[4].rs) / 2 }]; // 원딜·서폿은 바텀 하나로(평균 = 합 ÷ 2)
   const key = grp.sort((a, b) => Math.abs(b.g) - Math.abs(a.g))[0], kg = key.g;
   const chips = [`<span class="ana-c">지표 우위 <b class="blue">${nb}</b> : <b class="red">${nr}</b></span>`,
     Math.abs(kg) >= sk(1) ? `<span class="ana-c">승부처 ${key.ic}${key.nm} <b class="${kg > 0 ? 'blue' : 'red'} mono">${kg > 0 ? '◀' : ''}${Math.abs(kg).toFixed(1)}${kg < 0 ? '▶' : ''}</b></span>` : `<span class="ana-c">라인 차이 고름</span>`];
@@ -459,14 +461,15 @@ act('tAi', () => {
   const dr = D(); if (!isFull(dr)) return toast('양 팀 10명을 모두 배치해 주세요');
   const r = aiBalance(LANES.map((_, i) => [dr.blue[i], dr.red[i]]), S.st);
   if (!r) return;
-  if (!r.swaps) return toast(`이미 가장 균형 잡힌 배치예요 · 점수 차 ${r.diff.toFixed(1)}`);
+  const sm = splitMsg(r.split) ? ' · ' + splitMsg(r.split) : '';
+  if (!r.swaps) return toast(`이미 ${r.split && !r.split.fail ? '기준에 맞는' : '가장 균형 잡힌'} 배치예요 · 점수 차 ${r.diff.toFixed(1)}${sm}`);
   LANES.forEach((_, i) => {
     if (r.blue[i] === dr.blue[i]) return;
     [dr.blue[i], dr.red[i]] = [dr.red[i], dr.blue[i]];
     [dr.champs.blue[i], dr.champs.red[i]] = [dr.champs.red[i], dr.champs.blue[i]];
   });
   keep(); burst(innerWidth / 2, innerHeight / 3, 60);
-  toast(`AI 추천 배치 · 점수 ${r.bs.toFixed(1)} : ${r.rs.toFixed(1)} (차이 ${r.diff.toFixed(1)})`);
+  toast(`AI 추천 배치 · 점수 ${r.bs.toFixed(1)} : ${r.rs.toFixed(1)} (차이 ${r.diff.toFixed(1)})${sm}`);
 });
 act('tSwap', () => { const dr = D(); [dr.blue, dr.red] = [dr.red, dr.blue]; [dr.champs.blue, dr.champs.red] = [dr.champs.red, dr.champs.blue]; [dr.bans.blue, dr.bans.red] = [dr.bans.red, dr.bans.blue]; if (dr.winner) dr.winner = dr.winner === 'blue' ? 'red' : 'blue'; keep(); });
 act('tClear', () => { if (confirm('라인업과 입력 내용을 모두 비울까요?')) { draft = blank(); keep(); } });
