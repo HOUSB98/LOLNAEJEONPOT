@@ -421,20 +421,19 @@ export function aiBalance(pairs, st) {
   if (pairs.length !== 5 || pairs.some((p) => !p[0] || !p[1])) return null;
   const A = LANES.indexOf('adc'), U = LANES.indexOf('sup');
   const sc = (id, l) => laneScore(st, id, l), mmr = (id) => st.P[id]?.mmr || 1200;
-  const [a0, a1] = pairs[A].map((id) => sc(id, 'adc')), [u0, u1] = pairs[U].map((id) => sc(id, 'sup'));
+  // 2026-12-15: 예전 규칙(높은 원딜·높은 서폿은 같은 팀 안 됨) 대신 바텀(원딜+서폿) 합 차이가 가장 작은 조합만 후보로 → 그중 전체 점수 차가 가장 작게
+  const bot = (b, r) => Math.abs(sc(b[A], 'adc') + sc(b[U], 'sup') - sc(r[A], 'adc') - sc(r[U], 'sup'));
+  const botMin = Math.min(...[0, 1, 2, 3].map((m) => { const b = [m & 1 ? pairs[A][1] : pairs[A][0], m & 2 ? pairs[U][1] : pairs[U][0]], r = [m & 1 ? pairs[A][0] : pairs[A][1], m & 2 ? pairs[U][0] : pairs[U][1]]; return Math.abs(sc(b[0], 'adc') + sc(b[1], 'sup') - sc(r[0], 'adc') - sc(r[1], 'sup')); }));
   let best = null;
   for (let mask = 0; mask < 32; mask++) {
     const blue = [], red = [];
     pairs.forEach(([x, y], i) => { const sw = (mask >> i) & 1; blue.push(sw ? y : x); red.push(sw ? x : y); });
-    if (a0 !== a1 && u0 !== u1) {
-      const adcHiBlue = (blue[A] === pairs[A][0]) === (a0 > a1), supHiBlue = (blue[U] === pairs[U][0]) === (u0 > u1);
-      if (adcHiBlue === supHiBlue) continue; // 높은 원딜·높은 서폿이 같은 팀
-    }
+    if (bot(blue, red) > botMin + 1e-9) continue; // 바텀 합이 가장 비슷한 조합만
     const bs = blue.reduce((s, id, i) => s + sc(id, LANES[i]), 0), rs = red.reduce((s, id, i) => s + sc(id, LANES[i]), 0);
     const diff = Math.round(Math.abs(bs - rs) * 100) / 100;
     const mmrGap = Math.abs(blue.reduce((s, id) => s + mmr(id), 0) - red.reduce((s, id) => s + mmr(id), 0)) / 5;
     const swaps = [...Array(5).keys()].filter((i) => (mask >> i) & 1).length;
-    const c = { blue, red, diff, mmrGap, swaps, bs, rs };
+    const c = { blue, red, diff, mmrGap, swaps, bs, rs, bot: Math.round(bot(blue, red) * 100) / 100 };
     if (!best || c.diff < best.diff || (c.diff === best.diff && (c.mmrGap < best.mmrGap - 0.5 || (Math.abs(c.mmrGap - best.mmrGap) <= 0.5 && c.swaps < best.swaps)))) best = c;
   }
   return best;
