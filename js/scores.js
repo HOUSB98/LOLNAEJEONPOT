@@ -100,6 +100,7 @@ function timeline(items) {
 
 page('scores', {
   render() {
+    try { localStorage.setItem('naejeon:scseen', String(Date.now())); } catch {} // 홈 '점수 변동' 칩의 NEW 점을 끔
     const st = S.st, head = `<div class="sv-top"><h1>${ic('scores')}점수 변동</h1><button class="btn ghost sm" data-a="slOpen">${ic('copy')}<span class="sv-cp-t">변경 </span>내역 복사</button></div>`;
     if (!st.list.length) return `${head}<div class="panel empty">등록된 선수가 없어요.</div>`;
     const tabs = `<div class="seg sv-tabs">${TABS.map(([v, t]) => `<button class="${V.tab === v ? 'on' : ''}" data-a="svTab" data-v="${v}">${t}</button>`).join('')}</div>`;
