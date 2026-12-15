@@ -183,7 +183,7 @@ function cardView(id) {
     <div class="chips big">${szBadges(id)}${titleChips(s) || '<span class="mut sm">아직 칭호 없음</span>'}</div>
     ${szPanel(id)}
     ${growthPanel(s)}
-    <div class="panel"><div class="ph"><b>라인 파워</b><small class="mut">점수(30점 만점) · 세로선은 리그 평균 · 오른쪽은 라인 승률</small></div>
+    <div class="panel"><div class="ph"><b>라인 파워</b><small class="mut">점수(${SC_MAX}점 만점) · 세로선은 리그 평균 · 오른쪽은 라인 승률</small></div>
       ${LANES.map((l) => { const v = +p.scores?.[l] || 0, a = st.laneAvg[l], rk = st.laneRank[id][l]; return `<div class="pw">${LANE_ICON[l]}<span>${LANE_NAME[l]}</span><div class="bar"><i style="width:${Math.min(100, (v / SC_MAX) * 100)}%;background:${LANE_COLOR[l]}"></i><u style="left:${Math.min(100, (a / SC_MAX) * 100)}%"></u></div><b class="mono">${v}</b><small class="mono">${rk}위</small><small class="mono ${wrClass(pct(s.lanes[l].w, s.lanes[l].g))}">${s.lanes[l].g ? `${pct(s.lanes[l].w, s.lanes[l].g)}% (${s.lanes[l].g})` : '—'}</small></div>`; }).join('')}</div>
     <div class="grid2">
       <div class="panel"><div class="ph"><b>기록</b></div>

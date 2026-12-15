@@ -5,7 +5,10 @@ export const LANE_ICON = { top: '🗡️', jg: '🌳', mid: '🪄', adc: '🏹',
 export const DEFAULTS = { scale: 23.5, k: 12, leagueName: '친구 내전 리그' };
 // 라인 점수 최대 30점(2026-12-14, 예전 20점). 점수 숫자·계산식은 예전 그대로(20점 이하 값의 의미가 같음).
 // 2026-12-14에 잠깐 100점 기준으로 저장된 문서(선수 sc100, 경기 snap.s100, 변경 기록 s100)는 읽을 때 ÷5로 되돌려 쓴다.
-export const SC_MAX = 30;
+// 2026-12-15: 관리 화면 설정(meta/settings.scMax)에서 바꿀 수 있음. compute()가 설정을 읽을 때마다 맞춘다(ES 모듈 live binding이라 가져다 쓴 곳 모두 새 값)
+export const SC_DEF = 30;
+export let SC_MAX = SC_DEF;
+export const setScMax = (v) => { v = Math.round(+v * 2) / 2; SC_MAX = v >= 1 && v <= 1000 ? v : SC_DEF; return SC_MAX; };
 const fix100 = (v) => Math.round((+v || 0) * 2) / 10; // 100점 기준 값 → 예전 기준(÷5, 소수 한 자리)
 export const normScores = (p) => (p?.sc100 ? Object.fromEntries(Object.entries(p.scores || {}).map(([l, v]) => [l, fix100(v)])) : { ...(p?.scores || {}) });
 export const normP = (p) => (p?.sc100 ? { ...p, scores: normScores(p), sc100: false } : p);
@@ -40,6 +43,7 @@ export const XKEYS = ['mk', 'jk', 'pd', 'md', 'td', 'obj', 'tur', 'heal', 'healT
 
 export function compute(playerList, matchList, settings, opt = {}) { // opt.mmr0: 선수별 시작 MMR(시즌 계산 때 그 시즌 직전의 통산 MMR로 이어 가기)
   const cfg = { ...DEFAULTS, ...settings };
+  setScMax(cfg.scMax);
   const players = playerList.filter((p) => !p.deleted).map(normP);
   const matches = matchList.filter((m) => !m.deleted && m.winner).sort((a, b) => a.at - b.at || (a.seq || 0) - (b.seq || 0));
   const P = {};
