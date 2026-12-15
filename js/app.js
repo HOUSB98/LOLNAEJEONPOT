@@ -41,14 +41,25 @@ export function stat(icon, label, value, sub, tone = '') {
 
 // ---------- 홈 ----------
 // 최근 7일 안에 바뀐 라인 점수를 공지 맨 위에 보여 준다(같은 선수·라인은 처음 값 → 마지막 값으로 묶는다)
-function scoreNotice(add) {
+function scoreChg() {
   const items = normLog(S.store.data.meta?.scorelog?.items), since = Date.now() - 7 * 864e5, by = new Map();
   for (const x of items) {
     if (!x || +x.at < since || !S.st.P[x.pid]) continue;
     const k = x.pid + ':' + x.lane, o = by.get(k);
     if (o) { o.to = x.to; o.at = x.at; } else by.set(k, { ...x });
   }
-  const ch = [...by.values()].filter((x) => x.from !== x.to).sort((a, b) => b.at - a.at);
+  return [...by.values()].filter((x) => x.from !== x.to).sort((a, b) => b.at - a.at);
+}
+// 홈 첫 화면 머리 줄 '점수 변동' 칩(2026-12-15): 최근 7일 안에 라인 점수가 바뀌었으면 보임. 점수 변동 화면을 아직 안 봤으면 NEW 점이 깜빡
+function scChip() {
+  const ch = scoreChg(); if (!ch.length) return '';
+  const up = ch.filter((x) => x.to > x.from).length, dn = ch.length - up, ppl = new Set(ch.map((x) => x.pid)).size;
+  let seen = 0; try { seen = +localStorage.getItem('naejeon:scseen') || 0; } catch {}
+  const nw = seen < ch[0].at;
+  return `<a class="hm-sz hm-sc${nw ? ' new' : ''}" href="#/scores" title="최근 7일 라인 점수 변경 ${ppl}명 · ${ch.length}건 · 누르면 점수 변동 화면">${nw ? '<i class="hm-scd" aria-label="새 변경"></i>' : ''}${ic('scores')}<b>점수 변동</b><em>${up ? `<u class="up">▲${up}</u>` : ''}${dn ? `<u class="dn">▼${dn}</u>` : ''}</em></a>`;
+}
+function scoreNotice(add) {
+  const ch = scoreChg();
   if (!ch.length) return;
   const one = (x) => `${esc(pname(x.pid))} ${LANE_NAME[x.lane]} ${x.from}→${x.to}${x.to > x.from ? '▲' : '▼'}`;
   const ppl = new Set(ch.map((x) => x.pid)).size, last = new Date(ch[0].at);
@@ -444,7 +455,7 @@ page('home', {
     return `<div class="hm">
       <section class="hm-hero">
         <div class="hm-bg" data-k="bg" aria-hidden="true"><i class="on"${bg ? ` style="--img:url('${esc(bg)}')"` : ''}></i><i></i></div>
-        <header class="hm-top" data-k="top"><h1 class="hm-brand"><b>${esc(settings().leagueName || '친구 내전 리그')}</b><small>IN-HOUSE LEAGUE${S.st.sum.n ? ` · ${S.st.sum.n.toLocaleString()} GAMES` : ''}</small></h1><span class="grow"></span>${szChip()}<span class="hm-on" title="지금 사이트에 접속한 사람"><i></i><b class="mono"></b><span>명 접속</span></span></header>
+        <header class="hm-top" data-k="top"><h1 class="hm-brand"><b>${esc(settings().leagueName || '친구 내전 리그')}</b><small>IN-HOUSE LEAGUE${S.st.sum.n ? ` · ${S.st.sum.n.toLocaleString()} GAMES` : ''}</small></h1><span class="grow"></span>${scChip()}${szChip()}<span class="hm-on" title="지금 사이트에 접속한 사람"><i></i><b class="mono"></b><span>명 접속</span></span></header>
         <div class="hm-stage">${titleHTML()}${sideL()}${items.length ? orbHTML(items) : '<div class="hm-orb empty" data-k="orb"></div>'}${sideR()}</div>
         ${actBtn(a)}
         ${ntLine(homeNotes())}
