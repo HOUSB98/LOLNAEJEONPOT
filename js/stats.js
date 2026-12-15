@@ -287,7 +287,7 @@ const all8 = (s) => LANES.every((l) => (s.p.scores?.[l] || 0) >= 8);
 export const MASTER_G = 10, MASTER_WR = 0.6; // 챔피언 장인 배지 기준(compute에서 칭호 맨 앞에 붙임)
 export const TITLES = [
   { e: '👑', n: '천하제일인', d: '15판 이상 출전자 중 승률 1위 (승률 55% 이상)', test: (s, c) => c.q15 === s && s.wr >= 55 },
-  { e: '🐐', n: '무림맹주', d: '오버롤 1위 + 10판 이상 출전', test: (s, c) => c.top === s && s.g >= 10 },
+  { e: '🐐', n: '리그의 지배자', d: '오버롤 1위 + 10판 이상 출전', test: (s, c) => c.top === s && s.g >= 10 },
   { e: '🌟', n: '금일무쌍', d: '최근 내전에서 가장 많이 이긴 사람 (3승 이상)', test: (s, c) => s.today.w >= 3 && s.today.w === c.todayTopW },
   { e: '💯', n: '천하무적', d: '10판 이상 뛰고 한 번도 안 짐', test: (s) => s.rg >= 10 && s.rw === s.rg },
   { e: '☀️', n: '경공비상', d: '최근 내전 4판 이상 뛰고 전승', test: (s) => s.today.g >= 4 && s.today.w === s.today.g },

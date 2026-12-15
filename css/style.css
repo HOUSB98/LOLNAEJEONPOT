@@ -2728,3 +2728,15 @@ details.tk-tools[open]>summary{color:var(--gold2)}
 @media (max-width:400px){.hm-top:has(.hm-sc) .hm-sz{padding:0 9px;gap:5px}.hm-top:has(.hm-sc) .sz-home em{display:none}}
 body.lite .hm-sc.new,body.lite .hm-scd{animation:none}
 @media (prefers-reduced-motion:reduce){.hm-sc.new,.hm-scd{animation:none}}
+/* 점수 변동 안내 창(2026-12-15): 들어왔을 때 최근 3일 변경을 짧게. X·바깥·Esc로 닫힘 */
+#modal:has(.scpop-w){align-items:center;padding:14px}
+#modal .sheet.scpop-w{width:min(380px,100%)}
+.scpop>p{margin:0 0 10px;color:var(--mut,#aab)}
+.scpop ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+.scpop li{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);border-left:3px solid #c9ad72}
+.scpop li.up{border-left-color:#4fc08d}.scpop li.dn{border-left-color:#e8798d}
+.scpop li b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scpop li span{font-size:12px;opacity:.8;white-space:nowrap}
+.scpop li em{font-style:normal;font-weight:800;white-space:nowrap}
+.scpop li.up em{color:#4fc08d}.scpop li.dn em{color:#e8798d}
+.scpop .btn{display:flex;justify-content:center;gap:6px}
