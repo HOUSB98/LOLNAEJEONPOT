@@ -141,36 +141,7 @@ function deco(on) {
   decoObs.observe(main, { childList: true, subtree: true });
 }
 
-// ---------- 클릭(터치)한 자리에서 반짝이가 톡 터진다 ----------
-// 평소에는 아무것도 그리지 않고, 터진 반짝이가 사라지면 캔버스를 다시 숨긴다.
-let dustOff = null;
-function pixie() {
-  if (dustOff) return;
-  const cv = document.createElement('canvas'); cv.id = 'xdust'; document.body.appendChild(cv);
-  const g = cv.getContext('2d'); let ps = [], raf = 0; cv.style.display = 'none';
-  const fit = () => { cv.width = innerWidth; cv.height = innerHeight; }; fit();
-  const loop = () => {
-    g.clearRect(0, 0, cv.width, cv.height);
-    ps = ps.filter((p) => (p.l -= 0.025) > 0);
-    g.globalCompositeOperation = 'lighter';
-    for (const p of ps) { p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy = p.vy * 0.94 + 0.06; g.globalAlpha = Math.min(1, p.l * 1.6) * (0.7 + 0.3 * Math.sin(p.l * 24)); const r = p.st ? p.r * (0.5 + p.l) * 2 : p.r * 1.3; g.drawImage(sprite(p.c, p.st), p.x - r, p.y - r, r * 2, r * 2); }
-    g.globalAlpha = 1;
-    raf = ps.length ? requestAnimationFrame(loop) : 0;
-    if (!raf) cv.style.display = 'none';
-  };
-  const burst = (e) => {
-    if (document.body.classList.contains('lite') || e.button > 0) return;
-    const n = 16;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * 6.283 + Math.random() * 0.4, v = 2 + Math.random() * 3.2;
-      ps.push({ x: e.clientX, y: e.clientY, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.8, l: 0.8 + Math.random() * 0.3, r: 1.6 + Math.random() * 2.4, st: i % 2 === 0, c: Math.random() < 0.65 ? '255,224,138' : Math.random() < 0.5 ? '255,255,255' : '191,225,255' });
-    }
-    if (ps.length > 120) ps.splice(0, ps.length - 120);
-    if (!raf) { cv.style.display = ''; raf = requestAnimationFrame(loop); }
-  };
-  addEventListener('pointerdown', burst, { passive: true }); addEventListener('resize', fit);
-  dustOff = () => { removeEventListener('pointerdown', burst); removeEventListener('resize', fit); cancelAnimationFrame(raf); cv.remove(); dustOff = null; };
-}
+// (클릭 반짝이는 2026-12-15 사이트 공통 금빛 물결로 바꿈: core.js tapRing)
 
 // ---------- 산타 썰매(가끔 지나가는 썰매) ----------
 const REINDEER = `<symbol id="xsRd" viewBox="0 0 64 44"><path d="M8 24c2-7 20-9 30-6l6-7c2-4 6-5 9-3l4 1-2 3h-4l-3 8c-1 5-5 8-11 8H20c-5 0-10-1-12-4z"/><path d="M38 27l11 7 2-2-10-6zM33 28l9 9 2-2-8-8zM12 27 2 33l-1-2 9-6zM17 28l-8 9-2-1 7-9z"/><path d="M8 23l-6-3 1-2 6 3z"/><path d="M52 9l-3-7M52 6l-5-2M55 9l3-7M57 5l4-1" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" fill="none"/></symbol>`;
@@ -253,7 +224,7 @@ function place() {
   const chat = document.getElementById('chat');
   chatLux();
   if (!document.getElementById('xlights')) garland();
-  deco(true); pixie(); // 배경은 사이트 공통 배경 그림(2026-11-27부터, 예전 오로라 밤하늘 대신)
+  deco(true); // 배경은 사이트 공통 배경 그림(2026-11-27부터, 예전 오로라 밤하늘 대신)
   const brand = document.querySelector('#side .brand');
   // 로고 산타 모자는 2026-12-01 뺌(사이트 로고와 안 어울림). 예전에 붙은 것이 있으면 지움
   brand?.querySelector('.xhat')?.remove();
@@ -262,7 +233,7 @@ function place() {
 function clear() {
   ['xsky', 'xlights', 'xfrost', 'xflyby'].forEach((id) => document.getElementById(id)?.remove());
   document.querySelector('#chat .xswag')?.remove(); document.body.classList.remove('xchat');
-  deco(false); dustOff?.();
+  deco(false);
   document.querySelector('#side .xhat')?.remove();
   snowStop?.();
 }
