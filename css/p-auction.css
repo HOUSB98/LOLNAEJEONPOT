@@ -256,7 +256,7 @@ body.lite .au-reveal.anim .au-rvc{animation:none}
    그림 없이 CSS만: 흐르는 빛 배경 · 유리 판 · 링 타이머 · 낙찰 빛 폭발. 가벼운 모드·움직임 줄이기면 움직임 끔 */
 @property --f{syntax:'<number>';inherits:false;initial-value:1}
 body.au-page{--au-c1:#efe2bf;--au-c2:#c9ad72;--au-c3:#8c7446;--au-ln:rgba(233,214,170,.13);--au-ln2:rgba(233,214,170,.26);--au-tx:#ece6d8;--au-mu:#8d8a82;--au-sea:#7fb3c4;--au-rose:#e8798d}
-body.au-page #xlights,body.au-page #xsnow,body.au-page #xdust,body.au-page #xflyby,body.au-page #main .xcap,body.au-page #main .xholly,body.au-page #main .xhero-sp{display:none!important}
+body.au-page #xlights,body.au-page #xsnow,body.au-page #xflyby,body.au-page #main .xcap,body.au-page #main .xholly,body.au-page #main .xhero-sp{display:none!important}
 body.au-page #main .panel{position:relative;background:linear-gradient(180deg,rgba(20,22,30,.84),rgba(10,12,18,.9));border:1px solid var(--au-ln);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,244,214,.05),0 22px 50px -32px #000;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 body.au-page #main .panel .ph b{color:var(--au-tx);font-weight:600;letter-spacing:-.01em}
 body.au-page #main .panel .ph b>.ic{color:var(--au-c2)}

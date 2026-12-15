@@ -905,3 +905,12 @@ document.addEventListener('pointercancel', (e) => swEnd(e, true), { passive: tru
 document.addEventListener('click', (e) => { if (performance.now() < swClickBlock) { e.preventDefault(); e.stopPropagation(); } }, true);
 export const swiping = () => !!SW && SW.lock > 0;
 
+
+// 클릭·터치한 자리에 얇은 금빛 원이 한 번 퍼지고 사라짐(2026-12-15, 1년 내내 · 예전 크리스마스 반짝이 대신).
+// 가벼운 모드·움직임 줄이기 설정이면 안 함. 원 하나를 잠깐 붙였다 지우므로 화면 그리기에 부담 없음
+document.addEventListener('pointerdown', (e) => {
+  if (e.button > 0 || !e.isPrimary || document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = document.createElement('i'); r.className = 'tap-ring'; r.setAttribute('aria-hidden', 'true');
+  r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
+  document.body.appendChild(r); r.addEventListener('animationend', () => r.remove()); setTimeout(() => r.remove(), 900);
+}, { passive: true });
