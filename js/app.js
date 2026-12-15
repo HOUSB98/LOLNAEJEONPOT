@@ -226,7 +226,7 @@ function orbList() {
   if (!S.champs.length) return [];
   const n = lt ? 16 : homeSmall() ? 22 : 32, out = [], seen = new Set();
   const add = (x) => { if (out.length < n && x.art && !seen.has(x.cap)) { seen.add(x.cap); out.push(x); } };
-  if (xm) shuffle(XM.list).forEach(([name, id, num, cap]) => add({ art: xmasArt(id, num), cap, n: name, sk: true }));
+  if (xm) shuffle(XM.list).forEach(([name, id, num, cap]) => add({ art: xmasArt(id, num), cap, n: name, sk: true, xm: true }));
   const one = (name) => S.champBy[name] && add({ art: artUrl(name), cap: name, n: baseChamp(name), sk: !!S.champBy[name].base });
   shuffle(S.st.list.map((s) => sigChamp(s))).forEach(one);
   S.st.champs.filter((c) => c.g).forEach((c) => one(c.name));
@@ -557,13 +557,14 @@ page('rank', {
       ${stat('alert', '업셋', x.upsets, '예상 40% 미만 팀 승리', 'red')}
     </div>
     ${top.length >= (srk ? 1 : 3) ? `<div class="spots${top.length < 3 ? ' few' : ''}">${spot}</div>` : ''}
-    <div class="tw lbw"><table class="tbl lb">
+    <div class="lb-swipe" aria-hidden="true">옆으로 밀면 기록이 더 있어요 <b>→</b></div><div class="tw lbw"><table class="tbl lb">
       <thead><tr><th>#</th><th class="l">소환사</th>${cols.map((c) => `<th data-a="lbSort" data-k="${c[0]}" class="s ${!srk && sortCol[0] === c[0] ? 'on' : ''}">${c[1]}${!srk && sortCol[0] === c[0] ? (LB.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('')}${LB.view === 'all' ? '<th class="l">칭호</th>' : ''}<th class="art"></th></tr></thead>
       <tbody>${rows.map((s, i) => `<tr class="${topCls(s, i)}" data-a="goPlayer" data-id="${s.id}" style="--d:${Math.min(i, 14)}${topCls(s, i).startsWith('top') && artUrl(sig(s)) ? `;--img:url('${artUrl(sig(s))}')` : ''}"><td class="rk mono">${rk(s, i)}</td><td class="l nm gtint">${gname(s.id, s.name)}</td>${cols.map((c) => num(c[3](s))).join('')}${LB.view === 'all' ? `<td class="l chips">${titleChips({ titles: T(s) }, 1)}</td>` : ''}<td class="art"><u class="rowfx"></u><i data-art="${artUrl(sig(s))}" title="${esc(sig(s))}"></i></td></tr>`).join('') || `<tr><td colspan="20" class="empty">${ss && !ss.n ? '이 시즌 경기가 아직 없어요. 첫 내전을 기록하면 순위가 생겨요.' : '조건에 맞는 선수가 없습니다.'}</td></tr>`}</tbody>
     </table></div>
     <p class="hint">머리글을 누르면 정렬됩니다${srk ? '' : ss ? ' (<button class="lnk" data-a="lbSort" data-k="srk">시즌 순위로 되돌리기</button>)' : ''}. 행을 누르면 선수 카드가 열립니다. OVR = 내전 MMR 50% + 상위 3개 라인 점수 50%. MMR은 시즌이 바뀌어도 이어집니다. 칭호는 통산 기록 기준입니다.</p>`;
   },
   after(entering) {
+    lbSwipe();
     if (!entering) return;
     countUp(document.getElementById('main'));
     // 등장 효과(줄이 차례로 서서히 나타남)는 처음 화면에 보이는 줄만: 화면 아래 줄까지 돌리면 휴대폰이 1.5초 동안 매 프레임 스타일을 다시 계산했다.
@@ -577,6 +578,15 @@ page('rank', {
     }, 0));
   },
 });
+// 휴대폰 랭킹 표(2026-12-15): 순위·이름 칸은 왼쪽에 고정, 오른쪽에 더 있으면 끝이 흐려지고 '옆으로 밀면' 안내. 끝까지 밀면 흐림이 사라지고, 한 번 밀면 안내는 숨김
+let lbMoved = false; // 한 번 밀어 봤으면 이 접속 동안 안내를 다시 띄우지 않음
+function lbSwipe() {
+  const w = document.querySelector('#main .lbw'); if (!w || w.dataset.sw) return; w.dataset.sw = '1';
+  const hint = w.previousElementSibling?.classList.contains('lb-swipe') ? w.previousElementSibling : null;
+  const upd = () => { const more = w.scrollWidth - w.clientWidth > 4; w.classList.toggle('more', more && w.scrollLeft + w.clientWidth < w.scrollWidth - 4); w.classList.toggle('sx', w.scrollLeft > 2); hint?.classList.toggle('on', more && !lbMoved); };
+  w.addEventListener('scroll', () => { if (w.scrollLeft > 8) lbMoved = true; upd(); }, { passive: true });
+  requestAnimationFrame(upd); if (window.ResizeObserver) new ResizeObserver(upd).observe(w.querySelector('table') || w); // 표는 화면에 가까워질 때 그려져(content-visibility) 그때 폭이 정해진다
+}
 const lbDef = () => (LB.view === 'all' ? (LB.sz === 'all' ? 'ovr' : 'srk') : LB.view === 'score' ? 'avg' : 'top');
 act('lbView', (d) => { LB.view = d.v; LB.sort = lbDef(); LB.dir = -1; refresh(); });
 act('lbSz', (d) => { LB.sz = d.v; LB.sort = lbDef(); LB.dir = -1; refresh(); });

@@ -42,9 +42,11 @@ export function orbHTML(items) {
   </div>`;
 }
 // 홈이 그려질 때마다 부른다(같은 구 요소면 이어서 돌고, 새 요소면 새로 시작)
+// 첫 그림: 크리스마스 스킨이 있으면 그중에서(구 배치는 섞여 있어도 첫인상은 겨울 스킨)
+const pick0 = (items) => { const x = items.flatMap((t, i) => (t.xm ? [i] : [])); return x.length ? x[Math.floor(Math.random() * x.length)] : Math.floor(Math.random() * items.length); };
 export function orbMount(root, items, onPick) {
   O.onPick = onPick;
-  if (O.root === root && O.raf) return;
+  if (O.root === root && O.raf) { if (O.items !== items) { O.items = items; feature(pick0(items)); } return; } // 같은 자리에 목록만 바뀜(크리스마스 스킨 목록이 늦게 준비됨) → 새 목록으로
   O.root = root; O.items = items; O.faces = [...root.querySelectorAll('.hm-face i')];
   O.orbits = [...root.querySelectorAll('.hm-orbit')];
   O.hero = root.closest('.hm-hero'); O.px = O.py = 9;
@@ -53,7 +55,7 @@ export function orbMount(root, items, onPick) {
   if (window.IntersectionObserver) { O.io = new IntersectionObserver((es) => { O.vis = es[es.length - 1].isIntersecting; O.last = performance.now(); }); O.io.observe(root); }
   O.cv = root.querySelector('.hm-fx'); O.ctx = O.cv?.getContext('2d') || null; O.parts = [];
   O.drag = null; O.feat = -1; O.flip = 0;
-  bind(root); size(); feature(Math.floor(Math.random() * items.length));
+  bind(root); size(); feature(pick0(items));
   if (window.ResizeObserver) { O.ro ||= new ResizeObserver(() => size()); O.ro.disconnect(); O.ro.observe(root); } // 채팅창을 열고 닫아 폭이 바뀌어도 맞춤
   cancelAnimationFrame(O.raf); O.last = performance.now(); O.raf = requestAnimationFrame(loop);
 }
