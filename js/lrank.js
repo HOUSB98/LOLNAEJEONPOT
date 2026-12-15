@@ -102,8 +102,8 @@ const shortOf = (rid) => {
 };
 const who = (rid) => {
   const v = voters(rid), n = shortOf(rid), red = (p) => n && n[p] < SHORT;
-  const nm = (p) => (red(p) ? `<em class="lr-short" title="모든 라인 합쳐 ${n[p]}명만 매김">${esc(nameOf(p))}</em>` : esc(nameOf(p)));
-  return `<div class="lr-who"><b>${ic('users')}참여 ${v.length}명</b>${v.length ? `<span>${v.map(nm).join(' · ')}</span>` : '<span class="mut">아직 없어요</span>'}${n && v.some(red) ? `<small class="lr-short-k">빨간 이름 = 모든 라인 합쳐 ${SHORT}명 미만으로 매김</small>` : ''}</div>`;
+  const nm = (p) => (red(p) ? `<em class="lr-short">${esc(nameOf(p))}</em>` : esc(nameOf(p)));
+  return `<div class="lr-who"><b>${ic('users')}참여 ${v.length}명</b>${v.length ? `<span>${v.map(nm).join(' · ')}</span>` : '<span class="mut">아직 없어요</span>'}</div>`;
 };
 const adminRow = (cur) => `<div class="lr-adm">${cur ? `<button class="btn xs ghost" data-a="lrClose">${ic('lock')}마감하기</button>` : `<button class="btn xs gold" data-a="lrStart">${ic('plus')}새로 시작</button>`}<button class="btn xs ghost" data-a="lrPinSet">${ic('eye')}결과 열람 PIN ${settings().lrPinHash ? '바꾸기' : '정하기'}</button><small class="mut">관리자 PIN 필요</small></div>`;
 // 결과 탭 잠금: 관리자 또는 열람 PIN
