@@ -14,7 +14,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(JSON.stringify(e[3]) === '[3,5,8,10]', '연장 추천: 10초→3, 20초→5, 30초→8, 60초→10(최대): ' + e[3]);
   await H.evaluate(() => (location.hash = '#/auction')); await H.waitForTimeout(800);
   const est = () => H.$eval('#au-est', (x) => x.innerText.replace(/\s+/g, ' '));
-  ok(/문주 2명 이상/.test(await est()), '아직 안 고르면 안내 문구');
+  ok(/팀장 2명 이상/.test(await est()), '아직 안 고르면 안내 문구');
   const ids = await H.evaluate(async () => (await import('/js/core.js')).S.st.list.slice(0, 10).map((s) => s.id));
   for (const id of ids.slice(0, 2)) await H.click(`[data-a=auRole][data-id="${id}"][data-r="2"]`);
   for (const id of ids.slice(2, 10)) await H.click(`[data-a=auRole][data-id="${id}"][data-r="1"]`);
