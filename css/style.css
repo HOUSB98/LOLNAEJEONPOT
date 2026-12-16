@@ -2440,6 +2440,10 @@ a.hm-hud{transition:transform .25s}a.hm-hud:hover{transform:translateX(3px)}a.hm
 .hm-orb.tight .hm-cap{position:absolute;bottom:0;left:50%;transform:translateX(-50%);max-width:92%}.hm-orb.tight .hm-cap.sw{animation:none}
 .hm-cap.go{cursor:pointer}.hm-cap.go:hover{border-color:var(--gold)}
 .hm-cap small{font:700 10.5px var(--mono);letter-spacing:.18em;color:var(--gold)}
+.hm-cap.nw{border-color:rgba(255,214,120,.85);box-shadow:0 8px 28px rgba(0,0,0,.55),0 0 22px -4px rgba(255,200,90,.7),inset 0 1px 0 rgba(255,236,190,.25)}
+.hm-cap.nw small{padding:2px 7px;border-radius:99px;color:#1a1206;background:linear-gradient(90deg,#ffe7a3,#f3b94a);letter-spacing:.14em;animation:hmNew 2.4s ease-in-out infinite}
+@keyframes hmNew{50%{box-shadow:0 0 12px rgba(255,210,110,.9)}}
+body.lite .hm-cap.nw small{animation:none}
 .hm-cap b{font:400 16px var(--disp);letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .hm-cap.go::after{content:"기록 ›";font-size:11.5px;color:#8f9ab0;flex:none}
 .hm-cap:empty,.hm-cap:has(b:empty){visibility:hidden}
