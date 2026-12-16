@@ -200,11 +200,11 @@ export function sysChat(text, extra) {
 }
 function buildChat() {
   document.getElementById('chat').innerHTML = `
-    <header><div class="ch-t"><span class="ch-k"><i class="live"></i>LIVE</span><b>Lobby<i>Chat</i></b><small><span id="chat-on">0</span>명 접속 중</small></div><div class="ch-side"><div class="ch-btns"><button class="btn ghost xs" data-a="chatClear" title="채팅 전체 삭제 (관리자)" aria-label="채팅 전체 삭제">${ic('trash')}</button><button class="btn ghost xs chatx" data-a="chatToggle" title="채팅창 접기" aria-label="채팅창 접기">${ic('fold')}</button></div><div id="chat-quota" hidden></div></div></header>
+    <header><div class="ch-t"><span class="ch-k"><i class="live"></i>LIVE<em>LOBBY REPORT</em></span><b>로비 채팅</b><small><span id="chat-on">0</span>명 접속 중</small></div><div class="ch-side"><div class="ch-btns"><button class="btn ghost xs" data-a="chatClear" title="채팅 전체 삭제 (관리자)" aria-label="채팅 전체 삭제">${ic('trash')}</button><button class="btn ghost xs chatx" data-a="chatToggle" title="채팅창 접기" aria-label="채팅창 접기">${ic('fold')}</button></div><div id="chat-quota" hidden></div></div></header>
     <div id="chatlog"></div>
     <div id="chattray" hidden>${trayHTML()}</div>
     <form id="chatform"><button type="button" class="cbtn2" data-a="chatTray" title="스티커">${ic('star')}</button><button type="button" class="cbtn2" data-a="chatRoll" title="주사위 1~100">${ic('dice')}</button>
-      <input id="chatinp" class="inp grow" maxlength="200" placeholder="메시지 입력…" autocomplete="off" enterkeyhint="send"><button class="cbtn2 go" title="전송">${ic('send')}</button></form>`;
+      <input id="chatinp" class="inp grow" maxlength="200" placeholder="메시지 보내기…" autocomplete="off" enterkeyhint="send"><button class="cbtn2 go" title="전송">${ic('send')}</button></form>`;
   // 휴대폰: 전송 버튼을 눌러도 입력칸이 포커스를 잃지 않게 해서 키보드가 내려가지 않는다(연달아 입력 가능).
   // 버튼을 누를 때 포커스가 버튼으로 옮겨 가는 것을 막고, 그래도 빠지면 보낸 직후 입력칸으로 되돌린다(누른 동작 안이라 키보드가 유지됨)
   const form = document.getElementById('chatform'), inp = document.getElementById('chatinp'), go = form.querySelector('.go');
@@ -288,7 +288,8 @@ export function renderChat(force) {
     prevWho = who;
     const linkedText = esc(m.t).replace(/https?:\/\/[^\s<]+/g, (url) => `<a class="chatlink" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
     const body = m.k === 's' && STK[m.t] ? `<span class="sticker big ${STK[m.t][2]}">${esc(STK[m.t][1])}</span>` : m.k === 'r' ? `<span class="croll">${ic('dice')}<b>${esc(m.t)}</b><small>1~100</small></span>` : `<span class="cb ${/^\p{Extended_Pictographic}{1,3}$/u.test(m.t) ? 'emo' : ''}">${linkedText}</span>`;
-    html += `<div class="cm ${me ? 'me' : ''} ${head ? 'head' : ''} ${fresh(m) ? 'new' : ''}">${head && !me ? (() => { const pid = playerOf(m.nick)?.id; return `<b class="cn" style="--h:${hue(m.nick)}">${pid ? gname(pid, m.nick) : esc(m.nick)}</b>`; })() : ''}<div class="cl">${body}<small>${tm}</small>${me ? `<button class="cdel" data-a="chatDel" data-id="${m.id}" title="내 메시지 지우기" aria-label="메시지 지우기">${ic('x')}</button>` : ''}</div></div>`;
+    html += `<div class="cm ${me ? 'me' : ''} ${head ? 'head' : ''} ${fresh(m) ? 'new' : ''}">${head && !me ? (() => { const pl = playerOf(m.nick), pid = pl?.id, l = pl?.mainLane; // 2026-12-16 리포트형: 선수와 이어진 닉네임은 주 라인 배지 + 누르면 그 선수 리포트(내 페이지)
+      return pid ? `<a class="cn pl" href="#/me/${pid}" style="--h:${hue(m.nick)};--lc:${LANE_COLOR[l] || 'var(--gold)'}" title="${esc(m.nick)} 리포트 보기">${l ? `<i class="cn-l" aria-label="${LANE_NAME[l]}">${LANE_ICON[l]}</i>` : ''}${gname(pid, m.nick)}</a>` : `<b class="cn" style="--h:${hue(m.nick)}">${esc(m.nick)}</b>`; })() : ''}<div class="cl">${body}<small>${tm}</small>${me ? `<button class="cdel" data-a="chatDel" data-id="${m.id}" title="내 메시지 지우기" aria-label="메시지 지우기">${ic('x')}</button>` : ''}</div></div>`;
   }
   log.innerHTML = html || `<div class="cempty">${ic('chat')}<p>첫 메시지를 남겨 보세요.<br>스티커와 주사위도 있어요.</p></div>`;
   if (atBottom) { log.scrollTop = log.scrollHeight; pinned = true; }
