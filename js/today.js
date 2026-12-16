@@ -1,7 +1,7 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
 import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, settings, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
-import { evalLineup, bestDuo, aiBalance, todayG, adjWr, sk, SC_MAX, mtLimits, splitMsg } from './stats.js';
+import { evalLineup, bestDuo, aiBalance, todayG, adjWr, sk, SC_MAX, mtLimits, splitMsg, aiSplitNow, AI_SPLITS } from './stats.js';
 import { notify } from './hook.js';
 import { seriesUsed, matchCard } from './app.js';
 import { sysChat } from './social.js';
@@ -170,7 +170,7 @@ function seriesFor(d) {
 page('today', {
   css: ['today'], // 화면 전용 스타일(css/p-today.css)
   keyed: true, // 라인업·점수판·결과 칸마다 바뀐 구역만 다시 그림(core.js keyedRender). 라인 지원 중 누가 누를 때마다 화면 전체를 다시 그리지 않음
-  after(entering) { mtAfter(entering); },
+  after(entering) { mtAfter(entering); splitLink(); },
   render() {
     const d = D(), st = S.st, ev = evalLineup(d.blue, d.red, st);
     const sid = seriesFor(d), sr = sid && st.series.find((s) => s.id === sid);
@@ -324,6 +324,60 @@ function mtApply(k, fade) {
   if (!k) return;
   a.insertAdjacentHTML('afterbegin', `<div class="mtfx${fade ? ' fresh' : ''}" data-k="${k}" aria-hidden="true">${MT_EDGE}${MT_FX[k]}</div>`);
   if (fade) { const f = a.firstElementChild; requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('fresh'))); }
+}
+// 2026-12-16 팀 나누기 기준 연결선: 관리 > 'AI 팀 나누기 기준'이 정해져 있고 10명이 다 찼을 때, 그 기준의 두 묶음(예: 탑+바텀 / 정글+미드)
+// 중 각 팀이 강한 묶음의 두 칸을 팀 색으로 빛내고, 팀 바깥쪽 가장자리로 두 칸을 잇는 빛나는 선(흐르는 빛 점 + 처음 한 번 그려지는 연출)을 긋는다.
+// 지금 라인업(손으로 바꾼 것 포함)으로 매번 계산. 한 팀이 두 묶음 다 강하면 그 팀의 더 강한 묶음 하나만. 세기는 항상 같음
+const SP = { sig: '', ro: null };
+const SP_ROW = { top: 0, jg: 1, mid: 2, bot: 3 };
+function splitPlan() {
+  const d = D(), st = S.st, k = aiSplitNow(st);
+  if (!k || !isFull(d)) return null;
+  const ev = evalLineup(d.blue, d.red, st), L = ev.lanes;
+  const u = (g, side) => { const f = side === 'blue' ? 'bs' : 'rs'; return g === 'bot' ? (L[3][f] + L[4][f]) / 2 : L[SP_ROW[g]][f]; };
+  const df = AI_SPLITS[k].map((G) => G.reduce((a, g) => a + u(g, 'blue') - u(g, 'red'), 0));
+  const side = (x) => (x > 0 ? 'blue' : x < 0 ? 'red' : '');
+  const s0 = side(df[0]), s1 = side(df[1]);
+  const out = [];
+  if (s0 && s1 && s0 === s1) { const i = Math.abs(df[0]) >= Math.abs(df[1]) ? 0 : 1; out.push({ side: s0, g: AI_SPLITS[k][i] }); }
+  else { if (s0) out.push({ side: s0, g: AI_SPLITS[k][0] }); if (s1) out.push({ side: s1, g: AI_SPLITS[k][1] }); }
+  return out.length ? out : null;
+}
+const spCell = (a, side, g) => (g === 'bot' ? a.querySelector(`.lrow.lbot .lb-box.${side}`) : a.querySelector(`.lrow[data-k="l${SP_ROW[g]}"] .slot.${side}`));
+function splitLink() {
+  const main = document.getElementById('main'), a = main.querySelector('.arena');
+  if (!a) { SP.ro?.disconnect(); SP.ro = null; SP.sig = ''; return; }
+  a.querySelectorAll('.sp-on').forEach((e) => e.classList.remove('sp-on'));
+  const plan = splitPlan();
+  let svg = a.querySelector(':scope>svg.sp-link');
+  if (!plan) { svg?.remove(); SP.ro?.disconnect(); SP.ro = null; SP.sig = ''; return; }
+  const sig = plan.map((p) => p.side + p.g.join('')).join('|');
+  let fresh = sig !== SP.sig; SP.sig = sig;
+  if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'sp-link'); svg.setAttribute('aria-hidden', 'true'); a.appendChild(svg); }
+  plan.forEach((p) => p.g.forEach((g) => spCell(a, p.side, g)?.classList.add('sp-on')));
+  const draw = () => {
+    const ar = a.getBoundingClientRect(); if (!ar.width) return;
+    svg.setAttribute('viewBox', `0 0 ${ar.width} ${ar.height}`); svg.setAttribute('width', ar.width); svg.setAttribute('height', ar.height);
+    const gap = ar.width < 520 ? 6 : 10;
+    const html = plan.map((p) => {
+      const [c1, c2] = p.g.map((g) => spCell(a, p.side, g)?.getBoundingClientRect()); if (!c1 || !c2) return '';
+      const bl = p.side === 'blue', ex = bl ? Math.min(c1.left, c2.left) - ar.left : Math.max(c1.right, c2.right) - ar.left;
+      const xo = bl ? Math.max(3, ex - gap) : Math.min(ar.width - 3, ex + gap), dir = bl ? -1 : 1;
+      const y1 = c1.top + c1.height / 2 - ar.top, y2 = c2.top + c2.height / 2 - ar.top, r = Math.min(8, Math.abs(xo - ex) - 1, Math.abs(y2 - y1) / 2), sy = y2 > y1 ? 1 : -1;
+      const x1 = (bl ? c1.left : c1.right) - ar.left, x2 = (bl ? c2.left : c2.right) - ar.left;
+      const dd = `M${x1.toFixed(1)} ${y1.toFixed(1)}H${(xo - dir * r).toFixed(1)}Q${xo.toFixed(1)} ${y1.toFixed(1)} ${xo.toFixed(1)} ${(y1 + sy * r).toFixed(1)}V${(y2 - sy * r).toFixed(1)}Q${xo.toFixed(1)} ${y2.toFixed(1)} ${(xo - dir * r).toFixed(1)} ${y2.toFixed(1)}H${x2.toFixed(1)}`;
+      const c = `var(--${p.side})`;
+      return `<g class="sp-g ${p.side}" style="--spc:${c}"><path class="sp-halo" d="${dd}" pathLength="100"/><path class="sp-line" d="${dd}" pathLength="100"/><path class="sp-dot" d="${dd}" pathLength="100"/><circle class="sp-end" cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="2.6"/><circle class="sp-end" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="2.6"/></g>`;
+    }).join('');
+    // 같은 자리면 그대로 둔다(흐르는 빛 점이 처음부터 다시 돌지 않게). 새로 생긴 연결이면 한 번 그려지는 연출
+    if (html === svg.dataset.h && !fresh) return;
+    svg.dataset.h = html; svg.innerHTML = html; svg.classList.toggle('draw', fresh); fresh = false;
+  };
+  draw();
+  // 창 크기·글자 줄바꿈으로 칸 위치가 바뀌면 선만 다시 긋는다(그리는 연출은 처음 한 번만)
+  SP.ro?.disconnect();
+  SP.ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (a.isConnected && svg.isConnected) draw(); }) : null;
+  SP.ro?.observe(a);
 }
 function mtAfter(entering) {
   const main = document.getElementById('main'), a = main.querySelector('.arena');
