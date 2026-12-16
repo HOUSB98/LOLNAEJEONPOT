@@ -2763,4 +2763,4 @@ body.lite .hm-sc.new,body.lite .hm-scd{animation:none}
 .mep-no{position:relative;display:flex;align-items:center;gap:6px;margin:14px 0 0;font-size:13px;color:#a9a396;cursor:pointer}
 .mep-b{position:relative;justify-content:flex-end;margin-top:10px}
 @media (prefers-reduced-motion:reduce){.mep-glow{animation:none}.mep li{animation:none;opacity:1;transform:none}}
-@media (max-width:560px){.mep{padding:18px 16px 14px}.mep h2{font-size:20px}.mep li{padding:7px 9px}.mep li p{font-size:12px}.mep ul{gap:5px}}
+@media (max-width:560px){.mep{padding:18px 16px 14px}.mep h2{font-size:20px}.mep ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.mep li{align-items:center;gap:8px;padding:8px}.mep li>span{width:26px;height:26px}.mep li b{font-size:12.5px;line-height:1.3;display:block}.mep li p{display:none}.mep-lead{font-size:13px}}
