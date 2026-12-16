@@ -377,6 +377,34 @@
 /* 시즌 기록 없음 */
 .rp>.panel.empty{background:rgba(10,12,18,.9);border-color:var(--rp-ln)}
 .rp-hint{color:var(--rp-mu)!important;font-size:11.5px;line-height:1.6}
+/* 지표 설명 창(등급 줄을 누르면) · 맞라인 상대 수준별 */
+.rp-gr,.rp-li{cursor:pointer}.rp-gr:focus-visible,.rp-li:focus-visible{outline:2px solid var(--rp-c2);outline-offset:1px}
+.rp-li:hover{background:rgba(255,255,255,.045)}
+#modal .sheet.rp-pops{width:min(520px,100%);padding:18px}
+.rp.rp-pop{gap:12px;max-width:none}
+.rp-pop.g-S{--gc:var(--g-S)}.rp-pop.g-A{--gc:var(--g-A)}.rp-pop.g-B{--gc:var(--g-B)}.rp-pop.g-C{--gc:var(--g-C)}.rp-pop.g-D{--gc:var(--g-D)}.rp-pop.g-na{--gc:var(--g-na)}
+.rp-pop .rp-dist u{transform:scale(1)}
+.rp-poph{display:flex;align-items:center;gap:12px}.rp-poph>div{flex:1;min-width:0}.rp-poph small{color:var(--rp-mu);font-size:11px;letter-spacing:.06em}
+.rp-poph h3{margin:2px 0 0;font-size:18px}
+.rp-pophow{margin:0;font-size:13.5px;line-height:1.7;color:var(--rp-tx)}
+.rp-popkv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.rp-popkv span{display:flex;flex-direction:column;gap:3px;padding:9px 10px;border:1px solid var(--rp-ln);border-radius:10px;background:rgba(255,255,255,.02)}
+.rp-popkv small{font-size:11px;color:var(--rp-mu)}.rp-popkv b{font-size:15px;color:var(--rp-c1)}
+.rp-popkv span:first-child b{color:var(--gc,var(--rp-c1))}
+.rp-popd{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid var(--rp-ln);border-radius:10px}.rp-popd .rp-dist{height:22px}.rp-popd small{font-size:11px;color:var(--rp-mu)}
+.rp-popl{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.rp-popl li{font-size:12.5px;line-height:1.6;color:var(--rp-tx);padding-left:10px;border-left:2px solid var(--rp-ln2)}
+.rp-popl b{color:var(--rp-c2);margin-right:4px}.rp-popl em{font-style:normal;color:var(--gc,var(--rp-c1));font-weight:700}
+.rp-vo{margin-top:14px;padding-top:12px;border-top:1px solid var(--rp-ln)}
+.rp-pop .rp-vo{margin-top:0}
+.rp-vo h4{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px}.rp-vo h4 small{color:var(--rp-mu);font-size:10.5px;letter-spacing:.08em}.rp-vo h4 svg{width:16px;height:16px}
+.rp-vog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rp-voc{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--rp-ln);border-radius:12px;background:rgba(255,255,255,.02)}
+.rp-voc.hi{border-color:rgba(239,138,155,.35)}.rp-voc.lo{border-color:rgba(127,216,166,.3)}
+.rp-voc>b{font-size:13.5px}.rp-voc.hi>b{color:var(--rp-bad)}.rp-voc.lo>b{color:var(--rp-good)}.rp-voc>small{font-size:10.5px;color:var(--rp-mu);margin-bottom:2px}
+.rp-voc span{display:flex;justify-content:space-between;gap:6px;font-size:12px}.rp-voc span small{color:var(--rp-mu)}.rp-voc span strong{font-size:12.5px}
+@media (max-width:560px){.rp-popkv{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-vog{gap:5px}.rp-voc{padding:8px 7px}.rp-voc span{flex-direction:column;gap:0}}
+
 /* 반응형 */
 @media (max-width:1100px){.rp-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:860px){
