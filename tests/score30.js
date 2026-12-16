@@ -50,6 +50,12 @@ const path = require('path'), url = require('url');
   ok(d2.sc100 === false && d2.scores.jg === 22 && d2.scores.top === p2s.top, '100점 기준 문서를 고치면 표시가 풀리고 다른 라인은 ÷5 값으로');
   const log = (be.db.meta.scorelog?.items || []).slice(-1)[0];
   ok(log && log.from === p2s.jg && log.to === 22 && !log.s100, '변경 기록: 예전 기준 숫자: ' + JSON.stringify(log && { from: log.from, to: log.to }));
+  { // 표 안쪽을 내린 채 고쳐도(저장 → 다시 그림) 스크롤 위치·화면이 그대로
+    const y0 = await W.evaluate(() => { const c = document.querySelector('.tw.scw'); c.scrollTop = 400; return [c.scrollTop, scrollY]; });
+    await W.fill('#sc-p12-mid', '9'); await W.evaluate(() => { const e = document.getElementById('sc-p12-mid'); e.blur(); }); await W.waitForTimeout(900);
+    const y1 = await W.evaluate(() => [document.querySelector('.tw.scw').scrollTop, scrollY]);
+    ok(be.db.players.p12.scores.mid === 9 && y1[0] === y0[0] && y1[1] === y0[1], `점수를 고쳐도 표 스크롤 고정(${y0} → ${y1})`);
+  }
   await W.click('[data-a=plEdit][data-id="p1"]'); await W.waitForSelector('#plf');
   const f = await W.$eval('#plf input[name=s_top]', (e) => [e.max, +e.value]);
   ok(f[0] === '50' && f[1] === P.p1.scores.top, `상세 창 입력 최대 50, 점수 그대로(${f[1]})`);

@@ -69,7 +69,7 @@ function scorePop() {
     if (++tries > 240) { clearInterval(scPopT); scPopT = 0; return; }
     if (document.getElementById('splash') || document.body.classList.contains('np-locked') || document.getElementById('np-closed') || document.getElementById('modal').classList.contains('on') || document.getElementById('pause')?.classList.contains('on')) return;
     clearInterval(scPopT); scPopT = 0;
-    if (S.page === 'auction' || S.page === 'scores') return;
+    if (S.page === 'auction' || S.page === 'scores' || S.page === 'admin') return; // 관리 화면에서 점수를 고치는 중에는 띄우지 않음
     const since = Date.now() - 3 * 864e5, ch = scoreChg().filter((x) => +x.at >= since); if (!ch.length) return;
     let seen = 0; try { seen = Math.max(+localStorage.getItem('naejeon:scpop') || 0, +localStorage.getItem('naejeon:scseen') || 0); localStorage.setItem('naejeon:scpop', String(ch[0].at)); } catch { return; }
     if (seen >= ch[0].at) return;
