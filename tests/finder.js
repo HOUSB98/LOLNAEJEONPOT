@@ -19,7 +19,7 @@ const SHOT = process.env.SHOT;
   let names = await A.$$eval('.fd-it b', (x) => x.map((e) => e.textContent));
   ok(names[0] === '선수1' && names.includes('선수10'), '이름으로 찾기(앞부분 일치 먼저): ' + names.slice(0, 4).join(','));
   await A.keyboard.press('Enter'); await A.waitForTimeout(500);
-  ok(!(await isOpen()) && /#\/players\/p1$/.test(await A.evaluate(() => location.hash)), 'Enter → 선수1 카드로 이동: ' + await A.evaluate(() => location.hash));
+  ok(!(await isOpen()) && /#\/me\/p1$/.test(await A.evaluate(() => location.hash)), 'Enter → 선수1 리포트로 이동: ' + await A.evaluate(() => location.hash));
   // 초성 + 화살표
   await A.keyboard.press('/'); await A.waitForTimeout(200); ok(await isOpen(), '/ 로 열림');
   await A.keyboard.type('ㄱㅁ'); await A.waitForTimeout(150);

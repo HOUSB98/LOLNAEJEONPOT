@@ -15,7 +15,7 @@ const PAGES = () => NAV_ALL.filter(([p]) => p).map(([p, t]) => ({ k: 'page', id:
 function search(raw) {
   const q = norm(raw);
   const pages = PAGES().map((x) => ({ ...x, r: Math.min(...[rank(x.name, q), rank(x.alt, q)].filter((r) => r >= 0).concat(9)) }));
-  const players = (S.st?.list || []).map((s) => ({ k: 'player', id: s.id, name: s.name, lane: s.mainLane, sub: `${LANE_NAME[s.mainLane] || ''} · OVR ${s.ovr}`, href: '#/players/' + s.id, r: rank(s.name, q) }));
+  const players = (S.st?.list || []).map((s) => ({ k: 'player', id: s.id, name: s.name, lane: s.mainLane, sub: `${LANE_NAME[s.mainLane] || ''} · OVR ${s.ovr}`, href: '#/me/' + s.id, r: rank(s.name, q) }));
   const keep = (a) => a.filter((x) => x.r >= 0 && x.r < 9).sort((a, b) => a.r - b.r || a.name.localeCompare(b.name, 'ko'));
   // 아무것도 안 쳤으면 페이지 전체(메뉴 순서) + 선수는 생략, 치면 선수 먼저(이름 찾기가 주된 쓰임)
   return q ? [...keep(players).slice(0, 8), ...keep(pages)] : PAGES();

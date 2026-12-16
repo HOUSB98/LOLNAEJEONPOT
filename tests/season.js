@@ -81,12 +81,12 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await J.click('.sz-seg button[data-v="2026Q4"]'); await J.clock.runFor(600);
   ok(/종료/.test(await J.$eval('.sz-info', (e) => e.innerText)) && /시즌 1위/.test(await J.$eval('.sz-rec', (e) => e.innerText)), '지난 시즌(S0) 보기: 종료 · 시즌 1위 기록');
   const top = await J.evaluate(async () => { const { szStats } = await import('/js/core.js'); return szStats('2026Q4').ranked.slice(0, 4).map((s) => s.id); });
-  await open(J, 'players/' + top[0], 0); await J.clock.runFor(1500);
-  const pd = await J.evaluate(() => ({ b: [...document.querySelectorAll('.chip.szb')].map((e) => e.innerText), sz: document.querySelector('.szp')?.innerText.replace(/\s+/g, ' '), w: document.documentElement.scrollWidth - innerWidth }));
-  ok(pd.b.length === 1 && /🥇 S0 1위/.test(pd.b[0]) && /S0 \d+판 \d+승 \d+패/.test(pd.sz) && /시즌 1위/.test(pd.sz), '끝난 시즌 1위: 선수 상세에 🥇 S0 1위 배지 + 시즌 기록: ' + pd.b.join(','));
-  await open(J, 'players/' + top[3], 0); await J.clock.runFor(1200);
+  await open(J, 'me/' + top[0], 0); await J.clock.runFor(2500);
+  const pd = await J.evaluate(() => ({ b: [...document.querySelectorAll('.chip.szb')].map((e) => e.innerText), w: document.documentElement.scrollWidth - innerWidth }));
+  ok(pd.b.length === 1 && /🥇 S0 1위/.test(pd.b[0]), '끝난 시즌 1위: 그 선수 리포트(#/me/id) 표지에 🥇 S0 1위 배지: ' + pd.b.join(','));
+  await open(J, 'me/' + top[3], 0); await J.clock.runFor(1500);
   ok(!(await J.$('.chip.szb')), '4위 이하는 배지 없음');
-  ok(rj.w <= 0 && pd.w <= 0, '휴대폰 랭킹·선수 상세 가로 넘침 없음');
+  ok(rj.w <= 0 && pd.w <= 0, '휴대폰 랭킹·선수 리포트 가로 넘침 없음');
   errs.push(...J.errs);
   // 6) 시즌이 바뀌는 순간(2026-11-30 추가): 열어 둔 랭킹이 새 시즌으로 · 첫날(24시간) 홈에 지난 시즌 최종 결과(1~3위·MVP·최다 출전) · 누르면 지난 시즌 순위 · 하루 뒤 평소 띠
   const B = await go('B', '2027-01-01T05:58:30');

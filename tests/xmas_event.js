@@ -103,7 +103,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok((+be.db.gacha[info.P].shards || 0) - shA === 30, '조각 꾸러미 30개 → 가챠 조각 +30');
   await use('frame');
   ok(be.db.players[info.P].xmf > Date.now(), '카드 크리스마스 테두리 저장');
-  await open(A, 'players', 1200); ok(await A.evaluate((P) => !!document.querySelector(`.pcard.xmf[href="#/players/${P}"] .pc-snow`), info.P), '선수 카드에 크리스마스 테두리');
+  await open(A, 'players', 1200); ok(await A.evaluate((P) => !!document.querySelector(`.pcard.xmf[href="#/me/${P}"] .pc-snow`), info.P), '선수 카드에 크리스마스 테두리');
   await open(A, 'xmasbag', 1200);
   await use('fire'); await B.waitForTimeout(1200);
   ok(Object.values(be.db.chat).some((m) => m.fx === 'fire') && await B.evaluate(() => !!document.querySelector('.xfirefx')), '채팅 폭죽: 다른 기기 화면에도 폭죽');

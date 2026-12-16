@@ -3,15 +3,18 @@
 // 저장하는 값 없음: 통계(S.st, 시즌이면 szStats)를 그대로 읽어 규칙으로 문장을 만든다. DB 쓰기는 롤 계정 저장뿐.
 
 import { gname, S, page, act, esc, ic, refresh, modal, closeModal, mh, toast, champIcon, artUrl, tileUrl, cardChamp, fmtDay, countUp, calm, szStats, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
-import { SC_MAX, szCur, szName } from './stats.js';
+import { SC_MAX, szCur, szName, szList, szShort } from './stats.js';
 import { derived, myGames, analyze, goals, laneReport, perf, statGrades, gradeOf, league, conf, expected, winGap, trendAgg, adj, champReport, SHRINK, vsOpp, SITS, CATS, LANE_KEYS, rate, r0, sgn, topPct, jo } from './scout.js';
 import { loginPid } from './login.js';
+import { pickChamp, baseChamp, sigChamp, skinList, skinBad, needAdmin, isAdmin, go } from './core.js';
+import './gacha.js'; // '카드 꾸미기'(decoOpen) 창 — 선수 상세 화면을 없애며 이 표지로 옮김(2026-12-16)
 
 const meKey = () => 'naejeon:me:' + S.key;
 // 로그인했으면 내 페이지는 늘 로그인한 선수부터 보여 준다. '선수 바꾸기'로 고른 사람(VIEW)은 내 페이지에 있는 동안만 유지
-let VIEW = '', MODE = ''; // MODE: '' 통산 · 'sz' 이번 시즌
+let VIEW = '', MODE = '', ARG = ''; // MODE: '' 통산 · 'sz' 이번 시즌 · ARG: 주소로 고른 선수(#/me/id, 선수 카드·랭킹 등에서 들어옴)
 addEventListener('hashchange', () => { if (!/^#\/?me(\/|$)/.test(location.hash)) VIEW = ''; });
 function myId() {
+  if (ARG && S.st.P[ARG]) return ARG;
   const lp = loginPid();
   if (lp) { const v = VIEW && S.st.P[VIEW] ? VIEW : lp; return S.st.P[v] ? v : ''; }
   let id = '';
@@ -27,6 +30,9 @@ function rankPill(id, d) {
   const v = was - now;
   return `<span class="me-pill ${v > 0 ? 'up' : v < 0 ? 'down' : ''}" title="${day} 내전 전 ${was}위 → 지금 ${now}위">${v > 0 ? `▲ ${v}` : v < 0 ? `▼ ${-v}` : '― 유지'}</span>`;
 }
+// 끝난 시즌 1~3위 배지(선수 상세 화면에서 옮김, 2026-12-16)
+const MEDAL = ['', '🥇', '🥈', '🥉'];
+const szBadges = (id) => szList().map((k) => szStats(k)).filter((x) => x.done).map((x) => { const r = x.st.P[id]?.srk; return r && r <= 3 ? `<span class="chip szb r${r}" title="${szName(x.k)} 시즌 순위 ${r}위">${MEDAL[r]} ${szShort(x.k)} ${r}위</span>` : ''; }).join('');
 const chap = (no, en, ko, body, cls = '') => `<section class="rp-ch rv ${cls}"><header class="rp-chh"><span class="rp-no mono">${no}</span><span class="rp-en mono">${en}</span><h2>${ko}</h2><i class="rp-rule"></i></header>${body}</section>`;
 const card = (cls, icon, title, body, more = '') => `<div class="rp-card rv ${cls}"><header>${ic(icon)}<h3>${title}</h3><span class="grow"></span>${more}</header>${body}</div>`;
 const wins = (a) => a.filter((g) => g.win).length;
@@ -422,7 +428,8 @@ function spot() {
   }, { passive: true });
 }
 page('me', {
-  render() {
+  render(pid) {
+    ARG = pid && S.st.P[pid] ? pid : '';
     if (!S.st.list.length) return `<h1>${ic('user')}내 페이지</h1><div class="panel empty">등록된 선수가 없어요.</div>`;
     const id = myId();
     if (!id) return `<div class="me-hello"><h1>${ic('user')}내 페이지</h1><p>누구신가요? 이름을 한 번 고르면 이 기기에서 기억해요.<br><small>다른 사람의 페이지도 언제든 바꿔 볼 수 있어요. 아무것도 저장되지 않아요.</small></p>${picker('')}</div>`;
@@ -430,7 +437,7 @@ page('me', {
     const d = derived(st), r = d.rank[id], An = analyze(st, id), G = An.M.G, A = An.A, sig = cardChamp(base);
     const l = s.g - s.w, last = G[G.length - 1];
     const streakTxt = s.cur >= 2 ? `${s.cur}연승` : s.cur <= -2 ? `${-s.cur}연패` : last ? (last.win ? '직전 승' : '직전 패') : '—';
-    const btns = `${loginPid() && id !== loginPid() ? `<button class="btn ghost xs me-sw me-back" data-a="meSet" data-id="${loginPid()}" aria-label="내 페이지로">${ic('user')}<span>나로</span></button>` : ''}${loginPid() && id === loginPid() ? `<button class="btn ghost xs me-sw me-pin" data-a="myPinChange" aria-label="PIN 바꾸기">${ic('lock')}<span>PIN</span></button>` : ''}<button class="btn ghost xs me-sw" data-a="meSwitch" aria-label="선수 바꾸기">${ic('swap')}<span>선수 바꾸기</span></button>`;
+    const btns = `${loginPid() && id !== loginPid() ? `<button class="btn ghost xs me-sw me-back" data-a="meSet" data-id="${loginPid()}" aria-label="내 페이지로">${ic('user')}<span>나로</span></button>` : ''}${loginPid() && id === loginPid() ? `<button class="btn ghost xs me-sw me-pin" data-a="myPinChange" aria-label="PIN 바꾸기">${ic('lock')}<span>PIN</span></button>` : ''}<button class="btn ghost xs me-sw" data-a="meSwitch" aria-label="선수 바꾸기">${ic('swap')}<span>선수 바꾸기</span></button>${!loginPid() || id === loginPid() ? `<button class="btn ghost xs me-sw me-deco" data-a="decoOpen" data-id="${id}" aria-label="카드 꾸미기" title="가챠에서 뽑은 챔피언·스킨으로 꾸미기 (본인 PIN)">${ic('star')}<span>꾸미기</span></button>` : ''}<button class="btn ghost xs me-sw me-adm" data-a="cardEdit" data-id="${id}" aria-label="카드 수정(관리자)" title="카드 수정 (관리자 PIN 필요)">${ic('edit')}</button>`;
     const modeTabs = S.st.matches.length ? `<div class="rp-mode" role="tablist" aria-label="분석 기간"><button class="${MODE ? '' : 'on'}" data-a="meMode" data-m="">통산</button><button class="${MODE ? 'on' : ''}" data-a="meMode" data-m="sz">${esc(szName(szk).split(' · ')[0])}</button></div>` : '';
     const hasPf = A && A.n >= 1, rs = perf(st).byPid[id] || [];
     const rv = An.review;
@@ -442,7 +449,7 @@ page('me', {
       <div class="rp-id">
         <span class="rp-lane">${LANE_ICON[base.mainLane]}</span>
         <div class="me-nm"><small class="mono">${LANE_NAME[base.mainLane]} · 주라인${sig ? ` · 시그니처 ${esc(sig)}` : ''}</small><h1>${gname(base.id, base.name)}</h1>
-          <p class="rp-arch"><span>${esc(An.arch)}</span></p>
+          <p class="rp-arch"><span>${esc(An.arch)}</span>${szBadges(id)}</p>
           ${An.tags.length ? `<div class="rp-tags">${An.tags.slice(0, 7).map((t, i) => `<span style="--i:${i}">${esc(t)}</span>`).join('')}</div>` : ''}</div>
       </div>
       <div class="rp-stats">
@@ -488,7 +495,7 @@ page('me', {
       ${card('recent wide', 'matches', '최근 경기', recentHTML(G))}
     </div>`)}
     </div>`}
-    <p class="hint rp-hint">이 리포트는 내전 기록만으로 자동 작성돼요(저장하지 않고 볼 때마다 다시 계산, 문장은 내전이 끝날 때마다 새로 골라요). N인분 = 팀 안 비중(킬 관여·딜·골드·탱킹·시야·CC·오브젝트·생존)의 가중합 × 5, 팀 합계 5인분. 리그 비교는 5판 이상 뛴 선수 기준 백분위, 라인 지표는 같은 라인끼리 비교해요. <a class="lnk" href="#/players/${id}">선수 카드 보기</a></p>
+    <p class="hint rp-hint">이 리포트는 내전 기록만으로 자동 작성돼요(저장하지 않고 볼 때마다 다시 계산, 문장은 내전이 끝날 때마다 새로 골라요). N인분 = 팀 안 비중(킬 관여·딜·골드·탱킹·시야·CC·오브젝트·생존)의 가중합 × 5, 팀 합계 5인분. 리그 비교는 5판 이상 뛴 선수 기준 백분위, 라인 지표는 같은 라인끼리 비교해요. <a class="lnk" href="#/players">선수 카드 목록</a></p>
     </div>`;
   },
   after(entering) {
@@ -502,5 +509,38 @@ page('me', {
 });
 
 act('meMode', (d) => { MODE = d.m || ''; refresh(); });
-act('meSet', (d) => { if (loginPid()) VIEW = d.id === loginPid() ? '' : d.id; else try { localStorage.setItem(meKey(), d.id); } catch {} closeModal(); window.scrollTo(0, 0); refresh(); });
+act('meSet', (d) => { if (ARG) { closeModal(); return go(loginPid() && d.id === loginPid() ? '#/me' : '#/me/' + d.id); } if (loginPid()) VIEW = d.id === loginPid() ? '' : d.id; else try { localStorage.setItem(meKey(), d.id); } catch {} closeModal(); window.scrollTo(0, 0); refresh(); });
 act('meSwitch', () => { const lp = loginPid(), nm = lp && esc(S.st.P[lp]?.name || ''); modal(`${mh('누구의 페이지를 볼까요?')}<p class="mut sm">${lp ? `다른 사람을 봐도 내 페이지를 다시 열면 <b>${nm}</b>님이 먼저 보여요.` : '고른 사람은 이 기기에서 기억해요.'}</p>${picker(myId())}${lp ? `<p class="me-out"><span class="mut sm">${nm}님으로 로그인 중</span><span class="row" style="margin:0"><button class="btn ghost xs" data-a="myPinChange">PIN 바꾸기</button><button class="btn ghost xs" data-a="logout">로그아웃</button></span></p>` : ''}`, 'me-sheet'); });
+
+// 관리자 카드 수정(선수 상세 화면에서 옮김, 2026-12-16): 챔피언(전체 중) → 그 챔피언의 스킨을 골라 players/{id}.champ·skin 에 저장(모든 화면에 반영)
+act('cardEdit', (d) => needAdmin(() => {
+  const s = S.st.P[d.id]; if (!s) return;
+  pickChamp({ title: `${s.name} · 카드 챔피언 고르기 (관리자)`, current: baseChamp(sigChamp(s)), note: '관리자는 보유 여부와 상관없이 정할 수 있어요. 선수가 나중에 가챠 보관함에서 다시 적용하면 그걸로 바뀌어요. 비우기 = 원래대로', onPick: (name) => {
+    if (!name) return saveCard(d.id, '', 0, '');
+    skinModal(s, name, 0);
+  } });
+}));
+function skinModal(s, name, tries) {
+  const c = S.champBy[name]; if (!c) return;
+  const list = skinList(name);
+  if (!list) { // 스킨 목록을 받는 중이면 잠시 기다렸다 다시 연다
+    if (tries === 0) modal(`${mh(`${esc(s.name)} · ${esc(name)} 스킨 선택`)}<p class="mut">스킨 목록을 불러오는 중…</p>`, 'tall');
+    if (tries < 20) return setTimeout(() => skinModal(s, name, tries + 1), 250);
+    return modal(`${mh(`${esc(s.name)} · ${esc(name)} 스킨 선택`)}<p class="mut sm">스킨 목록을 불러오지 못했어요(인터넷 연결 확인). 기본 스킨으로는 지금 바로 정할 수 있어요.</p>
+      <button class="btn pri" data-a="cardSkin" data-id="${s.id}" data-n="0" data-c="${esc(name)}" data-nm="기본">${esc(name)} 기본 스킨으로 정하기</button>`);
+  }
+  const url = (n) => `https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/${c.id === 'Fiddlesticks' ? 'FiddleSticks' : c.id}_${n}.jpg`;
+  const cur = s.p.champ === name ? +s.p.skin?.num || 0 : -1;
+  modal(`${mh(`${esc(s.name)} · ${esc(name)} 스킨 선택`)}
+    <p class="mut sm">고른 챔피언·스킨이 선수 카드·랭킹·홈 등 이 선수가 나오는 모든 화면에 보여요. <b>선수가 나중에 가챠 보관함에서 다른 챔피언·스킨을 적용하면 그걸로 바뀌어요.</b></p>
+    <div class="skgrid">${[[0, '기본'], ...list].map(([n, nm]) => `<button class="skp ${n === cur ? 'on' : ''}" data-a="cardSkin" data-id="${s.id}" data-n="${n}" data-c="${esc(name)}" data-nm="${esc(nm)}"><img src="${url(n)}" alt=""><span>${esc(nm)}</span></button>`).join('')}</div>`, 'tall').querySelectorAll('.skp img').forEach((im) => {
+    const b = im.closest('.skp'), drop = () => { b.remove(); skinBad(name, +b.dataset.n); }; // 일러스트가 없는 스킨은 빼고 기록
+    if (+b.dataset.n) { im.onerror = drop; if (im.complete && !im.naturalWidth) drop(); }
+  });
+}
+async function saveCard(id, champ, num, nm) {
+  if (!isAdmin()) return toast('관리자만 바꿀 수 있어요');
+  try { await S.store.patch('players', id, { champ, skin: { champ, num: +num || 0, name: +num ? nm : '', art: '' } }); closeModal(); toast(champ ? '선수 카드를 바꿨어요' : '선수 카드를 기본으로 되돌렸어요'); refresh(); }
+  catch (e) { toast('저장 실패: ' + (e.code || e.message)); }
+}
+act('cardSkin', (d) => saveCard(d.id, d.c, d.n, d.nm));

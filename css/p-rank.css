@@ -144,3 +144,19 @@ body.lite .lbr .sp-rays,body.lite .lbr .spot.s1::after{animation:none}
   .lbr .rowfx{display:none}
   .lbr .tbl.lb td.empty{width:100%;text-align:center}
 }
+
+/* 2026-12-16 2차: 휴대폰 1~3위 카드 이름 칸 위 검은 상자 제거(style.css 옛 '1~3위 줄 그림 흐리게' 규칙이 이름·순위 칸에 어두운 배경을 깔던 것 — 초상화는 td.art가 맡음) */
+.lbr .tbl.lb tr.top td.nm,.lbr .tbl.lb tr.top td.rk{background:none}
+/* 내 순위 강조 */
+.lbr .lb-me{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--lb-c2);background:linear-gradient(180deg,rgba(239,226,191,.14),rgba(201,173,114,.06));color:var(--lb-c1);font:600 13px var(--sans,inherit);cursor:pointer;box-shadow:0 0 18px -8px rgba(255,215,110,.6)}
+.lbr .lb-me .ic{width:15px;height:15px}.lbr .lb-me b{color:#fff;font-size:14px}
+.lbr .lb-me:hover{border-color:var(--lb-c1);background:rgba(239,226,191,.18)}
+.lbr .tbl.lb tbody tr.me{box-shadow:inset 3px 0 0 var(--lb-c1);background:linear-gradient(90deg,rgba(239,226,191,.10),rgba(239,226,191,.02) 60%)}
+.lbr .tbl.lb tbody tr.me .lb-nm b{color:var(--lb-c1)}
+.lbr .tbl.lb tbody tr.me .lb-nm b::after{content:"ME";margin-left:6px;padding:1px 5px;border-radius:4px;font:700 9.5px/1.4 var(--mono);letter-spacing:.1em;color:#17120a;background:var(--lb-c2);vertical-align:2px}
+.lbr .tbl.lb tbody tr.me.ping{animation:lbPing 1.4s ease-out}
+@keyframes lbPing{0%,30%{background:rgba(239,226,191,.32)}100%{background:linear-gradient(90deg,rgba(239,226,191,.10),rgba(239,226,191,.02) 60%)}}
+@media (max-width:640px){
+  .lbr .tbl.lb tbody tr.me{box-shadow:0 0 0 1px var(--lb-c2),0 0 22px -8px rgba(255,215,110,.5)}
+  .lbr .lb-me{min-height:34px;padding:0 12px}
+}

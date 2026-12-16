@@ -24,7 +24,7 @@ const LAZY_GET = [
   lazyPage('scores', () => Promise.all([import('./scores.js'), lazyCss('scores')]).then(([m]) => m)),
   lazyPage('lrank', () => Promise.all([import('./lrank.js'), lazyCss('lrank')]).then(([m]) => m)), // 라인 등수 매기기(2026-12-15)
   lazyPage('maker', () => Promise.all([import('./maker.js'), lazyCss('maker')]).then(([m]) => m)),
-  lazyPage('me', () => Promise.all([import('./me.js'), lazyCss('me')]).then(([m]) => m)), // 내 페이지 = 스카우팅 리포트
+  lazyPage('me', () => Promise.all([import('./me.js'), lazyCss('me'), lazyCss('gacha')]).then(([m]) => m)), // 내 페이지 = 스카우팅 리포트(카드 꾸미기 창은 p-gacha)
   lazyPage('recap', () => Promise.all([import('./recap.js'), lazyCss('recap')]).then(([m]) => m)),
   ...['xmas', 'xmasbag', 'xmasset'].map((p) => lazyPage(p, () => Promise.all([import('./xevent.js'), lazyCss('xevent')]).then(([m]) => m))),
 ];
@@ -122,7 +122,7 @@ function scoreNotice(add) {
 function notices() {
   const st = S.st, x = st.sum, out = [], P = st.P;
   const add = (tag, tone, title, body, href = '') => out.push({ tag, tone, title, body, href }); // href: 누르면 갈 화면(2026-11-30)
-  const pl = (s) => (s?.id ? `#/players/${encodeURIComponent(s.id)}` : '#/players');
+  const pl = (s) => (s?.id ? `#/me/${encodeURIComponent(s.id)}` : '#/players');
   if (settings().notice) add('공지', 'gold', esc(settings().notice.split('\n')[0]), esc(settings().notice.split('\n').slice(1).join(' ')));
   scoreNotice(add);
   if (!x.n) { add('안내', 'blue', '첫 경기를 기록해 보세요', '팀 구성하기에서 라인업을 짜고 결과를 저장하면 통계가 자동으로 쌓입니다.', '#/today'); return out; }
@@ -234,7 +234,7 @@ function chPopHTML(name) {
   const rows = st.list.map((s) => ({ s, v: s.champs?.[name] })).filter((x) => x.v?.g).sort((a, b) => b.v.g - a.v.g || b.v.w - a.v.w);
   const g = rows.reduce((a, x) => a + x.v.g, 0), w = rows.reduce((a, x) => a + x.v.w, 0);
   return `<div class="chp-h">${champIcon(name, 'sm')}<b>${esc(name)}</b><small>${g ? `${g}판 · 승률 ${pct(w, g)}%` : '기록 없음'}${S.page === 'champs' && CH.sz !== 'all' ? ` · ${szShort(CH.sz === 'cur' ? szCur() : CH.sz)}` : ''}</small></div>
-    ${rows.length ? `<ol class="chp-l">${rows.map(({ s, v }) => `<li><a href="#/players/${encodeURIComponent(s.id)}">${champIcon(sigChamp(s), 'face')}<span>${gname(s.id, s.name)}</span></a><b class="mono">${v.g}판</b><em class="mono ${wrClass(Math.round((v.w / v.g) * 100))}">${pct(v.w, v.g)}%</em><small class="mono">${v.w}승 ${v.g - v.w}패</small></li>`).join('')}</ol>` : '<p class="mut sm">이 챔피언을 한 사람이 아직 없어요.</p>'}`;
+    ${rows.length ? `<ol class="chp-l">${rows.map(({ s, v }) => `<li><a href="#/me/${encodeURIComponent(s.id)}">${champIcon(sigChamp(s), 'face')}<span>${gname(s.id, s.name)}</span></a><b class="mono">${v.g}판</b><em class="mono ${wrClass(Math.round((v.w / v.g) * 100))}">${pct(v.w, v.g)}%</em><small class="mono">${v.w}승 ${v.g - v.w}패</small></li>`).join('')}</ol>` : '<p class="mut sm">이 챔피언을 한 사람이 아직 없어요.</p>'}`;
 }
 function chPopClose() { document.getElementById('chpop')?.remove(); }
 act('chPop', (d, el) => {
@@ -403,14 +403,14 @@ function sideFill(it) {
 // ---- 아래 카드: 시즌 순위 Top 5 · 지금 뜨는 선수 ----
 function topCard() {
   const has = S.st.matches.length, k = has ? szCur() : '', ss = has ? szStats(k) : null, top = ss ? ss.ranked.slice(0, 5) : [];
-  const body = top.length ? `<ol class="hm-rk">${top.map((s, i) => `<li><a href="#/players/${encodeURIComponent(s.id)}"><em class="mono r${i + 1}">${i + 1}</em><b>${esc(s.name)}</b><span class="mono">${s.wr}%</span><small class="mono">${s.g}판</small></a></li>`).join('')}</ol>`
+  const body = top.length ? `<ol class="hm-rk">${top.map((s, i) => `<li><a href="#/me/${encodeURIComponent(s.id)}"><em class="mono r${i + 1}">${i + 1}</em><b>${esc(s.name)}</b><span class="mono">${s.wr}%</span><small class="mono">${s.g}판</small></a></li>`).join('')}</ol>`
     : `<p class="hm-big hm-none"><b>순위 집계 전</b></p><p class="hm-sub">${has ? `시즌 경기를 ${ss.need || 1}판 이상 하면 순위에 올라요` : '경기를 기록하면 순위가 생겨요'}</p>`;
   return `<section class="hm-card hm-top5" data-k="top5"><a class="hm-ch" href="#/rank" data-a="szHome"><b>${ic('crown')}시즌 순위</b><span class="grow"></span><small>${has ? esc(szName(k)) + ' →' : '→'}</small></a><div class="hm-cb">${body}</div></section>`;
 }
 function hotCard() {
   const hot = S.st.list.filter((s) => s.cur >= 2).sort((a, b) => b.cur - a.cur || b.mmr - a.mmr).slice(0, 4);
   const list = hot.length ? hot : [...S.st.list].filter((s) => s.g > 0).sort((a, b) => b.mmr - a.mmr).slice(0, 4);
-  const body = list.length ? `<ol class="hm-hot">${list.map((s) => `<li><a href="#/players/${encodeURIComponent(s.id)}"><b>${esc(s.name)}</b>${hot.length ? `<em class="mono">${s.cur}연승</em>` : `<em class="mono mm">MMR ${Math.round(s.mmr)}</em>`}<span class="hm-rf">${s.recent.map((w) => `<i class="${w ? 'w' : 'l'}"></i>`).join('')}</span></a></li>`).join('')}</ol>`
+  const body = list.length ? `<ol class="hm-hot">${list.map((s) => `<li><a href="#/me/${encodeURIComponent(s.id)}"><b>${esc(s.name)}</b>${hot.length ? `<em class="mono">${s.cur}연승</em>` : `<em class="mono mm">MMR ${Math.round(s.mmr)}</em>`}<span class="hm-rf">${s.recent.map((w) => `<i class="${w ? 'w' : 'l'}"></i>`).join('')}</span></a></li>`).join('')}</ol>`
     : `<p class="hm-big hm-none"><b>기록 없음</b></p><p class="hm-sub">경기를 기록하면 선수들이 보여요</p>`;
   return `<section class="hm-card hm-hotc" data-k="hot"><a class="hm-ch" href="#/rank"><b>${ic(hot.length ? 'flame' : 'scores')}${hot.length ? '연승 중' : 'MMR 상위'}</b><span class="grow"></span><small>최근 5판 →</small></a><div class="hm-cb">${body}</div></section>`;
 }
@@ -609,7 +609,7 @@ page('rank', {
     const rkOf = (s, i) => (srk ? s.srk : i + 1);
     // 시상대: 시즌 순위면 순위에 든 1~3위, 아니면 지금 정렬 기준의 1~3위. 큰 숫자는 늘 OVR(승률은 아랫줄)
     const medal = ['CHAMPION', 'RUNNER-UP', 'THIRD'], top = LB.view === 'all' ? (srk ? ss.ranked.slice(0, 3) : rows.slice(0, 3)) : [];
-    const spot = top.map((s, i) => `<a class="spot s${i + 1}" href="#/players/${s.id}" style="--img:url('${artUrl(sig(s))}');--d:${i}">
+    const spot = top.map((s, i) => `<a class="spot s${i + 1}" href="#/me/${s.id}" style="--img:url('${artUrl(sig(s))}');--d:${i}">
       <i class="sp-art" aria-hidden="true"></i><i class="sp-rays" aria-hidden="true"></i><i class="sp-veil" aria-hidden="true"></i>
       <span class="sp-rk mono">${i + 1}</span>
       <div class="sp-body"><small class="mono">${medal[i]}${pv && pv[s.id] !== i + 1 ? ' ' + chgHTML(i + 1, pv[s.id]) : ''}</small><b>${gname(s.id, s.name)}</b>
@@ -620,17 +620,21 @@ page('rank', {
     const topCls = (s, i) => (srk ? (s.srk && s.srk <= 3 ? 'top t' + s.srk : s.srk ? '' : 'unr') : i < 3 ? 'top t' + (i + 1) : '');
     const sum = [ss ? `시즌 <b class="mono">${x.n}</b>경기` : `통산 <b class="mono">${x.n}</b>경기`, `내전 <b class="mono">${x.days}</b>일`, `참가 <b class="mono">${x.active}</b>명`, st.lastDay ? `최근 내전 <b class="mono">${fmtDay(st.lastDay).slice(5)}</b>` : ''].filter(Boolean).join('<i></i>');
     const head = cols.map((c) => `<th data-a="lbSort" data-k="${c[0]}" class="s ${c[4] || ''} ${!srk && sortCol[0] === c[0] ? 'on' : ''}">${c[1]}${!srk && sortCol[0] === c[0] ? (LB.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('');
+    // 내 순위 강조: 로그인한 선수(없으면 내 페이지에서 고른 선수) 줄을 금색 테두리 + 머리에 '내 순위' 바로가기
+    let me = loginId(); if (!me) try { me = localStorage.getItem('naejeon:me:' + S.key) || ''; } catch {}
+    const mi = me ? rows.findIndex((s) => s.id === me) : -1, myRk = mi < 0 ? 0 : srk ? rows[mi].srk : mi + 1;
+    const meBtn = mi < 0 ? '' : `<button class="lb-me" data-a="lbMe">${ic('user')}<span>내 순위</span><b class="mono">${myRk ? `${myRk}위` : '–'}</b></button>`;
     const nmCell = (s, i) => `<td class="l nm"><span class="lb-nm"><b class="gtint">${gname(s.id, s.name)}</b><small>${LANE_ICON[s.mainLane]}${LANE_NAME[s.mainLane]}</small></span></td>`;
     return `<div class="lbr">
-    <header class="h2row lb-hd"><div class="lb-tt"><small class="mono">LEAGUE STANDINGS</small><h1>${ic('rank')}랭킹 <span class="tag gold">${ss ? `SEASON ${szNo(szk)}` : 'ALL-TIME'}</span></h1><p class="lb-sum">${sum}</p></div><span class="grow"></span>
+    <header class="h2row lb-hd"><div class="lb-tt"><small class="mono">LEAGUE STANDINGS</small><h1>${ic('rank')}랭킹 <span class="tag gold">${ss ? `SEASON ${szNo(szk)}` : 'ALL-TIME'}</span></h1><p class="lb-sum">${sum}</p></div><span class="grow"></span>${meBtn}
       <div class="seg lb-seg">${[['all', '종합'], ['score', '라인 점수'], ['lane', '라인별 승률']].map(([k, t]) => `<button class="${LB.view === k ? 'on' : ''}" data-a="lbView" data-v="${k}">${t}</button>`).join('')}</div></header>
     ${LB.view !== 'score' ? szBar(szk, ss) : ''}
     ${top.length ? `<div class="spots${top.length < 3 ? ' few' : ''}">${spot}</div>` : ''}
     <div class="lbx"><div class="tw lbw"><table class="tbl lb v-${LB.view}">
       <thead><tr><th>#</th><th class="l">소환사</th>${head}<th class="art"></th></tr></thead>
-      <tbody>${rows.map((s, i) => `<tr class="${topCls(s, i)}" data-a="goPlayer" data-id="${s.id}" style="--d:${Math.min(i, 14)}"><td class="rk mono">${rk(s, i)}${pv ? chgHTML(rkOf(s, i), pv[s.id]) : ''}</td>${nmCell(s, i)}${cols.map((c) => `<td class="num ${c[4] || ''}" data-l="${esc(c[1].replace(/<[^>]+>/g, ''))}">${c[3](s)}</td>`).join('')}<td class="art"><u class="rowfx"></u><i data-art="${artUrl(sig(s))}" title="${esc(sig(s))}"></i></td></tr>`).join('') || `<tr><td colspan="20" class="empty">${ss && !ss.n ? '이 시즌 경기가 아직 없어요. 첫 내전을 기록하면 순위가 생겨요.' : '조건에 맞는 선수가 없습니다.'}</td></tr>`}</tbody>
+      <tbody>${rows.map((s, i) => `<tr class="${topCls(s, i)}${i === mi ? ' me' : ''}" data-a="goPlayer" data-id="${s.id}" style="--d:${Math.min(i, 14)}"><td class="rk mono">${rk(s, i)}${pv ? chgHTML(rkOf(s, i), pv[s.id]) : ''}</td>${nmCell(s, i)}${cols.map((c) => `<td class="num ${c[4] || ''}" data-l="${esc(c[1].replace(/<[^>]+>/g, ''))}">${c[3](s)}</td>`).join('')}<td class="art"><u class="rowfx"></u><i data-art="${artUrl(sig(s))}" title="${esc(sig(s))}"></i></td></tr>`).join('') || `<tr><td colspan="20" class="empty">${ss && !ss.n ? '이 시즌 경기가 아직 없어요. 첫 내전을 기록하면 순위가 생겨요.' : '조건에 맞는 선수가 없습니다.'}</td></tr>`}</tbody>
     </table></div></div>
-    <p class="hint lb-hint">머리글을 누르면 정렬돼요${srk ? '' : ss ? ' (<button class="lnk" data-a="lbSort" data-k="srk">시즌 순위로 되돌리기</button>)' : ''}. 줄을 누르면 선수 카드가 열려요. ▲▼ = 지난 내전 전 대비 순위 변동 · MMR 추이 = 최근 12판 · OVR = 내전 MMR 50% + 상위 3개 라인 점수 50%. MMR은 시즌이 바뀌어도 이어져요.</p></div>`;
+    <p class="hint lb-hint">머리글을 누르면 정렬돼요${srk ? '' : ss ? ' (<button class="lnk" data-a="lbSort" data-k="srk">시즌 순위로 되돌리기</button>)' : ''}. 줄을 누르면 그 선수의 리포트가 열려요. ▲▼ = 지난 내전 전 대비 순위 변동 · MMR 추이 = 최근 12판 · OVR = 내전 MMR 50% + 상위 3개 라인 점수 50%. MMR은 시즌이 바뀌어도 이어져요.</p></div>`;
   },
   after(entering) {
     if (!entering) return;
@@ -662,7 +666,8 @@ function szBar(k, ss) {
 }
 act('szMore', (d, el) => { LB.more = !LB.more; el.closest('.sz-bar')?.classList.toggle('more', LB.more); el.setAttribute('aria-expanded', LB.more); }); // 다시 그리지 않고 칸만 펼침/접기
 act('lbSort', (d) => { if (LB.sort === d.k) LB.dir *= -1; else { LB.sort = d.k; LB.dir = -1; } refresh(); });
-act('goPlayer', (d) => go('#/players/' + d.id));
+act('lbMe', () => { const r = document.querySelector('#main .tbl.lb tr.me'); if (!r) return; r.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); r.classList.remove('ping'); void r.offsetWidth; r.classList.add('ping'); });
+act('goPlayer', (d) => go('#/me/' + d.id));
 act('copyLink', async () => {
   const url = location.origin + location.pathname + location.search;
   try { await navigator.clipboard.writeText(url); toast('초대 링크를 복사했습니다'); } catch { prompt('이 링크를 복사하세요', url); }
@@ -685,7 +690,7 @@ export function matchCard(m, tools = true) {
   const mi = S.st.MI[m.id];
   const team = (side) => `<div class="team ${side} ${m.winner === side ? 'win' : 'lose'}">
     <div class="th"><b>${side === 'blue' ? 'BLUE' : 'RED'}</b><em>${m.winner === side ? 'VICTORY' : 'DEFEAT'}</em><small class="mono">${mi.bs !== undefined ? (side === 'blue' ? mi.bs : mi.rs) : ''}</small></div>
-    ${m[side].map((id, i) => { const k = m.kda?.[id]; return `<div class="pl">${LANE_ICON[LANES[i]]}${champIcon(m.champs?.[side]?.[i], 'sm')}<a href="#/players/${id}">${gname(id)}</a>${k ? `<small class="mono">${k.join('/')}</small>` : ''}</div>`; }).join('')}
+    ${m[side].map((id, i) => { const k = m.kda?.[id]; return `<div class="pl">${LANE_ICON[LANES[i]]}${champIcon(m.champs?.[side]?.[i], 'sm')}<a href="#/me/${id}">${gname(id)}</a>${k ? `<small class="mono">${k.join('/')}</small>` : ''}</div>`; }).join('')}
     ${(m.bans?.[side] || []).some(Boolean) ? `<div class="bans">BAN ${m.bans[side].filter(Boolean).map((b) => champIcon(b, 'sm')).join('')}</div>` : ''}
   </div>`;
   return `<div class="mcard${takeFresh(m.id)}">
@@ -841,10 +846,10 @@ export function exportMatches() {
 act('exportCsv', exportMatches);
 
 // ---------- 챔피언 ----------
-const CH = { sort: 'tier', dir: 1, q: '', lane: 'all', si: 0, t: 0, sz: 'all' }; // 처음엔 전체 챔피언 티어 · sz: 시즌 고르기('all' = 통산, 'cur' = 이번 시즌, 그 밖 = 시즌 키)
+const CH = { sort: 'tier', dir: 1, q: '', lane: 'all', sz: 'all' }; // 처음엔 전체 챔피언 티어 · sz: 시즌 고르기('all' = 통산, 'cur' = 이번 시즌, 그 밖 = 시즌 키)
 // 시즌 고르기(랭킹과 같은 모양): 시즌 통계는 시즌마다 한 번만 계산해 기억(core.js szStats)
 const chSzSeg = () => { const cur = szCur(); return `<div class="sz-seg ch-sz" role="tablist">${szList().map((q) => `<button class="${(CH.sz === 'cur' ? cur : CH.sz) === q ? 'on' : ''}" data-a="chSz" data-v="${q === cur ? 'cur' : q}" role="tab">${szShort(q)}${q === cur ? '<i>진행 중</i>' : ''}</button>`).join('')}<button class="${CH.sz === 'all' ? 'on' : ''}" data-a="chSz" data-v="all" role="tab">통산</button></div>`; };
-act('chSz', (d) => { CH.sz = d.v; CH.si = 0; refresh(); });
+act('chSz', (d) => { CH.sz = d.v; refresh(); });
 // 티어: 보정 승률(표본이 적을수록 50%에 가깝게) + 선택 빈도 가산점
 const tierVal = (c, maxG) => ((c.w + 3) / (c.g + 6)) * 100 + (c.g / maxG) * 8;
 function tierOf(c, maxG) {
@@ -858,18 +863,11 @@ page('champs', {
     const all = st.champs.map((c) => ({ ...c, tier: tierOf(c, maxG) }));
     const picked = all.filter((c) => c.g), totalPicks = picked.reduce((a, c) => a + c.g, 0);
     if (!picked.length) return `<h1>${ic('champs')}챔피언 분석</h1>${chSzSeg()}<div class="panel empty">${CH.sz === 'all' ? '챔피언 기록이 없습니다. 경기 입력 때 챔피언을 고르면 이곳에 티어와 통계가 쌓입니다.' : '이 시즌에는 아직 챔피언 기록이 없어요.'}</div>`;
-    const val = { tier: (c) => c.tier || 9, g: (c) => c.g, w: (c) => c.w, wr: (c) => (c.g ? c.w / c.g : -1), ban: (c) => c.ban };
+    const val = { tier: (c) => c.tier || 9, g: (c) => c.g, w: (c) => c.w, wr: (c) => (c.g ? c.w / c.g : -1) };
     CH.rows = all.map((c) => ({ name: c.name, key: c.name.replace(/\s/g, ''), tier: c.tier, g: c.g, w: c.w }));
     const rows = [...all].sort((a, b) => CH.dir * (val[CH.sort](a) - val[CH.sort](b)) || b.g - a.g || b.w - a.w);
     const th = (k, t) => `<th class="s ${CH.sort === k ? 'on' : ''}" data-a="chSort" data-k="${k}">${t}${CH.sort === k ? (CH.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`;
     const q2 = picked.filter((c) => c.g >= 2), best = [...q2].sort((a, b) => b.w / b.g - a.w / a.g || b.g - a.g)[0], worst = [...q2].sort((a, b) => a.w / a.g - b.w / b.g || b.g - a.g)[0];
-    const banned = [...all].sort((a, b) => b.ban - a.ban)[0];
-    const wide = [...st.list].sort((a, b) => b.champKinds - a.champKinds)[0];
-    // 선수별 시그니처(가장 많이 쓴 챔피언). 2판 이상인 선수가 있으면 그 선수들만, 없으면 전원
-    let sigs = st.list.map((x) => { const e = Object.entries(x.champs).sort((a, b) => b[1].g - a[1].g || b[1].w - a[1].w)[0]; return e ? { s: x, n: e[0], ...e[1] } : null; }).filter(Boolean).sort((a, b) => b.g - a.g || b.w - a.w);
-    if (sigs.some((x) => x.g >= 2)) sigs = sigs.filter((x) => x.g >= 2);
-    sigs = sigs.slice(0, 12);
-    CH.si %= Math.max(1, sigs.length);
     const ins = (cap, title, name, sub, tone, cls = '') => `<div class="ins ${tone} ${cls}" style="--img:url('${tileUrl(name)}')"><small>${cap}</small><span>${title}</span><b>${esc(name || '—')}</b><em>${sub}</em></div>`;
     const topN = picked.slice(0, 7), topMax = topN[0].g;
     // "전체" 탭에서도 표시를 유지한다: 어느 한 라인에서라도 OP/꿀벌이면 붙인다(둘 다면 OP 우선)
@@ -878,35 +876,20 @@ page('champs', {
     const tl = CH.lane === 'all' ? picked.map((c) => ({ ...c, mark: marks[c.name] })) : laneTierList(CH.lane, st);
     return `<div class="h2row"><h1>${ic('champs')}챔피언 분석</h1><span class="tag">${picked.length}종 · ${totalPicks}픽 · 다양성 ${Math.round((picked.length / totalPicks) * 100)}%</span><span class="grow"></span><span class="chq-w"><input id="chq" class="inp" placeholder="챔피언 검색" value="${esc(CH.q)}" data-i="chQ" autocomplete="off" aria-controls="chq-r"><span class="chq-r" id="chq-r" hidden></span></span></div>
     ${chSzSeg()}
-    <div class="chtop">
+    <div class="chtop lean">
       <div class="stat gold toprank"><small>MOST PICKED · 선택 순위 TOP ${topN.length}</small><div class="trk">${topN.map((c, i) => `<div class="trk-r r${i + 1}" style="--d:${i}"><i class="mono">${i + 1}</i>${champIcon(c.name, 'sm')}<span>${esc(c.name)}</span><u><s style="width:${(c.g / topMax) * 100}%"></s></u><b class="mono">${c.g}<small>픽</small></b><em class="mono ${wrClass(pct(c.w, c.g))}">${pct(c.w, c.g)}%</em></div>`).join('')}</div></div>
       ${best ? ins('HIGHEST WIN RATE', '최고 승률 (2픽 이상)', best.name, `${best.g}전 ${best.w}승 · ${pct(best.w, best.g)}%`, 'teal') : '<div></div>'}
       ${worst && worst !== best ? ins('LOWEST WIN RATE', '고전 중인 카드', worst.name, `${worst.g}전 ${worst.w}승 · ${pct(worst.w, worst.g)}%`, 'red') : '<div></div>'}
-      ${ins('MOST PICKED', '최다 선택', picked[0].name, `${picked[0].g}픽 · 승률 ${pct(picked[0].w, picked[0].g)}%`, 'gold')}
-      ${ins('MOST BANNED', '최다 밴', banned?.ban ? banned.name : '', banned?.ban ? `${banned.ban}회 밴` : '밴 기록 없음', 'red')}
-      ${stat('users', '최다 챔피언 폭', wide?.champKinds ? esc(wide.name) : '-', wide?.champKinds ? `${wide.champKinds}종 사용` : '', 'blue')}
-      <div class="sigrot" id="sigrot">${sigs.map((x, i) => ins('SIGNATURE PICK', `${esc(x.s.name)}의 시그니처`, x.n, `${x.g}판 · 승률 ${pct(x.w, x.g)}%`, 'blue', i === CH.si ? 'on' : '')).join('') || ins('SIGNATURE PICK', '시그니처', '', '기록 없음', 'blue', 'on')}${sigs.length > 1 ? `<div class="sigdots">${sigs.slice(0, 12).map((_, i) => `<i class="${i === CH.si ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div>
     </div>
     <div class="sec-h"><h2>티어 리스트</h2><span class="mut sm">보정 승률(표본 반영) + 선택 빈도 기준 · 내전 데이터 한정</span><span class="grow"></span><span class="asof mono">기준 ${today()}</span></div>
     ${laneSeg(CH.lane, 'chLane', true)}
     <div class="tiers">${tierRows(tl, { pctOn: true }) || `<p class="mut sm center">${CH.lane === 'all' ? '' : LANE_NAME[CH.lane] + ' '}챔피언 기록이 아직 없습니다.</p>`}</div>
     <div class="sec-h"><h2>전체 통계</h2></div>
-    <div class="tw"><table class="tbl"><thead><tr>${th('tier', '티어')}<th class="l">챔피언</th>${th('g', '픽')}${th('w', '승')}${th('wr', '승률')}${th('ban', '밴')}<th class="l">주 사용자</th></tr></thead>
+    <div class="tw"><table class="tbl"><thead><tr>${th('tier', '티어')}<th class="l">챔피언</th>${th('g', '픽')}${th('w', '승')}${th('wr', '승률')}</tr></thead>
     <tbody id="chtb">${rows.map((c) => {
-      const u = Object.entries(c.users).sort((a, b) => b[1] - a[1]), key = c.name.replace(/\s/g, '');
-      return `<tr data-n="${esc(key)}" ${q && !key.includes(q) ? 'hidden' : ''}><td>${c.tier ? `<span class="tbadge t${c.tier}">${c.tier}</span>` : '<span class="mut">-</span>'}</td><td class="l nm chp" data-a="chPop" data-n="${esc(c.name)}">${champIcon(c.name, 'sm')} ${esc(c.name)}</td>${num(`<span class="mono">${c.g}</span>`)}${num(`<span class="mono">${c.w}</span>`)}${num(wrBar(c.w, c.g))}${num(`<span class="mono">${c.ban || '-'}</span>`)}<td class="l users">${u.slice(0, 5).map(([id, n]) => `<span>${pname(id)}<small class="mono">${n}</small></span>`).join('')}</td></tr>`;
-    }).join('')}<tr class="ch-none" ${rows.some((c) => !q || c.name.replace(/\s/g, '').includes(q)) ? 'hidden' : ''}><td colspan="7" class="empty">검색 결과가 없습니다.</td></tr></tbody></table></div>`;
-  },
-  after() { // 시그니처 칸: 4초마다 다음 선수로
-    clearInterval(CH.t);
-    CH.t = setInterval(() => {
-      if (S.page !== 'champs') return clearInterval(CH.t);
-      const box = document.getElementById('sigrot'), cards = box ? box.querySelectorAll('.ins') : [];
-      if (cards.length < 2 || box.matches(':hover') || document.visibilityState !== 'visible') return;
-      CH.si = (CH.si + 1) % cards.length;
-      cards.forEach((c, i) => c.classList.toggle('on', i === CH.si));
-      box.querySelectorAll('.sigdots i').forEach((c, i) => c.classList.toggle('on', i === CH.si));
-    }, 4000);
+      const key = c.name.replace(/\s/g, '');
+      return `<tr data-n="${esc(key)}" ${q && !key.includes(q) ? 'hidden' : ''}><td>${c.tier ? `<span class="tbadge t${c.tier}">${c.tier}</span>` : '<span class="mut">-</span>'}</td><td class="l nm chp" data-a="chPop" data-n="${esc(c.name)}">${champIcon(c.name, 'sm')} ${esc(c.name)}</td>${num(`<span class="mono">${c.g}</span>`)}${num(`<span class="mono">${c.w}</span>`)}${num(wrBar(c.w, c.g))}</tr>`;
+    }).join('')}<tr class="ch-none" ${rows.some((c) => !q || c.name.replace(/\s/g, '').includes(q)) ? 'hidden' : ''}><td colspan="5" class="empty">검색 결과가 없습니다.</td></tr></tbody></table></div>`;
   },
 });
 act('chLane', (d) => { CH.lane = d.l; refresh(); });

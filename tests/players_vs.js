@@ -53,10 +53,6 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await P.click('.vs-games .vs-g'); await P.waitForSelector('#modal.on', { timeout: 4000 }).catch(() => {});
   ok(!!(await P.$('#modal.on')), '함께한 경기를 누르면 경기 상세 창');
   await P.keyboard.press('Escape'); await P.waitForTimeout(400);
-  // 선수 상세에서 들어가기
-  await open(P, `players/${a}`, 1200);
-  const btn = await P.$(`a[href="#/players/vs/${a}"]`);
-  ok(!!btn, "선수 상세 위쪽에 '다른 선수와 비교' 버튼");
   ok(be.writes === w0, `비교 화면은 쓰기 0 (읽기 차이 ${be.reads - r0}: 화면 이동 중 다른 구독 포함)`);
   ok(!P.errs.length, '오류 없음 ' + P.errs.join(' | '));
 
