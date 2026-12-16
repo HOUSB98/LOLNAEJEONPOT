@@ -678,6 +678,7 @@ const mfFade = () => document.querySelectorAll('#main .mfx').forEach((x) => { co
 document.addEventListener('scroll', (e) => { if (e.target.classList?.contains('mf-chips')) mfFade(); }, { capture: true, passive: true });
 addEventListener('resize', () => S.page === 'matches' && mfFade(), { passive: true });
 page('matches', {
+  css: ['matches'], // 화면 전용 스타일(css/p-matches.css): 검정·금 판 · 미드나잇·버건디 · 금빛 승리
   after() { mfFade(); },
   render() {
     const st = S.st, days = [...st.days].reverse();

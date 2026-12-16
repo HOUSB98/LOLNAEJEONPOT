@@ -1,0 +1,36 @@
+/* 경기 기록 화면 전용(2026-12-16): 경매 화면과 같은 검정·금 판 + 미드나잇(블루)·버건디(레드) + 금빛 승리.
+   이 화면에서만 블루·레드 값을 바꾼다(다른 화면의 팀 색은 그대로). 효과: 마우스를 올리면 카드 테두리가 금빛으로, 새 경기 카드에 빛 한 번(style.css .mcard.fresh), 승리 팀 쪽 은은한 금빛 */
+#main[data-pg="matches"]{--blue:#7f97cc;--red:#c06c7c;--mt-bl:#5a78b8;--mt-rd:#a84a5c;--mt-ln:rgba(233,214,170,.13);--mt-ln2:rgba(233,214,170,.3)}
+
+/* 판: 경매처럼 검정·금 */
+#main[data-pg="matches"] .panel.mf{background:linear-gradient(180deg,rgba(20,22,30,.84),rgba(10,12,18,.9));border-color:var(--mt-ln);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,244,214,.05),0 22px 50px -32px #000}
+#main[data-pg="matches"] .mfx::after{background:linear-gradient(90deg,transparent,#0e1017 85%)}
+#main[data-pg="matches"] .mf-chip{background:rgba(255,255,255,.025);border-color:var(--mt-ln)}
+#main[data-pg="matches"] .mf-chip:hover{border-color:var(--mt-ln2)}
+#main[data-pg="matches"] .mf-day{border-bottom-color:var(--mt-ln)}
+
+/* 경기 카드 */
+#main[data-pg="matches"] .mcard{position:relative;background:linear-gradient(180deg,rgba(20,22,30,.86),rgba(10,12,18,.92));border-color:var(--mt-ln);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,244,214,.05),0 18px 40px -30px #000;transition:border-color .25s,box-shadow .25s,transform .25s}
+#main[data-pg="matches"] .mcard::before{content:"";position:absolute;left:18px;right:18px;top:0;height:1px;z-index:3;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(239,226,191,.4),transparent)}
+@media (hover:hover){#main[data-pg="matches"] .mcard:hover{border-color:rgba(233,214,170,.42);box-shadow:inset 0 1px 0 rgba(255,244,214,.08),0 0 0 1px rgba(217,164,65,.12),0 0 26px -8px rgba(217,164,65,.38),0 18px 40px -28px #000}}
+#main[data-pg="matches"] .mhd{background:rgba(255,244,214,.018);border-bottom-color:var(--mt-ln)}
+#main[data-pg="matches"] .mcard .vs{border-radius:0 0 14px 14px}
+#main[data-pg="matches"] .team.blue{border-right-color:var(--mt-ln)}
+
+/* 팀 머리: 팀 색은 글자와 가는 선에만 */
+#main[data-pg="matches"] .team{position:relative}
+#main[data-pg="matches"] .team::after{content:"";position:absolute;left:12px;right:12px;top:0;height:2px;border-radius:0 0 2px 2px;opacity:.55;pointer-events:none}
+#main[data-pg="matches"] .team.blue::after{background:linear-gradient(90deg,var(--mt-bl),transparent)}
+#main[data-pg="matches"] .team.red::after{background:linear-gradient(270deg,var(--mt-rd),transparent)}
+#main[data-pg="matches"] .team.blue .th b{color:#8ea6d8}
+#main[data-pg="matches"] .team.red .th b{color:#cf7f8e}
+#main[data-pg="matches"] .team.blue .pl a{color:#cdd7ee}
+#main[data-pg="matches"] .team.red .pl a{color:#efd0d5}
+#main[data-pg="matches"] .pl a:hover{color:var(--gold2)}
+#main[data-pg="matches"] .team.lose{opacity:.6}
+
+/* 승리 팀: 팀 색 대신 은은한 금빛(위쪽 금빛 선 + 아래로 옅어지는 번짐) */
+#main[data-pg="matches"] .team.win{background:linear-gradient(180deg,rgba(255,244,214,.035),transparent 60%)}
+#main[data-pg="matches"] .team.win::before{background:radial-gradient(120% 70% at 50% 0,rgba(217,164,65,.13),transparent 70%);box-shadow:inset 0 1px 0 rgba(246,227,168,.55)}
+#main[data-pg="matches"] .team.win::after{opacity:.35}
+#main[data-pg="matches"] .team.win .th em{color:var(--gold2);text-shadow:0 0 12px rgba(217,164,65,.55)}
