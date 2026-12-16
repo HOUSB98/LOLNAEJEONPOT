@@ -230,10 +230,10 @@ export function laneReport(st, id, lane) {
     const arr = peers.map((x) => x.v[k]).filter((x) => x !== null && x !== undefined);
     let p = null; if (arr.length >= 3) { let b = 0, t = 0; for (const x of arr) { if (lower ? x > v : x < v) b++; else if (x === v) t++; } p = Math.round(((b + t / 2) / arr.length) * 100); }
     const ratio = k === 'laneG' || k === 'laneC' ? v / 0.5 : base ? v / base : 1;
-    return { k, name, v: fmt(v), base: fmt(base), p, good: lower ? ratio < 0.9 : ratio > 1.1, bad: lower ? ratio > 1.12 : ratio < 0.9, ratio };
+    return { k, name, v: fmt(v), base: fmt(base), p, g: gradeOf(p), good: lower ? ratio < 0.9 : ratio > 1.1, bad: lower ? ratio > 1.12 : ratio < 0.9, ratio };
   }).filter(Boolean);
   const ps = items.map((x) => x.p).filter((x) => x !== null), sc = ps.length ? mean(ps) : null;
-  const grade = sc === null ? null : sc >= 80 ? 'S' : sc >= 62 ? 'A' : sc >= 40 ? 'B' : sc >= 22 ? 'C' : 'D';
+  const grade = gradeOf(sc === null ? null : Math.round(sc));
   const best = [...items].filter((x) => x.p !== null).sort((a, b) => b.p - a.p)[0], worst = [...items].filter((x) => x.p !== null).sort((a, b) => a.p - b.p)[0];
   const nm = LANE_NAME[lane];
   let say;
@@ -265,6 +265,37 @@ const CAT_TXT = {
 };
 export const AXES = [['ovr', '실력', 'OVR'], ['wr', '승률', '승률'], ['form', '폼', '최근 10판 승률'], ['clutch', '역전력', '열세 예상 경기 승률'], ['stable', '안정감', '우세 예상 경기 승률'], ['pool', '챔프 폭', '챔피언 가짓수']];
 const GRADES = [[85, 'S'], [65, 'A'], [40, 'B'], [20, 'C'], [0, 'D']];
+// 세부 지표 하나의 등급(리그·라인 백분위 기준, 종합 등급과 같은 기준: S 85 · A 65 · B 40 · C 20 이상)
+export const gradeOf = (p) => (p === null || p === undefined ? null : GRADES.find(([t]) => p >= t)[1]);
+// 핵심 스탯 등급: 리플레이 3판 이상 선수끼리 비교. 라인마다 기준이 다른 값은 라인 보정 지수(idx)로 비교해 공정하게
+const SF = { n2: (v) => v.toFixed(2), n1: (v) => v.toFixed(1), p: (v) => `${Math.round(v * 100)}%`, i: (v) => Math.round(v).toLocaleString(), rt: (v) => `${Math.round(v * 100)}:${100 - Math.round(v * 100)}` };
+const IXS = (k) => (A) => (A.idx[k] === null || A.idx[k] === undefined ? '' : `평균 대비 ${Math.round(A.idx[k])}`);
+export const STAT_KEYS = [
+  ['inb', '평균 인분', (A) => A.inb, SF.n2, (A) => A.inb, (A) => `판별 평균 ${A.rank.toFixed(1)}위`],
+  ['kda', 'KDA', (A) => A.kda, SF.n2, (A) => A.idx.kda, (A) => `${A.k.toFixed(1)} / ${A.d.toFixed(1)} / ${A.a.toFixed(1)}`],
+  ['kp', '킬 관여', (A) => A.v.kp, SF.p, (A) => A.idx.kp, IXS('kp')],
+  ['dmgSh', '팀 내 딜 비중', (A) => A.v.dmgSh, SF.p, (A) => A.idx.dmgSh, IXS('dmgSh')],
+  ['dpm', '분당 딜', (A) => A.v.dpm, SF.i, (A) => A.idx.dpm, IXS('dpm')],
+  ['gpm', '분당 골드', (A) => A.v.gpm, SF.i, (A) => A.idx.gpm, IXS('gpm')],
+  ['cspm', '분당 CS', (A) => A.v.cspm, SF.n1, (A) => A.idx.cspm, IXS('cspm')],
+  ['vpm', '분당 시야', (A) => A.v.vpm, SF.n2, (A) => A.idx.vpm, IXS('vpm')],
+  ['dthpm', '분당 데스', (A) => A.v.dthpm, SF.n2, (A) => A.idx.dthpm, (A) => (A.idx.dthpm === null ? '' : `평균 대비 ${Math.round(A.idx.dthpm)}(높을수록 덜 죽음)`)],
+  ['laneG', '맞라인 골드', (A) => A.v.laneG, SF.rt, (A) => A.v.laneG, () => '맞라인 = 50:50'],
+  ['mvpR', 'MVP 비율', (A) => A.mvp / A.n, SF.p, (A) => A.mvp / A.n, (A) => `MVP ${A.mvp} · ACE ${A.ace} · ${A.n}판`],
+];
+export function statGrades(st, id) {
+  const o = memo(st); (o.sg ||= {});
+  if (o.sg[id]) return o.sg[id];
+  const A = agg(st, id); if (!A) return (o.sg[id] = []);
+  const peers = (o.sgPeers ||= Object.keys(perf(st).byPid).map((pid) => agg(st, pid)).filter((x) => x && x.n >= 3));
+  return (o.sg[id] = STAT_KEYS.map(([k, label, val, fmt, pv, sub]) => {
+    const v = val(A), me = pv(A);
+    if (v === null || v === undefined || Number.isNaN(v)) return { k, label, val: '—', sub: '', p: null, g: null };
+    const arr = peers.map(pv).filter((x) => x !== null && x !== undefined && !Number.isNaN(x));
+    let p = null; if (arr.length >= 3 && me !== null && me !== undefined) { let b = 0, t = 0; for (const x of arr) { if (x < me) b++; else if (x === me) t++; } p = Math.round(((b + t / 2) / arr.length) * 100); }
+    return { k, label, val: fmt(v), sub: sub(A), p, g: gradeOf(p) };
+  }));
+}
 
 export function analyze(st, id) {
   const o = memo(st); (o.an ||= {});
