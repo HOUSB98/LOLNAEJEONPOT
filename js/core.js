@@ -143,7 +143,7 @@ export function lazyCss(name) {
 }
 // 늘 들어 있는 화면(선수 카드·팀 구성·가챠)의 전용 스타일: page(id, { css: ['players', …] })로 적어 두면 그 화면을 그리기 전에 받는다.
 // 첫 화면이 뜬 뒤 한가할 때 모두 미리 받아 두므로(preloadCss) 보통은 기다리지 않는다. 못 받아도 화면은 연다(lazyCss가 실패해도 끝남)
-export const PCSS = ['players', 'today', 'gacha'];
+export const PCSS = ['players', 'today', 'gacha', 'rank'];
 export function preloadCss() { const go = () => PCSS.forEach((n) => lazyCss(n)); window.requestIdleCallback ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 1500); }
 const cssWait = (need) => need && need.some((n) => !CSSOK[n]);
 export function lazyPage(id, load, actNames = []) {
