@@ -5,7 +5,7 @@
 // 3) 결과 지표(metrics): 승률·폼·역전력(열세 예상 경기)·안정감(우세 예상 경기)·상황별 승률
 // 4) analyze: 강점·약점·처방·특징 태그·총평·지난 내전 리뷰 문장(같은 내전 날에는 같은 문장, 내전이 끝나면 새로 고름)
 import { LANES, LANE_NAME } from './core.js';
-import { chem, dayKey, ovrOf } from './stats.js';
+import { dayKey, ovrOf } from './stats.js';
 
 const M1 = new WeakMap();
 const memo = (st) => { let o = M1.get(st); if (!o) M1.set(st, (o = {})); return o; };
@@ -19,6 +19,10 @@ const SE = (n) => 50 / Math.sqrt(Math.max(1, n)); // 50% 근처 승률의 표준
 export function jo(w, a, b) {
   const c = String(w).trim().slice(-1).charCodeAt(0);
   if (c >= 0xac00 && c <= 0xd7a3) return w + ((c - 0xac00) % 28 ? a : b);
+  // 영문(챔피언 이름 등)·숫자: 한국어로 읽을 때 끝소리 기준(대략). l은 'ㄹ' 받침이라 '로'
+  const ch = String(w).trim().slice(-1).toLowerCase();
+  if (/[a-z]/.test(ch)) { const t2 = String(w).trim().toLowerCase(); if (ch === 'l') return w + (b === '로' ? b : a); return w + (/(m|n|ng|[aeiou][kc])$/.test(t2) ? a : b); } // 제드·킨드레드는 받침 없음, 잭(Zac)·신은 받침
+  if (/[0-9]/.test(ch)) return w + ('2459'.includes(ch) || (b === '로' && '178'.includes(ch)) ? b : a);
   return `${w}${a}(${b})`;
 }
 // 같은 내전 날·같은 사람이면 같은 문장, 다음 내전엔 다른 문장
@@ -395,11 +399,6 @@ export function analyze(st, id) {
     if (pp >= 80) push(str, { ic: 'champs', k: 'pool', t: '넓은 챔피언 폭', ev: `${M.pool}종 · 상위 ${topPct(pp)}%`, body: `지금까지 ${M.pool}가지 챔피언을 썼어요. 밴·카운터에 잘 흔들리지 않아요.`, z: (pp - 50) / 25 });
     else if (pp <= 20) push(wk, { ic: 'champs', k: 'pool', t: '좁은 챔피언 폭', ev: `${M.pool}종 · 하위 ${pp || 1}%`, body: `${n}판 동안 ${M.pool}가지 챔피언만 썼어요. 모스트가 밴 당하면 크게 흔들릴 수 있어요.`, z: (50 - pp) / 25, fix: `${LANE_NAME[s.mainLane]}에서 쓸 예비 챔피언을 2개 정해 일반 게임에서 연습해 두세요. 모스트와 비슷한 성향이면 익히기 쉬워요.` });
   }
-  const c = chem(st, id, 4);
-  if (c.best && c.best.wr >= 65) push(str, { ic: 'chem', k: 'duo', t: `${nm(c.best.id)}님과 찰떡`, ev: `같은 팀 ${c.best.wr}% · ${c.best.g}판`, body: `${nm(c.best.id)}님과 같은 팀일 때 ${c.best.g}판 ${c.best.w}승(${c.best.wr}%)을 거뒀어요. 팀 짜기에서 묶어 두면 좋아요.`, z: (c.best.wr - 50) / SE(c.best.g) });
-  if (c.prey && c.prey.wr >= 70) push(str, { ic: 'target', k: 'prey', t: `${nm(c.prey.id)}님 상대 강세`, ev: `맞대결 ${c.prey.wr}% · ${c.prey.g}판`, body: `${nm(c.prey.id)}님을 상대로 ${c.prey.g}판 ${c.prey.w}승을 거뒀어요. 상대 팀에 있으면 자신감을 가져도 좋아요.`, z: (c.prey.wr - 50) / SE(c.prey.g) });
-  if (c.nemesis && c.nemesis.wr <= 30) push(wk, { ic: 'target', k: 'nemesis', t: `천적 ${nm(c.nemesis.id)}님`, ev: `맞대결 ${c.nemesis.wr}% · ${c.nemesis.g}판`, body: `${nm(c.nemesis.id)}님을 상대로 ${c.nemesis.g}판 ${c.nemesis.w}승에 그쳤어요.`, z: (50 - c.nemesis.wr) / SE(c.nemesis.g), fix: `${nm(c.nemesis.id)}님과 맞라인이면 무리한 딜교환 대신 CS·경험치를 지키고 정글 도움을 먼저 요청하세요.` });
-  if (c.worst && c.worst.wr <= 30) push(wk, { ic: 'chem', k: 'worst', t: `${nm(c.worst.id)}님과 엇박자`, ev: `같은 팀 ${c.worst.wr}% · ${c.worst.g}판`, body: `${nm(c.worst.id)}님과 같은 팀일 때 ${c.worst.g}판 ${c.worst.w}승이에요.`, z: (50 - c.worst.wr) / SE(c.worst.g), fix: '게임 시작 때 한타 위치·오브젝트 우선순위를 짧게 맞춰 보세요. 성향이 다른 듀오일수록 첫 1분의 대화가 효과가 커요.' });
   str.sort((a, b) => b.z - a.z); wk.sort((a, b) => b.z - a.z);
 
   // 결과 능력치(백분위)·등급
@@ -458,7 +457,7 @@ export function analyze(st, id) {
 
   // 지난 내전 리뷰
   const review = lastDayReview(st, id, M, seed);
-  return (o.an[id] = { M, L, A, cat, str, wk, ax, comp, grade, arch, tags, sum: sum.join(' '), review, chem: c });
+  return (o.an[id] = { M, L, A, cat, str, wk, ax, comp, grade, arch, tags, sum: sum.join(' '), review });
 }
 
 // 지난 내전(마지막 내전 날) 리뷰: 그날 내 경기만 모아 평소와 비교한다
