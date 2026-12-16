@@ -265,7 +265,7 @@ async function firebaseStore(key, onChange, opt = {}) {
     return l.xw[id];
   };
   const unneed = (col) => { const l = LZ[col]; if (!l) return; delete LZ[col]; try { l.unsub(); } catch {} Object.values(l.xs).forEach((u) => { try { u(); } catch {} }); };
-  // 가려진 탭 쉬기(2026-12-10, app.js 가 탭을 10분 넘게 안 보면 부름): meta 를 뺀 실시간 구독(선수·경기·채팅·게시판·투표·접속자 + 화면별 구독)을 끊어 둔다.
+  // 가려진 탭 쉬기(2026-12-10, app.js 가 탭을 3분 넘게 안 보면 부름): meta 를 뺀 실시간 구독(선수·경기·채팅·게시판·투표·접속자 + 화면별 구독)을 끊어 둔다.
   // 다시 보면 같은 조건으로 다시 구독 — 선수·경기는 upd 이후 바뀐 것만, 나머지는 30분 안이면 Firestore 재개 토큰으로 바뀐 문서만 읽는다.
   // 화면에 이미 받은 값은 그대로 두고, 새 값이 오면 평소처럼 다시 그린다. meta(설정·라인 지원 등)와 내 알림·주사위 등 문서 하나짜리 구독은 그대로
   let dozing = null;

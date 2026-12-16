@@ -371,7 +371,7 @@ page('xmasset', {
       ${adm ? `<div class="panel" data-k="g"><div class="ph"><b>${ic('star')}아이템 · 가챠권 지급</b><small class="mut">잘못 쓰였을 때 돌려주기 등(관리자)</small></div>
         <form id="xsgf" class="row wrapr"><select class="inp" id="xsg-p"><option value="">선수</option>${list.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
           <select class="inp" id="xsg-k"><option value="tix">이벤트 가챠권</option>${ITEMS.filter((x) => x.k !== 'again' && !x.off).map((x) => `<option value="${x.k}">${esc(x.n)}</option>`).join('')}</select>
-          <input class="inp mono" id="xsg-n" type="number" min="1" max="20" value="1" style="width:80px"><button class="btn gold">지급</button></form>
+          <input class="inp mono" id="xsg-n" aria-label="지급 개수" type="number" min="1" max="20" value="1" style="width:80px"><button class="btn gold">지급</button></form>
         <p class="hint">PIN을 잊은 사람은 가챠 화면에서 관리자 PIN 초기화를 해 주세요(같은 PIN).</p></div>` : ''}`;
   },
 });

@@ -1,7 +1,7 @@
 // 안 보는 탭 쉬기(2026-12-10, 읽기 줄이기)
-//  · 탭을 10분 넘게 가려 두면 실시간 구독을 끊음(store.doze) → 그사이 채팅·접속자 변화가 와도 이 탭 읽기 0
+//  · 탭을 3분 넘게 가려 두면(2026-12-16: 10분 → 3분) 실시간 구독을 끊음(store.doze) → 그사이 채팅·접속자 변화가 와도 이 탭 읽기 0
 //  · 다시 보면 이어 받음(store.wake) → 그사이 온 채팅·바뀐 선수가 화면에 들어옴 · 설정(meta)은 쉬는 중에도 계속 받음
-//  · 10분 안에 돌아오면 쉬지 않음 · 팀 경매 화면에서는 쉬지 않음
+//  · 3분 안에 돌아오면 쉬지 않음 · 팀 경매 화면에서는 쉬지 않음
 const { chromium } = require('playwright'); const { makeSeed, client, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 const vis = (p, hidden) => p.evaluate((h) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
@@ -15,14 +15,14 @@ const reads = (be, col) => be.byCol['reads:' + col] || 0;
   const dz = () => A.evaluate(() => import('/js/core.js').then(({ S }) => S.store.dozing()));
   const hasChat = (t) => A.evaluate((t) => import('/js/core.js').then(({ S }) => Object.values(S.store.data.chat || {}).some((m) => m.t === t)), t);
 
-  // 1) 10분 안에 돌아오면 쉬지 않음
-  await vis(A, true); await A.clock.runFor(5 * 60e3); await vis(A, false); await A.clock.runFor(6 * 60e3);
-  ok(!(await dz()), '5분 가렸다 돌아옴: 쉬지 않음');
+  // 1) 3분 안에 돌아오면 쉬지 않음
+  await vis(A, true); await A.clock.runFor(2 * 60e3 + 30e3); await vis(A, false); await A.clock.runFor(6 * 60e3);
+  ok(!(await dz()), '2분 30초 가렸다 돌아옴: 쉬지 않음');
 
-  // 2) 10분 넘게 가리면 쉼 → 그사이 채팅·선수 변경이 와도 읽기 0
+  // 2) 3분 넘게 가리면 쉼 → 그사이 채팅·선수 변경이 와도 읽기 0
   const n0 = Object.values(be.listeners).filter((l) => l.ref.col === 'chat').length;
-  await vis(A, true); await A.clock.runFor(10 * 60e3 + 2000);
-  ok(await dz(), '10분 넘게 가림: 실시간 구독 쉼');
+  await vis(A, true); await A.clock.runFor(3 * 60e3 + 2000);
+  ok(await dz(), '3분 넘게 가림: 실시간 구독 쉼');
   const r0 = { chat: reads(be, 'chat'), players: reads(be, 'players'), presence: reads(be, 'presence') };
   await say('쉬는 중 채팅'); await B.waitForTimeout(400);
   const pid = Object.keys(be.db.players)[0];

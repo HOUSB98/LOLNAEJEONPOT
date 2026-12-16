@@ -300,7 +300,7 @@ function queueView() {
   return `<div class="panel rq"><div class="ph"><b>${ic('link')}자동 연결 결과</b><span class="tag">${Q.items.length}개</span><span class="grow"></span>
     <button class="btn ghost xs" data-a="rqClear">목록 비우기</button>${ready.length ? `<button class="btn pri" data-a="rqAll">${ic('save')}연결된 ${ready.length}개 모두 적용</button>` : ''}</div>
     ${Q.items.map((it, i) => {
-      if (it.status === 'err') return `<div class="rq-it err"><b>${esc(it.name)}</b><span class="tag bad">읽기 실패</span><small>${esc(it.err)}</small><button class="btn ghost xs" data-a="rqDrop" data-i="${i}">${ic('x')}</button></div>`;
+      if (it.status === 'err') return `<div class="rq-it err"><b>${esc(it.name)}</b><span class="tag bad">읽기 실패</span><small>${esc(it.err)}</small><button class="btn ghost xs" data-a="rqDrop" data-i="${i}" aria-label="빼기" title="빼기">${ic('x')}</button></div>`;
       const rows = rowsFor(it), m = it.pick && S.store.data.matches[it.pick], c = candOf(it);
       const chip = it.status === 'done' ? '<span class="tag ok">적용 완료</span>' : it.status === 'ok' ? '<span class="tag ok">자동 연결</span>' : it.status === 'ambig' ? `<span class="tag warn">${it.guess || '후보 여러 개 · 확인 필요'}</span>` : '<span class="tag bad">맞는 경기 없음</span>';
       const win = rows.filter((r) => r.win), lose = rows.filter((r) => !r.win);
