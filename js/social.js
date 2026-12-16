@@ -19,7 +19,8 @@ function renderQuota() {
 
 export const cid = localStorage.getItem('naejeon:cid') || (() => { const v = uid(); localStorage.setItem('naejeon:cid', v); return v; })();
 export const nick = () => localStorage.getItem('naejeon:nick') || '';
-// 15분마다 생존 신호를 보내고, 17분 동안 신호가 없으면 나간 것으로 본다. 탭을 닫으면 그 즉시 나감 표시(at:0)를 보낸다.
+// 15분마다 생존 신호를 보내고, 17분 동안 신호가 없으면 나간 것으로 본다. 탭을 닫거나 화면을 안 보면(다른 앱·다른 탭, 2026-12-16) 그 즉시 나감 표시(at:0)를 보내고,
+// 다시 보면 바로 접속 신호를 보낸다. 휴대폰은 앱 전환 화면에서 밀어 닫을 때 닫기 신호가 안 가는 경우가 많아서, 화면이 가려지는 순간을 나감으로 본다.
 // (2026-11-30 10분·12분 → 15분·17분: 신호 쓰기와 그것을 모든 접속자가 다시 읽는 양이 1/3 줄어든다. 대신 탭을 닫지 않고 끊긴 사람은 목록에서 조금 늦게 빠짐)
 const ONLINE_MS = 17 * 60e3, BEAT_MS = 15 * 60e3;
 const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
@@ -44,7 +45,8 @@ let lastBeat = 0, byeSent = false;
 const VISIBLE_BEAT_MS = 5 * 60e3;
 function beat(off) {
   if (!nick()) return;
-  if (off) { byeSent = true; return S.store.bye('presence', cid, 'at', 0); } // 탭 닫기·숨김 직전에도 끝까지 전송되는 방식
+  if (off) { if (byeSent) return; byeSent = true; return S.store.bye('presence', cid, 'at', 0); } // 이미 보냈으면(가린 뒤 탭 닫기) 또 보내지 않음 // 탭 닫기·숨김 직전에도 끝까지 전송되는 방식
+  if (document.visibilityState === 'hidden') return; // 안 보는 동안엔 정기 신호도 안 보냄(뒤 탭으로 열린 화면 포함, 보이면 바로 보냄)
   if (isKicked() || S.store.isPaused?.()) return; // 사용량 자동 쉬기 중에는 접속 신호도 보내지 않는다
   const at = Date.now();
   byeSent = false; lastBeat = at;
@@ -53,6 +55,8 @@ function beat(off) {
 const beatIfStale = () => { if (byeSent || Date.now() - lastBeat >= VISIBLE_BEAT_MS) beat(); };
 export const online = () => col('presence').filter((p) => p.nick && Date.now() - p.at < ONLINE_MS && !isKicked(p.id)).sort((a, b) => (a.id === cid ? -1 : b.id === cid ? 1 : a.nick.localeCompare(b.nick, 'ko')));
 // 입장·퇴장 알림(왼쪽 아래). 처음 화면을 그릴 때 이미 있던 사람은 알리지 않는다.
+// 화면을 가리기만 해도 목록에서 빠지므로, 퇴장 알림은 1분 기다렸다가 띄우고 그 안에 돌아오면 퇴장·입장 알림 둘 다 띄우지 않는다(목록은 바로 바뀜)
+const LEAVE_WAIT = 60e3, gone = new Map(); // 접속기기id → 퇴장 알림 타이머
 let prevOn = null, prSig = '';
 function feed(name, kind) {
   let box = document.getElementById('joinfeed');
@@ -78,8 +82,8 @@ export function renderPresence() {
   const el = document.getElementById('presence'); if (!el) return;
   const list = online(), now = new Map(list.map((p) => [p.id, p.nick])), ok = S.store.got?.('presence') !== false; // ok: 접속자 첫 값이 서버에서 왔는지(오기 전 빈 목록과 비교해 모두 '입장'으로 띄우지 않게)
   if (prevOn && ok) {
-    for (const [id, name] of now) if (id !== cid && !prevOn.has(id)) feed(name, 'join');
-    for (const [id, name] of prevOn) if (id !== cid && !now.has(id)) feed(name, 'leave');
+    for (const [id, name] of now) if (id !== cid && !prevOn.has(id)) { if (gone.has(id)) { clearTimeout(gone.get(id)); gone.delete(id); } else feed(name, 'join'); }
+    for (const [id, name] of prevOn) if (id !== cid && !now.has(id) && !gone.has(id)) gone.set(id, setTimeout(() => { gone.delete(id); feed(name, 'leave'); }, LEAVE_WAIT));
   }
   const bump = prevOn && prevOn.size !== now.size;
   prevOn = ok ? now : null;
@@ -382,7 +386,7 @@ export function initSocial() {
   setInterval(beat, BEAT_MS);
   addEventListener('xmaschange', renderPresence);
   setInterval(renderPresence, 10e3); // 신호가 끊긴 사람을 목록에서 내린다
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') beatIfStale(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') beatIfStale(); else beat(true); }); // 가리면 바로 나감, 다시 보면 바로 접속
   // 글을 쓰기 시작하면(채팅·게시판·경매 채팅 입력칸) 미리 서버 시각을 맞춰 둔다. 보낼 때 기다리지 않게
   document.addEventListener('focusin', (e) => { if (e.target.matches?.('#chatinp, #tkb, [data-i="cmT"]')) S.store.clockSoon?.(); });
   addEventListener('pagehide', () => beat(true));
