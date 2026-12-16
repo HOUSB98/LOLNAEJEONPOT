@@ -113,3 +113,34 @@
 .sv-ev em.up{background:rgba(79,208,139,.14)}
 .sv-ev em.dn{background:rgba(240,80,110,.14)}
 @media (max-width:860px){.sv-ev{grid-template-columns:36px minmax(0,1fr) 58px auto 50px;padding:6px 8px}}
+
+/* 2026-12-16 흑금 정돈: 경매·경기 기록과 같은 판넬, 오름 = 금 · 내림 = 버건디, 라인 색은 아이콘·가는 선에만 */
+#main[data-pg="scores"]{--sv-up:#f0cf7a;--sv-upb:rgba(217,164,65,.1);--sv-upl:rgba(217,164,65,.34);--sv-dn:#d88796;--sv-dnb:rgba(168,74,92,.13);--sv-dnl:rgba(168,74,92,.45)}
+#main[data-pg="scores"] .sv-tbl,#main[data-pg="scores"] .sv-tl,#main[data-pg="scores"] .sv-sum{background:linear-gradient(180deg,rgba(20,22,30,.84),rgba(10,12,18,.9));border:1px solid rgba(233,214,170,.13);box-shadow:inset 0 1px 0 rgba(255,244,214,.05)}
+#main[data-pg="scores"] .sv-h{color:#d9c48f;background:linear-gradient(180deg,rgba(233,214,170,.06),transparent);border-bottom:1px solid rgba(233,214,170,.18)}
+#main[data-pg="scores"] .sv-row{border-top-color:rgba(233,214,170,.07);position:relative;transition:background .2s,box-shadow .2s}
+#main[data-pg="scores"] .sv-row:not(.sv-h):hover{background:linear-gradient(90deg,rgba(255,244,214,.045),transparent 80%);box-shadow:inset 2px 0 0 #d9a441,inset 0 0 0 1px rgba(233,214,170,.16)}
+#main[data-pg="scores"] .sv-nm i{background:rgba(255,255,255,.04);box-shadow:inset 0 -2px 0 var(--lc)}
+#main[data-pg="scores"] .sv-c.up{background:var(--sv-upb);box-shadow:inset 0 0 0 1px var(--sv-upl)}
+#main[data-pg="scores"] .sv-c.up em,#main[data-pg="scores"] .sv-sum .up b,#main[data-pg="scores"] .sv-tot.up b,#main[data-pg="scores"] .sv-ev em.up{color:var(--sv-up)}
+#main[data-pg="scores"] .sv-c.dn{background:var(--sv-dnb);box-shadow:inset 0 0 0 1px var(--sv-dnl)}
+#main[data-pg="scores"] .sv-c.dn em,#main[data-pg="scores"] .sv-sum .dn b,#main[data-pg="scores"] .sv-tot.dn b,#main[data-pg="scores"] .sv-ev em.dn{color:var(--sv-dn)}
+#main[data-pg="scores"] .sv-c.new24.up{box-shadow:inset 0 0 0 1px rgba(240,207,122,.75),0 0 16px -6px rgba(217,164,65,.9)}
+#main[data-pg="scores"] .sv-c.new24.dn{box-shadow:inset 0 0 0 1px rgba(216,135,150,.7),0 0 16px -6px rgba(168,74,92,.9)}
+/* 최근 24시간 칸: 들어올 때 빛이 한 번 지나감 */
+#main[data-pg="scores"] .sv-c.new24{overflow:hidden}
+#main[data-pg="scores"] .sv-c.new24 .sv-new{top:1px;right:1px}
+#main[data-pg="scores"] .sv-c.new24::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,244,214,.28) 50%,transparent 65%);transform:translateX(-120%);animation:svpass 1.4s .3s ease-out 1 forwards;pointer-events:none}
+@keyframes svpass{to{transform:translateX(120%)}}
+#main[data-pg="scores"] .sv-ev{background:rgba(255,255,255,.02);border-color:rgba(233,214,170,.08)}
+#main[data-pg="scores"] .sv-ev.up{border-left-color:#d9a441;background:linear-gradient(90deg,rgba(217,164,65,.08),transparent 60%)}
+#main[data-pg="scores"] .sv-ev.dn{border-left-color:#a84a5c;background:linear-gradient(90deg,rgba(168,74,92,.1),transparent 60%)}
+#main[data-pg="scores"] .sv-ev.up::before{border-color:#d9a441}
+#main[data-pg="scores"] .sv-ev.dn::before{border-color:#a84a5c}
+#main[data-pg="scores"] .sv-ev em.up{background:var(--sv-upb)}
+#main[data-pg="scores"] .sv-ev em.dn{background:var(--sv-dnb)}
+#main[data-pg="scores"] .sv-ev i{color:#c9cfdb}
+#main[data-pg="scores"] .sv-ev i svg{color:var(--lc)}
+#main[data-pg="scores"] .sv-bh>div:first-child b{color:#f6e3a8}
+@media (prefers-reduced-motion:reduce){#main[data-pg="scores"] .sv-c.new24::after{display:none}}
+body.lite #main[data-pg="scores"] .sv-c.new24::after{display:none}
