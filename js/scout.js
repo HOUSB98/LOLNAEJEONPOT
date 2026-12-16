@@ -399,6 +399,63 @@ export function winGap(st, id) {
   return { nw: w.length, nl: l.length, items: out.slice(0, 5) };
 }
 
+// 챔피언별 리포트: 챔피언마다 판수·승률·예상 대비 승수(모든 경기) + 인분·KDA·6대 지표(리플레이). 등급 = 리그 전체 '선수×챔피언'(3판↑)
+// 가운데 백분위(승률은 50%로 가상 5판, 인분은 1.00으로 가상 3판 당긴 값), 두 가지가 다 있으면 평균. 한 줄 평은 '평소의 나'와 비교
+const CH_K = { wr: 5, inb: 3 };
+const chShr = (w, g, ib, n) => ({ wr: ((w + CH_K.wr * 0.5) / (g + CH_K.wr)) * 100, inb: ib === null || ib === undefined ? null : (n * ib + CH_K.inb) / (n + CH_K.inb) });
+function chPool(st) {
+  const o = memo(st); if (o.chPool) return o.chPool;
+  const P = perf(st), wr = [], inb = [];
+  for (const s of st.list) for (const [c, x] of Object.entries(s.champs || {})) {
+    if (x.g < 3) continue;
+    const rs = (P.byPid[s.id] || []).filter((r) => r.champ === c), v = chShr(x.w, x.g, rs.length ? mean(rs.map((r) => r.inb)) : null, rs.length);
+    wr.push(v.wr); if (v.inb !== null) inb.push(v.inb);
+  }
+  return (o.chPool = { wr, inb });
+}
+const pIn = (arr, v) => { if (arr.length < 5 || v === null || v === undefined) return null; let b = 0, t = 0; for (const x of arr) { if (x < v) b++; else if (x === v) t++; } return Math.round(((b + t / 2) / arr.length) * 100); };
+export function champReport(st, id) {
+  const o = memo(st); (o.chr ||= {}); if (o.chr[id]) return o.chr[id];
+  const G = myGames(st, id), P = perf(st), LA = P.LA, pool = chPool(st), me = agg(st, id), by = {};
+  for (const g of G) if (g.champ) (by[g.champ] ||= []).push(g);
+  const allWr = G.length ? (wins(G) / G.length) * 100 : null;
+  const out = Object.entries(by).map(([c, gs]) => {
+    const g = gs.length, w = wins(gs), wr = (w / g) * 100, ex = gs.reduce((a, x) => a + (x.win ? 1 : 0) - x.myP, 0);
+    const rs = gs.map((x) => x.pf).filter(Boolean), A = rs.length ? aggRows(rs, LA) : null, sv = chShr(w, g, A ? A.inb : null, rs.length);
+    const pw = pIn(pool.wr, sv.wr), pi = A ? pIn(pool.inb, sv.inb) : null, ps = [pw, pi].filter((x) => x !== null);
+    const p = ps.length ? Math.round(mean(ps)) : null;
+    const lanes = {}; for (const x of gs) lanes[x.lane] = (lanes[x.lane] || 0) + 1;
+    const lane = Object.entries(lanes).sort((a, b) => b[1] - a[1])[0][0];
+    const last = gs.slice(-5).map((x) => ({ win: x.win, id: x.m.id, inb: x.pf ? x.pf.inb : null }));
+    return { c, g, w, wr, ex, A, n: rs.length, p, g8: gradeOf(p), pw, pi, lane, last, conf: conf(g), say: '' };
+  }).sort((a, b) => b.g - a.g || b.w - a.w);
+  for (const x of out) x.say = chSay(x, allWr, me);
+  return (o.chr[id] = { list: out, allWr, me, kinds: out.length });
+}
+function chSay(x, allWr, me) {
+  const c = x.c, d = allWr === null ? 0 : x.wr - allWr, A = x.A, tx = [];
+  if (x.g < 3) return `아직 ${x.g}판${x.g === 1 ? `이라 ${x.w ? '이긴' : '진'} 기록 하나뿐이에요` : `에 ${x.w}승이라 참고만 해 주세요`}.`;
+  if (d >= 10) tx.push(`${jo(c, '을', '를')} 잡으면 승률이 ${r0(x.wr)}%로 평소(${r0(allWr)}%)보다 ${r0(d)}%p 높아요.`);
+  else if (d <= -10) tx.push(`${jo(c, '은', '는')} 승률이 ${r0(x.wr)}%로 평소(${r0(allWr)}%)보다 ${r0(-d)}%p 낮아요.`);
+  else if (d >= 5) tx.push(`${c} 승률은 ${r0(x.wr)}%로 평소(${r0(allWr)}%)보다 조금 높아요.`);
+  else if (d <= -5) tx.push(`${c} 승률은 ${r0(x.wr)}%로 평소(${r0(allWr)}%)보다 조금 낮아요.`);
+  else tx.push(`${c} 승률은 ${r0(x.wr)}%로 평소와 비슷해요.`);
+  if (x.ex >= 1.5) tx.push(`팀 전력으로 본 예상보다 ${x.ex.toFixed(1)}승 더 거뒀어요.`);
+  else if (x.ex <= -1.5) tx.push(`팀 전력으로 본 예상보다 ${(-x.ex).toFixed(1)}승 덜 거뒀어요.`);
+  if (A && x.n >= 2 && me) {
+    const cs = CATS.map(([k, nm]) => ({ nm, v: A.cat[k], b: me.cat[k] })).filter((y) => y.v !== null && y.v !== undefined && y.b).map((y) => ({ ...y, r: y.v / y.b - 1 }));
+    const hi = [...cs].sort((a, b) => b.r - a.r)[0], lo = [...cs].sort((a, b) => a.r - b.r)[0];
+    const ib = A.inb - me.inb;
+    if (ib >= 0.08) tx.push(`평균 ${A.inb.toFixed(2)}인분으로 평소보다 몫을 더 해내요.`);
+    else if (ib <= -0.08) tx.push(`평균 ${A.inb.toFixed(2)}인분으로 평소보다 존재감이 줄어요.`);
+    if (hi && hi.r >= 0.08 && lo && lo.r <= -0.08 && hi !== lo) tx.push(`${jo(hi.nm, '은', '는')} 평소보다 좋지만 ${jo(lo.nm, '은', '는')} 아쉬워요.`);
+    else if (hi && hi.r >= 0.08) tx.push(`특히 ${jo(hi.nm, '이', '가')} 평소보다 돋보여요.`);
+    else if (lo && lo.r <= -0.08) tx.push(`${jo(lo.nm, '이', '가')} 평소보다 낮은 편이에요.`);
+  }
+  if (x.g < 6) tx.push(`${x.g}판이라 조금 더 지켜볼 필요가 있어요.`);
+  return tx.join(' ');
+}
+
 export function analyze(st, id) {
   const o = memo(st); (o.an ||= {});
   if (o.an[id]) return o.an[id];
