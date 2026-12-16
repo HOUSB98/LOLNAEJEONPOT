@@ -381,3 +381,14 @@ body.lite .mtfx>*:not(.mt-axis){display:none}body.lite #main[data-pg="today"]{tr
 .mt-close .mt-edge::before{--mta:#ff9cc6;--mtb:#8fb4ff}
 .mt-lead .mt-edge::before{--mta:#ffd96b;--mtb:#ffab6e}
 .mt-chal .mt-edge::before{--mta:#7fa8ff;--mtb:#ff7088}
+/* 2026-12-16 위쪽 팀 칸 승리 버튼(누르면 확인 창 → 저장) */
+.sb .sb-win{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid color-mix(in srgb,var(--wc) 60%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--wc) 34%,transparent),color-mix(in srgb,var(--wc) 16%,transparent));color:#fff;font:700 14px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap;transition:filter .15s,transform .1s,box-shadow .2s}
+.sb .sb-win .ic{width:16px;height:16px;color:var(--gold2)}
+.sb .sb-win.blue{--wc:#4f86ff}.sb .sb-win.red{--wc:#ff4f5e}
+.sb .sb-win:hover:not(:disabled){filter:brightness(1.18);box-shadow:0 0 18px -6px var(--wc)}
+.sb .sb-win:active:not(:disabled){transform:translateY(1px)}
+.sb .sb-win:disabled{opacity:.42;cursor:not-allowed}
+.sb.red .sb-win{align-self:flex-end}
+.sb.blue .sb-win{align-self:flex-start}
+.tsv-ser{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0}
+@media (max-width:860px){.sb .sb-win{margin-top:8px;min-height:40px;padding:0 10px;font-size:13px;gap:4px;width:100%}.sb .sb-win .ic{width:14px;height:14px}}

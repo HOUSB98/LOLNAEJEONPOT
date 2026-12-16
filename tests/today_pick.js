@@ -26,14 +26,17 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(d.red?.[4] === 'p4', '다른 사람의 변경도 유지: ' + d.red?.[4]);
   ok(await A.$eval('[data-a=tChamp][data-s=blue][data-i="0"]', (e) => !e.querySelector('.plus')), 'A 화면에도 챔피언 표시');
   ok(await A.$('#modal.on') === null, '창이 닫힘');
-  // 2) 밴
-  await A.click('#tMoreBtn, [data-a=tMore]').catch(() => {}); await A.waitForTimeout(300);
-  if (await A.$('[data-a=tBan][data-s=red][data-i="1"]')) {
-    await A.click('[data-a=tBan][data-s=red][data-i="1"]'); await A.waitForTimeout(300);
-    await bEdit('red', 3, 'p3');
-    const c2 = await pickFirst(); await A.waitForTimeout(1500); d = await draft();
-    ok(d.bans?.red?.[1] === c2, `밴 창도 같은 상황에서 입력: ${d.bans?.red?.[1]} (기대 ${c2})`);
-  } else ok(false, '밴 칸을 찾지 못함');
+  // 2) 결과 저장(2026-12-16): 아래 '경기 결과 기록' 칸 없이 위쪽 팀 칸의 승리 버튼만 · 밴·KDA 입력 없음 · 10명 전엔 눌리지 않음 · 경기 수정 화면은 아래 칸 그대로
+  { const r = await A.evaluate(() => ({ bottom: !!document.querySelector('#main .winrow, #main [data-a=tSave], #main [data-a=tMore], #main [data-a=tBan]'),
+      blue: !!document.querySelector('.sb.blue [data-a=tWinSave][data-w=blue]'), red: !!document.querySelector('.sb.red [data-a=tWinSave][data-w=red]'),
+      dis: [...document.querySelectorAll('[data-a=tWinSave]')].map((b) => b.disabled) }));
+    ok(!r.bottom && r.blue && r.red, '결과 저장: 아래 결과 칸·밴·KDA 없음, 블루·레드 팀 칸 안에 승리 버튼 ' + JSON.stringify(r));
+    const full = await A.evaluate(async () => { const { S } = await import('/js/core.js'); const d = S.store.data.meta.todayDraft || {}; return [...(d.blue || []), ...(d.red || [])].filter(Boolean).length === 10; });
+    ok(r.dis.every((x) => x === !full), `10명 ${full ? '모두 배치 → 눌림' : '전 → 눌리지 않음'}`);
+    const mid = Object.keys(be.db.matches)[0]; await A.evaluate((id) => (location.hash = '#/today/edit/' + id), mid); await A.waitForTimeout(700);
+    const e = await A.evaluate(() => ({ win: !!document.querySelector('#main .winrow [data-a=tWin]'), save: !!document.querySelector('#main [data-a=tSave]'), more: !!document.querySelector('#main [data-a=tMore]'), top: !!document.querySelector('[data-a=tWinSave]') }));
+    ok(e.win && e.save && e.more && !e.top, '경기 수정 화면: 아래 결과 칸(승리·밴/KDA·저장) 그대로, 위 승리 버튼 없음 ' + JSON.stringify(e));
+    await A.evaluate(() => (location.hash = '#/today')); await A.waitForTimeout(700); }
   // 3) 선수
   await A.click('[data-a=tSlot][data-s=blue][data-i="2"]'); await A.waitForTimeout(300);
   await bEdit('red', 2, 'p2');
@@ -79,12 +82,12 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.evaluate(() => document.querySelector('#modal.on [data-a=close]').click()); await A.waitForTimeout(300);
   // 저장 확인 창: 취소하면 저장 안 됨 · 확인하면 저장
   const n0 = Object.keys(be.db.matches).length;
-  await A.evaluate(() => document.querySelector('[data-a=tWin][data-w=red]').click()); await A.waitForTimeout(300); await A.evaluate(() => document.querySelector('[data-a=tSave]').click()); await A.waitForSelector('#modal.on .tsv');
+  await A.evaluate(() => document.querySelector('[data-a=tWinSave][data-w=red]').click()); await A.waitForSelector('#modal.on .tsv');
   const tsv = await A.evaluate(() => ({ h: document.querySelector('#modal.on .tsv-h').innerText, n: document.querySelectorAll('#modal.on .tsv-t li').length, win: document.querySelector('#modal.on .tsv-t ol.red.win') !== null }));
   ok(/레드 승리/.test(tsv.h) && tsv.n === 10 && tsv.win, '저장 확인 창: 레드 승리 · 양 팀 10명 명단');
   await A.evaluate(() => document.querySelector('#modal.on .tsv-b [data-a=close]').click()); await A.waitForTimeout(600);
   ok(Object.keys(be.db.matches).length === n0, '취소하면 저장 안 됨');
-  await A.evaluate(() => document.querySelector('[data-a=tSave]').click()); await A.waitForSelector('#tsv-ok'); await A.click('#tsv-ok'); await A.waitForTimeout(1500);
+  await A.evaluate(() => document.querySelector('[data-a=tWinSave][data-w=red]').click()); await A.waitForSelector('#tsv-ok'); await A.click('#tsv-ok'); await A.waitForTimeout(1500);
   ok(Object.keys(be.db.matches).length === n0 + 1 && !(await A.$('#modal.on .tsv')), '확인을 누르면 저장되고 창이 닫힘');
   // 같은 경기 두 번 저장 방지: 열 명의 챔피언까지 같은 경기가 12시간 안에 있으면 확인 창에 경고 · 챔피언 하나라도 다르면 묻지 않음
   {
@@ -96,14 +99,13 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
     be.write('meta', 'todayDraft', { ...(be.db.meta.todayDraft || {}), blue, red, champs, bans: { blue: ['', '', '', '', ''], red: ['', '', '', '', ''] }, kda: {}, winner: '', updatedAt: Date.now() + 1e10 }, false, 'Z'); // 함께 쓰는 입력 중 라인업(meta/todayDraft)
     await open(E, 'today', 1500);
     const n1 = Object.keys(be.db.matches).length;
-    await E.evaluate(() => document.querySelector('[data-a=tWin][data-w=blue]').click()); await E.waitForTimeout(300);
-    await E.evaluate(() => document.querySelector('[data-a=tSave]').click()); await E.waitForSelector('#modal.on .tsv', { timeout: 8000 }).catch(() => {});
+    await E.evaluate(() => document.querySelector('[data-a=tWinSave][data-w=blue]').click()); await E.waitForSelector('#modal.on .tsv', { timeout: 8000 }).catch(() => {});
     const w = await E.evaluate(() => ({ dup: document.querySelector('#modal.on .tsv-dup')?.innerText || '', btn: document.getElementById('tsv-ok')?.innerText || '' }));
     ok(cn.length === 10 && /같은 팀·같은 챔피언 경기가 이미 있어요/.test(w.dup) && /레드 승리/.test(w.dup) && w.btn === '그래도 저장', `같은 팀·같은 챔피언(진영만 바뀜): 확인 창에 경고 · '그래도 저장' 버튼 (${w.dup.slice(0, 40)})`);
     await E.evaluate(() => document.querySelector('#modal.on .tsv-b [data-a=close]').click()); await E.waitForTimeout(400);
     be.write('matches', 'dupx', { ...be.db.matches.dupx, champs: { blue: [cn[9], ...champs.red.slice(1, 4), cn[5]], red: champs.blue }, upd: { __ts: Date.now() } }, false, 'Z'); // 챔피언 두 명이 다름
     await E.waitForTimeout(800);
-    await E.evaluate(() => document.querySelector('[data-a=tSave]').click()); await E.waitForSelector('#modal.on .tsv', { timeout: 8000 }).catch(() => {});
+    await E.evaluate(() => document.querySelector('[data-a=tWinSave][data-w=blue]').click()); await E.waitForSelector('#modal.on .tsv', { timeout: 8000 }).catch(() => {});
     const w2 = await E.evaluate(() => ({ dup: !!document.querySelector('#modal.on .tsv-dup'), btn: document.getElementById('tsv-ok')?.innerText || '' }));
     ok(!w2.dup && w2.btn === '저장', '같은 팀이라도 챔피언이 다르면(같은 팀으로 여러 판) 묻지 않음');
     await E.click('#tsv-ok'); await E.waitForTimeout(1200);
@@ -112,14 +114,12 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
     const noCh = { blue: ['', '', '', '', ''], red: ['', '', '', '', ''] };
     const draft = (winner) => be.write('meta', 'todayDraft', { ...(be.db.meta.todayDraft || {}), blue, red, champs: noCh, bans: noCh, kda: {}, winner, updatedAt: Date.now() + 2e10 }, false, 'Z');
     draft(''); await E.waitForTimeout(900);
-    await E.evaluate(() => document.querySelector('[data-a=tWin][data-w=blue]').click()); await E.waitForTimeout(300);
-    await E.evaluate(() => document.querySelector('[data-a=tSave]').click()); await E.waitForSelector('#modal.on .tsv', { timeout: 8000 }).catch(() => {});
+    await E.evaluate(() => document.querySelector('[data-a=tWinSave][data-w=blue]').click()); await E.waitForSelector('#modal.on .tsv', { timeout: 8000 }).catch(() => {});
     const w3 = await E.evaluate(() => ({ dup: document.querySelector('#modal.on .tsv-dup')?.innerText || '', btn: document.getElementById('tsv-ok')?.innerText || '' }));
     ok(/같은 팀·같은 결과 경기가 방금 저장됐어요/.test(w3.dup) && /블루 승리/.test(w3.dup) && w3.btn === '그래도 저장', `챔피언 없이도 20분 안 같은 팀·같은 승리 팀이면 경고 (${w3.dup.slice(0, 40)})`);
     await E.evaluate(() => document.querySelector('#modal.on .tsv-b [data-a=close]').click()); await E.waitForTimeout(400);
     // 결과(이긴 팀)가 다르면 다른 판 → 묻지 않음. 창을 띄운 뒤 다른 기기가 같은 판(레드 승리)을 먼저 저장하면 '저장'을 누를 때 다시 묻고 저장 안 함
-    await E.evaluate(() => document.querySelector('[data-a=tWin][data-w=red]').click()); await E.waitForTimeout(300);
-    await E.evaluate(() => document.querySelector('[data-a=tSave]').click()); await E.waitForSelector('#modal.on .tsv', { timeout: 8000 }).catch(() => {});
+    await E.evaluate(() => document.querySelector('[data-a=tWinSave][data-w=red]').click()); await E.waitForSelector('#modal.on .tsv', { timeout: 8000 }).catch(() => {});
     ok(!(await E.$('#modal.on .tsv-dup')) && (await E.$eval('#tsv-ok', (e) => e.innerText)) === '저장', '이긴 팀이 다르면(다른 판) 묻지 않음');
     const n2 = Object.keys(be.db.matches).length;
     be.write('matches', 'other', { id: 'other', at: Date.now() - 30e3, blue: [...blue], red: [...red], winner: 'red', champs: noCh, bans: noCh, kda: {}, upd: { __ts: Date.now() } }, false, 'Z'); await E.waitForTimeout(900);

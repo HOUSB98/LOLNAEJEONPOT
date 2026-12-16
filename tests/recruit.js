@@ -128,7 +128,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.evaluate(async (ids) => { const { S } = await import('/js/core.js'); await S.store.tx('meta', 'recruit', (r) => { const list = {}; for (const id of [ids[0], ids[2], ids[1]]) list[id] = r.list[id] || { n: S.st.P[id].name, pid: id, by: 'x', at: Date.now() }; return { ...r, list }; }); }, ids);
   await A.waitForTimeout(600);
   await A.evaluate(() => (location.hash = '#/today')); await A.waitForTimeout(500);
-  ok(await A.$$eval('#main .lrow', (x) => x.length) === 4 && !!(await A.$('#main [data-a=tSave]')), '오늘의 내전 라인업·결과 저장은 그대로');
+  ok(await A.$$eval('#main .lrow', (x) => x.length) === 4 && !!(await A.$('#main [data-a=tWinSave]')), '오늘의 내전 라인업·결과 저장(팀 칸 승리 버튼)은 그대로');
   await A.evaluate(() => (location.hash = '#/recruit')); await A.waitForTimeout(500);
   // 몇 시까지(선택, 2026-11-30): 참가한 '나'만 고르는 줄 · 고르면 이름 옆 ~시각 · 시간대별 인원(확실+미정) · 부족한 시간대 안내 · 미정으로 되돌리면 칸 지움
   await A.evaluate(async (id) => { localStorage.setItem('naejeon:rcme', id); (await import('/js/core.js')).refresh(); }, ids[0]); await A.waitForTimeout(400); // 앞에서 친구 대신 누른 이름이 '나'로 기억돼 있어 되돌림

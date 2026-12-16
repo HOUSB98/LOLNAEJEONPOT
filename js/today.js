@@ -193,13 +193,15 @@ page('today', {
         <span class="sl-meta"><span>${LANE_NAME[l]} ${ln.g ? `${pct(ln.w, ln.g)}% · ${ln.g}판` : '기록 없음'}</span><span class="mono">MMR ${Math.round(s.mmr)}</span>${dots(s.recent)}${todayG(s) ? `<em class="sl-tg" title="오늘 뛴 판수">오늘 ${todayG(s)}판</em>` : ''}</span>
       </button><span class="sl-score mono" data-a="tWhy" data-s="${side}" data-i="${i}" role="button" tabindex="0" title="점수 근거 보기">${(+s.p.scores?.[l] || 0).toFixed(1)}</span></div>`;
     };
+    // 2026-12-16: 위쪽 팀 칸의 승리 버튼 → 확인 창 → 바로 저장(스크롤 없이). 밴·KDA·시간은 입력하지 않음(경기 수정 화면은 아래 결과 칸 그대로)
+    const winBtn = (side) => (edit ? '' : `<button class="sb-win ${side}" data-a="tWinSave" data-w="${side}" ${full ? '' : 'disabled'} title="${full ? `${side === 'blue' ? '블루' : '레드'} 승리로 경기 결과 저장(확인 창이 한 번 떠요)` : '10명을 모두 배치하면 저장할 수 있어요'}">${ic('rank')}${side === 'blue' ? '블루' : '레드'} 승리</button>`);
     const duo = (side) => { const b = bestDuo(d[side], st); return b ? `<span class="${side}">${gname(b.a)} + ${gname(b.b)} <b class="mono">${pct(b.w, b.g)}%</b> <small>${b.g}판</small></span>` : `<span class="mut">${side === 'blue' ? '블루' : '레드'} — 함께한 기록 부족</span>`; };
     return `<div class="h2row td-h" data-k="hd"><h1>${ic('today')}${edit ? `경기 수정 <span class="mono">#${st.MI[edit.id]?.no ?? ''}</span>` : '팀 구성하기'}</h1><span class="tag ${full ? 'ok' : ''}">${filled}/10 배치</span>${mt ? `<span class="mt-tag mt-${mt}" title="${MTT[mt].tip}"><em>${MTT[mt].k}</em>${MTT[mt].ko}</span>` : ''}<span class="grow"></span><span class="td-acts">
       ${edit ? '<a class="btn" href="#/matches">취소</a>' : `<button class="btn gold" data-a="tAi" ${full ? '' : 'disabled'} title="${full ? '라인은 그대로 두고 블루·레드를 다시 나눕니다 (관리 화면의 AI 팀 나누기 기준에 맞춰, 그중 점수 차가 가장 작게)' : '10명을 모두 배치하면 쓸 수 있어요'}">${ic('bolt')}AI<span class="m-hide"> 추천</span></button><button class="btn gold gbtn ${boardLive() ? 'bd-on' : ''}" data-a="tBoard" title="라인 지원: 모두 함께 원하는 라인 고르기 → 몰린 라인은 추첨">${ic('users')}<span><span class="n-hide">라인 </span>${boardLive() ? '지원 중' : '지원'}</span></button><button class="btn gold" data-a="tDice">${ic('dice')}<span class="n-hide">라인 </span>주사위</button><span class="td-sub"><button class="btn td-mini" data-a="tSwap" title="블루·레드 진영 교체" aria-label="진영 교체">${ic('swap')}<span class="td-mt">진영 교체</span></button><button class="btn td-mini td-clr" data-a="tClear" title="라인업과 입력 내용 비우기" aria-label="비우기">${ic('trash')}<span class="td-mt">비우기</span></button></span><button class="btn td-mini td-more" data-a="tMenu" aria-label="더 보기" title="AI 추천 · 진영 교체 · 비우기">⋯</button>`}</span></div>
     <section class="arena">
-      <div class="scorebar" data-k="sb" style="--wi:${fav ? wi.toFixed(2) : 0}"><div class="sb blue${fav === 'blue' ? ' fav' : ''}">${fav === 'blue' ? FAV_RING : ''}<small>BLUE TEAM</small><b class="mono" data-live="bs" title="팀 점수 = 다섯 명 라인 점수 합(바텀도 원딜·서폿 그대로 더함)">${ev.bs.toFixed(1)}</b><span><em class="sb-hap">5명 합</em><i class="sb-dot"> · </i>평균 MMR ${ev.mmrB ? Math.round(ev.mmrB) : '—'}</span>${tkSum(d.blue)}</div>
+      <div class="scorebar" data-k="sb" style="--wi:${fav ? wi.toFixed(2) : 0}"><div class="sb blue${fav === 'blue' ? ' fav' : ''}">${fav === 'blue' ? FAV_RING : ''}<small>BLUE TEAM</small><b class="mono" data-live="bs" title="팀 점수 = 다섯 명 라인 점수 합(바텀도 원딜·서폿 그대로 더함)">${ev.bs.toFixed(1)}</b><span><em class="sb-hap">5명 합</em><i class="sb-dot"> · </i>평균 MMR ${ev.mmrB ? Math.round(ev.mmrB) : '—'}</span>${tkSum(d.blue)}${winBtn('blue')}</div>
         <div class="sb-mid">${winRing(pb, full, any, filled, wi)}${mt ? mtIn(mt) : ''}${ss ? `<i class="sb-vs ser" title="이 시리즈(같은 열 명) ${ss.n}판 결과 · 다음은 ${ss.n + 1}번째 판" aria-label="시리즈 블루 ${ss.b} 대 레드 ${ss.r}"><b class="${ss.b > ss.r ? 'lead' : ''}">${ss.b}</b><span>:</span><b class="${ss.r > ss.b ? 'lead' : ''}">${ss.r}</b></i>` : '<i class="sb-vs" aria-hidden="true">VS</i>'}</div>
-        <div class="sb red${fav === 'red' ? ' fav' : ''}">${fav === 'red' ? FAV_RING : ''}<small>RED TEAM</small><b class="mono" data-live="rs" title="팀 점수 = 다섯 명 라인 점수 합(바텀도 원딜·서폿 그대로 더함)">${ev.rs.toFixed(1)}</b><span><em class="sb-hap">5명 합</em><i class="sb-dot"> · </i>평균 MMR ${ev.mmrR ? Math.round(ev.mmrR) : '—'}</span>${tkSum(d.red)}</div></div>
+        <div class="sb red${fav === 'red' ? ' fav' : ''}">${fav === 'red' ? FAV_RING : ''}<small>RED TEAM</small><b class="mono" data-live="rs" title="팀 점수 = 다섯 명 라인 점수 합(바텀도 원딜·서폿 그대로 더함)">${ev.rs.toFixed(1)}</b><span><em class="sb-hap">5명 합</em><i class="sb-dot"> · </i>평균 MMR ${ev.mmrR ? Math.round(ev.mmrR) : '—'}</span>${tkSum(d.red)}${winBtn('red')}</div></div>
       <div class="prob" data-k="pb"><i style="width:${pb}%"></i></div>
       ${(() => { // 2026-12-15: 원딜·서폿은 '바텀' 하나로 비교(두 사람 점수 평균의 차이 = 합 ÷ 2, 우위 빛도 하나). 블루·레드 각각 한 칸(바텀 점수 크게 · 두 사람 점수 작게), 자리·드래그는 그대로
         const gtxt = (g, both, nm) => `<small class="${both ? (g > 0 ? 'blue' : g < 0 ? 'red' : '') : ''} mono">${both ? (g === 0 ? 'EVEN' : (g > 0 ? '◀ ' : '') + Math.abs(g).toFixed(1) + (g < 0 ? ' ▶' : '')) : nm}</small>`;
@@ -216,7 +218,7 @@ page('today', {
       <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}${mt ? `<button class="mt-snd" data-a="tMtSnd" title="균형·접전·우세·도전 효과음 켜기·끄기" aria-label="연출 효과음" aria-pressed="${mtMuted() ? 'false' : 'true'}">${ic(mtMuted() ? 'mute' : 'sound')}</button>` : ''}</div>
     </section>
 
-    <div class="sec-h" data-k="rh"><h2>${ic('rank')}경기 결과 기록</h2>${edit ? '' : sr ? `<span class="tag ok">시리즈 ${sr.ms.length + 1}번째 판</span><span class="mut sm">피어리스: 사용된 챔피언 ${Object.keys(seriesUsed(sid)).length}개 잠김</span><label class="mini"><input type="checkbox" data-c="tNew" ${d.newSeries ? 'checked' : ''}> 새 시리즈로 시작</label>` : '<span class="tag">새 시리즈 1번째 판</span>'}</div>
+    ${edit ? `<div class="sec-h" data-k="rh"><h2>${ic('rank')}경기 결과 기록</h2>${edit ? '' : sr ? `<span class="tag ok">시리즈 ${sr.ms.length + 1}번째 판</span><span class="mut sm">피어리스: 사용된 챔피언 ${Object.keys(seriesUsed(sid)).length}개 잠김</span><label class="mini"><input type="checkbox" data-c="tNew" ${d.newSeries ? 'checked' : ''}> 새 시리즈로 시작</label>` : '<span class="tag">새 시리즈 1번째 판</span>'}</div>
     <div class="panel" data-k="rp">
       <div class="winrow"><button class="wbtn blue ${d.winner === 'blue' ? 'on' : ''}" data-a="tWin" data-w="blue"><small>BLUE</small>블루 승리</button><button class="wbtn red ${d.winner === 'red' ? 'on' : ''}" data-a="tWin" data-w="red"><small>RED</small>레드 승리</button></div>
       <button class="btn block ghost" data-a="tMore">${d.more ? '밴 · KDA · 시간 접기' : '밴 · KDA · 경기 시간 입력 (선택)'}</button>
@@ -226,7 +228,7 @@ page('today', {
         <label class="mini">경기 시간 <input class="inp" type="datetime-local" value="${esc(d.at)}" data-c="tAt"> <span class="mut">비우면 지금 시각</span></label>
       </div>` : ''}
       <button class="btn pri block big" data-a="tSave">${edit ? '수정 내용 저장' : '경기 결과 저장'}</button>
-    </div>
+    </div>` : ''}
     ${lastSaved && !edit && S.st.MI[lastSaved] ? `<div class="sec-h"><h2>방금 기록한 경기</h2><span class="grow"></span>${kakaoBtn('match', lastSaved)}</div>${matchCard(S.store.data.matches[lastSaved])}` : ''}`;
   },
 });
@@ -497,7 +499,7 @@ const dupMsg = (x, at) => {
   const min = Math.max(0, Math.round(Math.abs(at - x.m.at) / 60e3));
   return `<b>같은 팀·같은 결과 경기가 ${min ? `${min}분 전에` : '방금'} 저장됐어요</b><br>${fmtDT(x.m.at)} · ${w}. 다른 사람이 먼저 저장했을 수 있어요. 경기 기록에서 확인해 주세요.`;
 };
-act('tSave', async (d, btn) => {
+async function saveMatch(d, btn) {
   const dr = D(), all = [...dr.blue, ...dr.red];
   if (!all.every(Boolean) || new Set(all).size !== 10) return toast('양 팀 10명을 모두 배치해 주세요');
   if (!dr.winner) return toast('승리팀을 선택해 주세요');
@@ -506,6 +508,8 @@ act('tSave', async (d, btn) => {
     if (d.ok && document.getElementById('tsv-ok')) closeModal();
     const nm = (ids) => ids.map((p, i) => `<li><small>${LANE_NAME[LANES[i]]}</small>${esc(S.st.P[p]?.name || '?')}</li>`).join('');
     modal(`${mh(edit ? '수정 내용 저장' : '경기 결과 저장')}<div class="tsv"><p class="tsv-h ${dr.winner}"><b>${dr.winner === 'blue' ? '블루' : '레드'} 승리</b>로 저장할까요?</p><div class="tsv-t"><ol class="blue ${dr.winner === 'blue' ? 'win' : ''}"><h4>BLUE${dr.winner === 'blue' ? ' 🏆' : ''}</h4>${nm(dr.blue)}</ol><ol class="red ${dr.winner === 'red' ? 'win' : ''}"><h4>RED${dr.winner === 'red' ? ' 🏆' : ''}</h4>${nm(dr.red)}</ol></div>
+      ${edit ? '' : (() => { const sid = seriesFor({ ...dr, newSeries: false }), sr = sid && S.st.series.find((x) => x.id === sid);
+        return sr ? `<label class="mini tsv-ser"><input type="checkbox" data-c="tNew" ${dr.newSeries ? 'checked' : ''}> 새 시리즈로 시작 <span class="mut">(아니면 시리즈 ${sr.ms.length + 1}번째 판)</span></label>` : ''; })()}
       ${dup ? `<p class="tsv-dup">⚠️ ${dupMsg(dup, dr.at ? new Date(dr.at).getTime() : Date.now())}</p>` : ''}<div class="row tsv-b"><button class="btn" data-a="close">취소</button><button class="btn pri" id="tsv-ok" data-a="tSave" data-ok="1"${dup ? ` data-dup="${dup.m.id}"` : ''}>${dup ? '그래도 저장' : '저장'}</button></div></div>`, 'tsv-sheet');
     return;
   }
@@ -538,7 +542,10 @@ act('tSave', async (d, btn) => {
   lastSaved = id;
   draft = { ...blank(), blue: dr.blue, red: dr.red }; // 같은 팀으로 다음 판을 바로 기록할 수 있게 라인업은 유지
   keep(); window.scrollTo(0, 0); document.getElementById('main').scrollTop = 0;
-});
+}
+act('tSave', saveMatch);
+// 위쪽 팀 칸의 '블루 승리'·'레드 승리': 승리 팀을 정하고 바로 확인 창(취소하면 고른 승리 팀만 남음)
+act('tWinSave', (d, btn) => { const dr = D(); if (dr.winner !== d.w) { dr.winner = d.w; keep(); } return saveMatch({}, btn); });
 
 // ---------- 드래그로 선수 교환 ----------
 // 마우스는 끌기 시작하면 바로, 터치는 꾹 누르면(0.3초) 집어 든다. 다른 칸(빈 칸 포함)에 놓으면 두 자리의 선수·챔피언을 맞바꾼다.

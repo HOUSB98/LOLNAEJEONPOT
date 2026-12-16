@@ -33,10 +33,17 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   s = await st(); ok(s.mt === 'chal' && s.fx === 'chal' && s.tag === '挑戰', '35점 차: 도전(挑戰, 25점 이상)');
   // 시리즈 점수판: 저장하면 같은 열 명으로 이어지는 시리즈 → VS 자리에 1:0, 진영을 바꿔도 팀을 따라감
   ok(!s.ser, '저장 전: VS 그대로');
-  const save = async (w) => { await A.click(`[data-a=tWin][data-w=${w}]`); await A.click('[data-a=tSave]'); await A.waitForSelector('#tsv-ok', { timeout: 8000 }); await A.click('#tsv-ok'); await A.waitForTimeout(900); };
+  const save = async (w) => { await A.click(`[data-a=tWinSave][data-w=${w}]`); await A.waitForSelector('#tsv-ok', { timeout: 8000 }); await A.click('#tsv-ok'); await A.waitForTimeout(900); };
   await save('blue'); s = await st(); ok(s.ser === '1:0', `블루 승리 저장 → 1:0 (${s.ser})`);
   await save('red'); s = await st(); ok(s.ser === '1:1', `레드 승리 저장 → 1:1 (${s.ser})`);
   await save('blue'); await A.click('[data-a=tSwap]'); await A.waitForTimeout(400); s = await st(); ok(s.ser === '1:2', `진영 교체하면 점수도 따라감 → 1:2 (${s.ser})`);
+  // 같은 열 명이면 확인 창에 '새 시리즈로 시작' 칸(아래 결과 칸을 없앤 뒤 여기로 옮김) → 체크하고 저장하면 새 시리즈 1:0
+  { await A.click('[data-a=tWinSave][data-w=red]'); await A.waitForSelector('#tsv-ok', { timeout: 8000 });
+    const t = await A.evaluate(() => document.querySelector('#modal.on .tsv-ser')?.innerText || '');
+    ok(/새 시리즈로 시작/.test(t) && /4번째 판/.test(t), '확인 창: 새 시리즈 선택 칸(아니면 4번째 판) ' + t);
+    await A.click('#modal.on .tsv-ser input'); await A.waitForTimeout(300); await A.click('#tsv-ok'); await A.waitForTimeout(900);
+    const last = Object.values(be.db.matches).sort((x, y) => y.at - x.at)[0];
+    ok(last.seriesId === last.id, '체크하고 저장하면 새 시리즈로 저장'); }
   console.log('오류:', A.errs.join(' | ') || '없음'); ok(!A.errs.length, '페이지 오류 없음');
   await b.close();
 })();
