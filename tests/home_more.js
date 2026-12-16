@@ -13,7 +13,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   // 공지(2026-12-11 홈 개편: 아래 한 줄로 돌고, '전체'를 누르면 모두): 누르면 이동하는 칸이 있고, 누르면 그 화면
   await A.click('#main [data-a=hmNtAll]'); await A.waitForTimeout(300);
   const nt = await A.evaluate(() => [...document.querySelectorAll('#modal.on .hm-ntm li.nt-go')].map((li) => li.dataset.h));
-  ok(nt.length >= 3 && nt.every((h) => /^#\/(players|matches|champs|scores|today|rank|recap)/.test(h)), '홈 소식 전체: 내용에 맞는 화면 주소가 붙음: ' + nt.join(' '));
+  ok(nt.length >= 3 && nt.every((h) => /^#\/(me|players|matches|champs|scores|today|rank|recap)/.test(h)), '홈 소식 전체: 내용에 맞는 화면 주소가 붙음: ' + nt.join(' '));
   const first = await A.evaluate(() => { const li = document.querySelector('#modal.on .hm-ntm li.nt-go'); const h = li.dataset.h; li.click(); return h; }); await A.waitForTimeout(700);
   ok(await A.evaluate(() => location.hash) === first && !(await A.$('#modal.on')), '소식을 누르면 창이 닫히고 그 화면으로 이동: ' + first);
   await open(A, 'home', 1200);

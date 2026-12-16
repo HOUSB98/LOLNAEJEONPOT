@@ -74,7 +74,7 @@ function batchView(b, idx, total) {
       <div class="sv-sum"><span><b class="mono">${ppl.size}</b>명</span><span><b class="mono">${b.cells.length}</b>칸</span><span class="up">▲ <b class="mono">${up}</b></span><span class="dn">▼ <b class="mono">${b.cells.length - up}</b></span></div></div>
     <div class="sv-ctl">${seg(BSORTS, V.bsort, 'svBSort')}<label class="sv-all"><input type="checkbox" data-a="svOnly" ${V.only ? 'checked' : ''}>바뀐 선수만 보기</label></div>
     <div class="panel sv-tbl"><div class="sv-row sv-h"><span>선수</span>${LANES.map((l) => `<span style="--lc:${LANE_COLOR[l]}">${LANE_ICON[l]}${LANE_NAME[l]}</span>`).join('')}<span>합계</span></div>
-      ${rows.map(({ s, ch, sum, abs }) => `<div class="sv-row ${abs ? '' : 'none'}"><a class="sv-nm" href="#/players/${esc(s.id)}"><i style="--lc:${LANE_COLOR[s.mainLane]}">${LANE_ICON[s.mainLane]}</i><b>${esc(s.name)}</b></a>
+      ${rows.map(({ s, ch, sum, abs }) => `<div class="sv-row ${abs ? '' : 'none'}"><a class="sv-nm" href="#/me/${esc(s.id)}"><i style="--lc:${LANE_COLOR[s.mainLane]}">${LANE_ICON[s.mainLane]}</i><b>${esc(s.name)}</b></a>
         ${LANES.map((l) => cell(s, l)).join('')}
         <div class="sv-tot ${sum > 0 ? 'up' : sum < 0 ? 'dn' : ''}">${abs ? `<b class="mono">${sum ? signed(sum) : '±0'}</b><small>${ch.length}칸</small>` : '<small>—</small>'}</div></div>`).join('')}</div>
     <p class="hint">큰 숫자는 이 변동 뒤의 점수, 작은 글씨는 이 변동 전 → 후예요. 10분 안에 이어서 바꾼 점수는 한 번의 변동으로 묶어요.${idx ? ' 이 변동 뒤에 다시 바뀐 칸은 최근 변동 탭에서 볼 수 있어요.' : ''}</p>`;
@@ -109,7 +109,7 @@ page('scores', {
     const sum = c.n ? `<div class="sv-sum"><span><b class="mono">${c.changed}</b>명</span><span><b class="mono">${c.n}</b>건</span><span class="up">▲ <b class="mono">${c.up}</b></span><span class="dn">▼ <b class="mono">${c.n - c.up}</b></span><small>${c.since ? `${md(c.since)} ~ ${md(Date.now())}` : ''}</small></div>` : '';
     const rows = c.list.map((r) => {
       const s = P[r.pid];
-      return `<div class="sv-row ${r.abs ? '' : 'none'}"><a class="sv-nm" href="#/players/${esc(r.pid)}"><i style="--lc:${LANE_COLOR[s.mainLane]}">${LANE_ICON[s.mainLane]}</i><b>${esc(s.name)}</b></a>
+      return `<div class="sv-row ${r.abs ? '' : 'none'}"><a class="sv-nm" href="#/me/${esc(r.pid)}"><i style="--lc:${LANE_COLOR[s.mainLane]}">${LANE_ICON[s.mainLane]}</i><b>${esc(s.name)}</b></a>
         ${LANES.map((l) => cellHTML(s, l, r.lanes[l])).join('')}
         <div class="sv-tot ${r.sum > 0 ? 'up' : r.sum < 0 ? 'dn' : ''}">${r.abs ? `<b class="mono">${r.sum ? signed(r.sum) : '±0'}</b><small>${md(r.at)}</small>` : '<small>—</small>'}</div></div>`;
     }).join('');

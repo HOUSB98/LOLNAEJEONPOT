@@ -557,3 +557,6 @@ body.idle .rp *{animation-play-state:paused!important}
   .rp .rp-chc header img,.rp .rp-chc header .ch{width:42px;height:42px}
 }
 body.lite .rp .rp-chc::after,body.lite .rp .rp-chg b{animation:none!important}
+/* 끝난 시즌 1~3위 배지(2026-12-16, 선수 상세에서 옮김) · 표지 버튼 줄의 카드 꾸미기·관리자 수정 */
+.rp-arch .chip.szb{margin-left:8px;vertical-align:2px;font-size:11.5px;padding:2px 8px;border-radius:99px;border:1px solid rgba(255,215,110,.45);background:rgba(255,215,110,.12);color:#ffe7a8}
+.rp .me-adm{width:34px;padding:0;justify-content:center}

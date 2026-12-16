@@ -191,6 +191,8 @@ function pageTitle() {
 export function go(hash) { if (MH.backing) MH.next = hash; else location.hash = hash; } // 창 기록을 되돌리는 중이면 끝난 뒤에 이동
 function parseHash() {
   const [p, ...arg] = location.hash.replace(/^#\/?/, '').split('/');
+  // 선수 상세 화면은 2026-12-16 없앰 → 그 선수의 리포트(내 페이지 #/me/id)로. 옛 링크·즐겨찾기도 그대로 통함
+  if (p === 'players' && arg[0] && arg[0] !== 'vs') { window.history.replaceState(window.history.state, '', '#/me/' + arg[0]); return parseHash(); }
   S.page = pages[p] ? p : 'home'; S.arg = arg.map(decodeURIComponent);
 }
 let raf = 0, lastRoute = '';

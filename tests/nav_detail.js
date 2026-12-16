@@ -55,8 +55,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   // 탭 제목
   const title = () => A.evaluate(() => document.title);
   ok(await title() === '랭킹 · NAEJEONPOT', '탭 제목: ' + await title());
-  await A.evaluate(() => (location.hash = '#/players/p1')); await A.waitForTimeout(500);
-  ok(await title() === '선수1 · 선수 카드 · NAEJEONPOT', '선수 카드 제목: ' + await title());
+  await A.evaluate(() => (location.hash = '#/players/p1')); await A.waitForTimeout(900);
+  ok(await A.evaluate(() => location.hash) === '#/me/p1', '옛 선수 상세 주소(#/players/p1) → 그 선수의 리포트(#/me/p1)');
   await A.evaluate(() => (location.hash = '#/home')); await A.waitForTimeout(500);
   ok(await title() === 'NAEJEONPOT · 내전 기록실', '홈 제목: ' + await title());
   console.log('오류:', A.errs.join(' | ') || '없음'); ok(!A.errs.length, 'PC 페이지 오류 없음');
