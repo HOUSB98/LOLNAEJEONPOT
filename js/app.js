@@ -77,6 +77,37 @@ function scorePop() {
     modal(`${mh('점수 변동 안내')}<div class="scpop"><p>${d.getMonth() + 1}/${d.getDate()} 라인 점수가 바뀌었어요.</p><ul>${ch.slice(0, 5).map(row).join('')}</ul>${ch.length > 5 ? `<p class="sm mut">외 ${ch.length - 5}건</p>` : ''}<a class="btn gold block" href="#/scores" data-a="close">${ic('scores')} 점수 변동 보기</a></div>`, 'scpop-w');
   }, 500);
 }
+// 내 페이지 개편 공지 창(2026-12-16 ~ 12-18, 2일): 접속(탭)마다 한 번. '다시 보지 않기'를 체크하고 닫으면 이 기기에서는 끝(localStorage). 저장·DB 쓰기 없음
+// 로딩 창·다른 창(점수 변동 안내 등)이 닫힐 때까지 기다리고, 경매·관리 화면에서는 띄우지 않는다
+const ME_POP = { k: 'naejeon:pop:me-1216', from: Date.parse('2026-12-16T00:00:00+09:00'), to: Date.parse('2026-12-18T18:00:00+09:00') };
+function mePop() {
+  const now = Date.now(); if (now < ME_POP.from || now > ME_POP.to) return;
+  try { if (localStorage.getItem(ME_POP.k) || sessionStorage.getItem(ME_POP.k)) return; } catch { return; }
+  let n = 0;
+  const t = setInterval(() => {
+    if (++n > 240) return clearInterval(t);
+    if (document.getElementById('splash') || document.body.classList.contains('np-locked') || document.getElementById('np-closed') || document.getElementById('modal').classList.contains('on') || document.getElementById('pause')?.classList.contains('on')) return;
+    if (S.page === 'auction' || S.page === 'admin') return;
+    clearInterval(t);
+    try { sessionStorage.setItem(ME_POP.k, '1'); } catch {}
+    const li = [
+      ['rank', '세부 등급', '승률·플레이 지표·핵심 스탯·주 라인 지표를 S~D로 매겨요. 판수가 적으면 리그 평균 쪽으로 보정해서, 몇 판 운 좋게 이긴 것만으로 S가 나오지 않아요.'],
+      ['scale', '실력 대비 결과', '경기 전 팀 전력으로 본 기대 승수와 실제 승수를 비교해요. 운으로 설명되는 범위를 넘으면 실력이에요.'],
+      ['search', '눌러서 자세히', '등급 줄이나 레이더 꼭짓점을 누르면 계산 방법·리그 평균·리그 최고·순위·최근 추세가 떠요.'],
+      ['players', '맞라인 상대 수준', '강한·비슷한·약한 상대로 나눠 라인전과 승률을 보여 주고, 상대가 강했던 만큼 등급을 보정해요.'],
+      ['swap', '다른 선수와 겹쳐 보기', '친구를 골라 등급표·레이더에 겹쳐서 바로 비교할 수 있어요.'],
+      ['mega', '분석 리포트', '강점·약점·처방전·승리 공식을 내전 기록으로 자동으로 써 주고, 내전이 끝날 때마다 새로 써요.'],
+    ];
+    modal(`<div class="mep"><div class="mep-glow" aria-hidden="true"></div><small class="mep-k mono">NOTICE · SCOUTING REPORT</small>
+      <h2>내 페이지가 새로워졌어요</h2><p class="mep-lead">내전 기록으로 내 실력을 객관적으로 볼 수 있는 <b>스카우팅 리포트</b>로 바뀌었어요.</p>
+      <ul>${li.map(([i, t, b], k) => `<li style="--i:${k}"><span>${ic(i)}</span><div><b>${t}</b><p>${b}</p></div></li>`).join('')}</ul>
+      <label class="mep-no"><input type="checkbox" id="mep-no"> 다시 보지 않기</label>
+      <div class="row mep-b"><button class="btn" data-a="mePopClose">닫기</button><button class="btn gold" data-a="mePopGo">${ic('user')} 내 페이지 보기</button></div></div>`, 'mep-w');
+  }, 500);
+}
+const mePopDone = () => { try { if (document.getElementById('mep-no')?.checked) localStorage.setItem(ME_POP.k, '1'); } catch {} };
+act('mePopClose', () => { mePopDone(); closeModal(); });
+act('mePopGo', () => { mePopDone(); closeModal(); go('#/me'); });
 function scoreNotice(add) {
   const ch = scoreChg();
   if (!ch.length) return;
@@ -1046,7 +1077,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
   metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
   offPause(); preloadCss(); // 선수 카드·팀 구성·가챠 전용 스타일은 첫 화면이 뜬 뒤 한가할 때 미리 받는다
-  checkPause(); closedCheck(); if (MAINT) maintBar(); giftCheck(); votePop(); scorePop();
+  checkPause(); closedCheck(); if (MAINT) maintBar(); giftCheck(); votePop(); scorePop(); mePop();
   ntSync(); setInterval(ntSync, 15e3); // 로그인·로그아웃은 화면을 다시 그리지 않을 수 있어 15초마다 확인(같으면 아무것도 안 함)
 })();
 // 화면 밖 애니메이션 쉬기: 본문(#main)의 구역이 화면에서 완전히 벗어나면 그 안의 '끝없이 반복되는' 애니메이션(배너 확대·통계 카드 빛·반짝이 등)만 멈추고,

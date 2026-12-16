@@ -2746,3 +2746,21 @@ body.lite .hm-sc.new,body.lite .hm-scd{animation:none}
 /* 클릭 금빛 물결(core.js, 2026-12-15) */
 .tap-ring{position:fixed;z-index:9999;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:1.5px solid var(--gold);pointer-events:none;animation:tapring .5s ease-out forwards}
 @keyframes tapring{from{transform:scale(.2);opacity:.9}to{transform:scale(1);opacity:0}}
+/* 내 페이지 개편 공지 창(2026-12-16~18, app.js mePop) */
+#modal .sheet.mep-w{width:min(480px,100%);padding:0;overflow:hidden;border-color:rgba(233,214,170,.3);background:linear-gradient(180deg,#11131b,#07090f)}
+.mep{position:relative;padding:22px 20px 18px;color:#ece6d8}
+.mep-glow{position:absolute;inset:-40% -20% auto;height:260px;pointer-events:none;background:radial-gradient(closest-side,rgba(239,226,191,.22),transparent 70%);animation:mepGlow 4s ease-in-out infinite}
+@keyframes mepGlow{0%,100%{opacity:.6;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+.mep-k{position:relative;display:inline-block;font-size:10.5px;letter-spacing:.22em;color:#c9ad72;padding:3px 9px;border:1px solid rgba(201,173,114,.4);border-radius:99px}
+.mep h2{position:relative;margin:10px 0 4px;font-size:22px;background:linear-gradient(90deg,#fff,#efe2bf 60%,#c9ad72);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mep-lead{position:relative;margin:0 0 12px;font-size:13.5px;line-height:1.6;color:#cfc8b8}.mep-lead b{color:#efe2bf}
+.mep ul{position:relative;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px}
+.mep li{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid rgba(233,214,170,.13);border-radius:12px;background:rgba(255,255,255,.025);opacity:0;transform:translateY(6px);animation:mepIn .45s calc(.15s + var(--i) * .07s) forwards}
+@keyframes mepIn{to{opacity:1;transform:none}}
+.mep li>span{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;color:#efe2bf;background:radial-gradient(circle at 30% 20%,rgba(239,226,191,.25),rgba(0,0,0,.3));box-shadow:0 0 14px -6px #efe2bf}
+.mep li>span svg{width:17px;height:17px}
+.mep li b{font-size:13.5px;color:#fff}.mep li p{margin:2px 0 0;font-size:12.5px;line-height:1.55;color:#a9a396}
+.mep-no{position:relative;display:flex;align-items:center;gap:6px;margin:14px 0 0;font-size:13px;color:#a9a396;cursor:pointer}
+.mep-b{position:relative;justify-content:flex-end;margin-top:10px}
+@media (prefers-reduced-motion:reduce){.mep-glow{animation:none}.mep li{animation:none;opacity:1;transform:none}}
+@media (max-width:560px){.mep{padding:18px 16px 14px}.mep h2{font-size:20px}.mep li{padding:7px 9px}.mep li p{font-size:12px}.mep ul{gap:5px}}

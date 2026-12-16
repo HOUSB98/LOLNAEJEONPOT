@@ -405,6 +405,76 @@
 .rp-voc span{display:flex;justify-content:space-between;gap:6px;font-size:12px}.rp-voc span small{color:var(--rp-mu)}.rp-voc span strong{font-size:12.5px}
 @media (max-width:560px){.rp-popkv{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-vog{gap:5px}.rp-voc{padding:8px 7px}.rp-voc span{flex-direction:column;gap:0}}
 
+/* 빛 효과(12-16 6차): 등급 오라 · 표지 빛줄기·입자 · 네온 레이더 · 빛나는 추이선 · 두 사람 비교 */
+@property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+/* 등급 오라: S·A 줄은 등급 색으로 은은히 물들고 왼쪽 빛 막대가 숨쉬듯, S 줄은 금빛 광택이 주기적으로 지나감 */
+.rp-gr.g-S,.rp-gr.g-A{background:linear-gradient(90deg,color-mix(in srgb,var(--gc) 13%,transparent),rgba(255,255,255,.015) 55%);overflow:hidden}
+.rp-gr.g-S::before,.rp-gr.g-A::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:2px;border-radius:2px;background:var(--gc);box-shadow:0 0 10px var(--gc),0 0 2px var(--gc);animation:rpBar 2.8s ease-in-out infinite}
+.rp-gr.g-A::before{animation-duration:3.6s;opacity:.75}
+.rp-gr.g-S::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,231,160,.16) 48%,rgba(255,255,255,.22) 50%,rgba(255,231,160,.16) 52%,transparent 65%);transform:translateX(-120%);animation:rpSheen 5.5s ease-in-out infinite;animation-delay:calc(1.2s + var(--i) * .35s)}
+.rp-gr.g-S strong{text-shadow:0 0 12px color-mix(in srgb,var(--g-S) 55%,transparent)}
+@keyframes rpBar{0%,100%{opacity:.55;transform:scaleY(.7)}50%{opacity:1;transform:scaleY(1)}}
+@keyframes rpSheen{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+/* 등급표 카드: 가장 높은 등급이 S·A면 그 색 빛이 테두리를 따라 돈다 */
+.rp-aura{position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:0;background:conic-gradient(from var(--ang),transparent 0 62%,color-mix(in srgb,var(--gc) 70%,transparent) 80%,#fff8 84%,transparent 92%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:rpAng 6s linear infinite}
+.rp-gg.ag{box-shadow:0 0 40px -18px var(--gc),inset 0 1px 0 rgba(255,244,214,.05)}
+.rp-gg.ag.g-S .rp-aura{animation-duration:4.2s}
+.rp-gg>header,.rp-gg>.rp-grs{position:relative;z-index:1}
+@keyframes rpAng{to{--ang:360deg}}
+/* 표지: 주 라인 색 빛줄기가 천천히 돌고(승률이 높을수록 밝음 --glow), 빛 입자가 떠오름 */
+.rp-rays{position:absolute;inset:-60% -20% -60% 30%;z-index:-2;pointer-events:none;opacity:calc(var(--glow,.5) * .55);mix-blend-mode:screen;
+  background:repeating-conic-gradient(from 0deg at 60% 50%,color-mix(in srgb,var(--tc) 55%,transparent) 0 4deg,transparent 4deg 17deg);-webkit-mask:radial-gradient(closest-side at 60% 50%,#000 0,#0008 45%,transparent 100%);mask:radial-gradient(closest-side at 60% 50%,#000 0,#0008 45%,transparent 100%);animation:rpRays 60s linear infinite}
+@keyframes rpRays{to{transform:rotate(360deg)}}
+.rp-cover .rp-lane{position:relative}
+.rp-cover .rp-lane::after{content:"";position:absolute;inset:-6px;border-radius:20px;border:1px solid var(--tc);opacity:0;animation:rpHalo 3s ease-out infinite}
+@keyframes rpHalo{0%{opacity:calc(var(--glow,.5) * .9);transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}
+.rp-motes{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.rp-motes i{position:absolute;left:var(--x);bottom:-8px;width:calc(4px * var(--z));height:calc(4px * var(--z));border-radius:50%;background:radial-gradient(circle,#fff,var(--tc) 45%,transparent 70%);box-shadow:0 0 10px var(--tc);opacity:0;animation:rpMote var(--t) linear var(--dl) infinite}
+.rp-motes i:nth-child(3n){background:radial-gradient(circle,#fff,var(--rp-c1) 45%,transparent 70%);box-shadow:0 0 10px var(--rp-c1)}
+@keyframes rpMote{0%{transform:translate(0,0);opacity:0}12%{opacity:calc(var(--glow,.5) * .9)}70%{opacity:calc(var(--glow,.5) * .6)}100%{transform:translate(28px,-380px);opacity:0}}
+/* 네온 레이더 */
+.rp .rd-me polygon{fill:url(#rdFill);stroke:var(--rp-c1);stroke-width:1.8;filter:none}
+.rp .rd-me .rd-glow{fill:none;stroke:var(--tc);stroke-width:3.5;opacity:.85}
+.rp .rd-swg{animation:rpRays 7s linear infinite}
+.rp .rd-cmp polygon{fill:rgba(111,168,255,.14);stroke:#6fa8ff;stroke-width:1.6;stroke-dasharray:5 3;filter:drop-shadow(0 0 6px rgba(111,168,255,.6))}
+.rp .rd-cmp{transform:scale(0);transition:transform 1.2s cubic-bezier(.2,1.2,.3,1) .5s}.rp .rv.in .rd-cmp{transform:scale(1)}
+.rp .rd-pt .rd-dot{fill:#fff;stroke:var(--gc,var(--rp-c2));stroke-width:2;filter:drop-shadow(0 0 4px var(--gc,var(--rp-c1)))}
+.rp .rd-pt{opacity:0;transition:opacity .4s var(--d)}.rp .rv.in .rd-pt{opacity:1}
+.rp .rd-pulse{fill:none;stroke:var(--gc,var(--rp-c1));stroke-width:1.5;transform-box:fill-box;transform-origin:center;animation:rpPulse 2.4s ease-out infinite;animation-delay:var(--d)}
+.rp .rd-pt.g-na .rd-pulse,.rp .rd-pt.g-C .rd-pulse,.rp .rd-pt.g-D .rd-pulse{display:none}
+@keyframes rpPulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(3.2);opacity:0}}
+.rp .rd-hit{fill:transparent;cursor:pointer}.rp .rd-pt.hit:hover .rd-dot{r:5.5}
+.rp .rd-v{fill:var(--gc,var(--rp-c1))}
+.rp .lg-cmp{background:#6fa8ff}
+/* 빛나는 추이선 + 손가락 따라가기 */
+.rp-chw{position:relative}
+.rp .mc-ln{stroke:url(#mcLn)}
+.rp .mc-glow{fill:none;stroke:var(--tc);stroke-width:5;opacity:.5;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.8s cubic-bezier(.4,.1,.2,1) .2s}.rp .rv.in .mc-glow{stroke-dashoffset:0}
+.rp .mc-end{fill:#fff;stroke:var(--tc);stroke-width:2.5;filter:drop-shadow(0 0 6px var(--tc))}
+.rp .mc-endp,.rp .ex-pul{fill:none;stroke:var(--tc);stroke-width:2;transform-box:fill-box;transform-origin:center;animation:rpPulse 1.8s ease-out infinite}
+.rp .ex-pul{stroke:var(--rp-c1)}
+.ex-glow{fill:none;stroke-width:6;opacity:.35;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.6s ease .3s;vector-effect:non-scaling-stroke;filter:blur(3px)}
+.ex-glow.pos{stroke:var(--rp-good)}.ex-glow.neg{stroke:var(--rp-bad)}.rp .rv.in .ex-glow{stroke-dashoffset:0}
+.ex-ln.pos{filter:drop-shadow(0 0 4px var(--rp-good))}.ex-ln.neg{filter:drop-shadow(0 0 4px var(--rp-bad))}
+.ex-s0{stop-color:var(--rp-good);stop-opacity:.28}.ex-s1{stop-color:var(--rp-good);stop-opacity:0}
+.rp-exc.neg .ex-s0{stop-color:var(--rp-bad);stop-opacity:0}.rp-exc.neg .ex-s1{stop-color:var(--rp-bad);stop-opacity:.28}
+.ex-ar{opacity:0;transition:opacity 1s 1.2s}.rp .rv.in .ex-ar{opacity:1}
+.rp .ch-cur line{stroke:rgba(255,255,255,.35);stroke-dasharray:2 3;vector-effect:non-scaling-stroke}
+.rp .ch-cur circle{fill:#fff;stroke:var(--tc);stroke-width:2;filter:drop-shadow(0 0 6px var(--tc))}
+.rp-exc .ch-cur circle{r:3}
+.rp .rp-chtip{display:block;width:max-content;max-width:260px;white-space:normal}.rp .rp-chtip[hidden]{display:none}
+.rp-chtip{position:absolute;z-index:3;transform:translate(-50%,calc(-100% - 12px));padding:5px 9px;border:1px solid color-mix(in srgb,var(--tc) 60%,transparent);border-radius:8px;background:rgba(8,10,16,.94);box-shadow:0 0 18px -6px var(--tc);font-size:11px;color:#fff;pointer-events:none}
+.rp-chtip.lf{transform:translate(-100%,calc(-100% - 12px))}.rp-chtip.rt{transform:translate(0,calc(-100% - 12px))}
+.rp-chw svg{touch-action:pan-y}
+/* 두 사람 비교 */
+.rp-cmpbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;padding:8px 12px;border:1px solid var(--rp-ln);border-radius:12px;background:rgba(255,255,255,.02);font-size:12px;color:var(--rp-mu)}
+.rp-cmpbar.on{border-color:rgba(111,168,255,.45);background:linear-gradient(90deg,rgba(111,168,255,.1),transparent 70%);box-shadow:0 0 24px -12px #6fa8ff}
+.rp-cmpv{font-size:13px;color:var(--rp-tx)}.rp-cmpv b{color:#9cc4ff}
+.rp-cmpdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#6fa8ff;box-shadow:0 0 8px #6fa8ff}
+.rp-cmps{display:inline-flex;gap:10px}.rp-cmps em{font-style:normal}.rp-cmps b{color:inherit}
+.rp-vsg{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 3px;margin-left:2px;border-radius:5px;font:800 10px/1 var(--mono);font-style:normal;color:var(--gc);border:1px dashed #6fa8ff;background:rgba(111,168,255,.1)}
+.rp-dist s{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#6fa8ff;box-shadow:0 0 0 2px #0b0d12,0 0 8px #6fa8ff;text-decoration:none}
+
 /* 반응형 */
 @media (max-width:1100px){.rp-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:860px){
@@ -438,5 +508,8 @@
 /* 움직임 끄기 */
 .rp.still *,.rp.still *::before,.rp.still *::after{animation:none!important}
 @media (prefers-reduced-motion:reduce){.rp *,.rp *::before,.rp *::after{animation:none!important;transition:none!important}.rp .rv{opacity:1;transform:none}}
-body.lite .rp-dust,body.lite .rp-scan{display:none}
+body.lite .rp-dust,body.lite .rp-scan,body.lite .rp-rays,body.lite .rp-motes{display:none}
+/* 가벼운 모드: 계속 도는 빛 효과는 한 번만(오라·맥동·광택·탐지 빛) */
+body.lite .rp *,body.lite .rp *::before,body.lite .rp *::after{animation-iteration-count:1!important}
+body.lite .rp .rd-swg,body.lite .rp-aura{animation:none!important}
 body.idle .rp *{animation-play-state:paused!important}
