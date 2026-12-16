@@ -40,6 +40,21 @@ const path = require('path'), url = require('url');
   await A.click('[data-a=tAi]'); await A.waitForTimeout(700);
   const t = await A.evaluate(() => [...document.querySelectorAll('.toast,#toast,.toasts *')].map((e) => e.innerText).join(' '));
   ok(/탑·정글 vs 미드·바텀 기준 · (블루|레드) 탑·정글 강세/.test(t), 'AI 추천 알림에 기준·강세 표시: ' + t.slice(0, 120));
+
+  // 2026-12-16 기준 연결선: 10명이 차고 기준(tj)이 있으면 각 팀이 강한 묶음 두 칸이 빛나고 바깥 가장자리로 이어진 선
+  await A.waitForTimeout(1200);
+  const sp = await A.evaluate(() => ({ g: [...document.querySelectorAll('.arena>svg.sp-link .sp-g')].map((g) => g.classList[1]), on: [...document.querySelectorAll('.arena .sp-on')].map((e) => (e.classList.contains('lb-box') ? 'bot' : e.closest('.lrow').dataset.k) + ':' + (e.classList.contains('blue') ? 'b' : 'r')).sort(), sh: getComputedStyle(document.querySelector('.arena .sp-on')).boxShadow }));
+  ok(sp.g.length === 2 && sp.g.includes('blue') && sp.g.includes('red') && sp.on.length === 4 && /rgb/.test(sp.sh), '엇갈린 강세: 두 팀 모두 강한 묶음 두 칸 빛 + 연결선 2개: ' + JSON.stringify(sp));
+  const tjOk = ['l0', 'l1'].every((k) => sp.on.filter((x) => x.startsWith(k)).length === 1) && sp.on.some((x) => x.startsWith('l2')) && sp.on.some((x) => x.startsWith('bot'));
+  ok(tjOk, '탑·정글 / 미드·바텀 묶음대로 칸이 빛남');
+  if (process.env.SHOT2) await A.screenshot({ path: process.env.SHOT2, clip: await A.$eval('.arena', (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: Math.min(r.height, 560) }; }) });
+  // 한 팀이 두 묶음 다 강하면 그 팀의 더 강한 묶음 하나만
+  await A.evaluate(async () => { const { refresh } = await import('/js/core.js'); const { setDraftTeams } = await import('/js/today.js'); setDraftTeams(['t1', 'j1', 'm2', 'a1', 'u1'], ['t2', 'j2', 'm1', 'a2', 'u2']); refresh(); }); await A.waitForTimeout(700);
+  const one = await A.evaluate(() => ({ g: [...document.querySelectorAll('.arena>svg.sp-link .sp-g')].map((g) => g.classList[1]), on: document.querySelectorAll('.arena .sp-on.blue').length, r: document.querySelectorAll('.arena .sp-on.red').length }));
+  ok(one.g.join() === 'blue' && one.on === 2 && one.r === 0, '한 팀이 두 묶음 다 강하면 그 팀 연결선 하나만: ' + JSON.stringify(one));
+  // 기준 없음 → 표시 안 함
+  be.db.meta.settings.aiSplit = ''; await A.evaluate(async () => { const { S, refresh } = await import('/js/core.js'); S.st.cfg.aiSplit = ''; refresh(); }); await A.waitForTimeout(500);
+  ok(!(await A.$('.arena>svg.sp-link')) && !(await A.$('.arena .sp-on')), '기준이 없으면 연결선·빛 없음');
   ok(!errs.length, '오류 없음 ' + errs.join(' | '));
   await b.close();
 })();

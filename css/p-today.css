@@ -400,3 +400,24 @@ body.lite .mtfx>*:not(.mt-axis){display:none}body.lite #main[data-pg="today"]{tr
 .sb.blue .sb-win{align-self:flex-start}
 .tsv-ser{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0}
 @media (max-width:860px){.sb .sb-win{margin-top:8px;min-height:40px;padding:0 10px;font-size:13px;gap:4px;width:100%}.sb .sb-win .ic{width:14px;height:14px}}
+/* 2026-12-16 팀 나누기 기준 연결선(today.js splitLink): 강한 묶음 두 칸은 팀 색으로 빛나고, 팀 바깥 가장자리로 이어진 빛나는 선 + 흐르는 빛 점 */
+.arena>svg.sp-link{position:absolute!important;left:0;top:0;pointer-events:none;z-index:3!important;overflow:visible}
+.sp-link .sp-g{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sp-link .sp-halo{stroke:var(--spc);stroke-width:6;opacity:.35;filter:blur(3px)}
+.sp-link .sp-line{stroke:color-mix(in srgb,var(--spc) 70%,#fff);stroke-width:2;filter:drop-shadow(0 0 3px var(--spc)) drop-shadow(0 0 8px var(--spc))}
+.sp-link .sp-dot{stroke:#fff;stroke-width:3.4;stroke-dasharray:.1 99.9;filter:drop-shadow(0 0 4px var(--spc)) drop-shadow(0 0 9px var(--spc));animation:spFlow 2.8s linear infinite}
+.sp-link .sp-end{fill:#fff;stroke:none;filter:drop-shadow(0 0 4px var(--spc))}
+.sp-link .sp-g.red .sp-dot{animation-direction:reverse}
+.sp-link.draw .sp-line,.sp-link.draw .sp-halo{stroke-dasharray:100;animation:spDraw .8s cubic-bezier(.4,0,.2,1) both}
+.sp-link.draw .sp-dot,.sp-link.draw .sp-end{animation:spIn .4s .7s both,spFlow 2.8s .7s linear infinite}
+.sp-link.draw .sp-end{animation:spIn .4s .7s both}
+@keyframes spFlow{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes spDraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes spIn{from{opacity:0}to{opacity:1}}
+.arena .slot.sp-on,.arena .lb-box.sp-on{border-color:color-mix(in srgb,var(--spc) 75%,#fff);box-shadow:0 0 0 1px var(--spc),0 0 18px -2px var(--spc),inset 0 0 22px -10px var(--spc)}
+.arena .sp-on.blue{--spc:var(--blue)}.arena .sp-on.red{--spc:var(--red)}
+.arena .lb-box.sp-on .slot{border-color:color-mix(in srgb,var(--spc) 40%,var(--line2))}
+@media (max-width:860px){.sp-link .sp-halo{stroke-width:4}.sp-link .sp-line{stroke-width:1.6}.sp-link .sp-dot{stroke-width:2.8}}
+body.lite .sp-link .sp-dot{display:none}
+body.lite .sp-link *{animation:none!important}
+@media (prefers-reduced-motion:reduce){.sp-link .sp-dot{display:none}.sp-link *{animation:none!important}}
