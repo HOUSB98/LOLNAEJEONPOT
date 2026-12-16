@@ -247,15 +247,23 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 @property --bld{syntax:"<color>";inherits:true;initial-value:#1f3f9a}
 @property --rdd{syntax:"<color>";inherits:true;initial-value:#8e1a30}
 #main[data-pg="today"]{transition:--blue .9s ease,--red .9s ease,--bl2 .9s ease,--rd2 .9s ease,--bld .9s ease,--rdd .9s ease}
-#main[data-pg="today"][data-mt="even"]{--blue:#e9edf4;--bl2:#ffffff;--bld:#8d95a3;--red:#62687a;--rd2:#c9ced8;--rdd:#15171c}
-#main[data-pg="today"][data-mt="close"]{--blue:#f59ac2;--bl2:#ffc6df;--bld:#b8467f;--red:#a065e4;--rd2:#d9bdf8;--rdd:#5a2a98}
-#main[data-pg="today"][data-mt="lead"]{--blue:#ffd96b;--bl2:#fff0b8;--bld:#b8901f;--red:#ffab6e;--rd2:#ffd5b5;--rdd:#b5602a}
-#main[data-pg="today"][data-mt="chal"]{--blue:#9ad89a;--bl2:#cdf2c8;--bld:#3f8a4a;--red:#c9a27a;--rd2:#ecd5b8;--rdd:#7a5532} /* 도전: 연초록·연갈색(2026-12-16) */
+/* ── 구간별 팀 색: 색을 바꿀 땐 이 표만 고친다(a=블루 쪽, b=레드 쪽 · 2=밝은 짝 · d=어두운 짝). 빛·불씨·테두리도 이 값을 따라감 (2026-12-16) ──
+   균형 흰·회색 · 접전 분홍·보라 · 우세 금·주황 · 도전 연초록·연갈색 */
+#main[data-pg="today"]{
+  --even-a:#e9edf4;--even-a2:#ffffff;--even-ad:#8d95a3;--even-b:#62687a;--even-b2:#c9ced8;--even-bd:#15171c;
+  --close-a:#f59ac2;--close-a2:#ffc6df;--close-ad:#b8467f;--close-b:#a065e4;--close-b2:#d9bdf8;--close-bd:#5a2a98;
+  --lead-a:#ffd96b;--lead-a2:#fff0b8;--lead-ad:#b8901f;--lead-b:#ffab6e;--lead-b2:#ffd5b5;--lead-bd:#b5602a;
+  --chal-a:#9ad89a;--chal-a2:#cdf2c8;--chal-ad:#3f8a4a;--chal-b:#c9a27a;--chal-b2:#ecd5b8;--chal-bd:#7a5532;
+}
+#main[data-pg="today"][data-mt="even"]{--blue:var(--even-a);--bl2:var(--even-a2);--bld:var(--even-ad);--red:var(--even-b);--rd2:var(--even-b2);--rdd:var(--even-bd)}
+#main[data-pg="today"][data-mt="close"]{--blue:var(--close-a);--bl2:var(--close-a2);--bld:var(--close-ad);--red:var(--close-b);--rd2:var(--close-b2);--rdd:var(--close-bd)}
+#main[data-pg="today"][data-mt="lead"]{--blue:var(--lead-a);--bl2:var(--lead-a2);--bld:var(--lead-ad);--red:var(--lead-b);--rd2:var(--lead-b2);--rdd:var(--lead-bd)}
+#main[data-pg="today"][data-mt="chal"]{--blue:var(--chal-a);--bl2:var(--chal-a2);--bld:var(--chal-ad);--red:var(--chal-b);--rd2:var(--chal-b2);--rdd:var(--chal-bd)}
 /* 단계별 강조색(머리 표시·성립 연출 글자·효과음 버튼) */
 .mt-even{--mtc:#d9dee8;--mtc2:#ffffff;--mtg:rgba(235,240,250,.55);--mta:#ffffff;--mtb:#9ca3b0}
-.mt-close{--mtc:#d58fd0;--mtc2:#ffe3f0;--mtg:rgba(225,140,210,.6);--mta:#ffc6df;--mtb:#d9bdf8}
+.mt-close{--mtc:#d58fd0;--mtc2:#ffe3f0;--mtg:rgba(225,140,210,.6);--mta:var(--close-a2);--mtb:var(--close-b2)}
 .mt-lead{--mtc:#ffc978;--mtc2:#fff4d6;--mtg:rgba(255,196,120,.58);--mta:#ffe58f;--mtb:#ffbf86}
-.mt-chal{--mtc:#e9bb5c;--mtc2:#fff0c8;--mtg:rgba(240,190,90,.6);--mta:#cdf2c8;--mtb:#ecd5b8}
+.mt-chal{--mtc:#e9bb5c;--mtc2:#fff0c8;--mtg:rgba(240,190,90,.6);--mta:var(--chal-a2);--mtb:var(--chal-b2)}
 .mt-tag{display:inline-flex;align-items:center;gap:6px;padding:2px 11px 2px 9px;border-radius:99px;font:700 12px var(--sans);color:var(--mtc2);border:1px solid color-mix(in srgb,var(--mtc) 70%,transparent);background:color-mix(in srgb,var(--mtc) 12%,transparent);box-shadow:0 0 14px -6px var(--mtg);animation:mtTag .6s .5s both}
 .mt-tag em{font:400 17px/1 "Ma Shan Zheng","Song Myung",serif;font-style:normal;background:linear-gradient(90deg,var(--mta),var(--mtb));-webkit-background-clip:text;background-clip:text;color:transparent}
 @keyframes mtTag{from{opacity:0;transform:scale(.85)}}
@@ -337,7 +345,7 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 .mt-close .mti-burst i.a::before{width:12px;height:10px;border-radius:85% 0 85% 0;background:linear-gradient(135deg,#fff0f6,#f7a9c9 55%,#d86ea3)}
 .mt-close .mti-burst i.b::before{width:9px;height:9px;border-radius:50%;background:radial-gradient(circle,#f6ecff,#b787f0 45%,rgba(160,101,228,0) 72%);box-shadow:0 0 10px 3px rgba(160,101,228,.6)}
 .mt-chal .mti-burst i::before{width:8px;height:8px;border-radius:50%;background:radial-gradient(circle,#fff,var(--ec,#ffcf6b) 45%,transparent 72%);box-shadow:0 0 10px 3px color-mix(in srgb,var(--ec,#ffcf6b) 60%,transparent)}
-.mt-chal .mti-burst i.a{--ec:#9ad89a}.mt-chal .mti-burst i.b{--ec:#c9a27a}.mt-chal .mti-burst i.far{--ec:#ffcf6b}
+.mt-chal .mti-burst i.a{--ec:var(--chal-a)}.mt-chal .mti-burst i.b{--ec:var(--chal-b)}.mt-chal .mti-burst i.far{--ec:#ffcf6b}
 .mt-lead .mti-burst i::before{width:9px;height:9px;border-radius:50%;background:radial-gradient(circle,#fffbe8,var(--ec,#ffe58f) 48%,transparent 74%);box-shadow:0 0 10px 3px color-mix(in srgb,var(--ec,#ffe58f) 55%,transparent)}
 .mt-lead .mti-burst i.b{--ec:#ffbf86}
 @keyframes mtburst{0%{transform:translate3d(8px,0,0) rotate(0) scale(1.2);opacity:0}6%{opacity:1}100%{transform:translate3d(105px,0,0) rotate(260deg) scale(.4);opacity:0}}
@@ -379,8 +387,8 @@ body.lite .mtfx>*:not(.mt-axis){display:none}body.lite #main[data-pg="today"]{tr
 .mt-even .mt-edge{--es:14s}.mt-close .mt-edge{--es:10s}.mt-lead .mt-edge{--es:11s}.mt-chal .mt-edge{--es:6.5s}
 .mt-even .mt-edge::before{--mta:#e8ecf4;--mtb:#c9d2e2}
 .mt-close .mt-edge::before{--mta:#ff9cc6;--mtb:#8fb4ff}
-.mt-lead .mt-edge::before{--mta:#ffd96b;--mtb:#ffab6e}
-.mt-chal .mt-edge::before{--mta:#9ad89a;--mtb:#c9a27a}
+.mt-lead .mt-edge::before{--mta:var(--lead-a);--mtb:var(--lead-b)}
+.mt-chal .mt-edge::before{--mta:var(--chal-a);--mtb:var(--chal-b)}
 /* 2026-12-16 위쪽 팀 칸 승리 버튼(누르면 확인 창 → 저장) */
 .sb .sb-win{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid color-mix(in srgb,var(--wc) 60%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--wc) 34%,transparent),color-mix(in srgb,var(--wc) 16%,transparent));color:#fff;font:700 14px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap;transition:filter .15s,transform .1s,box-shadow .2s}
 .sb .sb-win .ic{width:16px;height:16px;color:color-mix(in srgb,var(--wc) 55%,#fff)}

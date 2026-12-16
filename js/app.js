@@ -23,7 +23,7 @@ const LAZY_GET = [
   lazyPage('scores', () => Promise.all([import('./scores.js'), lazyCss('scores')]).then(([m]) => m)),
   lazyPage('lrank', () => Promise.all([import('./lrank.js'), lazyCss('lrank')]).then(([m]) => m)), // 라인 등수 매기기(2026-12-15)
   lazyPage('maker', () => Promise.all([import('./maker.js'), lazyCss('maker')]).then(([m]) => m)),
-  lazyPage('me', () => Promise.all([import('./me.js'), lazyCss('me'), lazyCss('gacha')]).then(([m]) => m)), // 내 페이지의 뽑기권 표시도 p-gacha
+  lazyPage('me', () => Promise.all([import('./me.js'), lazyCss('me')]).then(([m]) => m)), // 내 페이지 = 스카우팅 리포트
   lazyPage('recap', () => Promise.all([import('./recap.js'), lazyCss('recap')]).then(([m]) => m)),
   ...['xmas', 'xmasbag', 'xmasset'].map((p) => lazyPage(p, () => Promise.all([import('./xevent.js'), lazyCss('xevent')]).then(([m]) => m))),
 ];
