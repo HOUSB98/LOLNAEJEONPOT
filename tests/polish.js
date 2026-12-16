@@ -48,7 +48,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.evaluate(async (ids) => { const t = await import('/js/today.js'); const { S } = await import('/js/core.js'); const other = S.st.list.find((s) => !ids.includes(s.id)).id; t.setDraftTeams(ids.slice(0, 5), [...ids.slice(5, 9), other]); (await import('/js/core.js')).refresh(); }, ids);
   await A.waitForTimeout(700);
   const same = await A.evaluate(() => Object.fromEntries(Object.entries(window.__k).map(([k, e]) => [k, document.querySelector(`#main [data-k="${k}"]`) === e])));
-  ok(same.l0 && same.l1 && same.l2 && same.rh && !same.lb, '레드 서폿만 바꾸면 바텀 묶음(원딜·서폿, 2026-12-15)만 새로 그림(나머지 줄·결과 칸은 그대로): ' + JSON.stringify(same));
+  ok(same.l0 && same.l1 && same.l2 && same.hd && !same.lb && !('rh' in same), '레드 서폿만 바꾸면 바텀 묶음(원딜·서폿, 2026-12-15)만 새로 그림(나머지 줄·머리는 그대로, 아래 결과 칸은 2026-12-16 없앰): ' + JSON.stringify(same));
   ok(await A.evaluate(() => document.querySelectorAll('#main .lrow').length === 4 && document.querySelectorAll('#main .slot:not(.emp)').length === 10), '라인업 10명 그대로 보임(줄 4개: 탑·정글·미드 + 바텀 한 칸)');
   await A.evaluate(() => (location.hash = '#/rank')); await A.waitForTimeout(500); await A.evaluate(() => (location.hash = '#/today')); await A.waitForTimeout(700);
   ok(await A.evaluate(() => document.querySelectorAll('#main .lrow').length === 4 && !!document.querySelector('#main .scorebar')), '다른 화면에 다녀와도 정상');
