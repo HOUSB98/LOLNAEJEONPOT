@@ -156,7 +156,11 @@ const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[
 const XMAS_SKINS = [['Braum', 10, '산타 브라움'], ['Corki', 2, '얼음 썰매 코르키'], ['Draven', 12, '산타 드레이븐'], ['Gragas', 3, '산타 그라가스'], ['Heimerdinger', 4, '눈사람 하이머딩거'],
   ['Karma', 6, '겨울 동화 카르마'], ['Lulu', 4, '겨울 동화 룰루'], ['MasterYi', 17, '눈사람 마스터 이'], ['Neeko', 1, '겨울 동화 니코'], ['Nidalee', 1, '눈토끼 니달리'],
   ['Nunu', 2, '산타작업실 누누와 윌럼프'], ['Orianna', 5, '겨울 동화 오리아나'], ['Poppy', 14, '눈꽃사슴 뽀삐'], ['Shaco', 3, '호두까기 샤코'], ['Sivir', 6, '눈꽃 시비르'],
-  ['Sona', 3, '고요한 밤 소나'], ['Soraka', 9, '겨울 동화 소라카'], ['Veigar', 7, '나쁜 산타 베이가'], ['Zilean', 1, '산타 질리언']];
+  ['Sona', 3, '고요한 밤 소나'], ['Soraka', 9, '겨울 동화 소라카'], ['Veigar', 7, '나쁜 산타 베이가'], ['Zilean', 1, '산타 질리언'],
+  ['Nami', 69, '겨울 동화 나미'], ['Volibear', 38, '눈싸움 대장 볼리베어'], ['Yorick', 59, '산타 요릭']]; // 16.24 추가
+// 새로 나온 스킨(홈 구에서 먼저·'NEW SKIN' 표시, until까지). 패치마다 그림(centered)이 있는 스킨만 한 줄씩. 불멸의 영웅 등 그림 없는 스킨은 뺌
+const NEW_SKINS = { until: Date.parse('2027-01-08T00:00:00+09:00'), list: [['Nami', 69, '겨울 동화 나미'], ['Volibear', 38, '눈싸움 대장 볼리베어'], ['Yorick', 59, '산타 요릭'], ['Riven', 73, '승리의 리븐'],
+  ['Neeko', 50, '귀염둥이 카페 니코'], ['Zoe', 45, '귀염둥이 카페 조이'], ['Sona', 77, 'DJ 소나 얼티밋 리믹스']] };
 const XM = { list: null, busy: false };
 try { localStorage.removeItem('naejeon:xmasskins'); } catch {} // 예전 방식의 기기 저장 목록 정리
 // 크리스마스 스킨 목록: 챔피언 목록(S.champs)에 있는 챔피언만 [챔피언 이름, id, 번호, 스킨 이름]으로. 받는 것 없음
@@ -259,6 +263,7 @@ function orbList() {
   if (!S.champs.length) return [];
   const n = lt ? 16 : homeSmall() ? 22 : 32, out = [], seen = new Set();
   const add = (x) => { if (out.length < n && x.art && !seen.has(x.cap)) { seen.add(x.cap); out.push(x); } };
+  if (Date.now() < NEW_SKINS.until) { const byId = Object.fromEntries(S.champs.map((c) => [c.id, c.name])); shuffle(NEW_SKINS.list).forEach(([id, num, cap]) => byId[id] && add({ art: xmasArt(id, num), cap, n: byId[id], sk: true, nw: true })); }
   if (xm) shuffle(XM.list).forEach(([name, id, num, cap]) => add({ art: xmasArt(id, num), cap, n: name, sk: true, xm: true }));
   const one = (name) => S.champBy[name] && add({ art: artUrl(name), cap: name, n: baseChamp(name), sk: !!S.champBy[name].base });
   shuffle(S.st.list.map((s) => sigChamp(s))).forEach(one);
@@ -278,7 +283,8 @@ function homePick(it, user) {
   const c = document.querySelector('#main .hm-cap'); if (!c || !it) return;
   HM.cap = it;
   c.dataset.n = S.champBy[it.n] ? it.n : '';
-  c.querySelector('small').textContent = it.sk ? (xmasOn() ? 'HOLIDAY SKIN' : 'SKIN') : 'CHAMPION';
+  c.querySelector('small').textContent = it.nw ? 'NEW SKIN' : it.sk ? (xmasOn() ? 'HOLIDAY SKIN' : 'SKIN') : 'CHAMPION';
+  c.classList.toggle('nw', !!it.nw);
   c.querySelector('b').textContent = it.cap;
   c.classList.remove('sw'); void c.offsetWidth; c.classList.add('sw');
   c.classList.toggle('go', !!c.dataset.n);
