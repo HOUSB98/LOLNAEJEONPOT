@@ -201,7 +201,7 @@ function lockHTML() {
     <div class="gc-lock-in"><b>내 선수로 들어가기</b>
     <p class="mut sm">뽑기권은 본인만 쓸 수 있도록 선수마다 PIN으로 잠가요. 처음이면 PIN을 새로 정하고, 이 기기에서는 다시 묻지 않아요.</p>${PIN_NOTE}
     <ol class="gc-steps2"><li class="${st(1)}"><i>1</i><span>선수 고르기</span></li><li class="${st(2)}"><i>2</i><span>${sel && !wait && !has ? 'PIN 새로 정하기' : 'PIN 입력'}</span></li><li class="${st(3)}"><i>3</i><span>기본 챔피언 · 뽑기</span></li></ol>
-    <form id="gcf" class="gc-lock-f"><select class="inp" id="gcp" data-c="gcPick"><option value="">선수 선택</option>${list.map((s) => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+    <form id="gcf" class="gc-lock-f"><select class="inp" id="gcp" data-c="gcPick" aria-label="가챠를 열 선수"><option value="">선수 선택</option>${list.map((s) => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
       <input class="inp" id="gcpin" type="password" inputmode="numeric" maxlength="8" placeholder="${sel ? (wait ? '확인 중…' : has ? 'PIN 입력' : '새 PIN 정하기 (4~8자리)') : 'PIN'}" autocomplete="off" ${sel ? '' : 'disabled'}>
       ${sel && !wait && !has ? '<input class="inp" id="gcpin2" type="password" inputmode="numeric" maxlength="8" placeholder="PIN 한 번 더" autocomplete="off">' : ''}
       <button class="btn pri" ${sel && !wait ? '' : 'disabled'}>${sel && !wait && !has ? 'PIN 정하고 시작' : '열기'}</button></form>
@@ -505,7 +505,7 @@ export function gachaAdminHTML() {
         <section class="gcf-c"><h4>스킨 뽑기 <small class="mut">꽝 = 100 − 등급 합계</small></h4>
           <table class="tbl gc-tbl"><thead><tr><th class="l">등급</th><th>확률 %</th><th>중복 조각</th></tr></thead><tbody>
             <tr><td class="l"><i style="--c:${TIER.miss.c}"></i>꽝</td><td class="mono" id="gcf-miss">${(100 - sum).toFixed(2).replace(/\.?0+$/, '')}</td><td>-</td></tr>
-            ${T.slice(1).map((t) => `<tr><td class="l"><i style="--c:${t.c}"></i>${t.name} <small class="mut">${t.price}</small></td><td>${NUM('p.' + t.k, t.p)}</td><td>${NUM('shard.' + t.k, t.shard, 1)}</td></tr>`).join('')}
+            ${T.slice(1).map((t) => `<tr><td class="l"><i style="--c:${t.c}"></i>${t.name} <small class="mut">${t.price}</small></td><td>${NUM('p.' + t.k, t.p, 'any', `aria-label="${t.name} 확률 %"`)}</td><td>${NUM('shard.' + t.k, t.shard, 1, `aria-label="${t.name} 중복 조각"`)}</td></tr>`).join('')}
           </tbody></table><p class="gcf-d">확률 %: 스킨 뽑기 한 번에 그 등급이 나올 확률(등급 안에서는 모든 스킨이 같은 확률, 합계 100 이하). 중복 조각: 이미 가진 스킨이 또 나오면 받는 조각.</p></section>
         <section class="gcf-c"><h4>뽑기권 지급</h4>
           <h5>내전 판수마다 <small>오픈(11/17) 이후 · 승패 무관</small></h5>

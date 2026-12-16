@@ -28,7 +28,7 @@ code{background:var(--panel2);padding:1px 6px;border-radius:5px;font-family:var(
 .bt b{font:800 15px/1.1 "Cinzel",serif;letter-spacing:.12em}.bt b i{font-style:normal;color:var(--gold)}
 .bt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 #nav{display:flex;flex-direction:column;gap:2px}
-#nav h6{margin:12px 10px 4px;font:700 11px var(--mono);letter-spacing:.2em;color:#6a7891}
+#nav h6{margin:12px 10px 4px;font:700 11px var(--mono);letter-spacing:.2em;color:#808da7}
 /* 큰 분류 접기·펴기 */
 .nav-h{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 10px 0 0;margin:0;background:none;border:0;cursor:pointer;color:#6a7891;font:inherit;text-align:left}
 .nav-h h6{margin-right:0!important;transition:color .15s}.nav-h:hover h6,.nav-h:hover .nav-chev{color:var(--gold2)}

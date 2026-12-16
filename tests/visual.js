@@ -27,7 +27,7 @@ const SEEDRAND = () => { let a = 20261216; Math.random = () => { a |= 0; a = (a 
 
 // 화면 안에서 넘침·잘림 찾기
 const AUDIT = () => {
-  const W = innerWidth, out = { page: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - W, over: [], clip: [] };
+  const W = innerWidth, out = { page: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - W, over: [], clip: [], noname: [] };
   const name = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase()) + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
   const scroller = (e) => { for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (/auto|scroll|hidden|clip/.test(s.overflowX)) return a; } return null; };
   const shown = (e, cs) => cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05 && !e.closest('[aria-hidden=true],.oos-skip');
@@ -38,6 +38,14 @@ const AUDIT = () => {
     // 글이 '…' 없이 잘림: 글자를 직접 가진 칸, overflow 숨김, 내용이 칸보다 2px 넘게 넓음
     if (/hidden|clip/.test(cs.overflowX) && cs.textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 2 && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !/INPUT|SELECT|TEXTAREA|svg/i.test(e.tagName)) out.clip.push(`${name(e)} "${e.textContent.trim().slice(0, 20)}" ${e.scrollWidth}>${e.clientWidth}`);
   }
+  // 이름 없는 단추·그림·입력칸(화면 읽기 도구가 읽을 말이 없음)
+  const said = (e) => (e.getAttribute('aria-label') || e.getAttribute('title') || e.innerText || e.getAttribute('alt') || [...e.querySelectorAll('img[alt]')].map((i) => i.alt).join('') || '').trim();
+  for (const e of document.querySelectorAll('button, a[href], [role=button], summary, img, input:not([type=hidden]), select, textarea')) {
+    const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); if (!r.width || !r.height || !shown(e, cs)) continue;
+    const bad = e.tagName === 'IMG' ? !e.hasAttribute('alt') : /INPUT|SELECT|TEXTAREA/.test(e.tagName) ? !(e.getAttribute('aria-label') || e.title || e.labels?.length || e.placeholder || e.getAttribute('aria-labelledby')) : !said(e);
+    if (bad) out.noname.push(name(e) + (e.dataset.a ? `[${e.dataset.a}]` : ''));
+  }
+  out.noname = [...new Set(out.noname)].slice(0, 6);
   out.over = [...new Set(out.over)].slice(0, 6); out.clip = [...new Set(out.clip)].slice(0, 6); return out;
 };
 
@@ -86,6 +94,7 @@ async function compare(b, fa, fb, fd) {
       const a = W[nm]; const tag = `${dev === 'pc' ? 'PC' : '휴대폰'} ${nm}`;
       ok(a.page <= 1 && !a.over.length, `${tag}: 가로 넘침 없음${a.page > 1 ? ` (페이지 ${a.page}px 넘침)` : ''}${a.over.length ? ' — ' + a.over.join(', ') : ''}`);
       ok(!a.clip.length, `${tag}: 잘린 글자 없음${a.clip.length ? ' — ' + a.clip.join(', ') : ''}`);
+      ok(!a.noname.length, `${tag}: 단추·입력칸 이름 있음${a.noname.length ? ' — ' + a.noname.join(', ') : ''}`);
       ok(!a.errs.length, `${tag}: 화면 오류 없음${a.errs.length ? ' — ' + a.errs.slice(0, 2).join(' / ') : ''}`);
     }
     if (DIFF) {

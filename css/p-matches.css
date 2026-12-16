@@ -27,7 +27,7 @@
 #main[data-pg="matches"] .team.blue .pl a{color:#cdd7ee}
 #main[data-pg="matches"] .team.red .pl a{color:#efd0d5}
 #main[data-pg="matches"] .pl a:hover{color:var(--gold2)}
-#main[data-pg="matches"] .team.lose{opacity:.6}
+#main[data-pg="matches"] .team.lose{opacity:.74}
 
 /* 승리 팀: 팀 색 대신 은은한 금빛(위쪽 금빛 선 + 아래로 옅어지는 번짐) */
 #main[data-pg="matches"] .team.win{background:linear-gradient(180deg,rgba(255,244,214,.035),transparent 60%)}

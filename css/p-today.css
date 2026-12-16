@@ -47,8 +47,8 @@
 .winrow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:4px 0 12px}
 .wbtn{position:relative;min-height:74px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:400 20px var(--disp);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:.2s;overflow:hidden}
 .wbtn small{font:700 11px var(--mono);letter-spacing:.24em}
-.wbtn.blue small{color:var(--blue)}
-.wbtn.red small{color:var(--red)}
+.wbtn.blue small{color:var(--bl2)}
+.wbtn.red small{color:var(--rd2)}
 .wbtn:hover{transform:translateY(-2px)}
 .wbtn.blue:hover{border-color:var(--blue)}
 .wbtn.red:hover{border-color:var(--red)}

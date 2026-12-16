@@ -755,7 +755,7 @@ document.addEventListener('keydown', (e) => {
   if (!m.classList.contains('on') || m.querySelector('.lock, .finder')) return;
   e.preventDefault(); closeModal();
 });
-const mh = (title) => `<div class="mh"><b>${title}</b><button class="btn ghost xs" data-a="close">${ic('x')}</button></div>`;
+const mh = (title) => `<div class="mh"><b>${title}</b><button class="btn ghost xs" data-a="close" aria-label="닫기" title="닫기">${ic('x')}</button></div>`;
 export { mh };
 
 // ---------- 챔피언 ----------
