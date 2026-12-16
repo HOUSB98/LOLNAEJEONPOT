@@ -1,0 +1,487 @@
+// 스카우팅 분석(내 페이지 전용, 2026-12-16): 저장하지 않고 통계(st)에서 매번 계산한다. 통계 객체가 바뀔 때만 다시 계산(WeakMap).
+// 1) 경기별 성과표(perf): 리플레이 상세 기록이 있는 경기마다 10명의 N인분·등수·MVP/ACE·맞라인 비율·분당 지표·팀운
+//    N인분 = 팀 안 비중(킬+어시·피해·골드·탱킹·시야·CC·오브젝트·생존)을 가중합한 값 × 5 → 팀 합계가 늘 5인분
+// 2) 선수 집계(agg): 평균·라인 보정 지수(그 라인 리그 평균 = 100)·6대 플레이 지표(라인전·교전·성장·시야·생존·팀 기여)
+// 3) 결과 지표(metrics): 승률·폼·역전력(열세 예상 경기)·안정감(우세 예상 경기)·상황별 승률
+// 4) analyze: 강점·약점·처방·특징 태그·총평·지난 내전 리뷰 문장(같은 내전 날에는 같은 문장, 내전이 끝나면 새로 고름)
+import { LANES, LANE_NAME } from './core.js';
+import { chem, dayKey, ovrOf } from './stats.js';
+
+const M1 = new WeakMap();
+const memo = (st) => { let o = M1.get(st); if (!o) M1.set(st, (o = {})); return o; };
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+const wins = (a) => a.filter((g) => g.win).length;
+export const rate = (a, min = 1) => (a.length >= min ? (wins(a) / a.length) * 100 : null);
+export const r0 = (v) => Math.round(v);
+export const sgn = (v, f = 0) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(f);
+const SE = (n) => 50 / Math.sqrt(Math.max(1, n)); // 50% 근처 승률의 표준오차(%p)
+// 받침 있으면 a, 없으면 b(한글이 아니면 'a(b)')
+export function jo(w, a, b) {
+  const c = String(w).trim().slice(-1).charCodeAt(0);
+  if (c >= 0xac00 && c <= 0xd7a3) return w + ((c - 0xac00) % 28 ? a : b);
+  return `${w}${a}(${b})`;
+}
+// 같은 내전 날·같은 사람이면 같은 문장, 다음 내전엔 다른 문장
+const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+const pick = (arr, seed) => arr[hash(seed) % arr.length];
+// '제목'+조사(따옴표는 조사 판단에서 뺀다)
+const q = (t, a, b) => `'${t}'${jo(t, a, b).slice(String(t).length)}`;
+
+// ---------- 순위(랭킹 화면 기본 정렬과 같음: 1판 이상, OVR 높은 순) + 지난 내전 전 순위 ----------
+export function derived(st) {
+  const o = memo(st);
+  if (o.d) return o.d;
+  const order = st.list.filter((s) => s.g >= 1).sort((a, b) => b.ovr - a.ovr);
+  const rank = Object.fromEntries(order.map((s, i) => [s.id, i + 1]));
+  let prev = null;
+  if (st.days.length >= 2) {
+    const last = st.lastDay, rows = [];
+    for (const s of st.list) {
+      let g = 0; while (g < s.hist.length && dayKey(s.hist[g].at) < last) g++;
+      if (g) rows.push({ id: s.id, ovr: ovrOf(s.p, s.hist[g - 1].mmr) });
+    }
+    rows.sort((a, b) => b.ovr - a.ovr);
+    prev = Object.fromEntries(rows.map((r, i) => [r.id, i + 1]));
+  }
+  return (o.d = { order, rank, n: order.length, prev });
+}
+
+// ---------- 경기별 성과표 ----------
+const W_BASE = { ka: 0.26, dmg: 0.22, gold: 0.13, tank: 0.12, vis: 0.1, live: 0.09, cc: 0.05, obj: 0.03 };
+export function perf(st) {
+  const o = memo(st);
+  if (o.perf) return o.perf;
+  const rows = [], byPid = {}, byMatch = {};
+  for (const m of st.matches) {
+    const min = (m.dur || 0) / 60000;
+    if (!m.stats || min < 5) continue;
+    if (![...m.blue, ...m.red].every((id) => m.stats[id])) continue;
+    const mr = [];
+    for (const side of ['blue', 'red']) {
+      const ids = m[side], opp = m[side === 'blue' ? 'red' : 'blue'], X = ids.map((id) => m.stats[id]), v2 = X.every((x) => x.v >= 2);
+      const K = ids.map((id) => m.kda?.[id] || [0, 0, 0]).map((k) => k.map((v) => +v || 0));
+      const tank = (x) => (+x.taken || 0) + (v2 ? +x.mit || 0 : 0);
+      const T = { ka: 0, k: 0, d: 0, dmg: 0, gold: 0, tank: 0, vis: 0, cc: 0, obj: 0 };
+      ids.forEach((id, i) => { const x = X[i]; T.ka += K[i][0] + K[i][2]; T.k += K[i][0]; T.d += K[i][1]; T.dmg += +x.dmg || 0; T.gold += +x.gold || 0; T.tank += tank(x); T.vis += +x.vis || 0; T.cc += +x.cc || 0; T.obj += +x.obj || 0; });
+      const sh = (v, t) => (t > 0 ? v / t : 0.2);
+      const w = v2 ? W_BASE : { ...W_BASE, ka: W_BASE.ka + 0.04, dmg: W_BASE.dmg + 0.04, cc: 0, obj: 0 };
+      ids.forEach((id, i) => {
+        const x = X[i], [k, d, a] = K[i], ox = m.stats[opp[i]], lane = LANES[i];
+        const live = T.d > 0 ? (1 - d / T.d) / 4 : 0.2;
+        const score = w.ka * sh(k + a, T.ka) + w.dmg * sh(+x.dmg || 0, T.dmg) + w.gold * sh(+x.gold || 0, T.gold) + w.tank * sh(tank(x), T.tank) + w.vis * sh(+x.vis || 0, T.vis) + w.live * live + w.cc * sh(+x.cc || 0, T.cc) + w.obj * sh(+x.obj || 0, T.obj);
+        const r = {
+          m, id, side, lane, win: m.winner === side, champ: m.champs?.[side]?.[i] || '', min, v2, k, d, a,
+          kda: (k + a) / Math.max(1, d), kp: T.k ? (k + a) / T.k : 0, dmgSh: sh(+x.dmg || 0, T.dmg), goldSh: sh(+x.gold || 0, T.gold), tankSh: sh(tank(x), T.tank),
+          cspm: (+x.cs || 0) / min, gpm: (+x.gold || 0) / min, dpm: (+x.dmg || 0) / min, vpm: (+x.vis || 0) / min, wpm: (+x.wards || 0) / min, dthpm: d / min,
+          tankpm: tank(x) / min, jkpm: v2 ? (+x.jk || 0) / min : null, wkpm: v2 ? (+x.wk || 0) / min : null, cw: v2 ? +x.cw || 0 : null,
+          ccpm: v2 ? (+x.cc || 0) / min : null, objpm: v2 ? (+x.obj || 0) / min : null, turpm: v2 ? (+x.tur || 0) / min : null, utilpm: v2 ? ((+x.healT || 0) + (+x.shT || 0)) / min : null,
+          eff: (+x.gold || 0) > 0 ? (+x.dmg || 0) / (+x.gold || 1) : 0, deadSh: v2 && m.dur ? (+x.dead || 0) / (m.dur / 1000) : null,
+          laneG: ox ? (+x.gold || 0) / Math.max(1, (+x.gold || 0) + (+ox.gold || 0)) : null, laneC: ox ? (+x.cs || 0) / Math.max(1, (+x.cs || 0) + (+ox.cs || 0)) : null,
+          dk: +x.dk || 0, tk: +x.tk || 0, qk: +x.qk || 0, pk: +x.pk || 0, multi: +x.multi || 0, spree: +x.spree || 0,
+          pd: v2 ? +x.pd || 0 : 0, md: v2 ? +x.md || 0 : 0, td: v2 ? +x.td || 0 : 0,
+          inb: 5 * score,
+        };
+        mr.push(r);
+      });
+    }
+    mr.sort((a, b) => b.inb - a.inb).forEach((r, i) => (r.rank = i + 1));
+    const top = (win) => mr.filter((r) => r.win === win)[0];
+    const mv = top(true), ac = top(false); if (mv) mv.mvp = true; if (ac) ac.ace = true;
+    for (const r of mr) {
+      r.luck = r.win ? (r.inb < 0.75 ? 2 : r.inb < 0.95 ? 1 : 0) : r.inb >= 1.3 ? -2 : r.inb >= 1.05 ? -1 : 0; // 2 매우 좋음 … −2 매우 나쁨
+      r.carry = r.win && r.inb >= 1.3;
+      rows.push(r); (byPid[r.id] ||= []).push(r);
+    }
+    byMatch[m.id] = mr;
+  }
+  // 라인별 리그 평균(라인 보정 지수의 기준 = 100)
+  const KEYS = ['cspm', 'gpm', 'dpm', 'vpm', 'wpm', 'kp', 'kda', 'dmgSh', 'tankSh', 'tankpm', 'dthpm', 'inb', 'jkpm', 'wkpm', 'cw', 'ccpm', 'objpm', 'turpm', 'utilpm', 'eff', 'laneG', 'laneC', 'deadSh', 'goldSh'];
+  const LA = {};
+  for (const l of LANES) {
+    const rs = rows.filter((r) => r.lane === l); LA[l] = { n: rs.length };
+    for (const k of KEYS) LA[l][k] = mean(rs.map((r) => r[k]).filter((v) => v !== null && v !== undefined));
+  }
+  return (o.perf = { rows, byPid, byMatch, LA, KEYS });
+}
+
+// ---------- 선수 집계 ----------
+const CATS = [['lane', '라인전'], ['fight', '교전'], ['grow', '성장'], ['vision', '시야'], ['live', '생존'], ['team', '팀 기여']];
+export { CATS };
+function aggRows(rs, LA) {
+  if (!rs.length) return null;
+  const av = (k) => mean(rs.map((r) => r[k]).filter((v) => v !== null && v !== undefined));
+  const ix = (k, inv = false) => { const v = rs.map((r) => { const b = LA[r.lane]?.[k], x = r[k]; if (x === null || x === undefined || !b) return null; return [x, b]; }).filter((v) => v !== null); if (!v.length) return null; const sx = mean(v.map((p) => p[0])), sb = mean(v.map((p) => p[1])); return (inv ? sb / Math.max(sb * 0.4, sx) : sx / sb) * 100; }; // 경기 평균끼리 비율(데스 0판 폭주 방지)
+  const n = rs.length, ib = rs.map((r) => r.inb), ibm = mean(ib);
+  const o = {
+    n, win: wins(rs), inb: ibm, inbSd: Math.sqrt(mean(ib.map((v) => (v - ibm) ** 2))), inbW: mean(rs.filter((r) => r.win).map((r) => r.inb)), inbL: mean(rs.filter((r) => !r.win).map((r) => r.inb)),
+    mvp: rs.filter((r) => r.mvp).length, ace: rs.filter((r) => r.ace).length, carry: rs.filter((r) => r.carry).length, bus: rs.filter((r) => r.win && r.inb < 0.8).length, unlucky: rs.filter((r) => !r.win && r.inb >= 1.2).length,
+    rank: av('rank'), kda: (rs.reduce((a, r) => a + r.k + r.a, 0)) / Math.max(1, rs.reduce((a, r) => a + r.d, 0)), k: av('k'), d: av('d'), a: av('a'),
+    multi: { dk: rs.reduce((a, r) => a + r.dk, 0), tk: rs.reduce((a, r) => a + r.tk, 0), qk: rs.reduce((a, r) => a + r.qk, 0), pk: rs.reduce((a, r) => a + r.pk, 0) }, spree: Math.max(...rs.map((r) => r.spree)),
+    dmgMix: (() => { const p = rs.reduce((a, r) => a + r.pd, 0), m = rs.reduce((a, r) => a + r.md, 0), t = rs.reduce((a, r) => a + r.td, 0), s = p + m + t; return s ? { p: p / s, m: m / s, t: t / s } : null; })(),
+    idx: {}, v: {},
+  };
+  for (const k of ['cspm', 'gpm', 'dpm', 'vpm', 'wpm', 'kp', 'dmgSh', 'tankSh', 'tankpm', 'dthpm', 'jkpm', 'wkpm', 'cw', 'ccpm', 'objpm', 'turpm', 'utilpm', 'eff', 'laneG', 'laneC', 'deadSh', 'goldSh', 'kda']) { o.v[k] = av(k); o.idx[k] = ix(k, k === 'dthpm' || k === 'deadSh'); }
+  const m2 = (...a) => { const v = a.filter((x) => x !== null && x !== undefined); return v.length ? mean(v) : null; };
+  o.cat = {
+    lane: o.v.laneG === null ? null : (o.v.laneG * 0.6 + (o.v.laneC ?? o.v.laneG) * 0.4) * 200, // 100 = 맞라인과 같음
+    fight: m2(o.idx.kp, o.idx.dpm, o.idx.dmgSh, o.idx.kda && Math.min(220, o.idx.kda)),
+    grow: m2(o.idx.gpm, o.idx.cspm),
+    vision: m2(o.idx.vpm, o.idx.wpm, o.idx.wkpm),
+    live: m2(o.idx.dthpm, o.idx.deadSh),
+    team: m2(o.idx.tankSh, o.idx.ccpm, o.idx.utilpm, o.idx.objpm),
+  };
+  return o;
+}
+export function agg(st, id, lane = '') {
+  const o = memo(st), key = id + '|' + lane;
+  (o.agg ||= {});
+  if (key in o.agg) return o.agg[key];
+  const P = perf(st), rs = (P.byPid[id] || []).filter((r) => !lane || r.lane === lane);
+  return (o.agg[key] = aggRows(rs, P.LA));
+}
+
+// ---------- 결과 지표 ----------
+// 내 경기 목록: hist는 내가 뛴 경기마다 한 칸씩 같은 순서로 쌓이므로 k번째 경기의 MMR 변화 = hist[k] - hist[k-1]
+// myP = 기록 당시 라인 점수로 본 우리 팀 예상 승률, di = 그날 내가 뛴 몇 번째 판, pf = 성과표 줄(리플레이 있으면)
+export function myGames(st, id) {
+  const o = memo(st); (o.mine ||= {});
+  if (o.mine[id]) return o.mine[id];
+  const s = st.P[id], out = [], P = perf(st);
+  const pf = Object.fromEntries((P.byPid[id] || []).map((r) => [r.m.id, r]));
+  let k = 0, day = '', di = 0;
+  for (const m of st.matches) {
+    const side = m.blue.includes(id) ? 'blue' : m.red.includes(id) ? 'red' : '';
+    if (!side) continue;
+    const h = s.hist[k], before = k ? s.hist[k - 1].mmr : s.mmrInit, i = m[side].indexOf(id), mi = st.MI[m.id] || {};
+    const dk = mi.day || dayKey(m.at); if (dk !== day) { day = dk; di = 0; } di++;
+    out.push({ m, side, lane: LANES[i], champ: m.champs?.[side]?.[i] || '', kda: m.kda?.[id] || null, win: m.winner === side, dm: h ? h.mmr - before : 0, mmr: h ? h.mmr : before,
+      myP: side === 'blue' ? mi.pBlue ?? 0.5 : 1 - (mi.pBlue ?? 0.5), day: dk, di, pf: pf[m.id] || null });
+    k++;
+  }
+  return (o.mine[id] = out);
+}
+export const SITS = [
+  ['blue', '블루 진영', (g) => g.side === 'blue'],
+  ['red', '레드 진영', (g) => g.side === 'red'],
+  ['fav', '우세 예상 경기', (g) => g.myP > 0.55],
+  ['dog', '열세 예상 경기', (g) => g.myP < 0.45],
+  ['main', '주라인', (g, s) => g.lane === s.mainLane],
+  ['off', '부라인', (g, s) => g.lane !== s.mainLane],
+  ['afterL', '패배 직후 판', (g, s, i, G) => i > 0 && !G[i - 1].win],
+  ['afterW', '승리 직후 판', (g, s, i, G) => i > 0 && G[i - 1].win],
+  ['early', '그날 1~3번째 판', (g) => g.di <= 3],
+  ['late', '그날 4번째 판부터', (g) => g.di >= 4],
+];
+export function metrics(st, id) {
+  const o = memo(st); (o.met ||= {});
+  if (o.met[id]) return o.met[id];
+  const s = st.P[id], G = myGames(st, id), n = G.length, sit = {};
+  for (const [k, , f] of SITS) sit[k] = G.filter((g, i) => f(g, s, i, G));
+  const exp = G.reduce((a, g) => a + g.myP, 0), A = agg(st, id);
+  const res = {
+    s, G, n, sit, A,
+    ovr: s.ovr, wr: s.rg ? s.wr : null, form: rate(G.slice(-10), 5),
+    clutch: rate(sit.dog, 3), stable: rate(sit.fav, 3), pool: s.champKinds,
+    exceed: n >= 5 ? ((wins(G) - exp) / n) * 10 : null, recover: rate(sit.afterL, 4),
+    inb: A && A.n >= 3 ? A.inb : null,
+  };
+  if (A && A.n >= 3) for (const [k] of CATS) res['c_' + k] = A.cat[k];
+  return (o.met[id] = res);
+}
+// 리그: 5판 이상 뛴 선수(4명 미만이면 1판 이상)의 지표 + 상황별 전체 승률
+export function league(st) {
+  const o = memo(st);
+  if (o.lg) return o.lg;
+  let pool = st.list.filter((s) => s.g >= 5);
+  if (pool.length < 4) pool = st.list.filter((s) => s.g >= 1);
+  const ms = pool.map((s) => metrics(st, s.id)), sit = {};
+  for (const [k] of SITS) { let w = 0, g = 0; for (const x of st.list.filter((s) => s.g)) { const a = metrics(st, x.id).sit[k]; g += a.length; w += wins(a); } sit[k] = g ? (w / g) * 100 : null; }
+  const avg = (k) => { const v = ms.map((m) => m[k]).filter((x) => x !== null && x !== undefined); return v.length ? mean(v) : null; };
+  return (o.lg = { ms, sit, avg, n: pool.length });
+}
+// 백분위(0~100, 높을수록 좋음)
+export function pctile(st, k, v, lower = false) {
+  if (v === null || v === undefined) return null;
+  const arr = league(st).ms.map((m) => m[k]).filter((x) => x !== null && x !== undefined);
+  if (arr.length < 3) return null;
+  let below = 0, tie = 0; for (const x of arr) { if (lower ? x > v : x < v) below++; else if (x === v) tie++; }
+  return Math.round(((below + tie / 2) / arr.length) * 100);
+}
+export const topPct = (p) => Math.max(1, 100 - p);
+
+// ---------- 라인별 분석: 라인마다 중요한 지표(그 라인을 뛴 판끼리 비교) ----------
+// [키, 이름, 단위 꼴, 낮을수록 좋음]
+const F = { n1: (v) => v.toFixed(1), n2: (v) => v.toFixed(2), p: (v) => `${Math.round(v * 100)}%`, i: (v) => Math.round(v).toLocaleString(), rt: (v) => `${Math.round(v * 100)}:${100 - Math.round(v * 100)}` };
+export const LANE_KEYS = {
+  top: [['laneG', '맞라인 골드', F.rt], ['laneC', '맞라인 CS', F.rt], ['tankpm', '분당 탱킹', F.i], ['turpm', '분당 포탑 피해', F.i], ['cspm', '분당 CS', F.n1], ['dthpm', '분당 데스', F.n2, true]],
+  jg: [['kp', '킬 관여', F.p], ['objpm', '분당 오브젝트 피해', F.i], ['jkpm', '분당 정글몹', F.n1], ['vpm', '분당 시야', F.n2], ['ccpm', '분당 CC(초)', F.n1], ['laneG', '상대 정글 대비 골드', F.rt]],
+  mid: [['dpm', '분당 딜', F.i], ['dmgSh', '팀 내 딜 비중', F.p], ['laneC', '맞라인 CS', F.rt], ['kp', '킬 관여', F.p], ['cspm', '분당 CS', F.n1], ['dthpm', '분당 데스', F.n2, true]],
+  adc: [['cspm', '분당 CS', F.n1], ['dmgSh', '팀 내 딜 비중', F.p], ['dpm', '분당 딜', F.i], ['eff', '골드당 딜', F.n2], ['laneG', '맞라인 골드', F.rt], ['dthpm', '분당 데스', F.n2, true]],
+  sup: [['vpm', '분당 시야', F.n2], ['wpm', '분당 와드 설치', F.n2], ['wkpm', '분당 와드 제거', F.n2], ['kp', '킬 관여', F.p], ['ccpm', '분당 CC(초)', F.n1], ['utilpm', '분당 팀 힐·보호막', F.i]],
+};
+export function laneReport(st, id, lane) {
+  const P = perf(st), A = agg(st, id, lane), s = st.P[id], L = s.lanes[lane];
+  if (!A) return { lane, g: L.g, w: L.w, A: null, items: [] };
+  // 비교 대상: 이 라인을 2판 이상(상세 기록) 뛴 선수들의 같은 지표 평균
+  const peers = Object.keys(P.byPid).map((pid) => agg(st, pid, lane)).filter((x) => x && x.n >= 2);
+  const items = LANE_KEYS[lane].map(([k, name, fmt, lower]) => {
+    const v = A.v[k], base = P.LA[lane][k];
+    if (v === null || v === undefined || base === null || base === undefined) return null;
+    const arr = peers.map((x) => x.v[k]).filter((x) => x !== null && x !== undefined);
+    let p = null; if (arr.length >= 3) { let b = 0, t = 0; for (const x of arr) { if (lower ? x > v : x < v) b++; else if (x === v) t++; } p = Math.round(((b + t / 2) / arr.length) * 100); }
+    const ratio = k === 'laneG' || k === 'laneC' ? v / 0.5 : base ? v / base : 1;
+    return { k, name, v: fmt(v), base: fmt(base), p, good: lower ? ratio < 0.9 : ratio > 1.1, bad: lower ? ratio > 1.12 : ratio < 0.9, ratio };
+  }).filter(Boolean);
+  const ps = items.map((x) => x.p).filter((x) => x !== null), sc = ps.length ? mean(ps) : null;
+  const grade = sc === null ? null : sc >= 80 ? 'S' : sc >= 62 ? 'A' : sc >= 40 ? 'B' : sc >= 22 ? 'C' : 'D';
+  const best = [...items].filter((x) => x.p !== null).sort((a, b) => b.p - a.p)[0], worst = [...items].filter((x) => x.p !== null).sort((a, b) => a.p - b.p)[0];
+  const nm = LANE_NAME[lane];
+  let say;
+  if (A.n < 2) say = `${nm} 상세 기록이 ${A.n}판뿐이라 참고만 해 주세요.`;
+  else if (best && worst && best !== worst) say = `${best.p >= 50 ? `${nm}에서 가장 돋보이는 지표는 ${best.name}(${best.v}, 상위 ${topPct(best.p)}%)예요.` : `${nm} 핵심 지표가 대체로 리그 평균보다 낮아요. 그중 가장 나은 지표는 ${best.name}(${best.v})예요.`} ${worst.p <= 35 ? `가장 먼저 끌어올릴 지표는 ${worst.name}(${worst.v}, 하위 ${worst.p || 1}%)예요.` : `가장 낮은 ${worst.name}(${worst.v})도 평균 수준이라 고르게 안정적이에요.`}`;
+  else say = `${nm} 핵심 지표가 고르게 평균 근처예요.`;
+  return { lane, g: L.g, w: L.w, A, items, grade, sc, say, peers: peers.length };
+}
+
+// ---------- 분석: 강점·약점·처방·태그·총평·지난 내전 리뷰 ----------
+const LANE_TIP = {
+  top: '탑은 고립되기 쉬운 라인이에요. 상대 정글 위치를 모르면 딜교환 전에 강가 와드부터, 순간이동은 용 한타에 맞춰 아껴 두세요.',
+  jg: '정글은 첫 동선이 반이에요. 시작 전에 첫 갱 라인과 3분대 동선을 정하고, 용·전령 1분 전에는 근처 라인에 미리 밀어 달라고 핑을 찍으세요.',
+  mid: '미드는 로밍 싸움이에요. 라인을 먼저 밀어 두고 움직이는 습관, 상대 미드가 사라지면 곧바로 핑을 찍는 것부터.',
+  adc: '원딜은 살아 있어야 딜이 나와요. 한타에선 가장 가까운 적부터 치고, 우리 탱커보다 앞에 서지 않는 위치를 지키세요.',
+  sup: '서폿은 시야와 동선이에요. 귀환 타이밍을 원딜과 맞추고, 오브젝트 1분 전에 시야를 먼저 잡아 두세요.',
+};
+const SIDE_TIP = {
+  blue: '블루는 선픽 진영이에요. 밴 당하기 어렵고 카운터에 덜 흔들리는 무난한 챔피언을 먼저 잡고, 위험한 픽은 레드 픽을 본 뒤로 미루세요.',
+  red: '레드는 마지막 픽 진영이에요. 상대 조합을 보고 카운터·조합 보완 픽을 적극적으로 고르면 이점을 살릴 수 있어요.',
+};
+const CAT_TXT = {
+  lane: { s: ['라인전 압도', '라인전에서 맞라인보다 골드·CS를 꾸준히 더 챙겨요'], w: ['라인전 열세', '맞라인보다 골드·CS를 덜 챙기는 판이 많아요'], fix: (s) => LANE_TIP[s.mainLane] },
+  fight: { s: ['교전 지배력', '킬 관여·딜량이 같은 라인 평균을 크게 웃돌아요'], w: ['교전 존재감 부족', '킬 관여·딜량이 같은 라인 평균보다 낮아요'], fix: () => '한타 전에 우리 팀 쪽으로 미리 합류하는 습관이 먼저예요. 혼자 사이드에 있다 늦게 오면 딜할 시간이 사라져요. 스킬은 아끼지 말고 쿨마다 쓰세요.' },
+  grow: { s: ['성장 속도', '분당 골드·CS가 같은 라인 평균보다 높아요'], w: ['성장 부족', '분당 골드·CS가 같은 라인 평균보다 낮아요'], fix: () => '웨이브를 끝까지 먹고 귀환하기, 한타가 없을 땐 가까운 사이드 웨이브 정리. 일반 게임에서 10분 CS 70~80개를 목표로 막타 연습을 해 보세요.' },
+  vision: { s: ['시야 장악', '시야 점수·와드가 같은 라인 평균보다 높아요'], w: ['시야 관리 부족', '시야 점수·와드가 같은 라인 평균보다 낮아요'], fix: () => '귀환할 때마다 제어 와드 1개, 장신구는 쿨이 돌면 바로. 용·바론 1분 전에 강가 시야를 먼저 잡는 습관이 가장 효과가 커요.' },
+  live: { s: ['생존 능력', '같은 라인 평균보다 잘 죽지 않아요'], w: ['잦은 데스', '같은 라인 평균보다 자주, 오래 죽어요'], fix: () => '상대 정글·서폿이 미니맵에 안 보이면 라인을 당겨 서고, 시야 없는 곳으로 먼저 들어가지 마세요. 데스 1개를 줄이는 게 킬 1개보다 값져요.' },
+  team: { s: ['팀 기여(탱킹·CC·보조)', '탱킹·CC·팀 힐/보호막·오브젝트 기여가 높아요'], w: ['팀 기여 부족', '탱킹·CC·오브젝트 기여가 같은 라인 평균보다 낮아요'], fix: () => '오브젝트 싸움에 먼저 도착해 자리를 잡고, CC기는 우리 딜러가 따라올 수 있을 때 쓰세요. 이겼을 때 포탑·용으로 이득을 바꾸는 콜을 해 보세요.' },
+};
+export const AXES = [['ovr', '실력', 'OVR'], ['wr', '승률', '승률'], ['form', '폼', '최근 10판 승률'], ['clutch', '역전력', '열세 예상 경기 승률'], ['stable', '안정감', '우세 예상 경기 승률'], ['pool', '챔프 폭', '챔피언 가짓수']];
+const GRADES = [[85, 'S'], [65, 'A'], [40, 'B'], [20, 'C'], [0, 'D']];
+
+export function analyze(st, id) {
+  const o = memo(st); (o.an ||= {});
+  if (o.an[id]) return o.an[id];
+  const M = metrics(st, id), L = league(st), s = M.s, G = M.G, n = M.n, A = M.A, str = [], wk = [];
+  const P = st.P, nm = (x) => P[x]?.name || '?', lgSit = (k) => L.sit[k], sideN = { blue: '블루', red: '레드' }, seed = id + '|' + (st.lastDay || '');
+  const push = (arr, x) => arr.push(x);
+
+  // A) 플레이 지표(리플레이) — 6대 지표 백분위
+  const cat = {};
+  for (const [k, label] of CATS) cat[k] = { k, label, v: M['c_' + k] ?? null, p: pctile(st, 'c_' + k, M['c_' + k] ?? null) };
+  if (A && A.n >= 3) {
+    for (const [k] of CATS) {
+      const c = cat[k], T = CAT_TXT[k]; if (c.p === null) continue;
+      const vs = k === 'lane' ? `맞라인 대비 ${r0(c.v)}` : `라인 평균 대비 ${r0(c.v)}`;
+      if (c.p >= 78) push(str, { ic: 'bolt', k: 'c' + k, t: T.s[0], ev: `상위 ${topPct(c.p)}% · ${vs}`, body: `${T.s[1]}. 리플레이 ${A.n}판 기준이에요.`, z: (c.p - 50) / 22 + 0.3, bar: { me: c.p, lg: 50, raw: true } });
+      else if (c.p <= 22) push(wk, { ic: 'alert', k: 'c' + k, t: T.w[0], ev: `하위 ${c.p || 1}% · ${vs}`, body: `${T.w[1]}. 리플레이 ${A.n}판 기준이에요.`, z: (50 - c.p) / 22 + 0.3, fix: T.fix(s), bar: { me: c.p, lg: 50, raw: true } });
+    }
+    // N인분·MVP·기복·팀운
+    const pi = pctile(st, 'inb', M.inb);
+    if (pi !== null && pi >= 75) push(str, { ic: 'crown', k: 'inb', t: '팀의 중심', ev: `평균 ${A.inb.toFixed(2)}인분 · MVP ${A.mvp}회`, body: `리플레이 ${A.n}판 평균 ${A.inb.toFixed(2)}인분으로 리그 상위 ${topPct(pi)}%. ${A.mvp ? `MVP를 ${A.mvp}번 가져갔어요.` : ''}`, z: (pi - 50) / 20 + 0.4 });
+    else if (pi !== null && pi <= 25) push(wk, { ic: 'users', k: 'inb', t: '존재감 부족', ev: `평균 ${A.inb.toFixed(2)}인분`, body: `리플레이 ${A.n}판 평균 ${A.inb.toFixed(2)}인분으로 리그 하위 ${pi || 1}%예요. 팀 안 비중(킬 관여·딜·골드·시야)이 전반적으로 낮아요.`, z: (50 - pi) / 20 + 0.3, fix: '모스트 챔피언 2~3개로 좁혀 판마다 할 일을 분명히 해 보세요. 캐리형이 아니어도 시야·CC·오브젝트로 인분을 채울 수 있어요.' });
+    if (A.n >= 6 && A.inbW !== null && A.inbL !== null && A.inbW - A.inbL >= 0.45) push(wk, { ic: 'scale', k: 'swing', t: '진 판에서 급감하는 존재감', ev: `이긴 판 ${A.inbW.toFixed(2)} · 진 판 ${A.inbL.toFixed(2)}인분`, body: `이긴 판과 진 판의 인분 차이가 ${(A.inbW - A.inbL).toFixed(2)}로 커요. 흐름이 기울면 손을 놓는 편이에요.`, z: (A.inbW - A.inbL) * 2, fix: '지고 있을 때일수록 CS·시야처럼 확실한 것부터 챙기세요. 역전은 상대가 실수한 한 번의 한타에서 나와요.' });
+    if (A.n >= 6 && A.inbSd <= 0.25 && A.inb >= 0.95) push(str, { ic: 'shield', k: 'steady', t: '기복 없는 플레이', ev: `인분 편차 ${A.inbSd.toFixed(2)}`, body: `판마다 인분 편차가 작아요(평균 ${A.inb.toFixed(2)}). 어떤 판이든 제 몫은 해 주는 선수예요.`, z: 1.2 });
+    if (A.unlucky >= 3 && A.unlucky / A.n >= 0.15) push(str, { ic: 'flame', k: 'unlucky', t: '외로운 캐리', ev: `1.2인분 이상 하고 진 판 ${A.unlucky}회`, body: `혼자 1.2인분 넘게 하고도 진 판이 ${A.unlucky}번이에요. 결과보다 내용이 좋은 편이라 승률이 실력을 다 못 보여 줘요.`, z: 0.9 + A.unlucky / A.n });
+    if (A.bus >= 3 && A.bus / Math.max(1, A.win) >= 0.35) push(wk, { ic: 'users', k: 'bus', t: '팀에 기대는 승리', ev: `0.8인분 미만 승리 ${A.bus}회`, body: `이긴 ${A.win}판 중 ${A.bus}판은 0.8인분 미만이었어요. 이기는 판에서도 비중을 더 가져갈 여지가 있어요.`, z: 0.8 + A.bus / Math.max(1, A.win), fix: '이기고 있을 때 오브젝트·포탑 쪽으로 먼저 움직여 팀 이득을 직접 만드는 습관을 들여 보세요.' });
+  }
+
+  // B) 결과 지표
+  const B = M.sit.blue, R = M.sit.red;
+  if (B.length >= 4 && R.length >= 4) {
+    const bw = rate(B), rw = rate(R), df = bw - rw, z = Math.abs(df) / Math.sqrt(2500 / B.length + 2500 / R.length);
+    if (Math.abs(df) >= 10 && z >= 0.9) {
+      const [hi, lo] = df > 0 ? ['blue', 'red'] : ['red', 'blue'], hw = df > 0 ? bw : rw, lw = df > 0 ? rw : bw, hn = df > 0 ? B.length : R.length, ln = df > 0 ? R.length : B.length;
+      push(str, { ic: 'flag', k: 'side', t: `${sideN[hi]} 진영 강세`, ev: `${sideN[hi]} ${r0(hw)}% · ${hn}판`, body: `${sideN[hi]} 진영에서 승률 ${r0(hw)}%로 ${sideN[lo]}(${r0(lw)}%)보다 ${r0(Math.abs(df))}%p 높아요.`, z, bar: { me: hw, lg: lgSit(hi) } });
+      push(wk, { ic: 'flag', k: 'side', t: `${sideN[lo]} 진영 약세`, ev: `${sideN[lo]} ${r0(lw)}% · ${ln}판`, body: `${sideN[lo]} 진영일 때 승률이 ${r0(lw)}%로 떨어져요(리그 평균 ${r0(lgSit(lo))}%).`, z, fix: SIDE_TIP[lo], bar: { me: lw, lg: lgSit(lo) } });
+    }
+  }
+  const lw = LANES.map((l) => ({ l, g: s.lanes[l].g, w: s.lanes[l].w, r: rate(G.filter((g) => g.lane === l)) })).filter((x) => x.g >= 5);
+  const bestL = [...lw].sort((a, b) => b.r - a.r)[0], worstL = [...lw].sort((a, b) => a.r - b.r)[0];
+  if (bestL && bestL.r >= 60 && (bestL.r - 50) / SE(bestL.g) >= 1) push(str, { ic: 'crown', k: 'lane', t: `${LANE_NAME[bestL.l]} 장악`, ev: `${LANE_NAME[bestL.l]} ${r0(bestL.r)}% · ${bestL.g}판`, body: `${LANE_NAME[bestL.l]}에서 ${bestL.g}판 ${bestL.w}승, 승률 ${r0(bestL.r)}%를 기록했어요. 팀을 짤 때 이 라인에 두면 가장 믿음직해요.`, z: (bestL.r - 50) / SE(bestL.g), bar: { me: bestL.r, lg: 50 } });
+  if (worstL && worstL !== bestL && worstL.r <= 38 && (50 - worstL.r) / SE(worstL.g) >= 1) push(wk, { ic: 'alert', k: 'laneW', t: `${LANE_NAME[worstL.l]} 고전`, ev: `${LANE_NAME[worstL.l]} ${r0(worstL.r)}% · ${worstL.g}판`, body: `${LANE_NAME[worstL.l]}에서 ${worstL.g}판 ${worstL.w}승(${r0(worstL.r)}%)으로 가장 어려워해요.`, z: (50 - worstL.r) / SE(worstL.g), fix: LANE_TIP[worstL.l], bar: { me: worstL.r, lg: 50 } });
+  const Mn = M.sit.main, Of = M.sit.off;
+  if (Mn.length >= 5 && Of.length >= 4) {
+    const df = rate(Mn) - rate(Of), z = Math.abs(df) / Math.sqrt(2500 / Mn.length + 2500 / Of.length);
+    if (df >= 15 && z >= 0.9) {
+      const offs = LANES.filter((l) => l !== s.mainLane).sort((a, b) => (+s.p.scores?.[b] || 0) - (+s.p.scores?.[a] || 0));
+      push(wk, { ic: 'swap', k: 'off', t: '부라인 적응', ev: `부라인 ${r0(rate(Of))}% · ${Of.length}판`, body: `주라인(${r0(rate(Mn))}%)과 부라인(${r0(rate(Of))}%) 승률 차이가 ${r0(df)}%p예요.`, z, fix: `부라인으로 갈 때를 대비해 ${LANE_NAME[offs[0]]}에서 쓸 쉬운 챔피언 1~2개를 정해 두세요. 익숙한 챔피언 하나가 부라인 승률을 가장 빨리 올려요.`, bar: { me: rate(Of), lg: lgSit('off') } });
+    } else if (df <= -8 || (rate(Of) >= 55 && Math.abs(df) < 8 && Of.length >= 6)) {
+      push(str, { ic: 'swap', k: 'off', t: '라인을 가리지 않음', ev: `부라인 ${r0(rate(Of))}% · ${Of.length}판`, body: `부라인에서도 승률 ${r0(rate(Of))}%(주라인 ${r0(rate(Mn))}%). 라인 지원에서 밀려도 걱정 없는 유형이에요.`, z: 1 + Math.max(0, -df) / 15, bar: { me: rate(Of), lg: lgSit('off') } });
+    }
+  }
+  const pc = pctile(st, 'clutch', M.clutch), ps = pctile(st, 'stable', M.stable);
+  if (pc !== null && M.sit.dog.length >= 4) {
+    const t = `예상 승률이 낮았던 ${M.sit.dog.length}판에서 ${wins(M.sit.dog)}승(${r0(M.clutch)}%)을 거뒀어요`;
+    if (pc >= 75) push(str, { ic: 'bolt', k: 'clutch', t: '언더독 해결사', ev: `역전력 상위 ${topPct(pc)}%`, body: `${t}. 리그 평균 ${r0(lgSit('dog'))}%보다 높아요. 불리한 판을 뒤집는 힘이 있어요.`, z: (pc - 50) / 25, bar: { me: M.clutch, lg: lgSit('dog') } });
+    else if (pc <= 25) push(wk, { ic: 'bolt', k: 'clutch', t: '열세 경기에서 무력', ev: `역전력 하위 ${pc || 1}%`, body: `${t}. 리그 평균 ${r0(lgSit('dog'))}%보다 낮아요.`, z: (50 - pc) / 25, fix: '불리한 조합일수록 라인에서 버티고 한타·오브젝트 한 번에 승부를 거세요. 초반 무리한 교전으로 차이를 벌리지 않는 게 먼저예요.', bar: { me: M.clutch, lg: lgSit('dog') } });
+  }
+  if (ps !== null && M.sit.fav.length >= 4) {
+    const t = `예상 승률이 높았던 ${M.sit.fav.length}판에서 ${wins(M.sit.fav)}승(${r0(M.stable)}%)을 거뒀어요`;
+    if (ps >= 75) push(str, { ic: 'shield', k: 'stable', t: '이길 판은 이긴다', ev: `안정감 상위 ${topPct(ps)}%`, body: `${t}. 유리한 판을 놓치지 않는 믿을맨이에요.`, z: (ps - 50) / 25, bar: { me: M.stable, lg: lgSit('fav') } });
+    else if (ps <= 25) push(wk, { ic: 'shield', k: 'stable', t: '유리한 판을 놓침', ev: `안정감 하위 ${ps || 1}%`, body: `${t}. 리그 평균 ${r0(lgSit('fav'))}%보다 낮아요.`, z: (50 - ps) / 25, fix: '앞서 있을 때 무리한 다이브·끝없는 추격은 금물. 시야를 잡고 용·바론으로 굳히는 운영으로 마무리하세요.', bar: { me: M.stable, lg: lgSit('fav') } });
+  }
+  if (M.exceed !== null && n >= 8) {
+    const z = Math.abs(M.exceed / 10) / (0.5 / Math.sqrt(n));
+    if (M.exceed >= 1.2 && z >= 1) push(str, { ic: 'star', k: 'exceed', t: '점수보다 잘하는 선수', ev: `10판당 ${sgn(M.exceed, 1)}승`, body: `라인 점수로 본 예상보다 10판당 ${M.exceed.toFixed(1)}승을 더 거뒀어요. 지금 점수가 실력보다 낮게 잡혀 있을 수 있어요.`, z });
+    else if (M.exceed <= -1.2 && z >= 1) push(wk, { ic: 'scale', k: 'exceed', t: '점수 대비 아쉬운 결과', ev: `10판당 ${sgn(M.exceed, 1)}승`, body: `라인 점수로 본 예상보다 10판당 ${Math.abs(M.exceed).toFixed(1)}승을 덜 거뒀어요.`, z, fix: '점수가 높아 강한 상대와 자주 붙는 편이에요. 모스트 챔피언 2~3개로 좁혀 판마다 실력을 고르게 내는 데 집중해 보세요.' });
+  }
+  const aL = M.sit.afterL, lgL = lgSit('afterL');
+  if (aL.length >= 5 && lgL !== null) {
+    const r = rate(aL), z = (r - lgL) / SE(aL.length);
+    if (r - lgL >= 12 && z >= 1) push(str, { ic: 'flame', k: 'recover', t: '멘탈 회복력', ev: `패배 직후 ${r0(r)}% · ${aL.length}판`, body: `진 다음 판 승률이 ${r0(r)}%(리그 평균 ${r0(lgL)}%). 지고 나서 곧바로 반등해요.`, z, bar: { me: r, lg: lgL } });
+    else if (lgL - r >= 12 && -z >= 1) push(wk, { ic: 'flame', k: 'recover', t: '패배 후 흔들림', ev: `패배 직후 ${r0(r)}% · ${aL.length}판`, body: `진 다음 판 승률이 ${r0(r)}%로 리그 평균(${r0(lgL)}%)보다 낮아요. 연패가 길어지기 쉬워요.`, z: -z, fix: '진 다음 판은 가장 자신 있는 챔피언으로 시작하고, 지난 판 얘기는 잠깐 접어 두세요. 전체 채팅·핑 싸움을 끄는 것도 도움이 돼요.', bar: { me: r, lg: lgL } });
+  }
+  const E = M.sit.early, La = M.sit.late;
+  if (E.length >= 5 && La.length >= 5) {
+    const df = rate(La) - rate(E), z = Math.abs(df) / Math.sqrt(2500 / E.length + 2500 / La.length);
+    if (df >= 15 && z >= 0.9) push(str, { ic: 'clock', k: 'late', t: '뒷심', ev: `4판째부터 ${r0(rate(La))}%`, body: `그날 4번째 판부터 승률 ${r0(rate(La))}%(1~3판 ${r0(rate(E))}%). 몸이 풀릴수록 강해져요.`, z, bar: { me: rate(La), lg: lgSit('late') } });
+    else if (df <= -15 && z >= 0.9) push(wk, { ic: 'clock', k: 'late', t: '후반 판 집중력', ev: `4판째부터 ${r0(rate(La))}%`, body: `그날 4번째 판부터 승률이 ${r0(rate(La))}%로 떨어져요(1~3판 ${r0(rate(E))}%).`, z, fix: '3판을 넘기면 판 사이에 3~5분 쉬어 가세요. 피곤할수록 손이 익은 챔피언이 실수를 줄여 줘요.', bar: { me: rate(La), lg: lgSit('late') } });
+  }
+  if (n >= 15 && M.form !== null && M.wr !== null) {
+    const df = M.form - M.wr, z = Math.abs(df) / SE(10);
+    if (df >= 15) push(str, { ic: 'rank', k: 'form', t: '최근 상승세', ev: `최근 10판 ${r0(M.form)}%`, body: `최근 10판 승률 ${r0(M.form)}%로 통산(${M.wr}%)보다 ${r0(df)}%p 높아요. 지금이 가장 좋은 흐름이에요.`, z, bar: { me: M.form, lg: M.wr } });
+    else if (df <= -15) push(wk, { ic: 'down', k: 'form', t: '최근 부진', ev: `최근 10판 ${r0(M.form)}%`, body: `최근 10판 승률 ${r0(M.form)}%로 통산(${M.wr}%)보다 ${r0(-df)}%p 낮아요.`, z, fix: '아래 최근 경기에서 진 판의 공통점(라인·챔피언·진영)을 찾아보세요. 잘 되던 때의 모스트 챔피언으로 돌아가는 게 가장 빠른 처방이에요.', bar: { me: M.form, lg: M.wr } });
+  }
+  const ch = Object.entries(s.champs).map(([c, x]) => ({ c, g: x.g, w: x.w, r: (x.w / x.g) * 100 }));
+  const bestC = ch.filter((x) => x.g >= 5 && x.r >= 60).sort((a, b) => b.r - a.r || b.g - a.g)[0];
+  const worstC = ch.filter((x) => x.g >= 4 && x.r <= 34).sort((a, b) => a.r - b.r || b.g - a.g)[0];
+  if (bestC) push(str, { ic: 'champs', k: 'champ', t: `${bestC.c} 필승 카드`, ev: `${bestC.g}판 ${r0(bestC.r)}%`, body: `${jo(bestC.c, '으로', '로')} ${bestC.g}판 ${bestC.w}승, 승률 ${r0(bestC.r)}%를 기록했어요. 중요한 판에 꺼낼 확실한 카드예요.`, z: (bestC.r - 50) / SE(bestC.g), champ: bestC.c });
+  if (worstC) {
+    const alt = ch.filter((x) => x.g >= 3 && x.r >= 55 && x.c !== worstC.c).sort((a, b) => b.r - a.r)[0];
+    push(wk, { ic: 'champs', k: 'champW', t: `${worstC.c} 재검토`, ev: `${worstC.g}판 ${r0(worstC.r)}%`, body: `${jo(worstC.c, '은', '는')} ${worstC.g}판 ${worstC.w}승(${r0(worstC.r)}%)으로 성적이 낮아요.`, z: (50 - worstC.r) / SE(worstC.g), champ: worstC.c,
+      fix: `${jo(worstC.c, '은', '는')} 일반 게임에서 몇 판 더 연습한 뒤 꺼내고, 내전에선 ${alt ? `${alt.c}(승률 ${r0(alt.r)}%)` : '손에 익은 모스트 챔피언'}부터 고르세요.` });
+  }
+  const pp = pctile(st, 'pool', M.pool);
+  if (pp !== null && n >= 10) {
+    if (pp >= 80) push(str, { ic: 'champs', k: 'pool', t: '넓은 챔피언 폭', ev: `${M.pool}종 · 상위 ${topPct(pp)}%`, body: `지금까지 ${M.pool}가지 챔피언을 썼어요. 밴·카운터에 잘 흔들리지 않아요.`, z: (pp - 50) / 25 });
+    else if (pp <= 20) push(wk, { ic: 'champs', k: 'pool', t: '좁은 챔피언 폭', ev: `${M.pool}종 · 하위 ${pp || 1}%`, body: `${n}판 동안 ${M.pool}가지 챔피언만 썼어요. 모스트가 밴 당하면 크게 흔들릴 수 있어요.`, z: (50 - pp) / 25, fix: `${LANE_NAME[s.mainLane]}에서 쓸 예비 챔피언을 2개 정해 일반 게임에서 연습해 두세요. 모스트와 비슷한 성향이면 익히기 쉬워요.` });
+  }
+  const c = chem(st, id, 4);
+  if (c.best && c.best.wr >= 65) push(str, { ic: 'chem', k: 'duo', t: `${nm(c.best.id)}님과 찰떡`, ev: `같은 팀 ${c.best.wr}% · ${c.best.g}판`, body: `${nm(c.best.id)}님과 같은 팀일 때 ${c.best.g}판 ${c.best.w}승(${c.best.wr}%)을 거뒀어요. 팀 짜기에서 묶어 두면 좋아요.`, z: (c.best.wr - 50) / SE(c.best.g) });
+  if (c.prey && c.prey.wr >= 70) push(str, { ic: 'target', k: 'prey', t: `${nm(c.prey.id)}님 상대 강세`, ev: `맞대결 ${c.prey.wr}% · ${c.prey.g}판`, body: `${nm(c.prey.id)}님을 상대로 ${c.prey.g}판 ${c.prey.w}승을 거뒀어요. 상대 팀에 있으면 자신감을 가져도 좋아요.`, z: (c.prey.wr - 50) / SE(c.prey.g) });
+  if (c.nemesis && c.nemesis.wr <= 30) push(wk, { ic: 'target', k: 'nemesis', t: `천적 ${nm(c.nemesis.id)}님`, ev: `맞대결 ${c.nemesis.wr}% · ${c.nemesis.g}판`, body: `${nm(c.nemesis.id)}님을 상대로 ${c.nemesis.g}판 ${c.nemesis.w}승에 그쳤어요.`, z: (50 - c.nemesis.wr) / SE(c.nemesis.g), fix: `${nm(c.nemesis.id)}님과 맞라인이면 무리한 딜교환 대신 CS·경험치를 지키고 정글 도움을 먼저 요청하세요.` });
+  if (c.worst && c.worst.wr <= 30) push(wk, { ic: 'chem', k: 'worst', t: `${nm(c.worst.id)}님과 엇박자`, ev: `같은 팀 ${c.worst.wr}% · ${c.worst.g}판`, body: `${nm(c.worst.id)}님과 같은 팀일 때 ${c.worst.g}판 ${c.worst.w}승이에요.`, z: (50 - c.worst.wr) / SE(c.worst.g), fix: '게임 시작 때 한타 위치·오브젝트 우선순위를 짧게 맞춰 보세요. 성향이 다른 듀오일수록 첫 1분의 대화가 효과가 커요.' });
+  str.sort((a, b) => b.z - a.z); wk.sort((a, b) => b.z - a.z);
+
+  // 결과 능력치(백분위)·등급
+  const ax = AXES.map(([k, label, desc]) => ({ k, label, desc, v: M[k], p: pctile(st, k, M[k]) }));
+  const have = ax.filter((a) => a.p !== null), catHave = Object.values(cat).filter((x) => x.p !== null);
+  const all = [...have.map((a) => a.p), ...catHave.map((x) => x.p)];
+  const comp = n >= 5 && all.length >= 3 ? mean(all) : null;
+  const grade = comp === null ? null : GRADES.find(([t]) => comp >= t)[1];
+  // 플레이 스타일 이름
+  const tags = [];
+  const catTop = [...catHave].sort((a, b) => b.p - a.p)[0];
+  const STYLE = { lane: '라인전 강자', fight: '한타 해결사', grow: '파밍 머신', vision: '시야 설계자', live: '생존 전문가', team: '팀의 방패' };
+  const ARCH = { ovr: '에이스', wr: '승리 청부사', form: '상승 기류', clutch: '역전의 명수', stable: '믿을맨', pool: '만능 챔프폭' };
+  const topAx = [...have].sort((a, b) => b.p - a.p)[0];
+  let arch = '분석 대기';
+  if (n >= 5) arch = catTop && catTop.p >= 65 ? `${STYLE[catTop.k]} · ${LANE_NAME[s.mainLane]}` : topAx && topAx.p >= 60 ? `${ARCH[topAx.k]} · ${LANE_NAME[s.mainLane]}` : `밸런스형 ${LANE_NAME[s.mainLane]}`;
+  if (A && A.n >= 3) {
+    if ((A.v.dmgSh ?? 0) >= 0.27) tags.push('딜러형'); if ((A.v.tankSh ?? 0) >= 0.27) tags.push('탱커형');
+    if (A.dmgMix) { if (A.dmgMix.m >= 0.6) tags.push('AP 딜'); else if (A.dmgMix.p >= 0.6) tags.push('AD 딜'); }
+    if (A.mvp >= 3 && A.mvp / A.n >= 0.25) tags.push(`MVP ${A.mvp}회`);
+    if (A.multi.pk) tags.push(`펜타킬 ${A.multi.pk}회`); else if (A.multi.qk) tags.push(`쿼드라킬 ${A.multi.qk}회`);
+    if (cat.vision.p !== null && cat.vision.p >= 80) tags.push('시야 장인');
+  }
+  if (B.length >= 5 && R.length >= 5) { const df = rate(B) - rate(R); if (df >= 10) tags.push('블루파'); else if (df <= -10) tags.push('레드파'); }
+  const most = Object.values(s.champs).sort((a, b) => b.g - a.g)[0];
+  if (most && s.champG >= 8 && most.g / s.champG >= 0.4) tags.push('원챔 성향');
+  if (s.lanesPlayed >= 4 && n >= 10) tags.push('올라운더');
+  if (n >= 8 && s.dawn / n >= 0.3) tags.push('새벽형');
+  if (s.maxStreak >= 5) tags.push(`최다 ${s.maxStreak}연승`);
+  if (s.masters?.length) tags.push(`${s.masters[0].c} 장인`);
+  if (M.exceed !== null && M.exceed >= 1) tags.push('저평가');
+
+  // 총평(자연스러운 문단, 같은 내전 날에는 같은 문장)
+  const sum = [];
+  if (n < 5) sum.push(`아직 ${n}판뿐이라 본격적인 분석은 조금 미뤄 둘게요. 5판부터 리그 비교, 10판쯤부터 강점과 약점이 또렷해져요.`);
+  else {
+    const name = s.name, lane = LANE_NAME[s.mainLane], a = str[0], b = wk[0];
+    sum.push(pick([
+      `${jo(name, '은', '는')} ${n}판 ${wins(G)}승을 기록한 ${lane} 주력${grade ? `으로, 리그 안 종합 평가는 ${grade}등급이에요` : '이에요'}.`,
+      `${n}판을 치른 지금, ${name}님의 종합 평가는 ${grade ? `${grade}등급` : '아직 보류'}${A && A.n >= 3 ? `, 평균 ${A.inb.toFixed(2)}인분` : ''}이에요.`,
+      `${lane} 주력 ${name}님. 통산 ${n}판 ${wins(G)}승${grade ? `, 리그 안에서는 ${grade}등급` : ''}으로 평가돼요.`,
+    ], seed + 'a'));
+    if (a) sum.push(pick([
+      `가장 큰 무기는 ${q(a.t, '이에요', '예요')}(${a.ev}). ${a.body.split('. ')[0]}.`,
+      `가장 눈에 띄는 건 ${q(a.t, '이에요', '예요')}. ${a.body.split('. ')[0]}.`,
+      `리포트에서 가장 먼저 짚고 싶은 강점은 ${q(a.t, '이에요', '예요')}. ${a.body.split('. ')[0]}.`,
+    ], seed + 'b'));
+    else sum.push('리그 평균을 크게 웃도는 지표는 아직 없지만, 고르게 평균 근처를 지키고 있어요.');
+    if (b) sum.push(pick([
+      `반대로 ${q(b.t, '은', '는')} 가장 먼저 손볼 곳이에요(${b.ev}).`,
+      `다만 ${q(b.t, '은', '는')} 아쉬워요(${b.ev}). 아래 처방전부터 확인해 보세요.`,
+      `한 단계 올라서려면 ${q(b.t, '을', '를')} 보완해야 해요(${b.ev}).`,
+    ], seed + 'c'));
+    else sum.push('뚜렷한 약점이 보이지 않는 게 가장 큰 장점이에요.');
+  }
+
+  // 지난 내전 리뷰
+  const review = lastDayReview(st, id, M, seed);
+  return (o.an[id] = { M, L, A, cat, str, wk, ax, comp, grade, arch, tags, sum: sum.join(' '), review, chem: c });
+}
+
+// 지난 내전(마지막 내전 날) 리뷰: 그날 내 경기만 모아 평소와 비교한다
+function lastDayReview(st, id, M, seed) {
+  const G = M.G; if (!G.length) return null;
+  const day = G[G.length - 1].day, D = G.filter((g) => g.day === day), prevG = G.filter((g) => g.day < day);
+  const w = wins(D), dm = D.reduce((a, g) => a + g.dm, 0), pf = D.map((g) => g.pf).filter(Boolean);
+  const inb = pf.length ? mean(pf.map((r) => r.inb)) : null, base = M.A && M.A.n ? M.A.inb : null;
+  const mvp = pf.filter((r) => r.mvp).length, ace = pf.filter((r) => r.ace).length;
+  const best = [...pf].sort((a, b) => b.inb - a.inb)[0];
+  const d = derived(st), now = d.rank[id], was = d.prev?.[id];
+  const isLast = day === st.lastDay;
+  const lines = [];
+  const rec = `${D.length}판 ${w}승 ${D.length - w}패`;
+  lines.push(w * 2 > D.length ? pick([`${rec}, 이기는 날이었어요.`, `${rec}로 기분 좋게 마무리했어요.`, `${rec}. 승리가 더 많았던 하루예요.`], seed + 'r1')
+    : w * 2 < D.length ? pick([`${rec}, 쉽지 않은 하루였어요.`, `${rec}로 아쉬움이 남는 날이에요.`, `${rec}. 패배가 조금 더 많았어요.`], seed + 'r1')
+      : `${rec}, 반반으로 끝났어요.`);
+  if (inb !== null && base !== null && pf.length >= 1) {
+    const df = inb - base;
+    lines.push(Math.abs(df) < 0.08 ? `평균 ${inb.toFixed(2)}인분으로 평소와 비슷한 활약이었어요.` : df > 0 ? `평균 ${inb.toFixed(2)}인분, 평소(${base.toFixed(2)})보다 ${df.toFixed(2)}인분 더 해냈어요.` : `평균 ${inb.toFixed(2)}인분으로 평소(${base.toFixed(2)})보다 ${(-df).toFixed(2)}인분 적었어요.`);
+  }
+  if (mvp || ace) lines.push(`${mvp ? `MVP ${mvp}회` : ''}${mvp && ace ? ', ' : ''}${ace ? `ACE ${ace}회` : ''}를 기록했어요.`);
+  if (best && best.inb >= 1.2) lines.push(`가장 빛난 판은 ${best.champ || LANE_NAME[best.lane]}로 ${best.k}/${best.d}/${best.a}, ${best.inb.toFixed(2)}인분을 한 ${best.win ? '승리' : '패배'}였어요.`);
+  if (isLast && now && was && now !== was) lines.push(now < was ? `덕분에 랭킹이 ${was}위에서 ${now}위로 올랐어요.` : `랭킹은 ${was}위에서 ${now}위로 내려갔어요.`);
+  lines.push(`MMR은 ${sgn(Math.round(dm))}점 움직였어요.`);
+  // 평소와 다른 점 한 가지
+  if (prevG.length >= 8) {
+    const champs = D.map((g) => g.champ).filter((c) => c && !prevG.some((p) => p.champ === c));
+    if (champs.length) lines.push(`처음 꺼낸 챔피언(${[...new Set(champs)].join(', ')})도 있었어요.`);
+  }
+  return { day, D, w, dm, inb, mvp, ace, text: lines.join(' ') };
+}
+
+// 다음 목표: 순위 한 칸 · 승률 5% 단위 · 연승 기록 · 챔피언 장인
+export function goals(st, id, An) {
+  const d = derived(st), s = st.P[id], out = [], r = d.rank[id], G = An.M.G;
+  const avgD = G.length ? G.slice(-20).reduce((a, g) => a + Math.abs(g.dm), 0) / Math.min(20, G.length) : 0;
+  if (r > 1 && avgD > 0) {
+    const above = d.order[r - 2]; let m = s.mmr; const lim = s.mmr + 800;
+    while (m < lim && ovrOf(s.p, m) <= above.ovr) m += 1;
+    if (m < lim) { const need = Math.ceil(m - s.mmr), w = Math.max(1, Math.ceil(need / avgD)); out.push({ ic: 'rank', t: `${r - 1}위로 올라서기`, b: `${above.name}님(OVR ${above.ovr})을 넘으려면 MMR +${need}`, v: `약 ${w}승`, p: Math.max(6, Math.min(94, 100 - w * 9)) }); }
+  }
+  if (s.rg >= 5) {
+    const t = Math.min(95, (Math.floor(s.wr / 5) + 1) * 5) / 100, x = Math.ceil((t * s.rg - s.rw) / (1 - t));
+    if (x >= 1 && x <= 12) out.push({ ic: 'target', t: `승률 ${Math.round(t * 100)}% 달성`, b: `지금 ${s.wr}% · 남은 판을 연달아 이기면`, v: `${x}연승`, p: Math.max(6, Math.min(94, 100 - x * 8)) });
+  }
+  if (s.cur >= 1 && s.maxStreak >= 2) {
+    const need = s.maxStreak - s.cur + 1;
+    out.push({ ic: 'flame', t: '최다 연승 경신', b: `지금 ${s.cur}연승 · 기록 ${s.maxStreak}연승`, v: `${need}승 더`, p: Math.round((s.cur / (s.maxStreak + 1)) * 100) });
+  }
+  const nearM = Object.entries(s.champs).filter(([c]) => !s.masters?.some((x) => x.c === c)).map(([c, x]) => ({ c, g: x.g, w: x.w })).filter((x) => x.g >= 4 && x.w / x.g >= 0.5).sort((a, b) => b.g - a.g)[0];
+  if (nearM) {
+    let k = 0; while ((nearM.g + k < 10 || (nearM.w + k) / (nearM.g + k) < 0.6) && k < 20) k++;
+    if (k <= 10) out.push({ ic: 'crown', t: `${nearM.c} 장인`, b: `${nearM.g}판 ${nearM.w}승 · 기준 10판·승률 60%`, v: `${k}승 더`, p: Math.round((nearM.g / 10) * 100) });
+  }
+  return out.slice(0, 4);
+}
