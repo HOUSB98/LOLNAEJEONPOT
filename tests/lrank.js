@@ -6,7 +6,7 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
 (async () => {
   const b = await chromium.launch(); const seed = await makeSeed(b);
   seed.meta.find((x) => x.id === 'settings').pinHash = H('4321');
-  const live = seed.players.filter((p) => !p.deleted), [P1, P2, P3] = live;
+  const live = seed.players.filter((p) => !p.deleted), [P1, P2, P3, P4] = live;
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
   const errs = [];
   const as = async (name, pl, o = {}) => {
@@ -85,7 +85,8 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(await B.evaluate(() => document.querySelectorAll('.lr-card .lr-few').length > 0), '종합 등수 카드에 반영 적음 표시');
   await B.waitForTimeout(600);
   { const r = await B.evaluate(() => [[...document.querySelectorAll('.lr-who .lr-short')].map((e) => e.textContent), !document.querySelector('.lr-short-k') && !document.querySelector('.lr-who [title]')]);
-    ok(r[0].length === 1 && r[0][0] === P2.name && r[1], '결과 열람 가능: 모든 라인 합쳐 10명 미만(B 1명)만 빨간색, 13명 매긴 A는 그대로, 설명·몇 명 표시 없음 ' + JSON.stringify(r)); }
+    ok(r[0].includes(P1.name) && r[0].includes(P2.name) && r[1], '결과 열람 가능: 모든 라인 합쳐 20명 이하(B 1명·A 13명) 모두 빨간색, 설명·몇 명 표시 없음 ' + JSON.stringify(r)); }
+
   await B.click('[data-a=lrTab][data-v=all]'); await B.waitForTimeout(800);
   const papers = await B.$$eval('.lr-paper', (p) => p.map((x) => x.textContent));
   ok(papers.length === 2 && papers.every((t) => /용지 \d/.test(t) && /익명/.test(t)), '전체 용지 2장(익명 번호)');
@@ -95,6 +96,16 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(await C.$('#lrpin').then(Boolean), '다른 기기는 결과 탭 잠김');
   await C.click('[data-a=lrAdm]'); await pin(C, '4321');
   ok(await C.$$eval('.lr-paper', (p) => p.length) === 2, '관리자 PIN으로도 열림');
+  // 경계: 21명 매긴 P3는 빨간색 아님, 딱 20명 매긴 P4는 빨간색(용지를 넣은 뒤 새 기기에서 확인)
+  { const RID = be.db.meta.lrank.rounds[0].id, BID = await C.evaluate(async ([rid, p3, p4]) => { const { S, sha } = await import('/js/core.js'); const bid = async (p) => (await sha('lrank:' + rid + ':' + p)).slice(0, 24);
+      return { ids: S.st.list.map((x) => x.id), b3: await bid(p3), b4: await bid(p4) }; }, [RID, P3.id, P4.id]);
+    const E = { top: [], jg: [], mid: [], adc: [], sup: [] };
+    be.write('lrb', BID.b3, { r: RID, ...E, top: BID.ids.slice(0, 11), mid: BID.ids.slice(0, 10), deleted: false }, false, '시험');
+    be.write('lrb', BID.b4, { r: RID, ...E, top: BID.ids.slice(0, 10), jg: BID.ids.slice(0, 10), deleted: false }, false, '시험');
+    be.write('meta', 'lrank', { voters: { ...be.db.meta.lrank.voters, [RID]: { ...be.db.meta.lrank.voters[RID], [P3.id]: Date.now(), [P4.id]: Date.now() } } }, true, '시험');
+    const D = await as('D', P4); await open(D, 'lrank', 1200); await D.click('[data-a=lrTab][data-v=all]'); await D.waitForTimeout(300); await D.click('[data-a=lrAdm]'); await pin(D, '4321'); await D.waitForTimeout(1500);
+    const red = await D.evaluate(() => [...document.querySelectorAll('.lr-who .lr-short')].map((e) => e.textContent));
+    ok(red.includes(P1.name) && red.includes(P2.name) && !red.includes(P3.name) && red.includes(P4.name), `20명 이하만 빨간색: 1명·13명·20명(${P4.name}) 빨강, 21명(${P3.name}) 아님 ` + JSON.stringify(red)); }
   // 휴대폰 배치
   const M = await as('M', P3, { ctx: await device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 760 }, isMobile: true, hasTouch: true }) });
   be.write('meta', 'lrank', { ...be.db.meta.lrank, cur: 'r2', rounds: [...be.db.meta.lrank.rounds, { id: 'r2', at: Date.now(), title: '두 번째', closedAt: 0 }] });

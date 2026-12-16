@@ -79,9 +79,9 @@ export function tally(ballots, N = cap()) {
 }
 
 // ---------- 화면 ----------
-// 결과 열람 가능한 사람(점수 담당자·관리자)에게만: 모든 라인 합쳐 10명 미만으로 매긴 참여자 이름을 빨간색으로(2026-12-15 요청).
+// 결과 열람 가능한 사람(점수 담당자·관리자)에게만: 모든 라인 합쳐 20명 이하로 매긴 참여자 이름을 빨간색으로(2026-12-15 요청 10명 미만 → 2026-12-16 20명 이하).
 // 용지 id = 회차+선수 해시라 이 기기에서 맞춰 볼 수 있다. 참여자 명단(제출 시각 포함)이 바뀌면 다시 센다
-const SHORT = 10;
+const SHORT = 20; // 이 수 이하면 빨간색
 const vsig = (rid) => Object.entries(meta().voters?.[rid] || {}).map((x) => x.join(':')).sort().join();
 async function loadCnt(rid, sig) {
   const c = (L.cnt[rid] = { sig, n: null });
@@ -103,7 +103,7 @@ const shortOf = (rid) => {
   return c.n;
 };
 const who = (rid) => {
-  const v = voters(rid), n = shortOf(rid), red = (p) => n && n[p] < SHORT;
+  const v = voters(rid), n = shortOf(rid), red = (p) => n && n[p] <= SHORT;
   const nm = (p) => (red(p) ? `<em class="lr-short">${esc(nameOf(p))}</em>` : esc(nameOf(p)));
   return `<div class="lr-who"><b>${ic('users')}참여 ${v.length}명</b>${v.length ? `<span>${v.map(nm).join(' · ')}</span>` : '<span class="mut">아직 없어요</span>'}</div>`;
 };
