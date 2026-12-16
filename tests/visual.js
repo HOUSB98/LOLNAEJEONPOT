@@ -14,7 +14,7 @@ const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 // [이름, 주소, 화면을 연 뒤 할 일(관리 탭 누르기 등)]
 const tab = (t) => (p) => p.evaluate((t) => document.querySelector(`[data-a=admTab][data-t=${t}]`)?.click(), t);
 const SCREENS = [
-  ['home', 'home'], ['today', 'today'], ['matches', 'matches'], ['players', 'players'], ['player', 'players/p0'], ['rank', 'rank'],
+  ['home', 'home'], ['today', 'today'], ['matches', 'matches'], ['players', 'players'], ['player', 'players/p0'], ['vs', 'players/vs/p0/p1'], ['rank', 'rank'],
   ['champs', 'champs'], ['lrank', 'lrank'], ['scores', 'scores'], ['talk', 'talk'], ['vote', 'vote'], ['gacha', 'gacha'], ['me', 'me'],
   ['auction', 'auction'], ['recap', 'recap'], ['recruit', 'recruit'], ['maker', 'maker'], ['xmas', 'xmas'],
   ['admin-players', 'admin', tab('players')], ['admin-play', 'admin', tab('play')], ['admin-event', 'admin', tab('event')],

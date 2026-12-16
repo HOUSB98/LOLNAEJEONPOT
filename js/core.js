@@ -184,7 +184,8 @@ const navGroups = () => { const g = [{ t: '', items: [] }]; NAV.forEach((n) => (
 function pageTitle() {
   if (S.page === 'home') return 'NAEJEONPOT · 내전 기록실';
   const nm = NAV_ALL.find((n) => n[0] === S.page)?.[1] || pages[S.page]?.title || ''; // 왼쪽 메뉴에 없는 화면(내전 모집)은 page()의 title
-  const who = S.page === 'players' && S.arg[0] && S.st?.P?.[S.arg[0]]?.name;
+  const P = S.st?.P || {}, vs = S.page === 'players' && S.arg[0] === 'vs'; // 선수 비교(#/players/vs/A/B): 'A vs B'
+  const who = vs ? (P[S.arg[1]] && P[S.arg[2]] ? `${P[S.arg[1]].name} vs ${P[S.arg[2]].name}` : '선수 비교') : S.page === 'players' && S.arg[0] && P[S.arg[0]]?.name;
   return [who, nm, 'NAEJEONPOT'].filter(Boolean).join(' · ');
 }
 export function go(hash) { if (MH.backing) MH.next = hash; else location.hash = hash; } // 창 기록을 되돌리는 중이면 끝난 뒤에 이동

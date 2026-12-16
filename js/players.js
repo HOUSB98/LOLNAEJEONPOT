@@ -1,7 +1,7 @@
 // 선수 카드(홀로 카드) / 솔랭 분석 (케미 화면은 2026-11-30 없앰)
 import { S, page, act, esc, pname, go, refresh, fmtDT, wrClass, wrBar, dots, streak, titleChips, champIcon, splashUrl, tileUrl, artUrl, sigChamp, baseChamp, skinList, skinBad, pickChamp, needAdmin, isAdmin, modal, closeModal, mh, toast, ic, logo, countUp, burst, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
 import { chem, playerLine, SC_MAX, sk } from './stats.js';
-import { cardChamp, canPickChamp, gname, szStats } from './core.js';
+import { cardChamp, canPickChamp, gname, szStats, loginId } from './core.js';
 import { szList, szCur, szShort, szName } from './stats.js';
 // 크리스마스 이벤트 아이템 '카드 크리스마스 테두리'(players.xmf = 끝나는 시각)
 const xmf = (s) => (+s.p?.xmf > Date.now() ? ' xmf' : '');
@@ -15,7 +15,7 @@ const MOVE = { top: '탑 솔로킬', jg: '정글 장악', mid: '미드 로밍', 
 
 function listView() {
   const st = S.st, n = st.list.length;
-  const seg = `<div class="seg">${[['card', '카드'], ['solo', '솔랭 분석']].map(([k, t]) => `<button class="${PV.view === k ? 'on' : ''}" data-a="pvView" data-v="${k}">${t}</button>`).join('')}</div>`;
+  const seg = `<div class="seg">${[['card', '카드'], ['solo', '솔랭 분석']].map(([k, t]) => `<button class="${PV.view === k ? 'on' : ''}" data-a="pvView" data-v="${k}">${t}</button>`).join('')}<a href="#/players/vs" class="seg-a">${ic('scale')}비교</a></div>`;
   if (!n) return `<h1>${ic('players')}선수 카드</h1><div class="panel empty">등록된 선수가 없습니다.<br><a class="btn pri" href="#/admin/players">관리에서 선수 추가 / 시트 데이터 가져오기</a></div>`;
   if (PV.view === 'solo') {
     return `<div class="h2row"><h1>${ic('target')}솔랭 분석</h1><span class="grow"></span>${seg}</div>
@@ -169,8 +169,8 @@ function cardView(id) {
   const champs = Object.entries(s.champs).sort((a, b) => b[1].g - a[1].g);
   const games = st.matches.filter((m) => m.blue.includes(id) || m.red.includes(id)).slice(-8).reverse();
   const kda = s.kdaG ? `${(s.kda[0] / s.kdaG).toFixed(1)} / ${(s.kda[1] / s.kdaG).toFixed(1)} / ${(s.kda[2] / s.kdaG).toFixed(1)} <small>(${s.kdaG}판)</small>` : '<span class="mut">기록 없음</span>';
-  return `<div class="h2row"><a class="btn xs" href="#/players">← 목록</a><span class="grow"></span>
-    <select class="inp" data-c="pcSel">${st.list.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+  return `<div class="h2row"><a class="btn xs" href="#/players">← 목록</a><span class="grow"></span><a class="btn xs" href="#/players/vs/${id}">${ic('scale')}다른 선수와 비교</a>
+    <select class="inp" data-c="pcSel" aria-label="다른 선수 보기">${st.list.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
   <div class="pdetail">${holo(s, n)}
    <div class="pd-info">
     <div class="kstats">
@@ -205,9 +205,71 @@ function cardView(id) {
       ${games.map((m) => { const side = m.blue.includes(id) ? 'blue' : 'red', i = m[side].indexOf(id), win = m.winner === side; return `<div class="gm ${win ? 'w' : 'l'}"><b>${win ? 'WIN' : 'LOSE'}</b><span class="mono">#${st.MI[m.id].no} · ${fmtDT(m.at)}</span><span class="${side}">${side === 'blue' ? 'BLUE' : 'RED'}</span><span>${LANE_ICON[LANES[i]]} ${LANE_NAME[LANES[i]]}</span>${champIcon(m.champs?.[side]?.[i], 'sm')}<span class="mut">${esc(m.champs?.[side]?.[i] || '')}</span>${m.kda?.[id] ? `<small class="mono">${m.kda[id].join('/')}</small>` : ''}</div>`; }).join('') || '<span class="mut">출전 기록이 없습니다.</span>'}</div>
    </div></div>`;
 }
+// ---------- 두 선수 비교(2026-12-16, #/players/vs/A/B) ----------
+// 저장 없이 경기 기록에서 바로 센다: 맞대결(상대 팀으로 만난 판·같은 라인 맞상대), 같은 팀일 때, 지표·라인 점수·자주 쓰는 챔피언을 나란히
+const VS = { a: '', b: '' }; // 지금 보이는 두 사람(주소에 B가 없어 자동으로 고른 경우도)
+const vsPick = (st, a) => { // B를 안 골랐으면: 가장 많이 상대한 선수 → 없으면 OVR 순으로 A 다음 사람
+  const vs = st.list.filter((x) => x.id !== a).map((x) => [x.id, st.versus[a + '>' + x.id]?.g || 0]).sort((x, y) => y[1] - x[1]);
+  return vs[0]?.[1] ? vs[0][0] : st.byOvr.find((x) => x.id !== a)?.id || '';
+};
+function vsView(a, b) {
+  const st = S.st, list = st.list;
+  if (list.length < 2) return `<div class="h2row"><a class="btn xs" href="#/players">← 목록</a></div><div class="panel empty">비교하려면 선수가 두 명 이상 있어야 해요.</div>`;
+  if (!st.P[a]) a = (st.P[loginId()] && loginId()) || st.byOvr[0].id;
+  if (!st.P[b] || b === a) b = vsPick(st, a);
+  const A = st.P[a], B = st.P[b]; VS.a = a; VS.b = b;
+  const opp = st.versus[a + '>' + b] || { g: 0, w: 0 }, tog = st.together[a < b ? a + '|' + b : b + '|' + a] || { g: 0, w: 0 };
+  const meet = st.matches.filter((m) => (m.blue.includes(a) || m.red.includes(a)) && (m.blue.includes(b) || m.red.includes(b)));
+  const sel = (id, k) => `<select class="inp vs-sel" data-c="vsSel" data-k="${k}" aria-label="${k === 'a' ? '왼쪽' : '오른쪽'} 선수 고르기">${list.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+  const head = (s, k) => `<div class="vs-card ${k}" style="--tc:${LANE_COLOR[s.mainLane]};--img:url('${tileUrl(cardChamp(s))}')"><i class="vs-art" aria-hidden="true"></i>
+    <div class="vs-top"><span class="pc-type" title="${LANE_NAME[s.mainLane]}">${LANE_ICON[s.mainLane]}</span>${sel(s.id, k)}</div>
+    <a class="vs-nm" href="#/players/${s.id}">${gname(s.id, s.name)}</a>
+    <div class="vs-ovr mono"><small>OVR</small>${s.ovr}</div>
+    <div class="vs-sub"><span>${s.g ? `${s.rg ? s.wr + '%' : '—'} · ${s.g}판` : '출전 없음'}</span><span>${dots(s.recent)}</span></div></div>`;
+  // 맞대결 요약: 상대 팀으로 만난 판(A 승 : B 승) · 같은 팀일 때 · 같은 라인 맞상대
+  const lv = LANES.map((l) => [l, st.laneVs[a]?.[l + '|' + b]]).filter(([, v]) => v?.g);
+  const rec = `<section class="panel vs-rec"><div class="ph"><b>맞대결</b><small class="mut">상대 팀으로 만난 판</small></div>
+    ${opp.g ? `<div class="vs-score"><b class="mono ${opp.w > opp.g - opp.w ? 'lead' : ''}">${opp.w}</b><span>${opp.g}판</span><b class="mono ${opp.g - opp.w > opp.w ? 'lead' : ''}">${opp.g - opp.w}</b></div>
+      <div class="vs-meter" role="img" aria-label="${esc(A.name)} ${opp.w}승, ${esc(B.name)} ${opp.g - opp.w}승"><i style="width:${(opp.w / opp.g) * 100}%"></i></div>` : '<p class="mut vs-none">아직 상대 팀으로 만난 적이 없어요.</p>'}
+    <div class="vs-kv"><span>같은 팀일 때</span><b>${tog.g ? `${tog.g}판 ${tog.w}승 ${tog.g - tog.w}패 · <em class="${wrClass(pct(tog.w, tog.g))}">${pct(tog.w, tog.g)}%</em>` : '<span class="mut">아직 없음</span>'}</b></div>
+    <div class="vs-kv"><span>같은 라인 맞상대</span><b>${lv.length ? lv.map(([l, v]) => `<span class="vs-ln">${LANE_ICON[l]}${LANE_NAME[l]} ${v.w}승 ${v.g - v.w}패</span>`).join('') : '<span class="mut">아직 없음</span>'}</b></div></section>`;
+  // 지표 비교: 더 나은 쪽을 금색으로, 가운데로 모이는 막대
+  const ratio = (s) => (s.kdaG ? (s.kda[0] + s.kda[2]) / Math.max(1, s.kda[1]) : null);
+  const r10 = (s) => { const r = s.results.slice(-10); return r.length ? Math.round((r.filter(Boolean).length / r.length) * 100) : null; };
+  const rows = [
+    ['OVR', A.ovr, B.ovr, (v) => v], ['내전 MMR', Math.round(A.mmr), Math.round(B.mmr), (v) => v.toLocaleString()],
+    ['승률', A.rg ? A.wr : null, B.rg ? B.wr : null, (v) => v + '%'], ['최근 10판 승률', r10(A), r10(B), (v) => v + '%'],
+    ['출전', A.g, B.g, (v) => v + '판'], ['평균 KDA', ratio(A), ratio(B), (v) => v.toFixed(2)],
+    ['최장 연승', A.maxStreak, B.maxStreak, (v) => v + '연승'], ['역배 승리', A.dogWins, B.dogWins, (v) => v + '번'],
+  ];
+  const cmpRow = ([t, x, y, f]) => { const mx = Math.max(Math.abs(x ?? 0), Math.abs(y ?? 0)) || 1, bx = x != null && y != null && x > y, by = x != null && y != null && y > x;
+    return `<div class="vs-row"><span class="vs-v a${bx ? ' win' : ''}">${x == null ? '—' : f(x)}</span><i class="vs-bar a"><u style="width:${x == null ? 0 : (Math.max(0, x) / mx) * 100}%"></u></i><b>${t}</b><i class="vs-bar b"><u style="width:${y == null ? 0 : (Math.max(0, y) / mx) * 100}%"></u></i><span class="vs-v b${by ? ' win' : ''}">${y == null ? '—' : f(y)}</span></div>`; };
+  const cmp = `<section class="panel vs-cmp"><div class="ph"><b>지표 비교</b><small class="mut">더 높은 쪽이 금색</small></div>${rows.map(cmpRow).join('')}</section>`;
+  // 라인 점수(관리자 점수) + 그 라인 실전 전적
+  const lnRec = (s, l) => { const v = s.lanes[l]; return v.g ? `${v.g}판 ${pct(v.w, v.g)}%` : '—'; };
+  const lanes = `<section class="panel vs-lanes"><div class="ph"><b>라인 점수</b><small class="mut">${SC_MAX}점 만점 · 아래는 그 라인 실전 전적</small></div>
+    ${LANES.map((l) => { const x = +A.p.scores?.[l] || 0, y = +B.p.scores?.[l] || 0;
+      return `<div class="vs-row ln" style="--lc:${LANE_COLOR[l]}"><span class="vs-v a${x > y ? ' win' : ''}">${x}<small>${lnRec(A, l)}</small></span><i class="vs-bar a"><u style="width:${Math.min(100, (x / SC_MAX) * 100)}%"></u></i><b>${LANE_ICON[l]}${LANE_NAME[l]}</b><i class="vs-bar b"><u style="width:${Math.min(100, (y / SC_MAX) * 100)}%"></u></i><span class="vs-v b${y > x ? ' win' : ''}">${y}<small>${lnRec(B, l)}</small></span></div>`; }).join('')}</section>`;
+  const top3 = (s) => Object.entries(s.champs).sort((x, y) => y[1].g - x[1].g).slice(0, 3);
+  const chCol = (s) => `<div class="vs-ch">${top3(s).map(([nm, v]) => `<div>${champIcon(nm)}<span>${esc(nm)}</span><small class="mono ${wrClass(pct(v.w, v.g))}">${v.g}판 ${pct(v.w, v.g)}%</small></div>`).join('') || '<span class="mut">챔피언 기록 없음</span>'}</div>`;
+  const champs = `<section class="panel vs-chs"><div class="ph"><b>자주 쓰는 챔피언</b></div><div class="vs-2">${chCol(A)}${chCol(B)}</div></section>`;
+  // 함께 뛴 최근 경기(같은 팀·상대 팀 모두)
+  const sideOf = (m, id) => (m.blue.includes(id) ? 'blue' : 'red');
+  const chOf = (m, id) => { const sd = sideOf(m, id); return m.champs?.[sd]?.[m[sd].indexOf(id)] || ''; };
+  const games = `<section class="panel vs-games"><div class="ph"><b>함께한 최근 경기</b><small class="mut">${meet.length}판</small></div>
+    ${meet.slice(-8).reverse().map((m) => { const sa = sideOf(m, a), sb = sideOf(m, b), same = sa === sb, wa = m.winner === sa;
+      return `<button class="vs-g ${same ? 'same' : 'opp'}" data-a="matchDetail" data-id="${m.id}" aria-label="#${st.MI[m.id]?.no ?? ''} 경기 자세히"><span class="mono">#${st.MI[m.id]?.no ?? '?'} · ${fmtDT(m.at)}</span><em>${same ? '같은 팀' : '상대 팀'}</em>
+        <span class="vs-gp ${wa ? 'w' : 'l'}">${chOf(m, a) ? champIcon(chOf(m, a)) : ''}<b>${esc(A.name)}</b>${wa ? '승' : '패'}</span>
+        <span class="vs-gp ${m.winner === sb ? 'w' : 'l'}">${chOf(m, b) ? champIcon(chOf(m, b)) : ''}<b>${esc(B.name)}</b>${m.winner === sb ? '승' : '패'}</span></button>`; }).join('') || '<p class="mut vs-none">함께한 경기가 아직 없어요.</p>'}</section>`;
+  return `<div class="h2row"><a class="btn xs" href="#/players">← 목록</a><h1 class="vs-h1">${ic('scale')}선수 비교</h1><span class="grow"></span></div>
+  <div class="vs-head">${head(A, 'a')}<div class="vs-mid"><b>VS</b><button class="btn xs ghost vs-swap" data-a="vsSwap" title="좌우 바꾸기" aria-label="좌우 바꾸기">${ic('swap')}</button></div>${head(B, 'b')}</div>
+  <div class="vs-grid">${rec}${cmp}${lanes}${champs}</div>${games}`;
+}
+act('vsSel', (d, el) => { const cur = { ...VS, [d.k]: el.value }; if (cur.a === cur.b) cur[d.k === 'a' ? 'b' : 'a'] = VS[d.k]; go(`#/players/vs/${cur.a}/${cur.b}`); }); // 같은 사람을 고르면 서로 자리 바꿈
+act('vsSwap', () => go(`#/players/vs/${VS.b}/${VS.a}`));
 page('players', {
   css: ['players', 'gacha'], // 화면 전용 스타일(css/p-players.css) + 카드에 붙는 가챠 표시·꾸미기 창(css/p-gacha.css)
-  render: (id) => (id ? cardView(id) : listView()),
+  render: (id, a, b) => (id === 'vs' ? vsView(a, b) : id ? cardView(id) : listView()),
   after(entering) { // 홀로 카드: 등장할 때 빙글 돌며 정면으로 멈추고, 그 뒤에는 마우스 위치에 따라 기울기와 빛 반사를 바꾼다
     const w = document.querySelector('.holo-wrap'), h = w?.querySelector('.holo-tilt'); if (!h) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
