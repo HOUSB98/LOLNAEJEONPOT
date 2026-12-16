@@ -1,5 +1,5 @@
 // 내 페이지 = 스카우팅 리포트(2026-12-16 개편). 롤 내전 기록만으로 한 사람을 분석한다(분석 계산은 js/scout.js).
-// 표지(등급·순위·OVR·MMR·인분) → 01 세부 등급(지표마다 S~D) → 02 요약(총평·레이더·지난 내전 리뷰) → 03 강점 · 04 약점 → 05 처방·다음 목표 → 06 플레이 분석(리플레이) → 07 라인 분석 → 08 데이터 부록.
+// 표지(등급·순위·OVR·MMR·인분) → 탭 [세부 등급 | 분석 리포트 | 라인 분석 | 전적 기록] → 01 세부 등급(지표마다 S~D) → 02 요약(총평·레이더·지난 내전 리뷰) → 03 강점 · 04 약점 → 05 처방·다음 목표 → 06 플레이 분석(리플레이) → 07 라인 분석 → 08 데이터 부록.
 // 저장하는 값 없음: 통계(S.st, 시즌이면 szStats)를 그대로 읽어 규칙으로 문장을 만든다. DB 쓰기는 롤 계정 저장뿐.
 
 import { gname, S, page, act, esc, ic, refresh, modal, closeModal, mh, toast, champIcon, artUrl, tileUrl, cardChamp, fmtDay, countUp, calm, szStats, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
@@ -199,16 +199,28 @@ act('meLane', (d) => { PK.lane = d.l || ''; pkApply(); });
 
 // ---------- 05 플레이 분석(리플레이) ----------
 const CAT_DESC = { lane: '맞라인 대비 골드·CS 비율(100 = 같음)', fight: '킬 관여·분당 딜·딜 비중·KDA(라인 평균 = 100)', grow: '분당 골드·CS(라인 평균 = 100)', vision: '분당 시야·와드 설치·제거(라인 평균 = 100)', live: '데스·죽어 있던 시간이 적을수록 높음(라인 평균 = 100)', team: '탱킹 비중·CC·팀 힐/보호막·오브젝트(라인 평균 = 100)' };
+// 탭: 긴 리포트를 네 쪽으로 나눠 한 번에 하나만(그리기는 모두, 안 보이는 쪽은 hidden). 고른 탭은 내 페이지에 있는 동안 유지
+let TAB = 'grade';
+const TABS = [['grade', '01', '세부 등급', 'rank'], ['ana', '02–06', '분석 리포트', 'mega'], ['lane', '07', '라인 분석', 'players'], ['log', '08', '전적 기록', 'matches']];
+const tabBar = () => `<nav class="rp-tabs" role="tablist" aria-label="리포트 구역">${TABS.map(([k, no, nm, icn]) => `<button role="tab" aria-selected="${TAB === k}" class="${TAB === k ? 'on' : ''}" data-a="meTab" data-t="${k}">${ic(icn)}<span class="mono">${no}</span><b>${nm}</b></button>`).join('')}</nav>`;
+act('meTab', (d) => {
+  TAB = d.t; const rp = document.querySelector('.rp'); if (!rp) return refresh();
+  rp.querySelectorAll('.rp-tabs button').forEach((b) => { const on = b.dataset.t === TAB; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  rp.querySelectorAll('.rp-pane').forEach((p) => (p.hidden = p.dataset.t !== TAB));
+  const bar = rp.querySelector('.rp-tabs'), y = bar.getBoundingClientRect().top;
+  if (y < 0) window.scrollTo({ top: window.scrollY + y - 8, behavior: calm() ? 'auto' : 'smooth' });
+});
 // 세부 등급표(맨 위): 결과 지표 · 플레이 지표 · 핵심 스탯 · 주 라인 핵심 지표를 하나씩 S~D로
 const pTxt = (p) => (p === null || p === undefined ? '비교 데이터 부족' : p >= 50 ? `상위 ${topPct(p)}%` : `하위 ${p || 1}%`);
 function gTile(t, i) {
-  return `<div class="rp-gt g-${t.g || 'na'}" style="--i:${i}" title="${esc(t.title || '')}"><b class="rp-gl">${t.g || '—'}</b><div class="rp-gtx"><small>${esc(t.label)}</small><strong class="mono">${t.val}</strong><span>${pTxt(t.p)}${t.sub ? ` · ${esc(t.sub)}` : ''}</span></div><span class="rp-gtb"><i style="--w:${(t.p ?? 0) / 100}"></i></span></div>`;
+  const tip = [t.title, t.sub].filter(Boolean).join(' · ');
+  return `<div class="rp-gr g-${t.g || 'na'}" style="--i:${i};--w:${(t.p ?? 0) / 100}"${tip ? ` title="${esc(tip)}"` : ''}><b class="rp-gl">${t.g || '—'}</b><span class="rp-grn">${esc(t.label)}</span><strong class="mono">${t.val}</strong><small class="mono">${t.p === null || t.p === undefined ? '—' : t.p >= 50 ? `상위 ${topPct(t.p)}%` : `하위 ${t.p || 1}%`}</small></div>`;
 }
 function gGroup(title, en, tiles, note = '') {
   const ok = tiles.filter((t) => t.g);
   const cnt = ['S', 'A', 'B', 'C', 'D'].map((g) => [g, ok.filter((t) => t.g === g).length]).filter(([, n]) => n);
   return `<div class="rp-card rv rp-gg"><header><h3>${title} <small class="mono">${en}</small></h3><span class="grow"></span><span class="rp-gcnt">${cnt.map(([g, n]) => `<i class="g-${g}">${g}<b class="mono">${n}</b></i>`).join('')}</span></header>
-    ${tiles.length ? `<div class="rp-gts">${tiles.map(gTile).join('')}</div>` : `<p class="rp-empty">${note || '데이터가 아직 부족해요.'}</p>`}</div>`;
+    ${tiles.length ? `<div class="rp-grs">${tiles.map(gTile).join('')}</div>` : `<p class="rp-empty">${note || '데이터가 아직 부족해요.'}</p>`}</div>`;
 }
 function gradeBoard(st, id, An, s) {
   const axv = (a) => (a.v === null ? '—' : a.k === 'pool' ? `${a.v}종` : a.k === 'ovr' ? a.v : `${r0(a.v)}%`);
@@ -318,7 +330,11 @@ page('me', {
     </section>
     ${tickerHTML(G)}
     ${MODE === 'sz' && !s.g ? `<div class="panel empty">${esc(szName(szk))}에는 아직 출전 기록이 없어요. '통산'으로 보면 전체 기록을 분석해요.</div>` : `
+    ${tabBar()}
+    <div class="rp-pane" data-t="grade"${TAB === 'grade' ? '' : ' hidden'}>
     ${chap('01', 'GRADE BREAKDOWN', '세부 등급', gradeBoard(st, id, An, s))}
+    </div>
+    <div class="rp-pane" data-t="ana"${TAB === 'ana' ? '' : ' hidden'}>
     ${chap('02', 'EXECUTIVE SUMMARY', '요약', `<div class="rp-sum">
       ${card('verdict', 'mega', '분석관 총평', `<p class="rp-say">${esc(An.sum)}</p><p class="rp-meta mono">${MODE === 'sz' ? esc(szName(szk)) : '통산'} · ${An.M.n}판 · 리플레이 ${A ? A.n : 0}판 · 비교 대상 ${An.L.n}명</p>`)}
       ${card('radar', 'star', hasPf && A.n >= 3 ? '플레이 지표 레이더' : '능력치 레이더', radar(hasPf && A.n >= 3 ? Object.values(An.cat) : An.ax), '<small class="mut">리그 백분위</small>')}
@@ -333,7 +349,11 @@ page('me', {
       ${card('inb', 'rank', 'N인분 추이', inbChart(rs))}
       ${card('mix', 'flame', '딜 구성 · 하이라이트', mixHTML(A))}
     </div>` : '<p class="rp-empty">리플레이가 올라간 경기가 아직 없어요. 리플레이 탭에서 .rofl 파일을 올리면 N인분·라인전·시야 같은 플레이 지표가 채워져요.</p>')}
+    </div>
+    <div class="rp-pane" data-t="lane"${TAB === 'lane' ? '' : ' hidden'}>
     ${chap('07', 'LANE BREAKDOWN', '라인 분석', `<div class="rp-card rv rp-lane-box">${laneTabs(st, s, id)}</div>`)}
+    </div>
+    <div class="rp-pane" data-t="log"${TAB === 'log' ? '' : ' hidden'}>
     ${chap('08', 'DATA APPENDIX', '데이터 부록', `<div class="rp-data">
       ${card('r20', 'bolt', '최근 20전', r20HTML(An, G))}
       ${card('mmr', 'rank', 'MMR 추이', mmrChart(s, G), G.length ? '<a class="lnk sm" href="#/matches">전체 기록</a>' : '')}
@@ -341,7 +361,8 @@ page('me', {
       ${card('sit', 'scale', '상황별 승률', sitHTML(An))}
       ${card('lanes', 'players', '라인별 점수 · 승률', laneHTML(st, s))}
       ${card('champs', 'champs', '챔피언 풀', champHTML(s))}
-    </div>`)}`}
+    </div>`)}
+    </div>`}
     <p class="hint rp-hint">이 리포트는 내전 기록만으로 자동 작성돼요(저장하지 않고 볼 때마다 다시 계산, 문장은 내전이 끝날 때마다 새로 골라요). N인분 = 팀 안 비중(킬 관여·딜·골드·탱킹·시야·CC·오브젝트·생존)의 가중합 × 5, 팀 합계 5인분. 리그 비교는 5판 이상 뛴 선수 기준 백분위, 라인 지표는 같은 라인끼리 비교해요. <a class="lnk" href="#/players/${id}">선수 카드 보기</a></p>
     </div>`;
   },
