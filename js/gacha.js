@@ -487,6 +487,8 @@ function admStatusHTML() {
 }
 
 // ---------- 관리 화면: 가챠 설정(확률·지급 기준) ----------
+// 한 줄 입력: 이름(왼쪽) · 칸 + 단위(오른쪽) · 설명(아래 작게)
+const ROW = (t, inp, unit, d = '') => `<label class="gcf-r"><span>${t}</span><span class="gcf-v">${inp}<em>${unit}</em></span>${d ? `<small>${d}</small>` : ''}</label>`;
 const NUM = (n, v, step = 'any', w = '') => `<input class="inp mono gcf-n" name="${n}" type="number" min="0" step="${step}" value="${v}" ${w}>`;
 export function gachaAdminHTML() {
   const c = gcfg(), T = tiers(), sum = T.slice(1).reduce((a, t) => a + t.p, 0);
@@ -494,25 +496,30 @@ export function gachaAdminHTML() {
     ${admStatusHTML()}
     <form id="gcff">
       <div class="gcf-g">
-        <div><h4>챔피언 뽑기</h4>
-          <label>꽝 확률 % ${NUM('chMiss', c.chMiss)}</label><p class="mut sm">나머지 ${Math.max(0, 100 - c.chMiss)}%를 모든 챔피언이 똑같이 나눔</p>
-          <label>중복 조각 ${NUM('champDup', c.champDup, 1)}</label><p class="gcf-d">이미 가진 챔피언이 또 나오면 받는 조각 개수예요. 0이면 조각을 주지 않아요.</p></div>
-        <div><h4>스킨 뽑기 <small class="mut">꽝 = 100 − 등급 합계</small></h4>
+        <div class="gcf-col"><section class="gcf-c"><h4>챔피언 뽑기</h4>
+          ${ROW('꽝 확률', NUM('chMiss', c.chMiss), '%', `나머지 ${Math.max(0, 100 - c.chMiss)}%를 모든 챔피언이 똑같이 나눔`)}
+          ${ROW('중복 조각', NUM('champDup', c.champDup, 1), '개', '이미 가진 챔피언이 또 나오면 받는 조각 · 0이면 안 줌')}</section>
+        <section class="gcf-c"><h4>조각 교환</h4>
+          ${ROW('챔피언 뽑기권 1장', NUM('shop.champ', c.shop.champ, 1), '조각')}
+          ${ROW('스킨 뽑기권 1장', NUM('shop.skin', c.shop.skin, 1), '조각', '모은 조각을 이만큼 내면 가챠 페이지에서 뽑기권으로 바꿔요')}</section></div>
+        <section class="gcf-c"><h4>스킨 뽑기 <small class="mut">꽝 = 100 − 등급 합계</small></h4>
           <table class="tbl gc-tbl"><thead><tr><th class="l">등급</th><th>확률 %</th><th>중복 조각</th></tr></thead><tbody>
             <tr><td class="l"><i style="--c:${TIER.miss.c}"></i>꽝</td><td class="mono" id="gcf-miss">${(100 - sum).toFixed(2).replace(/\.?0+$/, '')}</td><td>-</td></tr>
             ${T.slice(1).map((t) => `<tr><td class="l"><i style="--c:${t.c}"></i>${t.name} <small class="mut">${t.price}</small></td><td>${NUM('p.' + t.k, t.p)}</td><td>${NUM('shard.' + t.k, t.shard, 1)}</td></tr>`).join('')}
-          </tbody></table><p class="gcf-d">확률 %: 스킨 뽑기 한 번에 그 등급이 나올 확률이에요. 등급 안에서는 모든 스킨이 똑같은 확률로 나오고, 합계가 100을 넘을 수 없어요. 중복 조각: 이미 가진 스킨이 또 나오면 받는 조각 개수예요.</p></div>
-        <div><h4>뽑기권 지급</h4>
-          <label>챔피언 뽑기권: ${NUM('every.champ', c.every.champ, 1)} 판마다</label>
-          <label>스킨 뽑기권: ${NUM('every.skin', c.every.skin, 1)} 판마다</label><p class="gcf-d">오픈(11/17) 이후 내전에 나간 판수로 계산해요. 이기든 지든 똑같이 쳐요.</p>
-          <label>희생 보너스(주라인 밖): ${NUM('sac', c.sac, 1)} 판마다 챔피언권</label><p class="gcf-d">주라인이 아닌 라인으로 이만큼 뛰면 챔피언 뽑기권을 1장 더 줘요.</p>
-          <label>오픈 기념: 챔피언 ${NUM('welcome.champ', c.welcome.champ, 1)} 장 · 스킨 ${NUM('welcome.skin', c.welcome.skin, 1)} 장</label><p class="gcf-d">모든 선수에게 처음부터 주는 뽑기권이에요.</p>
-          <label>출석(매일): 챔피언 ${NUM('daily.champ', c.daily.champ, 1)} 장 · 스킨 ${NUM('daily.skin', c.daily.skin, 1)} 장</label><p class="gcf-d">매일 한국 시간 자정에 새로 생기고, 그날 안 쓰면 사라져요(쌓이지 않음). 뽑을 때 보유 뽑기권보다 먼저 쓰여요. 0이면 주지 않아요.</p>
-          <h4>조각 교환</h4>
-          <label>챔피언 뽑기권 = ${NUM('shop.champ', c.shop.champ, 1)} 조각</label>
-          <label>스킨 뽑기권 = ${NUM('shop.skin', c.shop.skin, 1)} 조각</label><p class="gcf-d">모은 조각을 이 개수만큼 내면 가챠 페이지에서 뽑기권 1장으로 바꿀 수 있어요.</p></div>
+          </tbody></table><p class="gcf-d">확률 %: 스킨 뽑기 한 번에 그 등급이 나올 확률(등급 안에서는 모든 스킨이 같은 확률, 합계 100 이하). 중복 조각: 이미 가진 스킨이 또 나오면 받는 조각.</p></section>
+        <section class="gcf-c"><h4>뽑기권 지급</h4>
+          <h5>내전 판수마다 <small>오픈(11/17) 이후 · 승패 무관</small></h5>
+          ${ROW('챔피언 뽑기권', NUM('every.champ', c.every.champ, 1), '판마다')}
+          ${ROW('스킨 뽑기권', NUM('every.skin', c.every.skin, 1), '판마다')}
+          ${ROW('희생 보너스', NUM('sac', c.sac, 1), '판마다', '주라인이 아닌 라인으로 이만큼 뛰면 챔피언 뽑기권 1장 더')}
+          <h5>오픈 기념 <small>모든 선수에게 처음부터</small></h5>
+          ${ROW('챔피언 뽑기권', NUM('welcome.champ', c.welcome.champ, 1), '장')}
+          ${ROW('스킨 뽑기권', NUM('welcome.skin', c.welcome.skin, 1), '장')}
+          <h5>매일 출석 <small>자정에 새로 · 안 쓰면 사라짐 · 0이면 안 줌</small></h5>
+          ${ROW('챔피언 뽑기권', NUM('daily.champ', c.daily.champ, 1), '장')}
+          ${ROW('스킨 뽑기권', NUM('daily.skin', c.daily.skin, 1), '장')}</section>
       </div>
-      <div class="row wrapr"><button class="btn pri">가챠 설정 저장</button><button type="button" class="btn ghost" data-a="gcCfgReset">기본값으로</button><span class="mut sm">관리자 PIN 필요 · 지급 판수를 바꾸면 이미 쌓인 뽑기권 수도 다시 계산돼요</span></div>
+      <div class="ad-save"><button class="btn pri">가챠 설정 저장</button><button type="button" class="btn ghost" data-a="gcCfgReset">기본값으로</button><small class="mut">관리자 PIN 필요 · 지급 판수를 바꾸면 이미 쌓인 뽑기권 수도 다시 계산돼요</small></div>
     </form></div>`;
 }
 document.addEventListener('input', (e) => { // 스킨 등급 확률을 바꾸면 꽝 확률을 바로 보여 준다
