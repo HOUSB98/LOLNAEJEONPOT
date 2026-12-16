@@ -109,7 +109,7 @@ addEventListener('usage', () => { const el = document.getElementById('uzbox'); i
 
 
 // ---------- 관리 화면 탭(선수 · 내전 · 서버 · 설정 · 칭호): 고른 탭만 그린다. 마지막에 본 탭을 기억(naejeon:admtab), 주소 #/admin/<탭> 으로 바로 열 수도 있음 ----------
-const ATABS = [['players', 'users', '선수', '관리'], ['play', 'target', '내전', '도구'], ['server', 'bolt', '서버', '· 연동'], ['config', 'admin', '설정', '· 백업'], ['titles', 'scroll', '칭호', '도감']];
+const ATABS = [['players', 'users', '선수', '점수 · 주라인'], ['play', 'target', '내전', '규칙 · 보정'], ['event', 'xmas', '이벤트', '이벤트 · 가챠'], ['server', 'bolt', '서버', '사용량 · 연동'], ['config', 'save', '운영', '리그 · 백업'], ['titles', 'scroll', '칭호', '칭호 도감']]; // 2026-12-16 관리 개편: 설정을 '내전 규칙'(내전 탭)과 '리그 기본·보안·백업'(운영 탭)으로 나누고 가챠는 이벤트 탭으로
 const AT_KEY = 'naejeon:admtab';
 function admTab() {
   const ok = (t) => ATABS.some((x) => x[0] === t);
@@ -120,7 +120,13 @@ function admTab() {
 // 서버 탭의 빨간 점: 연동 서버가 옛 버전이거나 오늘 사용량이 무료 한도의 80%를 넘었을 때(탭을 열지 않아도 알 수 있게)
 const serverWarn = () => (!!WV.r && !WV.r.error && WV.r.ver !== WORKER_VER) || (!!USAGE.d?.today && ['read', 'write', 'delete'].some((k) => (+USAGE.d.today[k] || 0) >= USAGE.d.limits[k] * 0.8));
 function admTabsHTML(tab, nDel) {
-  return `<div class="seg full adm-tabs" role="tablist">${ATABS.map(([k, i, a, b]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-a="admTab" data-t="${k}">${ic(i)}<span>${a}<span class="m-hide"> ${b}</span></span>${k === 'server' && serverWarn() ? '<i class="adm-dot" title="확인이 필요해요"></i>' : k === 'config' && nDel ? `<i class="adm-n" title="삭제된 경기 ${nDel}개">${nDel}</i>` : ''}</button>`).join('')}</div>`;
+  return `<div class="adm-tabs" role="tablist">${ATABS.map(([k, i, a, b]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-a="admTab" data-t="${k}"><i class="at-i">${ic(i)}</i><span class="at-t"><b>${a}</b><small>${b}</small></span>${k === 'server' && serverWarn() ? '<i class="adm-dot" title="확인이 필요해요"></i>' : k === 'config' && nDel ? `<i class="adm-n" title="삭제된 경기 ${nDel}개">${nDel}</i>` : ''}</button>`).join('')}</div>`;
+}
+// 관리 머리: 제목 · 요약(선수·경기) · 관리자 모드(모든 탭 공통 잠금/해제)
+function admHeroHTML(adm, np, nm) {
+  return `<div class="ad-hero"><div class="ad-hl"><span class="ad-eb">ADMIN CONSOLE</span><h1 class="ad-h1"><i class="ad-hi">${ic('admin')}</i>관리</h1>
+    <div class="ad-hs"><span><b class="mono">${np}</b>선수</span><span><b class="mono">${nm}</b>경기</span>${serverWarn() ? `<button class="ad-warn" data-a="admTab" data-t="server">${ic('alert')}서버 확인 필요</button>` : ''}</div></div>
+    <div class="ad-lock ${adm ? 'on' : ''}"><i>${ic(adm ? 'shield' : 'lock')}</i><div><b>${adm ? '관리자 모드' : '잠겨 있음'}</b><small>${adm ? '칸에서 바로 고치면 즉시 저장 · 이 창을 닫으면 잠겨요' : 'PIN을 한 번 넣으면 모든 탭에서 바로 고칠 수 있어요'}</small></div>${adm ? '<button class="btn xs" data-a="admLock">잠그기</button>' : '<button class="btn gold xs" data-a="admUnlock">PIN 입력</button>'}</div></div>`;
 }
 act('admTab', (d) => {
   try { localStorage.setItem(AT_KEY, d.t); } catch {}
@@ -133,49 +139,69 @@ page('admin', {
     const st = S.st, cfg = { ...DEFAULTS, ...settings(), scale: st.cfg.scale }; // 스케일은 지금 최대 점수 기준 값(compute가 맞춤)
     const del = col('matches').filter((m) => m.deleted).sort((a, b) => b.at - a.at);
     const gone = col('players').filter((p) => p.deleted), adm = isAdmin();
-    const tab = admTab(), V = {
-      players: () => `<div class="panel"><div class="ph"><b>${ic('users')}선수 관리</b><span class="tag">${st.list.length}명</span><span class="grow"></span><button class="btn xs" data-a="scOut" title="점수 조정을 맡길 사람에게 줄 파일(이름·라인 점수만 들어 있음)">⬇ 점수표 파일</button><button class="btn xs" data-a="scIn" title="조정자가 고친 점수표 파일을 올려 반영(관리자 PIN 필요)">⬆ 점수표 올리기</button><button class="btn xs" data-a="slOpen" title="최근 라인 점수 변경을 익명 게시판 댓글·단톡방에 붙여 넣을 글로 정리">${ic('copy')}변경 내역 복사</button><button class="btn pri xs" data-a="plEdit" data-id="">＋ 선수 추가</button></div>
-      <div class="lockbar ${adm ? 'open' : ''}">${adm ? `${ic('shield')}<b>관리자 모드</b><span>점수·주라인을 칸에서 바로 고치면 즉시 저장됩니다. 이 창을 닫기 전까지 유지됩니다.</span><button class="btn xs" data-a="admLock">잠그기</button>` : `${ic('shield')}<b>잠겨 있음</b><span>관리자 PIN을 한 번 입력하면 모든 선수의 점수를 바로 수정할 수 있습니다.</span><button class="btn gold xs" data-a="admUnlock">관리자 PIN 입력</button>`}</div>
+    const tab = admTab(), nm = col('matches').filter((m) => !m.deleted).length, V = {
+      // ① 선수: 오늘 정돈한 점수표 그대로 + 위쪽 도구 줄만 묶음
+      players: () => `<div class="panel ad-pl"><div class="ph"><b>${ic('users')}선수 라인 점수</b><span class="tag">${st.list.length}명</span><span class="grow"></span>
+        <div class="ad-acts"><div class="ad-grp" role="group" aria-label="점수표 파일"><button class="btn xs" data-a="scOut" title="점수 조정을 맡길 사람에게 줄 파일(이름·라인 점수만 들어 있음)">⬇ 점수표 파일</button><button class="btn xs" data-a="scIn" title="조정자가 고친 점수표 파일을 올려 반영(관리자 PIN 필요)">⬆ 올리기</button></div><button class="btn xs" data-a="slOpen" title="최근 라인 점수 변경을 익명 게시판 댓글·단톡방에 붙여 넣을 글로 정리">${ic('copy')}변경 내역 복사</button><button class="btn pri xs" data-a="plEdit" data-id="">＋ 선수 추가</button></div></div>
       <div class="scmax"><label for="scmax">${ic('target')}라인 점수 최대</label><input id="scmax" class="inp mono" type="number" min="1" max="1000" step="0.5" value="${SC_MAX}" inputmode="decimal"><span>점</span><button class="btn xs gold" data-a="scMaxSet">적용</button><small class="mut">적용하면 모든 접속자 화면에 바로 반영돼요(점수 입력 한도·막대 길이·'○점 만점' 문구)${(() => { const n = st.list.filter((x) => LANES.some((l) => (+x.p.scores?.[l] || 0) > SC_MAX)).length; return n ? ` · <b class="bad">최대보다 높은 점수를 가진 선수 ${n}명</b>` : ''; })()}</small></div>
       <div class="tw scw"><table class="tbl edit score ${adm ? '' : 'locked'}"><thead><tr><th class="no">#</th><th class="l">이름</th>${LANES.map((l) => `<th class="lh l-${l}">${LANE_ICON[l]}${LANE_NAME[l]}</th>`).join('')}<th>평균</th><th>주라인</th><th title="누구나 바꿀 수 있어요 · 라인 지원에서 기본으로 적용, 그날만 바꿀 수도 있음">소통</th><th class="l">솔랭 티어</th><th>시작 MMR</th><th></th></tr></thead>
       <tbody>${st.list.map((s, i) => `<tr><td class="no mono">${i + 1}</td><td class="l nm"><span class="nmc">${LANE_ICON[s.mainLane]}${esc(s.name)}</span></td>${LANES.map((l) => `<td class="scd l-${l} ${s.mainLane === l ? 'main' : ''}" data-lab="${LANE_NAME[l]}" style="--vf:${Math.min(1, (+s.p.scores?.[l] || 0) / SC_MAX).toFixed(3)}"><input id="sc-${s.id}-${l}" class="inp cell mono" type="number" min="0" max="${SC_MAX}" step="0.5" value="${s.p.scores?.[l] ?? 0}" data-c="plScore" data-id="${s.id}" data-l="${l}" ${adm ? '' : 'disabled'}></td>`).join('')}<td class="num mono avg" data-lab="평균"><b>${s.avg.toFixed(1)}</b></td><td class="mn" data-lab="주라인"><select class="inp cell" data-c="plMain" data-id="${s.id}" ${adm ? '' : 'disabled'}>${LANES.map((l) => `<option value="${l}" ${s.mainLane === l ? 'selected' : ''}>${LANE_NAME[l]}</option>`).join('')}</select></td><td class="tkc" data-lab="소통"><select class="inp cell tk-cell" data-c="plTalk" data-id="${s.id}" title="누구나 바꿀 수 있어요" aria-label="${esc(s.name)} 소통"><option value="0">—</option>${TALK.map((t, k) => `<option value="${k + 1}" ${+s.p.talk === k + 1 ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td class="l tier" data-lab="솔랭">${esc(s.p.soloTier || '-')}</td><td class="num mono mi" data-lab="시작 MMR">${s.mmrInit}</td><td class="ed"><button class="btn xs" data-a="plEdit" data-id="${s.id}">상세</button></td></tr>`).join('') || '<tr><td colspan="12" class="empty">선수가 없습니다.</td></tr>'}</tbody></table></div>
-      ${gone.length ? `<p class="sm mut">숨긴 선수: ${gone.map((p) => `${esc(p.name)} <button class="btn xs ghost" data-a="plRestore" data-id="${p.id}">복구</button>`).join(' ')}</p>` : ''}</div>`,
-      play: () => `${xevAdminHTML()}${luckAdminHTML(st)}${gachaAdminHTML()}`, // 가챠 설정은 안쪽이 3칸이라 반쪽 폭에서는 오히려 길어져서 위아래로 둔다
-      server: () => `<div class="panel"><div class="ph"><b>${ic('bolt')}Firebase 사용량</b><small class="mut">무료 한도 대비 오늘 사용량</small><span class="grow"></span>${hookOn() && !/billing/i.test(USAGE.err) ? '<button class="btn xs" data-a="uzLoad">새로고침</button>' : ''}</div>
-      <div id="uzbox">${usageHTML()}</div>
-      ${hookOn() ? `<div class="ph"><b>연동</b><small class="mut">디스코드 알림 · 라이엇 솔랭 자동 갱신(매일 새벽 4시)</small></div>
-      <div class="row wrapr"><button class="btn" data-a="hkTest">디스코드 테스트 알림</button><button class="btn" data-a="hkRiot">라이엇 전적 지금 갱신</button><button class="btn" data-a="hkWeekly" title="매주 금요일 저녁 8시에 자동으로 올라가는 결산을 지금 미리 보내 봅니다">주간 결산 지금 보내기</button></div>
+      ${gone.length ? `<div class="ad-gone"><span>${ic('trash')}숨긴 선수 ${gone.length}명</span>${gone.map((p) => `<span class="ad-chip">${esc(p.name)}<button class="lnk" data-a="plRestore" data-id="${p.id}">복구</button></span>`).join('')}</div>` : ''}</div>`,
+      // ② 내전: 팀 구성 규칙(저장 한 번) | 1지망 보정 · 아래 예측 보정
+      play: () => `<div class="ad-2"><div class="ad-col"><div class="panel ad-rule"><div class="ph"><b>${ic('target')}내전 규칙</b><small class="mut">팀 구성 · 예상승률 · MMR</small></div>
+      <form id="cfgf" class="ad-form">
+        <div class="ad-fs"><h4>팀 구성 단계 <small>팀 점수 차 기준</small></h4>
+          <div class="ad-f2"><label class="fld"><span>접전 <small>○점 이하</small></span><input class="inp mono" name="mtClose" type="number" min="0.5" step="0.5" value="${mtLimits(settings()).close}"></label>
+          <label class="fld"><span>도전 <small>○점 이상 · 사이는 우세</small></span><input class="inp mono" name="mtChal" type="number" min="1" step="0.5" value="${mtLimits(settings()).chal}"></label></div>
+          <label class="fld"><span>AI 팀 나누기 기준 <small>한 팀은 앞 묶음, 다른 팀은 뒤 묶음이 강하게</small></span><select class="inp" name="aiSplit">${AI_SPLIT_OPTS.map(([v, t]) => `<option value="${v}" ${(settings().aiSplit || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+        <div class="ad-fs"><h4>예상승률 · MMR</h4>
+          <div class="ad-f2"><label class="fld"><span>예상승률 스케일 <small>작을수록 민감</small></span><input class="inp mono" name="scale" type="number" step="0.5" value="${cfg.scale}"></label>
+          <label class="fld"><span>MMR 변동폭 K</span><input class="inp mono" name="k" type="number" value="${cfg.k}"></label></div>
+          <p class="hint">예상승률 = 1 / (1 + 10^(−점수차/스케일)). ${SC_MAX}점 만점 기준 지금 ${sk(10)}점 차 = <b>${Math.round(winProb(sk(10), cfg.scale) * 100)}%</b>. MMR은 솔랭 티어를 시작값으로 경기마다 Elo 방식으로 변해요.</p></div>
+        <div class="ad-save"><button class="btn pri">내전 규칙 저장</button><small class="mut">관리자 PIN 필요 · 바로 모두에게 적용</small></div>
+      </form></div></div>
+      <div class="ad-col">${luckAdminHTML(st)}</div></div>${calHTML(st, cfg)}`,
+      // ③ 이벤트: 크리스마스 + 가챠 확률·지급
+      event: () => `${xevAdminHTML() || `<div class="panel ad-quiet"><div class="ph"><b>${ic('xmas')}진행 중인 시즌 이벤트 없음</b></div><p class="hint">크리스마스 같은 시즌 이벤트 기간에는 여기서 공개 상태를 확인할 수 있어요.</p></div>`}${gachaAdminHTML()}`,
+      // ④ 서버: 사용량 · 연동 도구(타일) · 버전 · 자동 쉬기
+      server: () => `<div class="panel ad-uz"><div class="ph"><b>${ic('bolt')}Firebase 사용량</b><small class="mut">무료 한도 대비 오늘</small><span class="grow"></span>${hookOn() && !/billing/i.test(USAGE.err) ? '<button class="btn xs" data-a="uzLoad">새로고침</button>' : ''}</div>
+      <div id="uzbox">${usageHTML()}</div></div>
+      ${hookOn() ? `<div class="panel ad-hk"><div class="ph"><b>${ic('send')}연동 서버</b><small class="mut">디스코드 알림 · 라이엇 솔랭 자동 갱신(매일 새벽 4시)</small></div>
       <div id="wkver">${verHTML()}</div>
-      ${UZ.riot ? `<p class="sm">${esc(UZ.riot)}</p>` : ''}<p class="hint">${ic('shield')} <b>자동 쉬기</b>: 오늘 Firebase 무료 한도(읽기·쓰기·삭제 중 하나)의 95%를 넘으면 연동 서버가 그날 사이트를 쉬게 해요(30분마다 확인). 한국 시간 오후 4~5시에 자동으로 다시 열리고, 쉬기 화면의 '관리자: 지금 다시 열기'로 바로 열 수 있어요(그날은 다시 쉬지 않음).${S.store.data.meta?.pause?.resumeDay ? ` 최근 관리자가 다시 연 날: ${esc(S.store.data.meta.pause.resumeDay)}(태평양 날짜)` : ''}</p><p class="hint">라인 지원이 열릴 때와 경기 결과를 저장할 때 디스코드 채널에 알림이 올라갑니다. 라이엇 갱신은 선수의 라이엇 ID(이름#태그)로 솔랭 티어·전적을 채우며, 한 사람은 하루 한 번만 갱신됩니다.</p>` : ''}</div>`,
-      config: () => `<div class="adm-2"><div class="adm-col"><div class="panel"><div class="ph"><b>${ic('admin')}설정</b></div>
-      <form id="cfgf" class="fgrid">
-        <label class="fld"><span>리그 이름</span><input class="inp" name="leagueName" value="${esc(cfg.leagueName)}"></label>
-        <label class="fld"><span>예상승률 스케일 <small class="mut">(작을수록 점수 차에 민감)</small></span><input class="inp" name="scale" type="number" step="0.5" value="${cfg.scale}"></label>
-        <label class="fld"><span>접전 단계 <small class="mut">(팀 점수 차 ○점 이하)</small></span><input class="inp" name="mtClose" type="number" min="0.5" step="0.5" value="${mtLimits(settings()).close}"></label>
-        <label class="fld"><span>도전 단계 <small class="mut">(○점 이상 · 그 사이는 우세)</small></span><input class="inp" name="mtChal" type="number" min="1" step="0.5" value="${mtLimits(settings()).chal}"></label>
-        <label class="fld"><span>AI 팀 나누기 기준 <small class="mut">(한 팀은 앞 묶음, 다른 팀은 뒤 묶음이 강하게)</small></span><select class="inp" name="aiSplit">${AI_SPLIT_OPTS.map(([v, t]) => `<option value="${v}" ${(settings().aiSplit || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-        <label class="fld"><span>MMR 변동폭 K</span><input class="inp" name="k" type="number" value="${cfg.k}"></label>
-        <label class="fld wide"><span>홈 고정 공지 <small class="mut">(첫 줄은 제목, 비우면 표시 안 함)</small></span><textarea class="inp" name="notice" rows="3" placeholder="예: 이번 주 토요일 밤 9시 내전&#10;참가 가능한 사람은 채팅에 남겨 주세요.">${esc(cfg.notice || '')}</textarea></label>
-        <label class="fld"><span>&nbsp;</span><button class="btn pri">설정 저장</button></label>
-      </form>
-      <p class="hint">예상승률 = 1 / (1 + 10^(−점수차/스케일)). 점수는 ${SC_MAX}점 만점 기준이라 현재 ${sk(10)}점 차 = ${Math.round(winProb(sk(10), cfg.scale) * 100)}%. MMR은 솔랭 티어를 시작값으로 경기마다 Elo 방식으로 변합니다.</p>
-      <div class="row wrapr"><button class="btn ghost" data-a="pinChange">${ic('lock')}관리자 PIN 변경</button><span class="mut sm">리그 코드: ${esc(S.key)}</span></div></div>${calHTML(st, cfg)}${banHTML()}${rotHTML()}</div><div class="adm-col"><div class="panel"><div class="ph"><b>${ic('save')}내보내기 · 백업</b></div>
-      <div class="row wrapr"><button class="btn" data-a="exportCsv">⬇ 경기 기록 CSV</button><button class="btn" data-a="exportPlayers">⬇ 선수 CSV</button><button class="btn" data-a="backup">⬇ 전체 백업 (JSON)</button><button class="btn ghost" data-a="restore">⬆ 백업 복원</button></div>
-      <div class="row wrapr"><span class="mut sm">로고 내려받기</span><a class="btn xs" href="brand/naejeonpot-logo-1024.png" download>⬇ PNG 1024</a><a class="btn xs" href="brand/naejeonpot-logo-512.png" download>⬇ PNG 512</a><a class="btn xs" href="brand/naejeonpot-icon-512.png" download title="아래 MAISON 글씨 없는 아이콘">⬇ 아이콘 PNG</a><a class="btn xs ghost" href="brand/naejeonpot-logo.svg" download title="확대해도 깨지지 않는 벡터 파일">⬇ SVG</a></div>
-      <p class="hint">${S.store.mode === 'local' ? `${ic('alert')}` + ' 지금은 체험 모드라 데이터가 이 브라우저에만 저장됩니다. Firebase를 연결하면 친구들과 실시간으로 공유됩니다(README 참고).' : '데이터는 Firebase에 저장됩니다. Firestore 무료 요금제는 오래 안 써도 일시정지되지 않지만, 가끔 전체 백업을 내려받아 두세요.'}</p></div>
-        ${del.length ? `<div class="panel"><div class="ph"><b>${ic('trash')}삭제된 경기</b></div>${del.map((m) => `<div class="kv"><span>${fmtDT(m.at)} · ${m.blue.map(pname).join(' ')} vs ${m.red.map(pname).join(' ')}</span><button class="btn xs" data-a="mRestore" data-id="${m.id}">복구</button></div>`).join('')}</div>` : ''}</div></div>`,
+      <div class="ad-tiles"><button class="ad-tile" data-a="hkTest"><b>디스코드 테스트 알림</b><small>채널에 알림이 잘 오는지 확인</small></button><button class="ad-tile" data-a="hkRiot"><b>라이엇 전적 지금 갱신</b><small>솔랭 티어·전적 채우기 · 한 사람 하루 한 번</small></button><button class="ad-tile" data-a="hkWeekly" title="매주 금요일 저녁 8시에 자동으로 올라가는 결산을 지금 미리 보내 봅니다"><b>주간 결산 지금 보내기</b><small>금요일 저녁 8시 자동 결산을 미리</small></button></div>
+      ${UZ.riot ? `<p class="sm ad-res">${esc(UZ.riot)}</p>` : ''}
+      <div class="ad-note"><p>${ic('shield')}<span><b>자동 쉬기</b> · 오늘 Firebase 무료 한도(읽기·쓰기·삭제 중 하나)의 95%를 넘으면 연동 서버가 그날 사이트를 쉬게 해요(30분마다 확인). 한국 시간 오후 4~5시에 자동으로 다시 열리고, 쉬기 화면의 '관리자: 지금 다시 열기'로 바로 열 수 있어요(그날은 다시 쉬지 않음).${S.store.data.meta?.pause?.resumeDay ? ` 최근 관리자가 다시 연 날: ${esc(S.store.data.meta.pause.resumeDay)}(태평양 날짜)` : ''}</span></p><p>${ic('bell')}<span>라인 지원이 열릴 때와 경기 결과를 저장할 때 디스코드 채널에 알림이 올라가요. 라이엇 갱신은 선수의 라이엇 ID(이름#태그)로 솔랭 티어·전적을 채워요.</span></p></div></div>` : ''}`,
+      // ⑤ 운영: 리그 기본 · 보안 | 백업 · 삭제된 경기
+      config: () => `<div class="ad-2"><div class="ad-col"><div class="panel"><div class="ph"><b>${ic('home')}리그 기본</b><small class="mut">이름 · 홈 고정 공지</small></div>
+      <form id="cfgg" class="ad-form">
+        <label class="fld"><span>리그 이름</span><input class="inp" name="leagueName" maxlength="30" value="${esc(cfg.leagueName)}"></label>
+        <label class="fld"><span>홈 고정 공지 <small>첫 줄은 제목, 비우면 표시 안 함 · 300자</small></span><textarea class="inp" name="notice" rows="4" maxlength="300" placeholder="예: 이번 주 토요일 밤 9시 내전&#10;참가 가능한 사람은 채팅에 남겨 주세요.">${esc(cfg.notice || '')}</textarea></label>
+        <div class="ad-save"><button class="btn pri">저장</button><small class="mut">관리자 PIN 필요</small></div>
+      </form></div>
+      <div class="panel ad-sec"><div class="ph"><b>${ic('lock')}보안</b><small class="mut">관리자 PIN · 리그 코드</small></div>
+        <div class="ad-kv"><span><small>관리자 PIN</small><b>${settings().pinHash ? '설정됨' : '아직 없음'}</b></span><button class="btn ghost sm" data-a="pinChange">${ic('lock')}PIN 변경</button></div>
+        <div class="ad-kv"><span><small>리그 코드</small><b class="mono">${esc(S.key)}</b></span></div></div>
+      ${rotHTML()}</div>
+      <div class="ad-col"><div class="panel ad-bk"><div class="ph"><b>${ic('save')}내보내기 · 백업</b></div>
+        <div class="ad-tiles two"><button class="ad-tile" data-a="backup"><b>⬇ 전체 백업 (JSON)</b><small>모든 기록 · 가끔 받아 두세요</small></button><button class="ad-tile ghost" data-a="restore"><b>⬆ 백업 복원</b><small>JSON 파일에서 되돌리기</small></button><button class="ad-tile" data-a="exportCsv"><b>⬇ 경기 기록 CSV</b><small>엑셀에서 열기</small></button><button class="ad-tile" data-a="exportPlayers"><b>⬇ 선수 CSV</b><small>점수·전적·MMR</small></button></div>
+        <p class="hint">${S.store.mode === 'local' ? `${ic('alert')}` + ' 지금은 체험 모드라 데이터가 이 브라우저에만 저장됩니다. Firebase를 연결하면 친구들과 실시간으로 공유됩니다(README 참고).' : '데이터는 Firebase에 저장돼요. 오래 안 써도 일시정지되지 않지만, 가끔 전체 백업을 내려받아 두세요.'}</p>
+        <div class="ad-logo"><span class="mut sm">로고 내려받기</span><a class="btn xs" href="brand/naejeonpot-logo-1024.png" download>PNG 1024</a><a class="btn xs" href="brand/naejeonpot-logo-512.png" download>PNG 512</a><a class="btn xs" href="brand/naejeonpot-icon-512.png" download title="아래 MAISON 글씨 없는 아이콘">아이콘</a><a class="btn xs ghost" href="brand/naejeonpot-logo.svg" download title="확대해도 깨지지 않는 벡터 파일">SVG</a></div></div>
+        <div class="panel ad-del"><div class="ph"><b>${ic('trash')}삭제된 경기</b>${del.length ? `<span class="tag">${del.length}</span>` : ''}</div>${del.length ? del.map((m) => `<div class="ad-dm"><div><small class="mono">${fmtDT(m.at)}</small><span><b class="t-b">${m.blue.map(pname).join(' · ')}</b><i>vs</i><b class="t-r">${m.red.map(pname).join(' · ')}</b></span></div><button class="btn xs" data-a="mRestore" data-id="${m.id}">복구</button></div>`).join('') : '<p class="mut sm">삭제된 경기가 없어요.</p>'}</div>${banHTML()}</div></div>`,
       titles: () => `<div class="panel"><div class="ph"><b>${ic('scroll')}칭호 도감</b><small class="mut">${TITLES.length + 1}종</small></div>
-      <div class="dogam">${TITLES.map((t) => { const own = st.list.filter((s) => s.titles.includes(t)); return `<div><b>${t.e} ${t.n}</b><span>${esc(t.d)}</span><small>${own.length ? own.map((s) => esc(s.name)).join(', ') : '—'}</small></div>`; }).join('')}${(() => { const own = st.list.filter((s) => s.masters?.length); return `<div><b>🛠️ ○○ 장인</b><span>한 챔피언 ${MASTER_G}판 이상 · 승률 ${MASTER_WR * 100}% 이상(가장 좋은 챔피언 이름이 붙음, 칭호 맨 앞)</span><small>${own.length ? own.map((s) => `${esc(s.name)}(${esc(s.masters[0].c)})`).join(', ') : '—'}</small></div>`; })()}</div></div>`,
+      <div class="dogam">${TITLES.map((t) => { const own = st.list.filter((s) => s.titles.includes(t)); return `<div><b>${t.e} ${t.n}</b><span>${esc(t.d)}</span><small title="${own.length ? `${own.length}명: ${own.map((s) => esc(s.name)).join(', ')}` : ''}">${own.length ? own.map((s) => esc(s.name)).join(', ') : '—'}</small></div>`; }).join('')}${(() => { const own = st.list.filter((s) => s.masters?.length); return `<div><b>🛠️ ○○ 장인</b><span>한 챔피언 ${MASTER_G}판 이상 · 승률 ${MASTER_WR * 100}% 이상(가장 좋은 챔피언 이름이 붙음, 칭호 맨 앞)</span><small>${own.length ? own.map((s) => `${esc(s.name)}(${esc(s.masters[0].c)})`).join(', ') : '—'}</small></div>`; })()}</div></div>`,
     };
-    return `<h1>${ic('admin')}관리</h1>${admTabsHTML(tab, del.length)}<div class="adm-body" data-t="${tab}">${V[tab]()}</div>`;
+    return `${admHeroHTML(adm, st.list.length, nm)}${admTabsHTML(tab, del.length)}<div class="adm-body" data-t="${tab}">${V[tab]()}</div>`;
   },
   after() {
     loadUsage(false);
     if (hookOn() && !WV.r && !WV.busy) { WV.busy = true; workerVer().then((r) => { WV.r = r; WV.busy = false; const el = document.getElementById('wkver'); if (el) el.innerHTML = verHTML(); admTabsRefresh(); }); }
-    const f = document.getElementById('cfgf');
+    const f = document.getElementById('cfgf'); // 내전 규칙
     if (f) f.onsubmit = (e) => { e.preventDefault(); const d = new FormData(f), mc = Math.round(+d.get('mtClose') * 2) / 2, mh2 = Math.round(+d.get('mtChal') * 2) / 2;
       if (!(mc > 0 && mh2 > mc)) return toast('팀 구성 단계: 도전 점수가 접전 점수보다 커야 해요');
-      needAdmin(async () => { await S.store.patch('meta', 'settings', { mtClose: mc, mtChal: mh2, mtSm: SC_MAX, aiSplit: AI_SPLIT_OPTS.some(([v]) => v === d.get('aiSplit')) ? d.get('aiSplit') : '', leagueName: d.get('leagueName').trim() || DEFAULTS.leagueName, scale: Math.max(1, +d.get('scale') || cfg.scale), scaleSm: SC_MAX, k: Math.max(0, +d.get('k') || DEFAULTS.k), notice: String(d.get('notice') || '').trim().slice(0, 300) }); toast('설정을 저장했습니다'); }); };
+      needAdmin(async () => { await S.store.patch('meta', 'settings', { mtClose: mc, mtChal: mh2, mtSm: SC_MAX, aiSplit: AI_SPLIT_OPTS.some(([v]) => v === d.get('aiSplit')) ? d.get('aiSplit') : '', scale: Math.max(1, +d.get('scale') || cfg.scale), scaleSm: SC_MAX, k: Math.max(0, +d.get('k') || DEFAULTS.k) }); toast('내전 규칙을 저장했어요'); }); };
+    const g = document.getElementById('cfgg'); // 리그 기본
+    if (g) g.onsubmit = (e) => { e.preventDefault(); const d = new FormData(g);
+      needAdmin(async () => { await S.store.patch('meta', 'settings', { leagueName: d.get('leagueName').trim() || DEFAULTS.leagueName, notice: String(d.get('notice') || '').trim().slice(0, 300) }); toast('리그 기본 설정을 저장했어요'); }); };
   },
 });
 

@@ -151,7 +151,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(!f1.fold && f1.sz && f1.one === 1 && f1.fit, '홈: 접는 칸 없이 시즌 칩이 보이고, 소식은 한 줄에 하나, 첫 화면(제단)이 창에 꼭 맞음: ' + JSON.stringify(f1));
   // PIN 하나로 안내 · 관리자 선수별 PIN 초기화(가챠 현황 표)
   await F.evaluate(async () => { (await import('/js/core.js')).S.admin = true; }); F.on('dialog', (d) => d.accept());
-  await open(F, 'admin/play', 1200); await F.evaluate(async () => { (await import('/js/core.js')).S.admin = true; });
+  await open(F, 'admin/event', 1200); await F.evaluate(async () => { (await import('/js/core.js')).S.admin = true; });
   await F.click('[data-a=gcAdm]'); await F.waitForSelector('[data-a=gcResetId]', { timeout: 8000 }).catch(() => {});
   const rid = await F.evaluate(() => document.querySelector('[data-a=gcResetId]')?.dataset.id);
   if (rid) { await F.click(`[data-a=gcResetId][data-id="${rid}"]`); await F.waitForTimeout(800); }

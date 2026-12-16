@@ -29,7 +29,7 @@ const path = require('path'), url = require('url');
   seed.matches.forEach((m) => { const bs = 40 + Math.round(r() * 20), rs = 40 + Math.round(r() * 20); m.snap = { bs, rs, pBlue: winProb(bs - rs, 23.5) }; m.winner = r() < winProb(bs - rs, 12) ? 'blue' : 'red'; });
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
   const A = await client(b, be, 'WORK', 'A');
-  await open(A, 'admin', 900); await A.evaluate(async () => { const { S } = await import('/js/core.js'); S.admin = true; document.querySelector('[data-a=admTab][data-t=config]')?.click(); }); await A.waitForTimeout(600);
+  await open(A, 'admin', 900); await A.evaluate(async () => { const { S } = await import('/js/core.js'); S.admin = true; document.querySelector('[data-a=admTab][data-t=play]')?.click(); }); await A.waitForTimeout(600);
   const v = await A.evaluate(() => { const p = document.querySelector('.panel.cal'); return p && { k: [...p.querySelectorAll('.cal-k b')].map((e) => e.innerText), msg: p.querySelector('.cal-msg').innerText, rows: p.querySelectorAll('.cal-t tbody tr').length, btn: p.querySelector('[data-a=calApply]')?.dataset.v }; });
   ok(v && /추천 스케일 \d/.test(v.msg) && v.rows === 10 && +v.btn >= 22 && +v.btn <= 40 && /25점 차/.test(v.msg), '관리 > 설정 예측 보정: 적중률 3칸 · 지금/추천 표 · 추천값(정답 12 = 50점 만점에서 30 근처, 옛 스냅샷은 20점 기준으로 늘려 읽음) 적용 버튼: ' + JSON.stringify(v));
   A.once('dialog', (d) => d.dismiss()); await A.click('[data-a=calApply]'); await A.waitForTimeout(500);
@@ -39,7 +39,7 @@ const path = require('path'), url = require('url');
   await A.waitForTimeout(400);
   ok(await A.evaluate(() => /지금 스케일 <b class="mono">[\d.]+<\/b>이 실제 결과와 잘 맞아요|잘 맞아요/.test(document.querySelector('.cal-msg')?.innerHTML || '')), '적용 뒤에는 "지금 스케일이 잘 맞아요"(같은 추천을 또 하지 않음)');
   const M = await client(b, be, 'WORK', 'M', { ctx: await device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
-  await open(M, 'admin', 900); await M.evaluate(() => document.querySelector('[data-a=admTab][data-t=config]')?.click()); await M.waitForTimeout(500);
+  await open(M, 'admin', 900); await M.evaluate(() => document.querySelector('[data-a=admTab][data-t=play]')?.click()); await M.waitForTimeout(500);
   ok(await M.evaluate(() => !!document.querySelector('.panel.cal') && document.documentElement.scrollWidth <= innerWidth + 1), '휴대폰 관리 화면 예측 보정: 가로 넘침 없음');
   // (홈 명예의 전당 점 버튼 시험은 2026-12-11 홈 개편으로 캐러셀이 없어져 뺐다)
   const errs = [...A.errs, ...M.errs];
