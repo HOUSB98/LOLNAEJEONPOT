@@ -1123,22 +1123,29 @@ function maintWatch() {
 }
 // 관리자 화면에는 폐쇄 중이라는 작은 띠를 띄워 둔다(공개를 잊지 않게)
 function maintBar() { if (document.getElementById('np-mbar')) return; document.body.insertAdjacentHTML('beforeend', '<div id="np-mbar" class="np-mbar" role="status">폐쇄 모드 · 관리자만 접속 중</div>'); }
-// 선물 도착 알림(크리스마스 선물 상자): 내 선수(내 페이지에서 고른 '나')의 players.xgift.n 이 이 기기에서 본 수보다 크면 작은 창으로 알린다.
-// 들어올 때와 선수 문서가 바뀔 때 확인. 본 수는 이 기기에 기억(naejeon:xgift:리그:선수). 다른 창이 떠 있으면 닫힐 때까지 기다림. 읽기·쓰기 없음
+// 선물 도착 알림(크리스마스 선물 상자): 내 선수(로그인한 선수, 없으면 내 페이지에서 고른 '나')의 players.xgift.n 이 본 수보다 크면 작은 창으로 알린다.
+// 본 수 = 이 기기 기억(naejeon:xgift:리그:선수)과 선수 문서의 xgift.seen 중 큰 값. 창을 띄우면 둘 다 적어서 다른 기기·브라우저(카톡 안 브라우저 등)에서도 다시 안 뜬다(2026-12-16, 같은 선물이 접속할 때마다 뜬다는 제보).
+// 들어올 때와 선수 문서가 바뀔 때 확인. 2일 지난 선물은 조용히 넘김(기록은 오른쪽 위 '내 알림'에 남음). 다른 창이 떠 있으면 닫힐 때까지 기다림
 let giftT = 0;
+const GIFT_K = (me) => 'naejeon:xgift:' + S.key + ':' + me;
+const giftSeen = (me, x) => { let v = 0; try { v = +localStorage.getItem(GIFT_K(me)) || 0; } catch {} return Math.max(v, +x?.seen || 0); };
+function giftMark(me, x) {
+  try { localStorage.setItem(GIFT_K(me), String(x.n)); } catch {}
+  if ((+x.seen || 0) < +x.n) S.store.patch('players', me, { xgift: { n: +x.n, from: x.from || '', at: +x.at || 0, seen: +x.n } }).catch(() => {});
+}
 function giftCheck() {
-  let me = ''; try { me = localStorage.getItem('naejeon:me:' + S.key) || ''; } catch { return; }
+  let me = loginId(); if (!me) try { me = localStorage.getItem('naejeon:me:' + S.key) || ''; } catch { return; }
   const g = me && S.store.data.players?.[me]?.xgift; if (!g?.n) return;
-  const k = 'naejeon:xgift:' + S.key + ':' + me; let seen = 0; try { seen = +localStorage.getItem(k) || 0; } catch { return; }
-  if (seen >= +g.n || giftT) return;
-  if (seen === 0 && Date.now() - +g.at > 7 * 864e5) { try { localStorage.setItem(k, String(g.n)); } catch {} return; } // 아주 오래된 선물은 조용히 넘김
+  if (giftSeen(me, g) >= +g.n || giftT) return;
+  if (Date.now() - +g.at > 2 * 864e5) { giftMark(me, g); return; } // 오래된 선물은 창 없이 본 것으로
   let tries = 0;
   giftT = setInterval(() => {
     if (++tries > 240) { clearInterval(giftT); giftT = 0; return; }
     if (document.getElementById('splash') || document.getElementById('modal').classList.contains('on') || document.getElementById('np-closed')) return;
     clearInterval(giftT); giftT = 0;
     const x = S.store.data.players?.[me]?.xgift; if (!x?.n) return;
-    let s0 = 0; try { s0 = +localStorage.getItem(k) || 0; localStorage.setItem(k, String(x.n)); } catch {}
+    const s0 = giftSeen(me, x); if (s0 >= +x.n) return;
+    giftMark(me, x);
     const n = Math.max(1, +x.n - s0);
     modal(`<div class="gift-pop"><img src="img/xmas/gift-g.webp${window.NP_V ? '?v=' + window.NP_V : ''}" alt="" width="120" height="109"><h2>🎁 선물 도착!</h2><p><b>${esc(x.from || '누군가')}</b>님이 크리스마스 가챠권을 보냈어요${n > 1 ? ` <small>(그동안 ${n}장)</small>` : ''}</p><div class="row"><button class="btn" data-a="close">닫기</button><a class="btn gold" href="#/xmas" data-a="close">뽑으러 가기</a></div></div>`, 'gift-popw');
   }, 500);

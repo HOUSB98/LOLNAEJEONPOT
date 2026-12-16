@@ -92,6 +92,10 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
     ok(/선물 도착/.test(gp) && /가챠권/.test(gp) && !!(await R.$('#modal.on .gift-pop a[href="#/xmas"]')), '받는 사람: 들어오면 선물 도착 창(보낸 사람 · 뽑으러 가기)');
     await R.evaluate(() => document.querySelector('#modal.on [data-a=close]').click()); await R.goto('https://site.test/?k=test#/home'); await R.waitForTimeout(3500);
     ok(!(await R.$('#modal.on .gift-pop')) && !R.errs.length, '한 번 본 선물 알림은 다시 안 뜸 ' + R.errs.join(' | ')); await R.close();
+    ok(be.db.players[info.Q]?.xgift?.seen === 1, '본 선물 수를 선수 문서에도 기록(xgift.seen)');
+    const R2 = await client(b, be, 'WORK', 'R2'); await R2.addInitScript((id) => { localStorage.setItem('naejeon:me:test', id); }, info.Q); // 다른 기기·브라우저(기억 없음)
+    await R2.goto('https://site.test/?k=test#/home'); await R2.waitForTimeout(3500);
+    ok(!(await R2.$('#modal.on .gift-pop')), '다른 기기에서도 이미 본 선물 알림은 안 뜸'); await R2.close();
   }
   await use('snow'); await B.waitForTimeout(1200);
   ok(Object.values(be.db.chat).some((m) => m.fx === 'snow') && await B.evaluate(() => !!document.querySelector('.xsnowfx')), '눈송이: 다른 기기 화면에도 눈이 펑');
