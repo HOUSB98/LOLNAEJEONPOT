@@ -17,6 +17,10 @@ export const sgn = (v, f = 0) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs
 const SE = (n) => 50 / Math.sqrt(Math.max(1, n)); // 50% 근처 승률의 표준오차(%p)
 // 받침 있으면 a, 없으면 b(한글이 아니면 'a(b)')
 export function jo(w, a, b) {
+  const w0 = w; w = String(w).replace(/\s*\([^()]*\)\s*$/, '') || String(w0); // 끝 괄호(설명)는 빼고 그 앞 글자로 판단
+  const r = jo0(w, a, b); return String(w0) + r.slice(w.length);
+}
+function jo0(w, a, b) {
   const c = String(w).trim().slice(-1).charCodeAt(0);
   if (c >= 0xac00 && c <= 0xd7a3) return w + ((c - 0xac00) % 28 ? a : b);
   // 영문(챔피언 이름 등)·숫자: 한국어로 읽을 때 끝소리 기준(대략). l은 'ㄹ' 받침이라 '로'
@@ -29,6 +33,8 @@ export function jo(w, a, b) {
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const pick = (arr, seed) => arr[hash(seed) % arr.length];
 // '제목'+조사(따옴표는 조사 판단에서 뺀다)
+// cop(이름) = 이름 + 이에요/예요(받침 따라). 괄호가 뒤에 붙어도 이름 끝소리로 고른다
+const cop = (w) => jo(w, '이에요', '예요').slice(String(w).length);
 const q = (t, a, b) => `'${t}'${jo(t, a, b).slice(String(t).length)}`;
 
 // ---------- 순위(랭킹 화면 기본 정렬과 같음: 1판 이상, OVR 높은 순) + 지난 내전 전 순위 ----------
@@ -261,7 +267,7 @@ export function laneReport(st, id, lane) {
   const nm = LANE_NAME[lane];
   let say;
   if (A.n < 2) say = `${nm} 상세 기록이 ${A.n}판뿐이라 참고만 해 주세요.`;
-  else if (best && worst && best !== worst) say = `${best.p >= 50 ? `${nm}에서 가장 돋보이는 지표는 ${best.name}(${best.v}, 상위 ${topPct(best.p)}%)예요.` : `${nm} 핵심 지표가 대체로 리그 평균보다 낮아요. 그중 가장 나은 지표는 ${best.name}(${best.v})예요.`} ${worst.p <= 35 ? `가장 먼저 끌어올릴 지표는 ${worst.name}(${worst.v}, 하위 ${worst.p || 1}%)예요.` : `가장 낮은 ${worst.name}(${worst.v})도 평균 수준이라 고르게 안정적이에요.`}`;
+  else if (best && worst && best !== worst) say = `${best.p >= 50 && best.p < 65 ? `${nm}에서 가장 나은 지표는 ${best.name}(${best.v}, 상위 ${topPct(best.p)}%)${cop(best.name)}.` : best.p >= 65 ? `${nm}에서 가장 돋보이는 지표는 ${best.name}(${best.v}, 상위 ${topPct(best.p)}%)${cop(best.name)}.` : `${nm} 핵심 지표가 대체로 리그 평균보다 낮아요. 그중 가장 나은 지표는 ${best.name}(${best.v})${cop(best.name)}.`} ${worst.p <= 35 ? `가장 먼저 끌어올릴 지표는 ${worst.name}(${worst.v}, 하위 ${worst.p || 1}%)${cop(worst.name)}.` : `가장 아쉬운 ${worst.name}(${worst.v})도 평균 수준이라 고르게 안정적이에요.`}`;
   else say = `${nm} 핵심 지표가 고르게 평균 근처예요.`;
   return { lane, g: L.g, w: L.w, A, items, grade, sc, say, peers: peers.length };
 }
@@ -292,12 +298,12 @@ export function vsOpp(st, id, lane) {
     const h = H.laneG, l = Lo.laneG;
     say = h >= 0.5 ? `점수가 나보다 높은 상대에게도 라인전 골드가 ${jo(F.rt(h), '으로', '로')} 밀리지 않아요. 강한 상대를 만나도 버티는 힘이 진짜 실력이에요.`
       : l >= 0.53 && h < 0.47 ? `약한 상대는 확실히 잡지만(${F.rt(l)}) 강한 상대에게는 밀려요(${F.rt(h)}). 강한 상대를 만나면 무리한 딜교환보다 CS·경험치를 지키는 운영이 먼저예요.`
-      : l < 0.5 ? `점수가 낮은 상대에게도 라인전 골드가 ${jo(F.rt(l), '으로', '로')} 앞서지 못해요. 상대 수준보다 라인전 기본기(CS·딜교환 타이밍)를 먼저 점검해 볼 때예요.`
+      : l < 0.5 ? `점수가 낮은 상대에게도 라인전 골드가 ${jo(F.rt(l), '으로', '로')} ${l < 0.47 ? '오히려 밀려요' : '앞서지 못해요'}. 상대 수준보다 라인전 기본기(CS·딜교환 타이밍)를 먼저 점검해 볼 때예요.`
       : `상대 수준에 따라 라인전이 자연스럽게 오르내려요(강한 상대 ${F.rt(h)} · 약한 상대 ${F.rt(l)}). 점수만큼 하고 있다는 뜻이에요.`;
   } else {
     // 한쪽만 표본이 있으면 그쪽만 말한다(리플레이 라인전 → 없으면 승률)
-    const one = (x, strong) => x.n >= 3 ? (strong ? (x.laneG >= 0.5 ? `점수가 나보다 높은 상대에게도 라인전 골드 ${jo(F.rt(x.laneG), '으로', '로')} 밀리지 않아요.` : `점수가 나보다 높은 상대에게는 라인전 골드 ${jo(F.rt(x.laneG), '으로', '로')} 밀리는 편이에요.`)
-        : (x.laneG >= 0.53 ? `약한 상대는 라인전 골드 ${jo(F.rt(x.laneG), '으로', '로')} 확실히 잡아요.` : `점수가 낮은 상대에게도 라인전 골드가 ${jo(F.rt(x.laneG), '으로', '로')} 크게 앞서지 못해요.`))
+    const one = (x, strong) => x.n >= 3 ? (strong ? (x.laneG >= 0.5 ? `점수가 나보다 높은 상대에게도 라인전 골드가 ${jo(F.rt(x.laneG), '으로', '로')} 밀리지 않아요.` : `점수가 나보다 높은 상대에게는 라인전 골드가 ${jo(F.rt(x.laneG), '으로', '로')} 밀리는 편이에요.`)
+        : (x.laneG >= 0.53 ? `약한 상대는 라인전 골드 ${jo(F.rt(x.laneG), '으로', '로')} 확실히 잡아요.` : `점수가 낮은 상대에게도 라인전 골드가 ${jo(F.rt(x.laneG), '으로', '로')} ${x.laneG < 0.47 ? '오히려 밀려요' : x.laneG < 0.5 ? '앞서지 못해요' : '크게 앞서지는 못해요'}.`))
       : x.g >= 3 ? `${strong ? '강한' : '약한'} 상대를 만난 ${x.g}판 승률은 ${Math.round(x.wr)}%예요.` : '';
     const t = [one(H, true), one(Lo, false)].filter(Boolean);
     say = t.length ? t.join(' ') + (t.length < 2 ? ` ${H.g < 3 ? '강한' : '약한'} 상대를 3판 이상 만나면 둘을 비교해 줘요.` : '') : '강한 상대·약한 상대를 각각 3판 이상 만나면 차이를 알려 줘요.';
@@ -323,7 +329,7 @@ const CAT_TXT = {
   grow: { s: ['성장 속도', '분당 골드·CS가 같은 라인 평균보다 높아요'], w: ['성장 부족', '분당 골드·CS가 같은 라인 평균보다 낮아요'], fix: () => '웨이브를 끝까지 먹고 귀환하기, 한타가 없을 땐 가까운 사이드 웨이브 정리. 일반 게임에서 10분 CS 70~80개를 목표로 막타 연습을 해 보세요.' },
   vision: { s: ['시야 장악', '시야 점수·와드가 같은 라인 평균보다 높아요'], w: ['시야 관리 부족', '시야 점수·와드가 같은 라인 평균보다 낮아요'], fix: () => '귀환할 때마다 제어 와드 1개, 장신구는 쿨이 돌면 바로. 용·바론 1분 전에 강가 시야를 먼저 잡는 습관이 가장 효과가 커요.' },
   live: { s: ['생존 능력', '같은 라인 평균보다 잘 죽지 않아요'], w: ['잦은 데스', '같은 라인 평균보다 자주, 오래 죽어요'], fix: () => '상대 정글·서폿이 미니맵에 안 보이면 라인을 당겨 서고, 시야 없는 곳으로 먼저 들어가지 마세요. 데스 1개를 줄이는 게 킬 1개보다 값져요.' },
-  team: { s: ['팀 기여(탱킹·CC·보조)', '탱킹·CC·팀 힐/보호막·오브젝트 기여가 높아요'], w: ['팀 기여 부족', '탱킹·CC·오브젝트 기여가 같은 라인 평균보다 낮아요'], fix: () => '오브젝트 싸움에 먼저 도착해 자리를 잡고, CC기는 우리 딜러가 따라올 수 있을 때 쓰세요. 이겼을 때 포탑·용으로 이득을 바꾸는 콜을 해 보세요.' },
+  team: { s: ['팀 기여', '탱킹·CC·팀 힐/보호막·오브젝트 기여가 높아요'], w: ['팀 기여 부족', '탱킹·CC·오브젝트 기여가 같은 라인 평균보다 낮아요'], fix: () => '오브젝트 싸움에 먼저 도착해 자리를 잡고, CC기는 우리 딜러가 따라올 수 있을 때 쓰세요. 이겼을 때 포탑·용으로 이득을 바꾸는 콜을 해 보세요.' },
 };
 export const AXES = [['ovr', '실력', 'OVR'], ['wr', '승률', '승률'], ['form', '폼', '최근 10판 승률'], ['clutch', '역전력', '열세 예상 경기 승률'], ['stable', '안정감', '우세 예상 경기 승률'], ['pool', '챔프 폭', '챔피언 가짓수']];
 const GRADES = [[85, 'S'], [65, 'A'], [40, 'B'], [20, 'C'], [0, 'D']];
@@ -412,12 +418,12 @@ export function analyze(st, id) {
     }
     // N인분·MVP·기복·팀운
     const pi = pctile(st, 'inb', adj(M, 'inb'));
-    if (pi !== null && pi >= 75) push(str, { ic: 'crown', k: 'inb', t: '팀의 중심', ev: `평균 ${A.inb.toFixed(2)}인분 · MVP ${A.mvp}회`, body: `리플레이 ${A.n}판 평균 ${A.inb.toFixed(2)}인분으로 리그 상위 ${topPct(pi)}%. ${A.mvp ? `MVP를 ${A.mvp}번 가져갔어요.` : ''}`, z: (pi - 50) / 20 + 0.4 });
+    if (pi !== null && pi >= 75) push(str, { ic: 'crown', k: 'inb', t: '팀의 중심', ev: `평균 ${A.inb.toFixed(2)}인분 · MVP ${A.mvp}회`, body: `리플레이 ${A.n}판 평균 ${A.inb.toFixed(2)}인분으로 리그 상위 ${topPct(pi)}%예요.${A.mvp ? ` MVP도 ${A.mvp}번 가져갔어요.` : ''}`, z: (pi - 50) / 20 + 0.4 });
     else if (pi !== null && pi <= 25) push(wk, { ic: 'users', k: 'inb', t: '존재감 부족', ev: `평균 ${A.inb.toFixed(2)}인분`, body: `리플레이 ${A.n}판 평균 ${A.inb.toFixed(2)}인분으로 리그 하위 ${pi || 1}%예요. 팀 안 비중(킬 관여·딜·골드·시야)이 전반적으로 낮아요.`, z: (50 - pi) / 20 + 0.3, fix: '모스트 챔피언 2~3개로 좁혀 판마다 할 일을 분명히 해 보세요. 캐리형이 아니어도 시야·CC·오브젝트로 인분을 채울 수 있어요.' });
-    if (A.n >= 6 && A.inbW !== null && A.inbL !== null && A.inbW - A.inbL >= 0.45) push(wk, { ic: 'scale', k: 'swing', t: '진 판에서 급감하는 존재감', ev: `이긴 판 ${A.inbW.toFixed(2)} · 진 판 ${A.inbL.toFixed(2)}인분`, body: `이긴 판과 진 판의 인분 차이가 ${(A.inbW - A.inbL).toFixed(2)}로 커요. 흐름이 기울면 손을 놓는 편이에요.`, z: (A.inbW - A.inbL) * 2, fix: '지고 있을 때일수록 CS·시야처럼 확실한 것부터 챙기세요. 역전은 상대가 실수한 한 번의 한타에서 나와요.' });
+    if (A.n >= 6 && A.inbW !== null && A.inbL !== null && A.inbW - A.inbL >= 0.45) push(wk, { ic: 'scale', k: 'swing', t: '진 판의 존재감', ev: `이긴 판 ${A.inbW.toFixed(2)} · 진 판 ${A.inbL.toFixed(2)}인분`, body: `이긴 판과 진 판의 인분 차이가 ${jo((A.inbW - A.inbL).toFixed(2), '으로', '로')} 커요. 흐름이 기울면 손을 놓는 편이에요.`, z: (A.inbW - A.inbL) * 2, fix: '지고 있을 때일수록 CS·시야처럼 확실한 것부터 챙기세요. 역전은 상대가 실수한 한 번의 한타에서 나와요.' });
     if (A.n >= 6 && A.inbSd <= 0.25 && A.inb >= 0.95) push(str, { ic: 'shield', k: 'steady', t: '기복 없는 플레이', ev: `인분 편차 ${A.inbSd.toFixed(2)}`, body: `판마다 인분 편차가 작아요(평균 ${A.inb.toFixed(2)}). 어떤 판이든 제 몫은 해 주는 선수예요.`, z: 1.2 });
     if (A.unlucky >= 3 && A.unlucky / A.n >= 0.15) push(str, { ic: 'flame', k: 'unlucky', t: '외로운 캐리', ev: `1.2인분 이상 하고 진 판 ${A.unlucky}회`, body: `혼자 1.2인분 넘게 하고도 진 판이 ${A.unlucky}번이에요. 결과보다 내용이 좋은 편이라 승률이 실력을 다 못 보여 줘요.`, z: 0.9 + A.unlucky / A.n });
-    if (A.bus >= 3 && A.bus / Math.max(1, A.win) >= 0.35) push(wk, { ic: 'users', k: 'bus', t: '팀에 기대는 승리', ev: `0.8인분 미만 승리 ${A.bus}회`, body: `이긴 ${A.win}판 중 ${A.bus}판은 0.8인분 미만이었어요. 이기는 판에서도 비중을 더 가져갈 여지가 있어요.`, z: 0.8 + A.bus / Math.max(1, A.win), fix: '이기고 있을 때 오브젝트·포탑 쪽으로 먼저 움직여 팀 이득을 직접 만드는 습관을 들여 보세요.' });
+    if (A.bus >= 3 && A.bus / Math.max(1, A.win) >= 0.35) push(wk, { ic: 'users', k: 'bus', t: '이긴 판의 비중', ev: `0.8인분 미만 승리 ${A.bus}회`, body: `이긴 ${A.win}판 중 ${A.bus}판은 0.8인분 미만이었어요. 이기는 판에서도 비중을 더 가져갈 여지가 있어요.`, z: 0.8 + A.bus / Math.max(1, A.win), fix: '이기고 있을 때 오브젝트·포탑 쪽으로 먼저 움직여 팀 이득을 직접 만드는 습관을 들여 보세요.' });
   }
 
   // B) 결과 지표
@@ -441,35 +447,35 @@ export function analyze(st, id) {
       const offs = LANES.filter((l) => l !== s.mainLane).sort((a, b) => (+s.p.scores?.[b] || 0) - (+s.p.scores?.[a] || 0));
       push(wk, { ic: 'swap', k: 'off', t: '부라인 적응', ev: `부라인 ${r0(rate(Of))}% · ${Of.length}판`, body: `주라인(${r0(rate(Mn))}%)과 부라인(${r0(rate(Of))}%) 승률 차이가 ${r0(df)}%p예요.`, z, fix: `부라인으로 갈 때를 대비해 ${LANE_NAME[offs[0]]}에서 쓸 쉬운 챔피언 1~2개를 정해 두세요. 익숙한 챔피언 하나가 부라인 승률을 가장 빨리 올려요.`, bar: { me: rate(Of), lg: lgSit('off') } });
     } else if (df <= -8 || (rate(Of) >= 55 && Math.abs(df) < 8 && Of.length >= 6)) {
-      push(str, { ic: 'swap', k: 'off', t: '라인을 가리지 않음', ev: `부라인 ${r0(rate(Of))}% · ${Of.length}판`, body: `부라인에서도 승률 ${r0(rate(Of))}%(주라인 ${r0(rate(Mn))}%). 라인 지원에서 밀려도 걱정 없는 유형이에요.`, z: 1 + Math.max(0, -df) / 15, bar: { me: rate(Of), lg: lgSit('off') } });
+      push(str, { ic: 'swap', k: 'off', t: '라인을 가리지 않는 적응력', ev: `부라인 ${r0(rate(Of))}% · ${Of.length}판`, body: `${df <= -8 ? `부라인 승률이 ${r0(rate(Of))}%로 주라인(${r0(rate(Mn))}%)보다 오히려 높아요` : `부라인에서도 승률 ${r0(rate(Of))}%를 기록했어요(주라인 ${r0(rate(Mn))}%)`}. 라인 지원에서 밀려도 걱정 없는 유형이에요.`, z: 1 + Math.max(0, -df) / 15, bar: { me: rate(Of), lg: lgSit('off') } });
     }
   }
   const pc = pctile(st, 'clutch', adj(M, 'clutch')), ps = pctile(st, 'stable', adj(M, 'stable'));
   if (pc !== null && M.sit.dog.length >= 4) {
     const t = `예상 승률이 낮았던 ${M.sit.dog.length}판에서 ${wins(M.sit.dog)}승(${r0(M.clutch)}%)을 거뒀어요`;
     if (pc >= 75) push(str, { ic: 'bolt', k: 'clutch', t: '언더독 해결사', ev: `역전력 상위 ${topPct(pc)}%`, body: `${t}. 리그 평균 ${r0(lgSit('dog'))}%보다 높아요. 불리한 판을 뒤집는 힘이 있어요.`, z: (pc - 50) / 25, bar: { me: M.clutch, lg: lgSit('dog') } });
-    else if (pc <= 25) push(wk, { ic: 'bolt', k: 'clutch', t: '열세 경기에서 무력', ev: `역전력 하위 ${pc || 1}%`, body: `${t}. 리그 평균 ${r0(lgSit('dog'))}%보다 낮아요.`, z: (50 - pc) / 25, fix: '불리한 조합일수록 라인에서 버티고 한타·오브젝트 한 번에 승부를 거세요. 초반 무리한 교전으로 차이를 벌리지 않는 게 먼저예요.', bar: { me: M.clutch, lg: lgSit('dog') } });
+    else if (pc <= 25) push(wk, { ic: 'bolt', k: 'clutch', t: '열세 경기 대응력', ev: `역전력 하위 ${pc || 1}%`, body: `${t}. 리그 평균 ${r0(lgSit('dog'))}%보다 낮아요.`, z: (50 - pc) / 25, fix: '불리한 조합일수록 라인에서 버티고 한타·오브젝트 한 번에 승부를 거세요. 초반 무리한 교전으로 차이를 벌리지 않는 게 먼저예요.', bar: { me: M.clutch, lg: lgSit('dog') } });
   }
   if (ps !== null && M.sit.fav.length >= 4) {
     const t = `예상 승률이 높았던 ${M.sit.fav.length}판에서 ${wins(M.sit.fav)}승(${r0(M.stable)}%)을 거뒀어요`;
-    if (ps >= 75) push(str, { ic: 'shield', k: 'stable', t: '이길 판은 이긴다', ev: `안정감 상위 ${topPct(ps)}%`, body: `${t}. 유리한 판을 놓치지 않는 믿을맨이에요.`, z: (ps - 50) / 25, bar: { me: M.stable, lg: lgSit('fav') } });
-    else if (ps <= 25) push(wk, { ic: 'shield', k: 'stable', t: '유리한 판을 놓침', ev: `안정감 하위 ${ps || 1}%`, body: `${t}. 리그 평균 ${r0(lgSit('fav'))}%보다 낮아요.`, z: (50 - ps) / 25, fix: '앞서 있을 때 무리한 다이브·끝없는 추격은 금물. 시야를 잡고 용·바론으로 굳히는 운영으로 마무리하세요.', bar: { me: M.stable, lg: lgSit('fav') } });
+    if (ps >= 75) push(str, { ic: 'shield', k: 'stable', t: '이길 판을 지키는 힘', ev: `안정감 상위 ${topPct(ps)}%`, body: `${t}. 유리한 판을 놓치지 않는 믿을맨이에요.`, z: (ps - 50) / 25, bar: { me: M.stable, lg: lgSit('fav') } });
+    else if (ps <= 25) push(wk, { ic: 'shield', k: 'stable', t: '유리한 판 마무리', ev: `안정감 하위 ${ps || 1}%`, body: `${t}. 리그 평균 ${r0(lgSit('fav'))}%보다 낮아요.`, z: (50 - ps) / 25, fix: '앞서 있을 때 무리한 다이브·끝없는 추격은 금물. 시야를 잡고 용·바론으로 굳히는 운영으로 마무리하세요.', bar: { me: M.stable, lg: lgSit('fav') } });
   }
   if (M.exceed !== null && n >= 8) {
     const z = Math.abs(M.exceed / 10) / (0.5 / Math.sqrt(n));
-    if (M.exceed >= 1.2 && z >= 1) push(str, { ic: 'star', k: 'exceed', t: '점수보다 잘하는 선수', ev: `10판당 ${sgn(M.exceed, 1)}승`, body: `라인 점수로 본 예상보다 10판당 ${M.exceed.toFixed(1)}승을 더 거뒀어요. 지금 점수가 실력보다 낮게 잡혀 있을 수 있어요.`, z });
+    if (M.exceed >= 1.2 && z >= 1) push(str, { ic: 'star', k: 'exceed', t: '점수 이상의 실력', ev: `10판당 ${sgn(M.exceed, 1)}승`, body: `라인 점수로 본 예상보다 10판당 ${M.exceed.toFixed(1)}승을 더 거뒀어요. 지금 점수가 실력보다 낮게 잡혀 있을 수 있어요.`, z });
     else if (M.exceed <= -1.2 && z >= 1) push(wk, { ic: 'scale', k: 'exceed', t: '점수 대비 아쉬운 결과', ev: `10판당 ${sgn(M.exceed, 1)}승`, body: `라인 점수로 본 예상보다 10판당 ${Math.abs(M.exceed).toFixed(1)}승을 덜 거뒀어요.`, z, fix: '점수가 높아 강한 상대와 자주 붙는 편이에요. 모스트 챔피언 2~3개로 좁혀 판마다 실력을 고르게 내는 데 집중해 보세요.' });
   }
   const aL = M.sit.afterL, lgL = lgSit('afterL');
   if (aL.length >= 5 && lgL !== null) {
     const r = rate(aL), z = (r - lgL) / SE(aL.length);
-    if (r - lgL >= 12 && z >= 1) push(str, { ic: 'flame', k: 'recover', t: '멘탈 회복력', ev: `패배 직후 ${r0(r)}% · ${aL.length}판`, body: `진 다음 판 승률이 ${r0(r)}%(리그 평균 ${r0(lgL)}%). 지고 나서 곧바로 반등해요.`, z, bar: { me: r, lg: lgL } });
+    if (r - lgL >= 12 && z >= 1) push(str, { ic: 'flame', k: 'recover', t: '멘탈 회복력', ev: `패배 직후 ${r0(r)}% · ${aL.length}판`, body: `진 다음 판 승률이 ${r0(r)}%로 리그 평균(${r0(lgL)}%)보다 높아요. 지고 나서 곧바로 반등해요.`, z, bar: { me: r, lg: lgL } });
     else if (lgL - r >= 12 && -z >= 1) push(wk, { ic: 'flame', k: 'recover', t: '패배 후 흔들림', ev: `패배 직후 ${r0(r)}% · ${aL.length}판`, body: `진 다음 판 승률이 ${r0(r)}%로 리그 평균(${r0(lgL)}%)보다 낮아요. 연패가 길어지기 쉬워요.`, z: -z, fix: '진 다음 판은 가장 자신 있는 챔피언으로 시작하고, 지난 판 얘기는 잠깐 접어 두세요. 전체 채팅·핑 싸움을 끄는 것도 도움이 돼요.', bar: { me: r, lg: lgL } });
   }
   const E = M.sit.early, La = M.sit.late;
   if (E.length >= 5 && La.length >= 5) {
     const df = rate(La) - rate(E), z = Math.abs(df) / Math.sqrt(2500 / E.length + 2500 / La.length);
-    if (df >= 15 && z >= 0.9) push(str, { ic: 'clock', k: 'late', t: '뒷심', ev: `4판째부터 ${r0(rate(La))}%`, body: `그날 4번째 판부터 승률 ${r0(rate(La))}%(1~3판 ${r0(rate(E))}%). 몸이 풀릴수록 강해져요.`, z, bar: { me: rate(La), lg: lgSit('late') } });
+    if (df >= 15 && z >= 0.9) push(str, { ic: 'clock', k: 'late', t: '뒷심', ev: `4판째부터 ${r0(rate(La))}%`, body: `그날 4번째 판부터는 승률이 ${r0(rate(La))}%로 올라가요(1~3판 ${r0(rate(E))}%). 몸이 풀릴수록 강해져요.`, z, bar: { me: rate(La), lg: lgSit('late') } });
     else if (df <= -15 && z >= 0.9) push(wk, { ic: 'clock', k: 'late', t: '후반 판 집중력', ev: `4판째부터 ${r0(rate(La))}%`, body: `그날 4번째 판부터 승률이 ${r0(rate(La))}%로 떨어져요(1~3판 ${r0(rate(E))}%).`, z, fix: '3판을 넘기면 판 사이에 3~5분 쉬어 가세요. 피곤할수록 손이 익은 챔피언이 실수를 줄여 줘요.', bar: { me: rate(La), lg: lgSit('late') } });
   }
   if (n >= 15 && M.form !== null && M.wr !== null) {
@@ -483,7 +489,7 @@ export function analyze(st, id) {
   if (bestC) push(str, { ic: 'champs', k: 'champ', t: `${bestC.c} 필승 카드`, ev: `${bestC.g}판 ${r0(bestC.r)}%`, body: `${jo(bestC.c, '으로', '로')} ${bestC.g}판 ${bestC.w}승, 승률 ${r0(bestC.r)}%를 기록했어요. 중요한 판에 꺼낼 확실한 카드예요.`, z: (bestC.r - 50) / SE(bestC.g), champ: bestC.c });
   if (worstC) {
     const alt = ch.filter((x) => x.g >= 3 && x.r >= 55 && x.c !== worstC.c).sort((a, b) => b.r - a.r)[0];
-    push(wk, { ic: 'champs', k: 'champW', t: `${worstC.c} 재검토`, ev: `${worstC.g}판 ${r0(worstC.r)}%`, body: `${jo(worstC.c, '은', '는')} ${worstC.g}판 ${worstC.w}승(${r0(worstC.r)}%)으로 성적이 낮아요.`, z: (50 - worstC.r) / SE(worstC.g), champ: worstC.c,
+    push(wk, { ic: 'champs', k: 'champW', t: `${worstC.c} 승률 부진`, ev: `${worstC.g}판 ${r0(worstC.r)}%`, body: `${jo(worstC.c, '은', '는')} ${worstC.g}판 ${worstC.w}승(${r0(worstC.r)}%)으로 성적이 낮아요.`, z: (50 - worstC.r) / SE(worstC.g), champ: worstC.c,
       fix: `${jo(worstC.c, '은', '는')} 일반 게임에서 몇 판 더 연습한 뒤 꺼내고, 내전에선 ${alt ? `${alt.c}(승률 ${r0(alt.r)}%)` : '손에 익은 모스트 챔피언'}부터 고르세요.` });
   }
   const pp = pctile(st, 'pool', M.pool);
@@ -530,18 +536,19 @@ export function analyze(st, id) {
     const name = s.name, lane = LANE_NAME[s.mainLane], a = str[0], b = wk[0];
     sum.push(pick([
       `${jo(name, '은', '는')} ${n}판 ${wins(G)}승을 기록한 ${lane} 주력이에요.`,
-      `${n}판을 치른 지금, ${name}님은 승률 ${r0(M.wr)}%${A && A.n >= 3 ? `, 평균 ${A.inb.toFixed(2)}인분` : ''}을 기록하고 있어요.`,
-      `${lane} 주력 ${name}님. 통산 ${n}판 ${wins(G)}승이에요.`,
+      M.wr === null ? `${n}판을 치른 지금, ${name}님은 ${wins(G)}승 ${n - wins(G)}패를 기록하고 있어요.` : `${n}판을 치른 지금, ${name}님은 승률 ${r0(M.wr)}%${A && A.n >= 3 ? `에 평균 ${A.inb.toFixed(2)}인분을` : '를'} 기록하고 있어요.`,
+      `${lane} 주력 ${name}님은 통산 ${n}판에서 ${wins(G)}승을 거뒀어요.`,
     ], seed + 'a'));
+    const a1 = a ? a.body.split('. ')[0].replace(/\.+$/, '') : '';
     if (a) sum.push(pick([
-      `가장 큰 무기는 ${q(a.t, '이에요', '예요')}(${a.ev}). ${a.body.split('. ')[0]}.`,
-      `가장 눈에 띄는 건 ${q(a.t, '이에요', '예요')}. ${a.body.split('. ')[0]}.`,
-      `리포트에서 가장 먼저 짚고 싶은 강점은 ${q(a.t, '이에요', '예요')}. ${a.body.split('. ')[0]}.`,
+      `가장 큰 무기는 ${q(a.t, '이에요', '예요')}(${a.ev}). ${a1}.`,
+      `가장 눈에 띄는 건 ${q(a.t, '이에요', '예요')}. ${a1}.`,
+      `리포트에서 가장 먼저 짚고 싶은 강점은 ${q(a.t, '이에요', '예요')}. ${a1}.`,
     ], seed + 'b'));
     else sum.push('리그 평균을 크게 웃도는 지표는 아직 없지만, 고르게 평균 근처를 지키고 있어요.');
     if (b) sum.push(pick([
       `반대로 ${q(b.t, '은', '는')} 가장 먼저 손볼 곳이에요(${b.ev}).`,
-      `다만 ${q(b.t, '은', '는')} 아쉬워요(${b.ev}). 아래 처방전부터 확인해 보세요.`,
+      `다만 ${q(b.t, '은', '는')} 아쉬운 부분이에요(${b.ev}). 아래 처방전부터 확인해 보세요.`,
       `한 단계 올라서려면 ${q(b.t, '을', '를')} 보완해야 해요(${b.ev}).`,
     ], seed + 'c'));
     else sum.push('뚜렷한 약점이 보이지 않는 게 가장 큰 장점이에요.');
@@ -563,18 +570,21 @@ function lastDayReview(st, id, M, seed) {
   const d = derived(st), now = d.rank[id], was = d.prev?.[id];
   const isLast = day === st.lastDay;
   const lines = [];
-  const rec = `${D.length}판 ${w}승 ${D.length - w}패`;
-  lines.push(w * 2 > D.length ? pick([`${rec}, 이기는 날이었어요.`, `${rec}로 기분 좋게 마무리했어요.`, `${rec}. 승리가 더 많았던 하루예요.`], seed + 'r1')
+  const rec = `${D.length}판 ${w}승 ${D.length - w}패`, nD = D.length;
+  lines.push(w === nD ? (nD === 1 ? pick(['한 판을 뛰어 이겼어요.', '한 판 출전해 승리를 챙겼어요.'], seed + 'r1') : pick([`${nD}판 전승, 완벽한 하루였어요.`, `${nD}판을 모두 이겼어요.`], seed + 'r1'))
+    : w === 0 ? (nD === 1 ? pick(['한 판을 뛰어 아쉽게 졌어요.', '한 판 출전했지만 승리를 놓쳤어요.'], seed + 'r1') : pick([`${nD}판을 모두 져서 쉽지 않은 하루였어요.`, `${nD}판 전패로 아쉬움이 큰 날이에요.`], seed + 'r1'))
+    : w * 2 > D.length ? pick([`${rec}, 이기는 날이었어요.`, `${rec}로 기분 좋게 마무리했어요.`, `${rec}. 승리가 더 많았던 하루예요.`], seed + 'r1')
     : w * 2 < D.length ? pick([`${rec}, 쉽지 않은 하루였어요.`, `${rec}로 아쉬움이 남는 날이에요.`, `${rec}. 패배가 조금 더 많았어요.`], seed + 'r1')
       : `${rec}, 반반으로 끝났어요.`);
   if (inb !== null && base !== null && pf.length >= 1) {
     const df = inb - base;
-    lines.push(Math.abs(df) < 0.08 ? `평균 ${inb.toFixed(2)}인분으로 평소와 비슷한 활약이었어요.` : df > 0 ? `평균 ${inb.toFixed(2)}인분, 평소(${base.toFixed(2)})보다 ${df.toFixed(2)}인분 더 해냈어요.` : `평균 ${inb.toFixed(2)}인분으로 평소(${base.toFixed(2)})보다 ${(-df).toFixed(2)}인분 적었어요.`);
+    const dd = Math.abs(+inb.toFixed(2) - +base.toFixed(2)).toFixed(2); // 보이는 두 숫자의 차이와 맞춘다
+    lines.push(Math.abs(df) < 0.08 ? `평균 ${inb.toFixed(2)}인분으로 평소와 비슷한 활약이었어요.` : df > 0 ? `평균 ${inb.toFixed(2)}인분으로 평소(${base.toFixed(2)})보다 ${dd}인분 더 해냈어요.` : `평균 ${inb.toFixed(2)}인분으로 평소(${base.toFixed(2)})보다 ${dd}인분 적었어요.`);
   }
-  if (mvp || ace) lines.push(`${mvp ? `MVP ${mvp}회` : ''}${mvp && ace ? ', ' : ''}${ace ? `ACE ${ace}회` : ''}를 기록했어요.`);
-  if (best && best.inb >= 1.2) lines.push(`가장 빛난 판은 ${best.champ || LANE_NAME[best.lane]}로 ${best.k}/${best.d}/${best.a}, ${best.inb.toFixed(2)}인분을 한 ${best.win ? '승리' : '패배'}였어요.`);
-  if (isLast && now && was && now !== was) lines.push(now < was ? `덕분에 랭킹이 ${was}위에서 ${now}위로 올랐어요.` : `랭킹은 ${was}위에서 ${now}위로 내려갔어요.`);
-  lines.push(`MMR은 ${sgn(Math.round(dm))}점 움직였어요.`);
+  if (mvp || ace) lines.push(`${mvp ? `MVP ${mvp}회` : ''}${mvp && ace ? ', ' : ''}${ace ? `ACE ${ace}회` : ''}도 기록했어요.`);
+  if (best && best.inb >= 1.2) lines.push(`가장 빛난 판은 ${jo(best.champ || LANE_NAME[best.lane], '으로', '로')} ${best.k}/${best.d}/${best.a}, ${best.inb.toFixed(2)}인분을 해낸 ${best.win ? '승리' : '패배'}였어요.`);
+  if (isLast && now && was && now !== was) lines.push(now < was ? `랭킹은 ${was}위에서 ${now}위로 올랐어요.` : `랭킹은 ${was}위에서 ${now}위로 내려갔어요.`);
+  lines.push(Math.round(dm) ? `MMR은 ${Math.round(dm) > 0 ? `${Math.round(dm)}점 올랐어요` : `${-Math.round(dm)}점 내려갔어요`}.` : 'MMR은 그대로예요.');
   // 평소와 다른 점 한 가지
   if (prevG.length >= 8) {
     const champs = D.map((g) => g.champ).filter((c) => c && !prevG.some((p) => p.champ === c));

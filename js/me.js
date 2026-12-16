@@ -4,7 +4,7 @@
 
 import { gname, S, page, act, esc, ic, refresh, modal, closeModal, mh, toast, champIcon, artUrl, tileUrl, cardChamp, fmtDay, countUp, calm, szStats, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
 import { SC_MAX, szCur, szName } from './stats.js';
-import { derived, myGames, analyze, goals, laneReport, perf, statGrades, gradeOf, league, conf, expected, winGap, trendAgg, adj, SHRINK, vsOpp, SITS, CATS, LANE_KEYS, rate, r0, sgn, topPct } from './scout.js';
+import { derived, myGames, analyze, goals, laneReport, perf, statGrades, gradeOf, league, conf, expected, winGap, trendAgg, adj, SHRINK, vsOpp, SITS, CATS, LANE_KEYS, rate, r0, sgn, topPct, jo } from './scout.js';
 import { loginPid } from './login.js';
 
 const meKey = () => 'naejeon:me:' + S.key;
@@ -32,17 +32,43 @@ const card = (cls, icon, title, body, more = '') => `<div class="rp-card rv ${cl
 const wins = (a) => a.filter((g) => g.win).length;
 const tone = (r) => (r === null ? '' : r >= 58 ? 'good' : r <= 42 ? 'bad' : '');
 
-// 육각 레이더: 리그 평균(50) 기준선 + 내 백분위
-function radar(ax) {
+// 네온 육각 레이더: 리그 평균(50) 기준선 + 내 백분위(빛나는 선·맥동 꼭짓점·회전하는 탐지 빛) + 비교 선수(파랑). 꼭짓점을 누르면 그 지표 설명 창
+function radar(ax, cmp, cname, cat) {
   const R = 96, cx = 130, cy = 128, n = ax.length, pt = (i, v) => { const a = -Math.PI / 2 + (i / n) * Math.PI * 2; return [cx + Math.cos(a) * R * v, cy + Math.sin(a) * R * v]; };
-  const poly = (f) => ax.map((a, i) => pt(i, f(a)).map((x) => x.toFixed(1)).join(',')).join(' ');
+  const f1 = (v) => v.toFixed(1), poly = (f) => ax.map((a, i) => pt(i, f(a, i)).map(f1).join(',')).join(' '), rv = (p) => Math.max(0.06, (p ?? 50) / 100);
   const rings = [0.25, 0.5, 0.75, 1].map((k) => `<polygon class="rd-ring${k === 0.5 ? ' mid' : ''}" points="${poly(() => k)}"/>`).join('');
-  const spokes = ax.map((a, i) => { const [x, y] = pt(i, 1); return `<line class="rd-sp" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`; }).join('');
-  const labels = ax.map((a, i) => { const [x, y] = pt(i, 1.2); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" class="rd-lb">${a.label}<tspan class="rd-v" x="${x.toFixed(1)}" dy="14">${a.p === null ? '—' : a.p}</tspan></text>`; }).join('');
-  const me = poly((a) => Math.max(0.06, (a.p ?? 50) / 100));
-  const dots = ax.map((a, i) => { const [x, y] = pt(i, Math.max(0.06, (a.p ?? 50) / 100)); return `<circle class="rd-dot${a.p === null ? ' na' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" style="--d:${0.5 + i * 0.07}s"/>`; }).join('');
-  return `<div class="rp-radar"><svg viewBox="0 0 260 270" role="img" aria-label="능력치 레이더(리그 백분위)">${rings}${spokes}<polygon class="rd-avg" points="${poly(() => 0.5)}"/><g class="rd-me" style="transform-origin:${cx}px ${cy}px"><polygon points="${me}"/></g>${dots}${labels}</svg>
-    <p class="rp-legend"><i class="lg-me"></i>나 <i class="lg-avg"></i>리그 평균(50)</p></div>`;
+  const spokes = ax.map((a, i) => { const [x, y] = pt(i, 1); return `<line class="rd-sp" x1="${cx}" y1="${cy}" x2="${f1(x)}" y2="${f1(y)}"/>`; }).join('');
+  const key = (a) => (cat ? 'c_' + a.k : a.k);
+  const labels = ax.map((a, i) => { const [x, y] = pt(i, 1.2), g = gradeOf(a.p); return `<text x="${f1(x)}" y="${f1(y + 4)}" text-anchor="middle" class="rd-lb">${a.label}<tspan class="rd-v g-${g || 'na'}" x="${f1(x)}" dy="14">${a.p === null ? '—' : `${g} ${a.p}`}</tspan></text>`; }).join('');
+  const dots = ax.map((a, i) => { const [x, y] = pt(i, rv(a.p)), k = key(a), hit = GTK[k] !== undefined && a.p !== null;
+    return `<g class="rd-pt g-${gradeOf(a.p) || 'na'}${hit ? ' hit' : ''}" style="--d:${(0.5 + i * 0.07).toFixed(2)}s"${hit ? ` data-a="meGr" data-k="${k}" role="button" aria-label="${esc(a.label)} 지표 설명 보기"` : ''}><circle class="rd-pulse" cx="${f1(x)}" cy="${f1(y)}" r="4"/><circle class="rd-dot${a.p === null ? ' na' : ''}" cx="${f1(x)}" cy="${f1(y)}" r="3.8"/>${hit ? `<circle class="rd-hit" cx="${f1(x)}" cy="${f1(y)}" r="14"/>` : ''}</g>`; }).join('');
+  const sw = (() => { const [x1, y1] = [cx, cy - R], a2 = -Math.PI / 2 + 0.7, x2 = cx + Math.cos(a2) * R, y2 = cy + Math.sin(a2) * R; return `<path class="rd-sw" d="M${cx} ${cy}L${f1(x1)} ${f1(y1)}A${R} ${R} 0 0 1 ${f1(x2)} ${f1(y2)}Z" fill="url(#rdSwG)"/>`; })();
+  const cp = cmp ? `<g class="rd-cmp" style="transform-origin:${cx}px ${cy}px"><polygon points="${poly((a, i) => rv(cmp[i]?.p))}"/></g>` : '';
+  return `<div class="rp-radar"><svg viewBox="0 0 260 270" role="img" aria-label="능력치 레이더(리그 백분위)">
+    <defs><filter id="rdNeon" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <linearGradient id="rdFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--tc);stop-opacity:.42"/><stop offset="1" style="stop-color:var(--rp-c1);stop-opacity:.16"/></linearGradient>
+      <linearGradient id="rdSwG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--tc);stop-opacity:0"/><stop offset="1" style="stop-color:var(--tc);stop-opacity:.32"/></linearGradient></defs>
+    ${rings}${spokes}<g class="rd-swg" style="transform-origin:${cx}px ${cy}px">${sw}</g><polygon class="rd-avg" points="${poly(() => 0.5)}"/>${cp}<g class="rd-me" style="transform-origin:${cx}px ${cy}px"><polygon class="rd-glow" points="${poly((a) => rv(a.p))}" filter="url(#rdNeon)"/><polygon points="${poly((a) => rv(a.p))}"/></g>${dots}${labels}</svg>
+    <p class="rp-legend"><i class="lg-me"></i>나 ${cmp ? `<i class="lg-cmp"></i>${esc(cname)} ` : ''}<i class="lg-avg"></i>리그 평균(50) · 꼭짓점을 누르면 자세히</p></div>`;
+}
+// 그래프 손가락·마우스 따라가기: 감싼 칸(.rp-chw)의 data-pts = [[x, y, 글], …](SVG 좌표). 가장 가까운 점에 세로선·점·말풍선
+const chTip = (W, H, pts) => ` data-w="${W}" data-h="${H}" data-pts="${esc(JSON.stringify(pts))}"`;
+const chCur = (H) => `<g class="ch-cur" style="display:none"><line y1="0" y2="${H}"/><circle r="5.5"/></g>`;
+let chOn = false;
+function chartHover() {
+  if (chOn) return; chOn = true;
+  const mv = (e) => {
+    const w = e.target.closest?.('.rp-chw'); if (!w) return;
+    const P = w._p || (w._p = JSON.parse(w.dataset.pts || '[]')), W = +w.dataset.w, H = +w.dataset.h, svg = w.querySelector('svg'); if (!P.length || !svg) return;
+    const r = svg.getBoundingClientRect(), vx = ((e.clientX - r.left) / r.width) * W;
+    let b = P[0]; for (const p of P) if (Math.abs(p[0] - vx) < Math.abs(b[0] - vx)) b = p;
+    const g = w.querySelector('.ch-cur'), tip = w.querySelector('.rp-chtip'); if (!g || !tip) return;
+    g.style.display = ''; g.querySelector('line').setAttribute('x1', b[0]); g.querySelector('line').setAttribute('x2', b[0]); g.querySelector('circle').setAttribute('cx', b[0]); g.querySelector('circle').setAttribute('cy', b[1]);
+    tip.hidden = false; tip.textContent = b[2]; const px = (b[0] / W) * r.width, py = (b[1] / H) * r.height;
+    tip.style.left = `${Math.min(r.width - 8, Math.max(8, px))}px`; tip.style.top = `${py + (svg.getBoundingClientRect().top - w.getBoundingClientRect().top)}px`; tip.classList.toggle('lf', px > r.width * 0.6); tip.classList.toggle('rt', px < r.width * 0.4);
+  };
+  const out = (e) => { const w = e.target.closest?.('.rp-chw'); if (!w || (e.relatedTarget && w.contains(e.relatedTarget))) return; const g = w.querySelector('.ch-cur'), t = w.querySelector('.rp-chtip'); if (g) g.style.display = 'none'; if (t) t.hidden = true; };
+  document.addEventListener('pointermove', mv, { passive: true }); document.addEventListener('pointerdown', mv, { passive: true }); document.addEventListener('pointerout', out, { passive: true });
 }
 function itemHTML(o, kind, i) {
   const bar = o.bar && o.bar.me !== null && o.bar.lg !== null && o.bar.lg !== undefined ? `<span class="rp-cmp" title="${o.bar.raw ? '라인 평균 = 가운데' : `나 ${r0(o.bar.me)}% · 비교 ${r0(o.bar.lg)}%`}"><i style="--w:${Math.max(0, Math.min(100, o.bar.me)) / 100}"></i><em style="left:${Math.max(0, Math.min(100, o.bar.lg))}%"></em></span>` : '';
@@ -74,13 +100,17 @@ function mmrChart(s, G) {
   const pk = v.indexOf(Math.max(...v));
   const dots = sl.map((g, i) => `<circle class="mc-d ${g.win ? 'w' : 'l'}" cx="${X(i + 1).toFixed(1)}" cy="${Y(g.mmr).toFixed(1)}" r="3.4" style="--d:${(0.4 + (i / sl.length) * 1.1).toFixed(2)}s"><title>${fmtDay(g.day)} · ${g.win ? '승' : '패'} ${sgn(g.dm, 1)} → ${Math.round(g.mmr)}${g.champ ? ' · ' + g.champ : ''}</title></circle>`).join('');
   const last = v[v.length - 1], diff = last - first, w = wins(sl);
-  return `<div class="rp-mc"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${sl.length}경기 MMR 추이">
-      <defs><linearGradient id="rp-ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--rp-c1)" stop-opacity=".28"/><stop offset="1" stop-color="var(--rp-c1)" stop-opacity="0"/></linearGradient></defs>
+  const pts = [[X(0), Y(first), `시작 ${Math.round(first)}`], ...sl.map((g, i) => [+X(i + 1).toFixed(1), +Y(g.mmr).toFixed(1), `${fmtDay(g.day).slice(5)} · ${g.win ? '승' : '패'}${g.champ ? ' · ' + g.champ : ''} · ${sgn(g.dm, 1)} → ${Math.round(g.mmr)}`])], ex = X(v.length - 1), ey = Y(v[v.length - 1]);
+  return `<div class="rp-mc rp-chw"${chTip(W, H, pts)}><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${sl.length}경기 MMR 추이">
+      <defs><linearGradient id="rp-ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--tc);stop-opacity:.42"/><stop offset=".55" style="stop-color:var(--rp-c1);stop-opacity:.1"/><stop offset="1" style="stop-color:var(--rp-c1);stop-opacity:0"/></linearGradient>
+        <linearGradient id="mcLn" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--rp-c1)"/><stop offset="1" style="stop-color:var(--tc)"/></linearGradient>
+        <filter id="mcNeon" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
       ${grid}<line class="mc-base" x1="0" x2="${W}" y1="${Y(first).toFixed(1)}" y2="${Y(first).toFixed(1)}"/>
       <polygon class="mc-area" points="${X(0)},${H - padB} ${line} ${X(v.length - 1)},${H - padB}" fill="url(#rp-ar)"/>
-      <polyline class="mc-ln" points="${line}" pathLength="1"/>${dots}
-      <g class="mc-pk" transform="translate(${X(pk).toFixed(1)},${Y(v[pk]).toFixed(1)})"><circle r="7"/><text y="-12" text-anchor="middle">최고 ${Math.round(v[pk])}</text></g>
-    </svg></div>
+      <polyline class="mc-glow" points="${line}" pathLength="1" filter="url(#mcNeon)"/><polyline class="mc-ln" points="${line}" pathLength="1"/>${dots}
+      <circle class="mc-endp" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="5"/><circle class="mc-end" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.5"/>
+      <g class="mc-pk" transform="translate(${X(pk).toFixed(1)},${Y(v[pk]).toFixed(1)})"><circle r="7"/><text y="-12" text-anchor="middle">최고 ${Math.round(v[pk])}</text></g>${chCur(H)}
+    </svg><span class="rp-chtip mono" hidden></span></div>
     <div class="rp-mcf"><span>최근 <b class="mono">${sl.length}</b>판 <b class="mono ${diff >= 0 ? 'good' : 'bad'}">${sgn(Math.round(diff))}</b></span><span><i class="dw"></i>${w}승 <i class="dl"></i>${sl.length - w}패</span><span>통산 최고 <b class="mono">${Math.round(Math.max(s.mmrInit, ...s.hist.map((h) => h.mmr))).toLocaleString()}</b></span></div>`;
 }
 function champHTML(s) {
@@ -171,12 +201,12 @@ act('meTab', (d) => {
 // 줄마다: 등급 · 이름 · 표본 신뢰도(막대 3칸) · 리그 분포 속 내 위치(점) · 값 · 최근 10판 추세(▲▼) · 백분위
 const CF_TXT = { hi: '신뢰 높음', mid: '신뢰 보통', lo: '표본이 적어 참고용' };
 const cfHTML = (c) => (c ? `<i class="rp-cf ${c.lv}" title="표본 ${c.n}판 · ${CF_TXT[c.lv]}"><b></b><b></b><b></b></i>` : '');
-function distHTML(arr, me, lower) {
+function distHTML(arr, me, lower, cm) {
   if (!arr || arr.length < 3 || me === null || me === undefined) return '<span class="rp-dist na"></span>';
-  const all = [...arr, me], mn = Math.min(...all), mx = Math.max(...all), sp = mx - mn || 1;
+  const hasC = cm !== null && cm !== undefined, all = hasC ? [...arr, me, cm] : [...arr, me], mn = Math.min(...all), mx = Math.max(...all), sp = mx - mn || 1;
   const x = (v) => (mx === mn ? 50 : (lower ? (mx - v) / sp : (v - mn) / sp) * 100);
   const sorted = [...arr].sort((p, q) => p - q), med = sorted[Math.floor(sorted.length / 2)];
-  return `<span class="rp-dist" aria-hidden="true">${arr.map((v) => `<i style="left:${x(v).toFixed(1)}%"></i>`).join('')}<em style="left:${x(med).toFixed(1)}%"></em><u style="left:${x(me).toFixed(1)}%"></u></span>`;
+  return `<span class="rp-dist" aria-hidden="true">${arr.map((v) => `<i style="left:${x(v).toFixed(1)}%"></i>`).join('')}<em style="left:${x(med).toFixed(1)}%"></em>${hasC ? `<s style="left:${x(cm).toFixed(1)}%"></s>` : ''}<u style="left:${x(me).toFixed(1)}%"></u></span>`;
 }
 function trHTML(tr, worse, small = 0.04) {
   if (!tr) return '';
@@ -185,15 +215,17 @@ function trHTML(tr, worse, small = 0.04) {
   return `<em class="rp-tr ${good ? 'up' : 'dn'}" title="최근 10판(리플레이)이 그 전보다 ${up ? '높아요' : '낮아요'}">${up ? '▲' : '▼'}${esc(tr.txt)}</em>`;
 }
 // 등급 줄을 누르면 지표 설명 창(meGr): 줄마다 넘긴 자료를 GT에 모아 두고 번호로 꺼낸다(화면을 다시 그릴 때 비움)
-const GT = [];
+const GT = []; let GTK = {}; // GTK: 지표 키 → GT 번호(레이더 꼭짓점을 누르면 같은 설명 창)
 function gTile(t, i) {
-  const tip = [t.title, t.sub, t.c ? `표본 ${t.c.n}판 · ${CF_TXT[t.c.lv]}` : ''].filter(Boolean).join(' · '), gi = GT.push(t) - 1;
-  return `<div class="rp-gr g-${t.g || 'na'}${t.c?.lv === 'lo' ? ' lo' : ''}" style="--i:${i}" role="button" tabindex="0" data-a="meGr" data-i="${gi}" aria-label="${esc(t.label)} 지표 설명 보기"${tip ? ` title="${esc(tip)} · 눌러서 자세히"` : ''}><b class="rp-gl">${t.g || '—'}</b><span class="rp-grn">${esc(t.label)}${cfHTML(t.c)}</span>${distHTML(t.dist, t.me, t.lower)}<strong class="mono">${t.val}${trHTML(t.tr, t.worse, t.small)}</strong><small class="mono">${t.p === null || t.p === undefined ? '—' : t.p >= 50 ? `상위 ${topPct(t.p)}%` : `하위 ${t.p || 1}%`}</small></div>`;
+  const tip = [t.title, t.sub, t.c ? `표본 ${t.c.n}판 · ${CF_TXT[t.c.lv]}` : ''].filter(Boolean).join(' · '), gi = GT.push(t) - 1; if (t.key) GTK[t.key] = gi;
+  const cm = t.cmp ? `<i class="rp-vsg g-${t.cmp.g || 'na'}" title="${esc(t.cmp.name)} ${esc(String(t.cmp.val))}">${t.cmp.g || '—'}</i>` : '';
+  return `<div class="rp-gr g-${t.g || 'na'}${t.c?.lv === 'lo' ? ' lo' : ''}" style="--i:${i}" role="button" tabindex="0" data-a="meGr" data-i="${gi}" aria-label="${esc(t.label)} 지표 설명 보기"${tip ? ` title="${esc(tip)} · 눌러서 자세히"` : ''}><b class="rp-gl">${t.g || '—'}</b><span class="rp-grn">${esc(t.label)}${cfHTML(t.c)}${cm}</span>${distHTML(t.dist, t.me, t.lower, t.cmp?.me)}<strong class="mono">${t.val}${trHTML(t.tr, t.worse, t.small)}</strong><small class="mono">${t.p === null || t.p === undefined ? '—' : t.p >= 50 ? `상위 ${topPct(t.p)}%` : `하위 ${t.p || 1}%`}</small></div>`;
 }
 function gGroup(title, en, tiles, note = '') {
   const ok = tiles.filter((t) => t.g);
   const cnt = ['S', 'A', 'B', 'C', 'D'].map((g) => [g, ok.filter((t) => t.g === g).length]).filter(([, n]) => n);
-  return `<div class="rp-card rv rp-gg"><header><h3>${title} <small class="mono">${en}</small></h3><span class="grow"></span><span class="rp-gcnt">${cnt.map(([g, n]) => `<i class="g-${g}">${g}<b class="mono">${n}</b></i>`).join('')}</span></header>
+  const top = cnt.length && (cnt[0][0] === 'S' || cnt[0][0] === 'A') ? ` ag g-${cnt[0][0]}` : '';
+  return `<div class="rp-card rv rp-gg${top}">${top ? '<i class="rp-aura" aria-hidden="true"></i>' : ''}<header><h3>${title} <small class="mono">${en}</small></h3><span class="grow"></span><span class="rp-gcnt">${cnt.map(([g, n]) => `<i class="g-${g}">${g}<b class="mono">${n}</b></i>`).join('')}</span></header>
     ${tiles.length ? `<div class="rp-grs">${tiles.map(gTile).join('')}</div>` : `<p class="rp-empty">${note || '데이터가 아직 부족해요.'}</p>`}</div>`;
 }
 // 실력 대비 결과: 기대 승수(경기 전 예상 승률의 합) vs 실제 승수. 회색 띠 = 운으로 설명되는 범위(±2 표준편차)
@@ -217,7 +249,12 @@ function expCard(E, s) {
       <p class="rp-exm mono">운 범위 ±${(2 * E.sd).toFixed(1)}승 · 승률 ${r0(wr)}% (오차 ±${r0(me)}%p) · ${E.n}판${E.p !== null ? ` · 리그 ${E.p >= 50 ? `상위 ${topPct(E.p)}%` : `하위 ${E.p || 1}%`}` : ''}</p>
       <div class="rp-exd"><small>리그 분포 속 내 위치(10판당 예상보다 더 이긴 수)</small>${distHTML(E.dist, E.me, false)}</div>
     </div>
-    <div class="rp-exc"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="실제 승수 − 기대 승수 누적 추이"><polygon class="ex-band" points="${up.concat(dn).join(' ')}"/><line class="ex-0" x1="${pad}" x2="${W - pad}" y1="${Y(0)}" y2="${Y(0)}"/><path class="ex-ln ${d >= 0 ? 'pos' : 'neg'}" d="${line}" pathLength="1"/><circle class="ex-dot" cx="${X(n - 1).toFixed(1)}" cy="${Y(last.d).toFixed(1)}" r="4"/></svg>
+    <div class="rp-exc rp-chw ${d >= 0 ? 'pos' : 'neg'}"${chTip(W, H, E.ser.map((p, i) => [+X(i).toFixed(1), +Y(p.d).toFixed(1), `${i + 1}번째 판 · 실제 − 기대 ${p.d >= 0 ? '+' : '−'}${Math.abs(p.d).toFixed(1)}승 · 운 범위 ±${p.band.toFixed(1)}`]))}><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="실제 승수 − 기대 승수 누적 추이">
+      <defs><linearGradient id="exAr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ex-s0"/><stop offset="1" class="ex-s1"/></linearGradient></defs>
+      <polygon class="ex-band" points="${up.concat(dn).join(' ')}"/><line class="ex-0" x1="${pad}" x2="${W - pad}" y1="${Y(0)}" y2="${Y(0)}"/>
+      <path class="ex-ar" d="${line} L${X(n - 1).toFixed(1)} ${Y(0).toFixed(1)} L${X(0).toFixed(1)} ${Y(0).toFixed(1)}Z" fill="url(#exAr)"/>
+      <path class="ex-glow ${d >= 0 ? 'pos' : 'neg'}" d="${line}" pathLength="1"/><path class="ex-ln ${d >= 0 ? 'pos' : 'neg'}" d="${line}" pathLength="1"/>
+      <circle class="ex-pul" cx="${X(n - 1).toFixed(1)}" cy="${Y(last.d).toFixed(1)}" r="4"/><circle class="ex-dot" cx="${X(n - 1).toFixed(1)}" cy="${Y(last.d).toFixed(1)}" r="4"/>${chCur(H)}</svg><span class="rp-chtip mono" hidden></span>
       <p class="rp-foot">선 = (실제 승 − 기대 승) 누적 · 회색 띠 = 운으로 설명되는 범위 · 띠 위로 벗어나면 실력으로 더 이기는 중</p></div></div></div>`;
 }
 const AX_HOW = { wr: '랭크에 반영된 경기의 승률이에요.', form: '가장 최근 10판의 승률이에요(5판 이상일 때).', clutch: '경기 전 라인 점수로 본 우리 팀 예상 승률이 45% 아래였던 판의 승률이에요. 불리한 판을 뒤집는 힘이에요.', stable: '경기 전 예상 승률이 55%를 넘던 판의 승률이에요. 이길 판을 놓치지 않는 힘이에요.' };
@@ -229,9 +266,8 @@ function laneTile(x, ln, st, id) {
 }
 // 핵심 스탯은 플레이·라인 지표와 겹치지 않는 6개만(분당 골드·CS = 성장, 분당 시야 = 시야, 분당 데스 = 생존, 맞라인 골드 = 라인전)
 const SG_SHOW = ['inb', 'kda', 'kp', 'dmgSh', 'dpm', 'mvpR'];
-function gradeBoard(st, id, An, s) {
+function boardTiles(st, id, An, ln) {
   const M = An.M, n = M.n, L = league(st).ms, T = trendAgg(st, id), ok = (x) => x !== null && x !== undefined;
-  GT.length = 0;
   const axv = (a) => (a.v === null ? '—' : a.k === 'pool' ? `${a.v}종` : a.k === 'ovr' ? a.v : `${r0(a.v)}%`), pc = (v) => `${r0(v)}%`;
   const res = An.ax.filter((a) => a.k !== 'ovr' && a.k !== 'pool').map((a) => ({ grp: '결과 지표', key: a.k, label: a.label, val: axv(a), p: a.p, g: gradeOf(a.p), sub: a.desc, c: conf(M.sn[a.k] ?? n), dist: L.map((m) => adj(m, a.k)).filter(ok), me: adj(M, a.k),
     how: AX_HOW[a.k], fmt: pc, raw: L.map((m) => m[a.k]).filter(ok), rv: a.v, pm: a.v, pa: adj(M, a.k), pf: pc, mu: SHRINK[a.k]?.[0], K: SHRINK[a.k]?.[1] }));
@@ -239,10 +275,34 @@ function gradeBoard(st, id, An, s) {
     return { grp: '플레이 지표', key: ck, label, val: c.v === null ? '—' : r0(c.v), p: c.p, g: gradeOf(c.p), title: CAT_DESC[k], c: conf(An.A.n), dist: L.map((m) => adj(m, ck)).filter(ok), me: adj(M, ck), tr, small: 0.03,
       how: CAT_DESC[k] + (k === 'lane' ? ' · 맞라인 상대 수준 보정 후' : ''), fmt: r0, raw: L.map((m) => m[ck]).filter(ok), rv: c.v, pm: c.v, pa: adj(M, ck), pf: r0, mu: 100, K: SHRINK[ck][1] }; }) : [];
   const sg = statGrades(st, id).filter((x) => SG_SHOW.includes(x.k)).map((x) => ({ ...x, grp: '핵심 스탯', key: x.k, how: SG_HOW[x.k], pf: x.mu === 100 ? (v) => `지수 ${r0(v)}` : x.fmt }));
-  const ln = s.mainLane, R = laneReport(st, id, ln);
-  const lane = R.items.map((x) => laneTile(x, ln, st, id));
+  const R = laneReport(st, id, ln);
+  const lane = R.items.map((x) => ({ ...laneTile(x, ln, st, id), key: 'L:' + x.k }));
+  return { res, play, sg, lane };
+}
+// 두 사람 비교: 고른 선수의 같은 지표를 내 줄에 겹친다(등급 칩·분포 위 파란 점·설명 창 한 줄). CMP는 보고 있는 선수(CMPF)에 묶임
+let CMP = '', CMPF = '';
+function radArgs(st, id, An, cat) {
+  const cid = cmpId(id, st), C = cid ? analyze(st, cid) : null;
+  return [cat ? Object.values(An.cat) : An.ax, C ? (cat ? Object.values(C.cat) : C.ax) : null, cid ? st.P[cid].name : '', cat];
+}
+const cmpId = (id, st) => (CMP && CMPF === id && CMP !== id && st.P[CMP]?.g ? CMP : '');
+function gradeBoard(st, id, An, s) {
+  GT.length = 0; GTK = {};
+  const ln = s.mainLane, B = boardTiles(st, id, An, ln), cid = cmpId(id, st);
+  let vs = { up: 0, dn: 0, eq: 0 };
+  if (cid) {
+    const C = boardTiles(st, cid, analyze(st, cid), ln), nm = st.P[cid].name;
+    for (const g of ['res', 'play', 'sg', 'lane']) {
+      const m = Object.fromEntries(C[g].map((t) => [t.key, t]));
+      for (const t of B[g]) { const o = m[t.key]; if (!o || o.p === null || o.p === undefined) continue; t.cmp = { name: nm, g: o.g, val: o.val, me: o.me, p: o.p };
+        if (t.p !== null && t.p !== undefined) { const d = t.p - o.p; if (d >= 5) vs.up++; else if (d <= -5) vs.dn++; else vs.eq++; } }
+    }
+  }
+  const { res, play, sg, lane } = B;
+  const cbar = cid ? `<div class="rp-cmpbar on"><span class="rp-cmpv"><i class="rp-cmpdot"></i>vs <b>${esc(st.P[cid].name)}</b></span><span class="rp-cmps"><em class="good">앞섬 <b class="mono">${vs.up}</b></em><em>비슷 <b class="mono">${vs.eq}</b></em><em class="bad">뒤짐 <b class="mono">${vs.dn}</b></em></span><span class="grow"></span><button class="btn ghost xs" data-a="meCmpPick">${ic('swap')}바꾸기</button><button class="btn ghost xs" data-a="meCmpOff">${ic('x')}끄기</button></div>`
+    : `<div class="rp-cmpbar"><button class="btn ghost xs" data-a="meCmpPick">${ic('players')}다른 선수와 겹쳐 보기</button><small>등급표·레이더에 같은 지표를 겹쳐서 비교해요(백분위 5 이상 차이 = 앞섬·뒤짐)</small></div>`;
   const key = `<p class="rp-gkey">등급 S 상위 15% · A 35% · B 60% · C 80% · D 그 아래 · 판수가 적으면 리그 평균 쪽으로 보정해서 매겨요 · 줄을 누르면 자세히 <span class="rp-gks">${cfHTML(conf(30))} 표본 30판↑ ${cfHTML(conf(12))} 12판↑ ${cfHTML(conf(1))} 참고용</span><span class="rp-gks"><span class="rp-dist demo"><i style="left:15%"></i><i style="left:40%"></i><i style="left:62%"></i><em style="left:40%"></em><u style="left:84%"></u></span> 점 = 리그 선수 · 금색 = 나 · 세로선 = 중간값 · 오른쪽일수록 좋음 · ▲▼ 최근 10판 추세</span></p>`;
-  return `${expCard(expected(st, id), s)}${key}<div class="rp-gbd">
+  return `${expCard(expected(st, id), s)}${cbar}${key}<div class="rp-gbd">
     ${gGroup('결과 지표', 'RESULTS', res)}
     ${gGroup('플레이 지표', 'PLAY', play, '리플레이가 3판 이상 쌓이면 라인전·교전·성장·시야·생존·팀 기여 등급이 매겨져요.')}
     ${gGroup('핵심 스탯', 'CORE STATS', sg, '리플레이가 올라간 경기가 있어야 스탯 등급이 매겨져요.')}
@@ -253,7 +313,7 @@ function gradeBoard(st, id, An, s) {
 function winHTML(Wg) {
   if (!Wg || !Wg.items.length) return '<p class="rp-empty">리플레이가 있는 승·패가 각각 3판 이상이면 이길 때와 질 때의 차이를 보여 줘요.</p>';
   const mx = Math.max(...Wg.items.map((x) => Math.abs(x.rel)), 0.01), t = Wg.items[0];
-  return `<p class="rp-say sm">이긴 ${Wg.nw}판과 진 ${Wg.nl}판을 비교하면 가장 크게 달라지는 건 ${esc(t.label)}예요(이길 때 ${esc(t.w)} · 질 때 ${esc(t.l)}). 이 지표를 이길 때 수준으로 유지하는 게 가장 확실한 승리 공식이에요.</p>
+  return `<p class="rp-say sm">이긴 ${Wg.nw}판과 진 ${Wg.nl}판을 비교하면 가장 크게 달라지는 건 ${esc(t.label)}${jo(t.label, '이에요', '예요').slice(t.label.length)}(이길 때 ${esc(t.w)} · 질 때 ${esc(t.l)}). 이 지표를 이길 때 수준으로 유지하는 게 가장 확실한 승리 공식이에요.</p>
     <div class="rp-wf"><div class="rp-wfh"><span></span><small>이길 때</small><small>질 때</small><span></span></div>${Wg.items.map((x, i) => `<div class="rp-wfr" style="--i:${i}"><span>${esc(x.label)}</span><b class="mono">${esc(x.w)}</b><b class="mono l">${esc(x.l)}</b><span class="rp-wfb"><i class="${x.rel >= 0 ? 'up' : 'dn'}" style="--w:${(Math.abs(x.rel) / mx / 2).toFixed(3)}"></i><em></em></span></div>`).join('')}</div>
     <p class="rp-foot">값 = 그 판들의 평균 · 막대 = 이길 때 쪽으로 얼마나 좋아지는지(분당 데스는 적을수록 좋음)</p>`;
 }
@@ -300,6 +360,7 @@ function popHTML(t) {
   const rk = t.p === null || t.p === undefined ? '—' : t.p >= 50 ? `상위 ${topPct(t.p)}%` : `하위 ${t.p || 1}%`;
   const kv = [['내 값', t.val], ['리그 평균', avg === null ? '—' : fmt(avg)], ['리그 최고', best === null ? '—' : fmt(best)], ['리그 순위', rk]];
   const li = [];
+  if (t.cmp) li.push(`<b>비교</b> ${esc(t.cmp.name)} ${esc(String(t.cmp.val))} · <span class="rp-vsg g-${t.cmp.g || 'na'}">${t.cmp.g || '—'}</span> · ${t.cmp.p >= 50 ? `상위 ${topPct(t.cmp.p)}%` : `하위 ${t.cmp.p || 1}%`}`);
   if (t.c) li.push(`<b>표본</b> ${t.c.n}판 · ${CF_TXT[t.c.lv]} ${cfHTML(t.c)}`);
   if (t.opp !== null && t.opp !== undefined && ok(t.rv)) li.push(`<b>상대 수준 보정</b> 실제 ${esc(fmt(t.rv))} → 보정 ${esc(fmt(t.opp))}${t.opp > t.rv + 0.005 ? ' · 강한 상대를 자주 만나 보정 후 더 높아요' : t.opp < t.rv - 0.005 ? ' · 약한 상대를 자주 만나 보정 후 낮아져요' : ''}`);
   if (t.K && ok(t.pa) && ok(t.pm) && t.c) { const w = t.c.n / (t.c.n + t.K); li.push(`<b>판수 보정</b> 내 값 비중 ${r0(w * 100)}%(가상 평균 ${t.K}판을 더해 계산) · 등급용 값 ${esc(String(t.pf(t.pm)))} → <em>${esc(String(t.pf(t.pa)))}</em>${w < 0.7 ? ' · 판이 쌓이면 실제 값에 가까워져요' : ''}`); }
@@ -308,10 +369,13 @@ function popHTML(t) {
   return `<div class="rp rp-pop g-${t.g || 'na'}"><header class="rp-poph"><b class="rp-gl">${t.g || '—'}</b><div><small class="mono">${esc(t.grp || '')}</small><h3>${esc(t.label)}</h3></div><button class="btn ghost xs" data-a="close" aria-label="닫기">${ic('x')}</button></header>
     ${t.how ? `<p class="rp-pophow">${esc(t.how)}</p>` : ''}
     <div class="rp-popkv">${kv.map(([k, v]) => `<span><small>${k}</small><b class="mono">${esc(String(v))}</b></span>`).join('')}</div>
-    <div class="rp-popd">${distHTML(t.dist, t.me, t.lower)}<small>점 = 리그 선수(판수 보정값) · 금색 = 나 · 세로선 = 중간값 · 오른쪽일수록 좋음</small></div>
+    <div class="rp-popd">${distHTML(t.dist, t.me, t.lower, t.cmp?.me)}<small>점 = 리그 선수(판수 보정값) · 금색 = 나${t.cmp ? ` · 파랑 = ${esc(t.cmp.name)}` : ''} · 세로선 = 중간값 · 오른쪽일수록 좋음</small></div>
     ${li.length ? `<ul class="rp-popl">${li.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}${vo}</div>`;
 }
-act('meGr', (d) => { const t = GT[+d.i]; if (t) modal(popHTML(t), 'rp-pops'); });
+act('meCmpPick', () => { const id = myId(); modal(`${mh('누구와 비교할까요?')}<p class="mut sm">고른 선수의 등급·분포 위치·레이더가 내 것 위에 겹쳐 보여요. 아무것도 저장되지 않아요.</p>${picker(CMPF === id ? CMP : '').replaceAll('data-a="meSet"', 'data-a="meCmp"')}`, 'me-sheet'); });
+act('meCmp', (d) => { CMPF = myId(); CMP = d.id === CMPF ? '' : d.id; closeModal(); refresh(); });
+act('meCmpOff', () => { CMP = ''; refresh(); });
+act('meGr', (d) => { const t = GT[d.k ? GTK[d.k] ?? -1 : +d.i]; if (t) modal(popHTML(t), 'rp-pops'); });
 document.addEventListener('keydown', (e) => { const el = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-a="meGr"]'); if (el) { e.preventDefault(); el.click(); } });
 act('meLT', (d) => { LT = d.l; const el = document.querySelector('.rp-lane-box'); if (!el) return refresh(); const id = myId(), st = curSt(); el.innerHTML = laneTabs(st, st.P[id] || S.st.P[id], id); el.querySelectorAll('.rv').forEach((e) => e.classList.add('in')); });
 const curSt = () => (MODE === 'sz' && S.st.matches.length ? szStats(szCur()).st : S.st);
@@ -350,8 +414,9 @@ page('me', {
     const hasPf = A && A.n >= 1, rs = perf(st).byPid[id] || [];
     const rv = An.review;
     return `<div class="rp" style="--tc:${LANE_COLOR[base.mainLane]}">
-    <section class="rp-cover" style="--img:url('${artUrl(sig)}')">
-      <i class="rp-art" aria-hidden="true"></i><i class="rp-veil" aria-hidden="true"></i><i class="rp-scan" aria-hidden="true"></i><span class="rp-dust" aria-hidden="true">${'<i></i>'.repeat(10)}</span>
+    <section class="rp-cover" style="--img:url('${artUrl(sig)}');--glow:${(0.35 + 0.65 * Math.min(1, Math.max(0, s.rg ? (s.wr - 38) / 26 : 0.3))).toFixed(2)}">
+      <i class="rp-art" aria-hidden="true"></i><i class="rp-rays" aria-hidden="true"></i><i class="rp-veil" aria-hidden="true"></i><i class="rp-scan" aria-hidden="true"></i><span class="rp-dust" aria-hidden="true">${'<i></i>'.repeat(10)}</span>
+      <span class="rp-motes" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--t:${(7 + ((i * 5) % 7)).toFixed(1)}s;--dl:${((i * 1.7) % 9).toFixed(1)}s;--z:${(0.6 + ((i * 3) % 5) * 0.2).toFixed(1)}"></i>`).join('')}</span>
       <div class="rp-top"><span class="rp-tag mono"><i class="rp-live"></i>SCOUTING REPORT${r ? ` · NO.${String(r).padStart(2, '0')}` : ''}</span><span class="rp-conf mono">CONFIDENTIAL</span><span class="grow"></span>${modeTabs}<div class="rp-btns">${btns}</div></div>
       <div class="rp-id">
         <span class="rp-lane">${LANE_ICON[base.mainLane]}</span>
@@ -377,7 +442,7 @@ page('me', {
     <div class="rp-pane" data-t="ana"${TAB === 'ana' ? '' : ' hidden'}>
     ${chap('02', 'EXECUTIVE SUMMARY', '요약', `<div class="rp-sum">
       ${card('verdict', 'mega', '분석관 총평', `<p class="rp-say">${esc(An.sum)}</p><p class="rp-meta mono">${MODE === 'sz' ? esc(szName(szk)) : '통산'} · ${An.M.n}판 · 리플레이 ${A ? A.n : 0}판 · 비교 대상 ${An.L.n}명</p>`)}
-      ${card('radar', 'star', hasPf && A.n >= 3 ? '플레이 지표 레이더' : '능력치 레이더', radar(hasPf && A.n >= 3 ? Object.values(An.cat) : An.ax), '<small class="mut">리그 백분위</small>')}
+      ${card('radar', 'star', hasPf && A.n >= 3 ? '플레이 지표 레이더' : '능력치 레이더', radar(...radArgs(st, id, An, hasPf && A.n >= 3)), '<small class="mut">리그 백분위</small>')}
       ${rv ? card('review wide', 'cal', `지난 내전 리뷰 <small class="mono">${fmtDay(rv.day)}</small>`, `<p class="rp-say">${esc(rv.text)}</p><div class="rp-rvg">${rv.D.map((g) => `<button class="rp-rvm ${g.win ? 'w' : 'l'}" data-a="matchDetail" data-id="${g.m.id}" title="${g.win ? '승' : '패'}${g.champ ? ' · ' + esc(g.champ) : ''}${g.pf ? ` · ${g.pf.inb.toFixed(2)}인분` : ''}">${g.champ ? champIcon(g.champ) : LANE_ICON[g.lane]}<b>${g.win ? 'W' : 'L'}</b>${g.pf?.mvp ? '<em>MVP</em>' : g.pf?.ace ? '<em class="a">ACE</em>' : ''}</button>`).join('')}</div>`) : ''}
     </div>`)}
     <div class="rp-sw">
@@ -409,7 +474,7 @@ page('me', {
     rp.classList.toggle('now', !entering); rp.classList.toggle('still', calm()); // now: 다시 그릴 때는 등장 효과 없이 바로 · still: 가벼운 모드·동작 줄이기면 움직임 모두 끔
     if (entering) countUp(rp.querySelector('.rp-cover'));
     reveal(main, entering);
-    spot();
+    spot(); chartHover();
   },
 });
 
