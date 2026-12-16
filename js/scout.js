@@ -234,7 +234,8 @@ export function laneReport(st, id, lane) {
     const arr = peers.map((x) => x.v[k]).filter((x) => x !== null && x !== undefined);
     let p = null; if (arr.length >= 3) { let b = 0, t = 0; for (const x of arr) { if (lower ? x > v : x < v) b++; else if (x === v) t++; } p = Math.round(((b + t / 2) / arr.length) * 100); }
     const ratio = k === 'laneG' || k === 'laneC' ? v / 0.5 : base ? v / base : 1;
-    return { k, name, v: fmt(v), base: fmt(base), p, g: gradeOf(p), good: lower ? ratio < 0.9 : ratio > 1.1, bad: lower ? ratio > 1.12 : ratio < 0.9, ratio };
+    const T = trendAgg(st, id, lane), a2 = T ? T.r.v[k] : null, b2 = T ? T.p.v[k] : null, tr = a2 !== null && a2 !== undefined && b2 !== null && b2 !== undefined ? { d: a2 - b2, rel: b2 ? (a2 - b2) / Math.abs(b2) : 0, txt: fmt(Math.abs(a2 - b2)).replace(/:\d+$/, '') } : null;
+    return { k, name, v: fmt(v), base: fmt(base), p, g: gradeOf(p), dist: arr, me: v, lower: !!lower, worse: !!lower, tr, c: conf(A.n), good: lower ? ratio < 0.9 : ratio > 1.1, bad: lower ? ratio > 1.12 : ratio < 0.9, ratio };
   }).filter(Boolean);
   const ps = items.map((x) => x.p).filter((x) => x !== null), sc = ps.length ? mean(ps) : null;
   const grade = gradeOf(sc === null ? null : Math.round(sc));
@@ -287,18 +288,49 @@ export const STAT_KEYS = [
   ['laneG', '맞라인 골드', (A) => A.v.laneG, SF.rt, (A) => A.v.laneG, () => '맞라인 = 50:50'],
   ['mvpR', 'MVP 비율', (A) => A.mvp / A.n, SF.p, (A) => A.mvp / A.n, (A) => `MVP ${A.mvp} · ACE ${A.ace} · ${A.n}판`],
 ];
+// 최근 추세: 리플레이 기록 최근 10판 vs 그 전(5판 이상일 때만)
+export function trendAgg(st, id, lane = '') {
+  const o = memo(st); (o.tr ||= {}); const key = id + '|' + lane;
+  if (key in o.tr) return o.tr[key];
+  const P = perf(st), rs = (P.byPid[id] || []).filter((r) => !lane || r.lane === lane);
+  return (o.tr[key] = rs.length >= 15 ? { r: aggRows(rs.slice(-10), P.LA), p: aggRows(rs.slice(0, -10), P.LA) } : null);
+}
+// 표본 신뢰도: 30판↑ 높음 · 12판↑ 보통 · 그 아래 낮음(참고용)
+export const conf = (n) => ({ n, lv: n >= 30 ? 'hi' : n >= 12 ? 'mid' : 'lo' });
 export function statGrades(st, id) {
   const o = memo(st); (o.sg ||= {});
   if (o.sg[id]) return o.sg[id];
   const A = agg(st, id); if (!A) return (o.sg[id] = []);
   const peers = (o.sgPeers ||= Object.keys(perf(st).byPid).map((pid) => agg(st, pid)).filter((x) => x && x.n >= 3));
+  const T = trendAgg(st, id);
   return (o.sg[id] = STAT_KEYS.map(([k, label, val, fmt, pv, sub]) => {
-    const v = val(A), me = pv(A);
-    if (v === null || v === undefined || Number.isNaN(v)) return { k, label, val: '—', sub: '', p: null, g: null };
+    const v = val(A), me = pv(A), c = conf(A.n);
+    if (v === null || v === undefined || Number.isNaN(v)) return { k, label, val: '—', sub: '', p: null, g: null, c };
     const arr = peers.map(pv).filter((x) => x !== null && x !== undefined && !Number.isNaN(x));
     let p = null; if (arr.length >= 3 && me !== null && me !== undefined) { let b = 0, t = 0; for (const x of arr) { if (x < me) b++; else if (x === me) t++; } p = Math.round(((b + t / 2) / arr.length) * 100); }
-    return { k, label, val: fmt(v), sub: sub(A), p, g: gradeOf(p) };
+    let tr = null; if (T) { const a = val(T.r), b = val(T.p); if (a !== null && b !== null && a !== undefined && b !== undefined && !Number.isNaN(a) && !Number.isNaN(b)) tr = { d: a - b, rel: b ? (a - b) / Math.abs(b) : 0, txt: fmt(Math.abs(a - b)).replace(/:\d+$/, '') }; }
+    return { k, label, val: fmt(v), sub: sub(A), p, g: gradeOf(p), c, dist: arr, me, lower: false, worse: k === 'dthpm', tr };
   }));
+}
+// 기대 승수: 경기 전 예상 승률(그때 라인 점수로 본 우리 팀 승률)의 합 vs 실제 승수. 운으로 설명되는 폭 = ±2 표준편차
+export function expected(st, id) {
+  const G = myGames(st, id); if (G.length < 5) return null;
+  let exp = 0, act = 0, vr = 0; const ser = [];
+  for (const g of G) { exp += g.myP; vr += g.myP * (1 - g.myP); act += g.win ? 1 : 0; ser.push({ d: act - exp, band: 2 * Math.sqrt(vr) }); }
+  const sd = Math.sqrt(vr), diff = act - exp, M = metrics(st, id);
+  return { n: G.length, exp, act, diff, sd, z: sd ? diff / sd : 0, ser, p: pctile(st, 'exceed', M.exceed), dist: league(st).ms.map((m) => m.exceed).filter((x) => x !== null && x !== undefined), me: M.exceed };
+}
+// 승리 공식: 이긴 판과 진 판의 핵심 스탯 차이(상대 차이가 큰 순)
+export function winGap(st, id) {
+  const P = perf(st), rs = P.byPid[id] || [], w = rs.filter((r) => r.win), l = rs.filter((r) => !r.win);
+  if (w.length < 3 || l.length < 3) return null;
+  const aw = aggRows(w, P.LA), al = aggRows(l, P.LA);
+  const out = STAT_KEYS.filter(([k]) => k !== 'mvpR' && k !== 'inb').map(([k, label, val, fmt]) => {
+    const a = val(aw), b = val(al); if (a === null || b === null || a === undefined || b === undefined || Number.isNaN(a) || Number.isNaN(b)) return null;
+    const base = (Math.abs(a) + Math.abs(b)) / 2 || 1, rel = (a - b) / base;
+    return { k, label, w: fmt(a), l: fmt(b), rel: k === 'dthpm' ? -rel : rel, raw: [a, b] };
+  }).filter(Boolean).sort((x, y) => Math.abs(y.rel) - Math.abs(x.rel));
+  return { nw: w.length, nl: l.length, items: out.slice(0, 5) };
 }
 
 export function analyze(st, id) {
@@ -437,9 +469,9 @@ export function analyze(st, id) {
   else {
     const name = s.name, lane = LANE_NAME[s.mainLane], a = str[0], b = wk[0];
     sum.push(pick([
-      `${jo(name, '은', '는')} ${n}판 ${wins(G)}승을 기록한 ${lane} 주력${grade ? `으로, 리그 안 종합 평가는 ${grade}등급이에요` : '이에요'}.`,
-      `${n}판을 치른 지금, ${name}님의 종합 평가는 ${grade ? `${grade}등급` : '아직 보류'}${A && A.n >= 3 ? `, 평균 ${A.inb.toFixed(2)}인분` : ''}이에요.`,
-      `${lane} 주력 ${name}님. 통산 ${n}판 ${wins(G)}승${grade ? `, 리그 안에서는 ${grade}등급` : ''}으로 평가돼요.`,
+      `${jo(name, '은', '는')} ${n}판 ${wins(G)}승을 기록한 ${lane} 주력이에요.`,
+      `${n}판을 치른 지금, ${name}님은 승률 ${r0(M.wr)}%${A && A.n >= 3 ? `, 평균 ${A.inb.toFixed(2)}인분` : ''}을 기록하고 있어요.`,
+      `${lane} 주력 ${name}님. 통산 ${n}판 ${wins(G)}승이에요.`,
     ], seed + 'a'));
     if (a) sum.push(pick([
       `가장 큰 무기는 ${q(a.t, '이에요', '예요')}(${a.ev}). ${a.body.split('. ')[0]}.`,
