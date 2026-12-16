@@ -1,10 +1,11 @@
 // 시작점 + 홈 / 랭킹 / 경기 기록 / 챔피언 화면
 import { FIREBASE_CONFIG, MAINT } from './config.js';
+import { col } from './core.js';
 import { createStore } from './store.js';
 import { cardChamp, prefetchChamps, isAdmin, sha, baseChamp, calm } from './core.js';
 import { S, page, act, ddMenu, cho, esc, settings, pname, go, refresh, initShell, loadChamps, fmtDT, fmtDay, wr, wrClass, wrBar, dots, streak, laneTag, titleChips, champIcon, tileUrl, artUrl, sigChamp, toast, download, csv, needAdmin, history, flipSides, modal, closeModal, mh, ic, logo, countUp, LANES, LANE_NAME, LANE_ICON, pct } from './core.js';
 import { initSocial, renderChat, renderPresence, onMeta, chatStartsOpen, online } from './social.js';
-import { duoRank, dayKey, szCur, szList, szName, szShort, szNo, szMonths, normLog, SC_MAX } from './stats.js';
+import { duoRank, dayKey, szCur, szList, szName, szShort, szNo, szMonths, normLog, SC_MAX, seasonCompute, ovrOf } from './stats.js';
 import { watchDice } from './dice.js';
 import { watchBoard, boardLive, boardNow } from './board.js';
 import { orbHTML, orbMount, orbSweep, orbIdx, size as orbSize } from './home.js'; // 홈 가운데 스킨 구
@@ -547,87 +548,102 @@ page('home', {
   },
 });
 
-// ---------- 랭킹 ----------
-const LB = { view: 'all', sort: 'srk', dir: -1, min: 1, sz: 'cur' }; // 기본: 이번 시즌 · 시즌 순위 · 1판 이상 뛴 선수만. sz: 'cur'(이번 시즌) | 시즌 키(예: 2026Q4) | 'all'(통산)
+// ---------- 랭킹(2026-12-16 개편: 내 페이지 같은 남색·금색 '리그 순위표', css/p-rank.css) ----------
+// 머리(리그 한 줄 요약) · 시즌 고르기 · 시상대(2·1·3) · 순위표(순위 변동 ▲▼ · 주라인 · 최근 5판+연승/연패 · MMR 미니 그래프 · OVR · 대표 챔피언 초상화). 휴대폰은 카드형 줄
+const LB = { view: 'all', sort: 'srk', dir: -1, sz: 'cur' }; // 기본: 이번 시즌 · 시즌 순위. sz: 'cur'(이번 시즌) | 시즌 키(예: 2026Q4) | 'all'(통산)
+// MMR 미니 그래프: 최근 12판(+시작점) MMR. 오르면 초록·내리면 분홍, 끝점 빛
+function spark(s, W = 84, H = 26) {
+  const v = [s.hist.length > 12 ? s.hist[s.hist.length - 13].mmr : s.mmrInit, ...s.hist.slice(-12).map((h) => h.mmr)];
+  if (v.length < 3) return '<span class="lb-spk none"></span>';
+  const lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1, X = (i) => 2 + (i / (v.length - 1)) * (W - 4), Y = (y) => H - 3 - ((y - lo) / r) * (H - 6);
+  const pts = v.map((y, i) => `${X(i).toFixed(1)},${Y(y).toFixed(1)}`).join(' '), up = v[v.length - 1] >= v[0];
+  return `<svg class="lb-spk ${up ? 'up' : 'dn'}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><polyline class="g" points="${pts}"/><polyline points="${pts}"/><circle cx="${X(v.length - 1).toFixed(1)}" cy="${Y(v[v.length - 1]).toFixed(1)}" r="2.4"/></svg>`;
+}
+const mmrCell = (s) => `<span class="lb-mmr">${spark(s)}<span><b class="mono" data-live="mmr:${s.id}">${Math.round(s.mmr).toLocaleString()}</b>${s.g ? `<small class="mono ${s.mmrLast >= 0 ? 'good' : 'bad'}">${s.mmrLast >= 0 ? '▲' : '▼'}${Math.abs(Math.round(s.mmrLast))}</small>` : ''}</span></span>`;
 const COLS = {
   all: [
     ['g', '판', (s) => s.g, (s) => `<span class="mono">${s.g}</span>`],
     ['wr', '승률', (s) => (s.rg ? s.wr : -1), (s) => wrBar(s.rw, s.rg) + (s.rg < s.g ? '<small class="wr-rs" title="승률 초기화권 사용 · 그 뒤 경기만 승률로 셈">초기화 후 ' + s.rg + '판</small>' : '')],
-    ['recent', '최근 5판', (s) => s.recent.filter(Boolean).length, (s) => dots(s.recent)],
-    ['cur', '연속', (s) => s.cur, (s) => streak(s.cur)],
-    ['ovr', 'OVR', (s) => s.ovr, (s) => `<b class="ovr mono" data-live="ovr:${s.id}">${s.ovr}</b>`],
-    ['mmr', 'MMR', (s) => s.mmr, (s) => `<span class="mono" data-live="mmr:${s.id}">${Math.round(s.mmr).toLocaleString()}</span> ${s.g ? `<small class="${s.mmrLast >= 0 ? 'good' : 'bad'}">${s.mmrLast >= 0 ? '▲' : '▼'}${Math.abs(Math.round(s.mmrLast))}</small>` : ''}`],
-    ['main', '주라인', (s) => LANES.indexOf(s.mainLane), (s) => laneTag(s.mainLane)],
-    ['cond', '폼', (s) => s.recent.filter(Boolean).length / (s.recent.length || 1), (s) => `<span class="cond c${'⬆️↗️➡️↘️⬇️➖'.indexOf(s.cond) / 2 | 0}">${{ '⬆️': '최상', '↗️': '좋음', '➡️': '보통', '↘️': '주춤', '⬇️': '부진', '➖': '—' }[s.cond]}</span>`],
+    ['recent', '최근 5판', (s) => s.recent.filter(Boolean).length * 100 + s.cur, (s) => `<span class="lb-rc">${dots(s.recent)}${streak(s.cur)}</span>`],
+    ['mmr', 'MMR 추이', (s) => s.mmr, mmrCell],
+    ['ovr', 'OVR', (s) => s.ovr, (s) => `<b class="ovr mono" data-live="ovr:${s.id}">${s.ovr}</b>`, 'key'],
   ],
   score: [...LANES.map((l) => [l, `${LANE_ICON[l]}${LANE_NAME[l]}`, (s) => +s.p.scores?.[l] || 0, (s) => `<span class="sc mono" style="--v:${Math.min(100, ((s.p.scores?.[l] || 0) / SC_MAX) * 100)}%">${s.p.scores?.[l] ?? 0}</span>`]),
-    ['avg', '평균', (s) => s.avg, (s) => `<b class="mono">${s.avg.toFixed(1)}</b>`]],
+    ['avg', '평균', (s) => s.avg, (s) => `<b class="mono">${s.avg.toFixed(1)}</b>`, 'key']],
   lane: LANES.map((l) => [l, `${LANE_ICON[l]}${LANE_NAME[l]}`, (s) => (s.lanes[l].g ? s.lanes[l].w / s.lanes[l].g : -1), (s) => `<span class="mono ${wrClass(pct(s.lanes[l].w, s.lanes[l].g))}">${wr(s.lanes[l])}</span>`]),
 };
+// 순위 변동: 지난 내전 날 '전'의 순위와 비교. 시즌 순위면 그날 경기를 뺀 시즌 순위, 통산이면 그날 전 MMR로 본 OVR 순위
+const PREV = new WeakMap();
+function prevRank(st, ss) {
+  const key = ss || st; if (PREV.has(key)) return PREV.get(key);
+  let out = null;
+  if (st.days.length >= 2 && st.lastDay) {
+    if (ss) {
+      const t0 = Math.min(...st.matches.filter((m) => dayKey(m.at) === st.lastDay).map((m) => m.at));
+      const px = seasonCompute(S.st, col('players'), col('matches').filter((m) => m.at < t0), settings(), ss.k);
+      out = Object.fromEntries(px.ranked.map((x) => [x.id, x.srk]));
+    } else {
+      const rows = [];
+      for (const x of st.list) { let g = 0; while (g < x.hist.length && dayKey(x.hist[g].at) < st.lastDay) g++; if (g) rows.push([x.id, ovrOf(x.p, x.hist[g - 1].mmr)]); }
+      rows.sort((a, b) => b[1] - a[1]); out = Object.fromEntries(rows.map((r, i) => [r[0], i + 1]));
+    }
+  }
+  PREV.set(key, out); return out;
+}
+const chgHTML = (now, was) => (!now ? '' : !was ? '<i class="lb-chg nw" title="지난 내전 전에는 순위 밖">NEW</i>' : was > now ? `<i class="lb-chg up" title="지난 내전 전 ${was}위">▲${was - now}</i>` : was < now ? `<i class="lb-chg dn" title="지난 내전 전 ${was}위">▼${now - was}</i>` : '<i class="lb-chg eq" title="지난 내전 전과 같음">–</i>');
 page('rank', {
   keyed: 'auto', // 바뀐 구역만 다시 그림(core.js autoKeys)
+  css: ['rank'],
   render() {
     // 시즌: '라인 점수'(관리자가 정하는 값)는 시즌과 상관없어 늘 그대로, 종합·라인별 승률은 고른 시즌(기본 이번 시즌)의 경기로 계산
     const szk = LB.sz === 'cur' ? szCur() : LB.sz, ss = LB.view !== 'score' && LB.sz !== 'all' ? szStats(szk) : null;
-    const st = ss ? ss.st : S.st, x = st.sum, full = S.st.P, srk = !!ss && LB.sort === 'srk';
-    const T = (s) => full[s.id]?.titles || s.titles; // 칭호는 통산 기록 기준(시즌 표에서도 같은 칭호)
+    const st = ss ? ss.st : S.st, x = st.sum, srk = !!ss && LB.sort === 'srk';
     const cols = COLS[LB.view], sortCol = cols.find((c) => c[0] === LB.sort) || cols[0];
     const sig = cardChamp; // 선수가 고른 대표 챔피언
-    const base = st.list.filter((s) => s.g >= LB.min);
+    const base = st.list.filter((s) => s.g >= 1 || LB.view === 'score');
     // 시즌 순위: 순위에 든 사람(최다 출전의 절반 이상) 승률 순 → 아직 덜 뛴 사람은 판수 순으로 아래에
-    const rows = srk ? [...ss.ranked.filter((s) => s.g >= LB.min), ...base.filter((s) => !s.srk).sort((a, b) => b.g - a.g || b.ovr - a.ovr)]
+    const rows = srk ? [...ss.ranked, ...base.filter((s) => !s.srk).sort((a, b) => b.g - a.g || b.ovr - a.ovr)]
       : base.sort((a, b) => LB.dir * (sortCol[2](a) - sortCol[2](b)) || b.ovr - a.ovr);
-    // 상단 TOP 3 카드: 시즌 순위면 순위에 든 1~3위, 아니면 지금 정렬 기준의 1~3위. 큰 숫자는 늘 OVR(승률은 아래 줄)
-    const medal = ['CHAMPION', 'RUNNER-UP', 'THIRD'], top = srk ? ss.ranked.slice(0, 3) : rows.slice(0, 3);
+    // 순위 변동은 기본 정렬(시즌 순위·통산 OVR 순)일 때만
+    const defSort = srk || (!ss && LB.view === 'all' && LB.sort === 'ovr' && LB.dir < 0), pv = defSort ? prevRank(st, ss) : null;
+    const rkOf = (s, i) => (srk ? s.srk : i + 1);
+    // 시상대: 시즌 순위면 순위에 든 1~3위, 아니면 지금 정렬 기준의 1~3위. 큰 숫자는 늘 OVR(승률은 아랫줄)
+    const medal = ['CHAMPION', 'RUNNER-UP', 'THIRD'], top = LB.view === 'all' ? (srk ? ss.ranked.slice(0, 3) : rows.slice(0, 3)) : [];
     const spot = top.map((s, i) => `<a class="spot s${i + 1}" href="#/players/${s.id}" style="--img:url('${artUrl(sig(s))}');--d:${i}">
-      <span class="sp-rk mono">${i + 1}</span><small>${medal[i]}</small><b>${gname(s.id, s.name)}</b>
-      <span class="sp-meta">${LANE_ICON[s.mainLane]}${LANE_NAME[s.mainLane]}<i></i>${s.g ? `${s.rg ? s.wr + '%' : '—'} · ${s.g}판` : '출전 없음'}${T(s)[0] ? `<i></i>${T(s)[0].e} ${T(s)[0].n}` : ''}</span>
+      <i class="sp-art" aria-hidden="true"></i><i class="sp-rays" aria-hidden="true"></i><i class="sp-veil" aria-hidden="true"></i>
+      <span class="sp-rk mono">${i + 1}</span>
+      <div class="sp-body"><small class="mono">${medal[i]}${pv && pv[s.id] !== i + 1 ? ' ' + chgHTML(i + 1, pv[s.id]) : ''}</small><b>${gname(s.id, s.name)}</b>
+      <span class="sp-meta">${LANE_ICON[s.mainLane]}${LANE_NAME[s.mainLane]}<i></i>${s.g ? `${s.rg ? s.wr + '%' : '—'} · ${s.g}판 ${s.w}승` : '출전 없음'}</span>
+      <span class="sp-low">${spark(s, 120, 30)}<span class="mono">MMR <b>${Math.round(s.mmr).toLocaleString()}</b></span></span></div>
       <span class="sp-val"><em class="mono">${s.ovr}</em><small>OVR</small></span></a>`).join('');
     const rk = (s, i) => (srk ? (s.srk ? `<span class="rkb r${s.srk}">${s.srk}</span>` : '<span class="rkb unr" title="시즌 순위 기준 판수 미달">–</span>') : `<span class="rkb r${i + 1}">${i + 1}</span>`);
     const topCls = (s, i) => (srk ? (s.srk && s.srk <= 3 ? 'top t' + s.srk : s.srk ? '' : 'unr') : i < 3 ? 'top t' + (i + 1) : '');
-    return `<div class="h2row"><h1>${ic('rank')}랭킹</h1><span class="tag gold">${ss ? `SEASON ${szNo(szk)}` : 'ALL-TIME'}</span><span class="grow"></span>
-      <div class="seg">${[['all', '종합'], ['score', '라인 점수'], ['lane', '라인별 승률']].map(([k, t]) => `<button class="${LB.view === k ? 'on' : ''}" data-a="lbView" data-v="${k}">${t}</button>`).join('')}</div>
-      <label class="mini">최소 <input class="inp xs" type="number" min="0" value="${LB.min}" data-c="lbMin"> 판</label></div>
+    const sum = [ss ? `시즌 <b class="mono">${x.n}</b>경기` : `통산 <b class="mono">${x.n}</b>경기`, `내전 <b class="mono">${x.days}</b>일`, `참가 <b class="mono">${x.active}</b>명`, st.lastDay ? `최근 내전 <b class="mono">${fmtDay(st.lastDay).slice(5)}</b>` : ''].filter(Boolean).join('<i></i>');
+    const head = cols.map((c) => `<th data-a="lbSort" data-k="${c[0]}" class="s ${c[4] || ''} ${!srk && sortCol[0] === c[0] ? 'on' : ''}">${c[1]}${!srk && sortCol[0] === c[0] ? (LB.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('');
+    const nmCell = (s, i) => `<td class="l nm"><span class="lb-nm"><b class="gtint">${gname(s.id, s.name)}</b><small>${LANE_ICON[s.mainLane]}${LANE_NAME[s.mainLane]}</small></span></td>`;
+    return `<div class="lbr">
+    <header class="h2row lb-hd"><div class="lb-tt"><small class="mono">LEAGUE STANDINGS</small><h1>${ic('rank')}랭킹 <span class="tag gold">${ss ? `SEASON ${szNo(szk)}` : 'ALL-TIME'}</span></h1><p class="lb-sum">${sum}</p></div><span class="grow"></span>
+      <div class="seg lb-seg">${[['all', '종합'], ['score', '라인 점수'], ['lane', '라인별 승률']].map(([k, t]) => `<button class="${LB.view === k ? 'on' : ''}" data-a="lbView" data-v="${k}">${t}</button>`).join('')}</div></header>
     ${LB.view !== 'score' ? szBar(szk, ss) : ''}
-    <div class="stats">
-      ${stat('today', ss ? '시즌 경기' : '총 경기', x.n, `내전 ${x.days}일 · 참가 ${x.active}명`, 'gold')}
-      ${stat('cal', '최근 내전', st.lastDay ? fmtDay(st.lastDay).slice(5) : '-', `${x.lastDayN}경기`, 'teal')}
-      ${stat('scale', '팀 밸런스 지수', x.balance === null ? '-' : x.balance + '%', `평균 점수 차 ${x.avgGap.toFixed(1)}점`, 'purple')}
-      ${stat('alert', '업셋', x.upsets, '예상 40% 미만 팀 승리', 'red')}
-    </div>
-    ${top.length >= (srk ? 1 : 3) ? `<div class="spots${top.length < 3 ? ' few' : ''}">${spot}</div>` : ''}
-    <div class="lb-swipe" aria-hidden="true">옆으로 밀면 기록이 더 있어요 <b>→</b></div><div class="lbx"><div class="tw lbw"><table class="tbl lb">
-      <thead><tr><th>#</th><th class="l">소환사</th>${cols.map((c) => `<th data-a="lbSort" data-k="${c[0]}" class="s ${!srk && sortCol[0] === c[0] ? 'on' : ''}">${c[1]}${!srk && sortCol[0] === c[0] ? (LB.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('')}${LB.view === 'all' ? '<th class="l">칭호</th>' : ''}<th class="art"></th></tr></thead>
-      <tbody>${rows.map((s, i) => `<tr class="${topCls(s, i)}" data-a="goPlayer" data-id="${s.id}" style="--d:${Math.min(i, 14)}${topCls(s, i).startsWith('top') && artUrl(sig(s)) ? `;--img:url('${artUrl(sig(s))}')` : ''}"><td class="rk mono">${rk(s, i)}</td><td class="l nm gtint">${gname(s.id, s.name)}</td>${cols.map((c) => num(c[3](s))).join('')}${LB.view === 'all' ? `<td class="l chips">${titleChips({ titles: T(s) }, 1)}</td>` : ''}<td class="art"><u class="rowfx"></u><i data-art="${artUrl(sig(s))}" title="${esc(sig(s))}"></i></td></tr>`).join('') || `<tr><td colspan="20" class="empty">${ss && !ss.n ? '이 시즌 경기가 아직 없어요. 첫 내전을 기록하면 순위가 생겨요.' : '조건에 맞는 선수가 없습니다.'}</td></tr>`}</tbody>
+    ${top.length ? `<div class="spots${top.length < 3 ? ' few' : ''}">${spot}</div>` : ''}
+    <div class="lbx"><div class="tw lbw"><table class="tbl lb v-${LB.view}">
+      <thead><tr><th>#</th><th class="l">소환사</th>${head}<th class="art"></th></tr></thead>
+      <tbody>${rows.map((s, i) => `<tr class="${topCls(s, i)}" data-a="goPlayer" data-id="${s.id}" style="--d:${Math.min(i, 14)}"><td class="rk mono">${rk(s, i)}${pv ? chgHTML(rkOf(s, i), pv[s.id]) : ''}</td>${nmCell(s, i)}${cols.map((c) => `<td class="num ${c[4] || ''}" data-l="${esc(c[1].replace(/<[^>]+>/g, ''))}">${c[3](s)}</td>`).join('')}<td class="art"><u class="rowfx"></u><i data-art="${artUrl(sig(s))}" title="${esc(sig(s))}"></i></td></tr>`).join('') || `<tr><td colspan="20" class="empty">${ss && !ss.n ? '이 시즌 경기가 아직 없어요. 첫 내전을 기록하면 순위가 생겨요.' : '조건에 맞는 선수가 없습니다.'}</td></tr>`}</tbody>
     </table></div></div>
-    <p class="hint">머리글을 누르면 정렬됩니다${srk ? '' : ss ? ' (<button class="lnk" data-a="lbSort" data-k="srk">시즌 순위로 되돌리기</button>)' : ''}. 행을 누르면 선수 카드가 열립니다. OVR = 내전 MMR 50% + 상위 3개 라인 점수 50%. MMR은 시즌이 바뀌어도 이어집니다. 칭호는 통산 기록 기준입니다.</p>`;
+    <p class="hint lb-hint">머리글을 누르면 정렬돼요${srk ? '' : ss ? ' (<button class="lnk" data-a="lbSort" data-k="srk">시즌 순위로 되돌리기</button>)' : ''}. 줄을 누르면 선수 카드가 열려요. ▲▼ = 지난 내전 전 대비 순위 변동 · MMR 추이 = 최근 12판 · OVR = 내전 MMR 50% + 상위 3개 라인 점수 50%. MMR은 시즌이 바뀌어도 이어져요.</p></div>`;
   },
   after(entering) {
-    lbSwipe();
     if (!entering) return;
     countUp(document.getElementById('main'));
-    // 등장 효과(줄이 차례로 서서히 나타남)는 처음 화면에 보이는 줄만: 화면 아래 줄까지 돌리면 휴대폰이 1.5초 동안 매 프레임 스타일을 다시 계산했다.
-    // 화면 밖 줄은 효과를 끈다(스크롤해서 보면 이미 나타나 있음). 첫 화면을 그린 '뒤'에 위치를 읽는다(그리기 전에 읽고 바꾸면 첫 화면이 늦어짐)
+    // 등장 효과(줄이 차례로 서서히 나타남)는 처음 화면에 보이는 줄만(화면 밖 줄은 효과 끔, 휴대폰 성능)
     requestAnimationFrame(() => setTimeout(() => {
       const tw = document.querySelector('#main .tbl.lb')?.closest('.tw'), rows = document.querySelectorAll('#main .tbl.lb tbody tr'), bottom = innerHeight + 40;
       if (!tw) return;
-      // 표 전체가 화면 아래면(휴대폰) 줄 위치를 읽지 않는다: 표는 화면에 가까워질 때 그리도록 미뤄 두었는데(content-visibility) 줄 위치를 읽으면 지금 다 그리게 된다
       if (tw.getBoundingClientRect().top >= bottom) { rows.forEach((r) => r.classList.add('nofx')); return; }
       for (let i = rows.length - 1; i >= 0; i--) { if (rows[i].getBoundingClientRect().top < bottom) break; rows[i].classList.add('nofx'); }
     }, 0));
   },
 });
-// 휴대폰 랭킹 표(2026-12-15): 순위·이름 칸은 왼쪽에 고정, 오른쪽에 더 있으면 끝이 흐려지고 '옆으로 밀면' 안내. 끝까지 밀면 흐림이 사라지고, 한 번 밀면 안내는 숨김
-let lbMoved = false; // 한 번 밀어 봤으면 이 접속 동안 안내를 다시 띄우지 않음
-function lbSwipe() {
-  const w = document.querySelector('#main .lbw'); if (!w || w.dataset.sw) return; w.dataset.sw = '1';
-  const hint = w.previousElementSibling?.classList.contains('lb-swipe') ? w.previousElementSibling : null;
-  // 오른쪽 끝 흐림은 표 바깥 틀(.lbx)의 덧칠로: 스크롤되는 표에 mask를 걸면 아이폰 사파리에서 끝쪽으로 밀 때 표가 통째로 안 보이던 문제(2026-12-15)
-  const box = w.parentElement?.classList.contains('lbx') ? w.parentElement : w;
-  const upd = () => { const more = w.scrollWidth - w.clientWidth > 4; box.classList.toggle('more', more && w.scrollLeft + w.clientWidth < w.scrollWidth - 4); w.classList.toggle('sx', w.scrollLeft > 2); hint?.classList.toggle('on', more && !lbMoved); };
-  w.addEventListener('scroll', () => { if (w.scrollLeft > 8) lbMoved = true; upd(); }, { passive: true });
-  requestAnimationFrame(upd); if (window.ResizeObserver) new ResizeObserver(upd).observe(w.querySelector('table') || w); // 표는 화면에 가까워질 때 그려져(content-visibility) 그때 폭이 정해진다
-}
 const lbDef = () => (LB.view === 'all' ? (LB.sz === 'all' ? 'ovr' : 'srk') : LB.view === 'score' ? 'avg' : 'top');
 act('lbView', (d) => { LB.view = d.v; LB.sort = lbDef(); LB.dir = -1; refresh(); });
 act('lbSz', (d) => { LB.sz = d.v; LB.sort = lbDef(); LB.dir = -1; refresh(); });
@@ -637,16 +653,15 @@ function szBar(k, ss) {
   const seg = `<div class="sz-seg" role="tablist">${szList().map((q) => `<button class="${(LB.sz === 'cur' ? cur : LB.sz) === q ? 'on' : ''}" data-a="lbSz" data-v="${q === cur ? 'cur' : q}" role="tab">${szShort(q)}${q === cur ? '<i>진행 중</i>' : ''}</button>`).join('')}<button class="${LB.sz === 'all' ? 'on' : ''}" data-a="lbSz" data-v="all" role="tab">통산</button></div>`;
   if (!ss) return `<div class="sz-bar">${seg}<p class="sz-rule">통산: 지금까지의 모든 경기 · 기본 정렬 OVR</p></div>`;
   const nm = (s) => esc(s.name);
-  const rec = [ss.ranked[0] && `<span>🏆 ${ss.done ? '시즌 1위' : '현재 1위'} <b>${nm(ss.ranked[0])}</b> ${ss.ranked[0].wr}%</span>`, ss.mvp && ss.mvp.up > 0 && `<span>📈 MMR 상승 <b>${nm(ss.mvp.s)}</b> +${Math.round(ss.mvp.up)}</span>`, ss.most && `<span>🔥 최다 출전 <b>${nm(ss.most)}</b> ${ss.most.g}판</span>`].filter(Boolean).join('');
+  const rec = [ss.ranked[0] && `<span>${ic('crown')}${ss.done ? '시즌 1위' : '현재 1위'} <b>${nm(ss.ranked[0])}</b> <em class="mono">${ss.ranked[0].wr}%</em></span>`, ss.mvp && ss.mvp.up > 0 && `<span>${ic('scores')}MMR 상승 <b>${nm(ss.mvp.s)}</b> <em class="mono">+${Math.round(ss.mvp.up)}</em></span>`, ss.most && `<span>${ic('flame')}최다 출전 <b>${nm(ss.most)}</b> <em class="mono">${ss.most.g}판</em></span>`].filter(Boolean).join('');
   // 휴대폰(600px 이하)에서는 순위 기준·시즌 기록을 접어 두고 '기준' 버튼으로 펼친다(순위표가 화면 아래로 밀리지 않게). PC는 늘 펼침
   return `<div class="sz-bar${LB.more ? ' more' : ''}">${seg}
     <div class="sz-info"><b>${szName(k)}</b><small>${szMonths(k)}${ss.done ? ' · 종료' : ` · 남은 ${left}일`}</small><button class="sz-tog" data-a="szMore" aria-expanded="${!!LB.more}">기준${rec ? '·기록' : ''}<i aria-hidden="true">▾</i></button></div>
-    <p class="sz-rule">${ss.n ? `순위 기준: 이 시즌 최다 출전 ${ss.max}판의 절반인 <b>${ss.need}판 이상</b> 뛴 소환사 중 승률 순 (같으면 판수 → MMR)` : '아직 이 시즌 경기가 없어요 · 순위 기준: 이 시즌 최다 출전 판수의 2/3 이상 뛴 소환사 중 승률 순'}</p>
+    <p class="sz-rule">${ss.n ? `순위 기준: 이 시즌 최다 출전 ${ss.max}판의 절반인 <b>${ss.need}판 이상</b> 뛴 소환사 중 승률 순 (같으면 판수 → MMR)` : '아직 이 시즌 경기가 없어요 · 순위 기준: 이 시즌 최다 출전 판수의 절반 이상 뛴 소환사 중 승률 순'}</p>
     ${rec ? `<div class="sz-rec">${rec}</div>` : ''}</div>`;
 }
 act('szMore', (d, el) => { LB.more = !LB.more; el.closest('.sz-bar')?.classList.toggle('more', LB.more); el.setAttribute('aria-expanded', LB.more); }); // 다시 그리지 않고 칸만 펼침/접기
 act('lbSort', (d) => { if (LB.sort === d.k) LB.dir *= -1; else { LB.sort = d.k; LB.dir = -1; } refresh(); });
-act('lbMin', (d, el) => { LB.min = +el.value || 0; refresh(); });
 act('goPlayer', (d) => go('#/players/' + d.id));
 act('copyLink', async () => {
   const url = location.origin + location.pathname + location.search;
