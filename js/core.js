@@ -225,6 +225,9 @@ export function render() {
   // (예전에는 넣은 뒤 void offsetWidth 로 페이지 전체 배치를 억지로 계산시켜 다시 걸어서 휴대폰 첫 화면이 0.4초 멈칫했다.)
   if (entering) { main.classList.add('enter'); clearTimeout(render.t); render.t = setTimeout(() => main.classList.remove('enter'), 900); }
   if (main.dataset.pg !== S.page) main.dataset.pg = S.page; // 화면별 CSS(예: 팀 구성 팀 색)
+  // 같은 화면을 다시 그릴 때(데이터 저장 등) 스크롤 위치를 지킨다: 창 · 본문 · 안쪽 스크롤 표(.tw 등, 순서대로)
+  // (2026-12-16 관리 점수표에서 숫자를 고치면 표 안쪽 스크롤이 맨 위로 튀던 문제)
+  const keep = entering ? null : { y: window.scrollY, m: main.scrollTop, in: [...main.querySelectorAll('.tw,.keep-scroll')].map((e) => [e.scrollTop, e.scrollLeft]) };
   const html = subnav() + pages[S.page].render(...S.arg);
   if (pages[S.page].keyed) keyedRender(main, html, entering, pages[S.page].keyed === 'auto'); else { main.innerHTML = html; KR.shell = null; }
   const t = pageTitle(); if (document.title !== t) document.title = t;
@@ -233,7 +236,12 @@ export function render() {
   liveMarks(main, entering);
   pages[S.page].after?.(entering);
   navDots();
-  if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { el.setSelectionRange(sel, sel); } catch {} } }
+  if (keep) {
+    main.querySelectorAll('.tw,.keep-scroll').forEach((e, i) => { const k = keep.in[i]; if (k && (k[0] || k[1])) { e.scrollTop = k[0]; e.scrollLeft = k[1]; } });
+    if (main.scrollTop !== keep.m) main.scrollTop = keep.m;
+    if (window.scrollY !== keep.y) window.scrollTo(0, keep.y);
+  }
+  if (fid) { const el = document.getElementById(fid); if (el) { el.focus({ preventScroll: !!keep }); try { el.setSelectionRange(sel, sel); } catch {} } }
 }
 // 바뀐 구역만 다시 그리기(keyed: true인 화면 — 경매·오늘의 내전). data-k가 붙은 구역마다 지난번 그림과 글자 그대로 비교해
 // 달라진 구역만 갈아 끼운다. 구역 바깥 뼈대(shell)가 달라졌거나 처음 그리는 화면이면 예전처럼 통째로 그린다.
