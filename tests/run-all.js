@@ -2,12 +2,16 @@
 //   node tests/run-all.js                 전체(동시에 3개씩)
 //   node tests/run-all.js reads vote      이름이 이것으로 시작하는 시험만
 //   node tests/run-all.js --changed       main과 비교해 바뀐 파일에 해당하는 시험만(아래 MAP). 공통 파일이 바뀌면 CORE 묶음
-//   -j 2                                  동시에 돌릴 개수(기본 3, 1이면 하나씩)
+//   -j 2                                  동시에 돌릴 개수(기본: CPU 수에 맞춰 3~6, 1이면 하나씩)
 // 각 시험의 ✓/✗ 개수를 모아 보여 준다. 실패한 시험은 끝에 혼자 한 번 더 돌린다(동시 실행 부하로 가끔 늦는 시험 구분)
-const { spawn, execSync } = require('child_process'); const path = require('path');
-const ALL = ['worker_live.mjs', 'worker_report.mjs', 'worker_upd.mjs', 'write_fuse.js', 'error_report.js', 'chat_posts_limit.js', 'chat_pc_open.js', 'chat_keyboard.js', 'reads.js', 'reads_sync.js', 'swap_and_edit.js', 'replay_flip.js', 'me_account.js', 'scores_presence.js', 'score30.js', 'home_score_chip.js', 'score_pop.js', 'sc_max.js', 'lrank.js', 'intro_xmas.js', 'board_select.js', 'today_fav.js', 'today_pick.js', 'today_mt.js', 'today_ai.js', 'board_go.js', 'finder.js', 'champ_search.js', 'stats_pairs.js', 'swipe.js', 'xmas_chat.js', 'nav_detail.js', 'perf_motion.js', 'polish.js', 'kakao_share.js', 'recruit.js', 'recap_year.js', 'calib.js', 'key_rotate.js', 'board_hide.js', 'maint.js', 'home_more.js', 'home.js', 'perf_rest.js', 'season.js', 'auction_flow.js', 'auction_more.js', 'auction_time.js', 'auction_view.js', 'auction_blind.js', 'kick_perm.js', 'board_more.js', 'board_talk.js', 'vote.js', 'draw_look.js', 'highlights.js', 'auction_clock.js', 'multi_device.js', 'xmas_event.js', 'login.js', 'quality.js', 'doze.js'];
+// 오래 걸리는 시험부터 시작한다(지난번 걸린 시간을 임시 폴더에 기억, 처음엔 아래 SLOW 순서) → 마지막에 긴 시험 하나만 혼자 도는 시간이 줄어듦
+const { spawn, execSync } = require('child_process'); const path = require('path'); const os = require('os'); const fs = require('fs');
+const ALL = ['worker_live.mjs', 'worker_report.mjs', 'worker_upd.mjs', 'write_fuse.js', 'error_report.js', 'chat_posts_limit.js', 'chat_pc_open.js', 'chat_keyboard.js', 'reads.js', 'reads_sync.js', 'swap_and_edit.js', 'replay_flip.js', 'me_account.js', 'scores_presence.js', 'score30.js', 'home_score_chip.js', 'score_pop.js', 'sc_max.js', 'lrank.js', 'intro_xmas.js', 'board_select.js', 'today_fav.js', 'today_pick.js', 'today_mt.js', 'today_ai.js', 'board_go.js', 'finder.js', 'champ_search.js', 'stats_pairs.js', 'swipe.js', 'xmas_chat.js', 'nav_detail.js', 'perf_motion.js', 'polish.js', 'kakao_share.js', 'recruit.js', 'recap_year.js', 'calib.js', 'key_rotate.js', 'board_hide.js', 'maint.js', 'home_more.js', 'home.js', 'perf_rest.js', 'season.js', 'auction_flow.js', 'auction_more.js', 'auction_time.js', 'auction_view.js', 'auction_blind.js', 'kick_perm.js', 'board_more.js', 'board_talk.js', 'vote.js', 'draw_look.js', 'highlights.js', 'auction_clock.js', 'multi_device.js', 'xmas_event.js', 'login.js', 'quality.js', 'doze.js', 'visual.js'];
+const SLOW = ['season', 'auction_flow', 'board_go', 'visual', 'xmas_event', 'reads_sync', 'reads', 'home', 'perf_motion', 'doze', 'auction_view', 'recruit', 'vote', 'today_pick'];
+const TIMES = path.join(os.tmpdir(), 'naejeon-test-times.json'); let times = {}; try { times = JSON.parse(fs.readFileSync(TIMES, 'utf8')); } catch {}
+const est = (f) => times[f] ?? (SLOW.includes(f.replace(/\.m?js$/, '')) ? 200 - SLOW.indexOf(f.replace(/\.m?js$/, '')) : 20);
 // 바뀐 파일 → 돌릴 시험(이름 앞부분). 여기 없는 js/css는 CORE 묶음, tests/ 파일은 그 시험 자체
-const CORE = ['reads', 'write_fuse', 'nav_detail', 'polish', 'home', 'perf_motion', 'swipe', 'login', 'today_pick', 'draw_look'];
+const CORE = ['reads', 'visual', 'write_fuse', 'nav_detail', 'polish', 'home', 'perf_motion', 'swipe', 'login', 'today_pick', 'draw_look'];
 const MAP = {
   'js/store.js': [...CORE, 'reads_sync', 'multi_device', 'doze'], 'js/app.js': [...CORE, 'doze', 'recruit', 'season', 'recap_year', 'home_score_chip', 'score_pop'], 'js/home.js': ['home', 'perf_motion', 'swipe'],
   'js/auction.js': ['auction', 'highlights'], 'css/p-auction.css': ['auction'],
@@ -26,7 +30,7 @@ const MAP = {
   'js/mknote.js': ['quality'],
   'js/xmas.js': ['xmas_', 'perf_rest'], 'js/xevent.js': ['xmas_event'], 'css/p-xevent.css': ['xmas_event'], 'css/season.css': ['xmas_', 'perf_rest'], 'js/newyear.js': ['season'],
 };
-const args = process.argv.slice(2); let J = 3, changed = false; const names = [];
+const args = process.argv.slice(2); let J = Math.min(6, Math.max(3, os.cpus().length + 1)), changed = false; const names = [];
 for (let i = 0; i < args.length; i++) { if (args[i] === '-j') J = Math.max(1, +args[++i] || 1); else if (args[i] === '--changed') changed = true; else names.push(args[i]); }
 if (changed) {
   const sh = (c) => { try { return execSync(c, { encoding: 'utf8', cwd: path.join(__dirname, '..') }); } catch { return ''; } };
@@ -48,10 +52,11 @@ const runOnce = (f) => new Promise((res) => { const t0 = Date.now(); let out = '
 const line = (f, x, note = '') => { const ng = x.fail || x.crash; console.log(`${ng ? '✗' : '✓'} ${f.padEnd(22)} 통과 ${x.pass} · 실패 ${x.fail}${x.crash ? ' · 중간에 멈춤' : ''} · ${x.sec}초${note}`);
   if (ng) console.log(x.out.split('\n').filter((l) => /✗|Error|진단|다시/.test(l)).slice(0, 6).map((l) => '    ' + l.trim()).join('\n')); };
 (async () => {
-  const t0 = Date.now(), q = [...list], retry = []; let bad = 0;
+  const t0 = Date.now(), q = [...list].sort((a, b) => est(b) - est(a)), retry = []; let bad = 0;
   console.log(`시험 ${list.length}개 · 동시에 ${Math.min(J, list.length)}개`);
-  await Promise.all(Array.from({ length: Math.min(J, list.length) }, async () => { for (let f; (f = q.shift());) { const x = await runOnce(f); if (x.fail || x.crash) retry.push([f, x]); else line(f, x); } }));
+  await Promise.all(Array.from({ length: Math.min(J, list.length) }, async () => { for (let f; (f = q.shift());) { const x = await runOnce(f); if (!x.crash) times[f] = x.sec; if (x.fail || x.crash) retry.push([f, x]); else line(f, x); } }));
   for (const [f, first] of retry) { const x = await runOnce(f); if (x.fail || x.crash) { bad++; line(f, x, ' · 두 번 모두 실패'); } else line(f, x, ` · 처음엔 실패(${first.fail || '멈춤'}), 혼자 다시 돌려 통과`); }
+  try { fs.writeFileSync(TIMES, JSON.stringify(times)); } catch {}
   console.log(`\n${bad ? `실패한 시험 ${bad}개` : '모두 통과'} · 전체 ${Math.round((Date.now() - t0) / 1000)}초`);
   process.exitCode = bad ? 1 : 0;
 })();

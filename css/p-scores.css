@@ -1,6 +1,6 @@
 /* scores 화면 전용 스타일: style.css에서 이 화면에서만 쓰는 규칙을 순서 그대로 옮김(2026-11-30, 화면을 처음 열 때만 받음 · core.js lazyCss) */
-.beam.b1{animation:beam1 5.5s ease-in-out infinite alternate}
-.beam.b2{animation:beam2 7s ease-in-out infinite alternate;background:linear-gradient(180deg,#fff7dc,rgba(246,227,168,.5) 28%,transparent 80%)}
+
+
 .sv-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sv-top .btn{margin-left:auto}
 .sv-sub{margin:6px 0 14px;font-size:13px}

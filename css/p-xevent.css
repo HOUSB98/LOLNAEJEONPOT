@@ -82,7 +82,7 @@
 @keyframes xvin{from{transform:scale(.3) rotate(-20deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
 .xv-rbtn{justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px}
 .xv-lf{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}.xv-lf #xvl-pin{display:grid;gap:8px}
-.xv-gpick{justify-content:center;gap:10px;margin-top:10px}.xv-gpick .btn{min-width:120px}
+
 .xv-ppick{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;max-height:52vh;overflow:auto;margin-top:8px}
 /* ---- 내 아이템 ---- */
 .xv-bag{display:flex;flex-direction:column;gap:14px}
