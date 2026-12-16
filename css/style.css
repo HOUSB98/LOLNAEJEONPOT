@@ -2738,3 +2738,49 @@ body.lite .hm-sc.new,body.lite .hm-scd{animation:none}
 .chtop.lean{grid-template-columns:minmax(270px,1.4fr) repeat(2,minmax(0,1fr))}
 .chtop.lean .toprank{grid-row:auto}.chtop.lean .ins{min-height:100%}
 @media (max-width:1100px){.chtop.lean{grid-template-columns:1fr 1fr}.chtop.lean .ins{min-height:136px}}
+/* ---------- 2026-12-16 채팅창 리포트형(내 페이지 스카우팅 리포트 톤): 샴페인 금 · 얇은 선 · 모눈 · 고정폭 숫자. 크리스마스 장식(season.css)은 그 위에 그대로 ---------- */
+#chat{--cr-c1:#efe2bf;--cr-c2:#c9ad72;--cr-c3:#8c7446;--cr-ln:rgba(233,214,170,.13);--cr-ln2:rgba(233,214,170,.26);--cr-tx:#ece6d8;--cr-mu:#97938a;
+  background:radial-gradient(420px 240px at 100% 0,rgba(239,226,191,.07),transparent 70%),linear-gradient(180deg,#080a10,#06080d);border-left:1px solid var(--cr-ln)}
+#chat::before{background:linear-gradient(180deg,transparent,var(--cr-ln2) 25%,var(--cr-c2) 50%,var(--cr-ln2) 75%,transparent)}
+#chat header{padding:18px 16px 14px;background:linear-gradient(180deg,rgba(239,226,191,.06),transparent)}
+#chat header::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,var(--cr-c1),var(--cr-c2) 40%,transparent 85%)}
+#chat header::after{background:linear-gradient(90deg,var(--cr-ln2),var(--cr-ln) 60%,transparent)}
+#chat .ch-t{gap:4px}
+#chat .ch-k{color:#7fd8a6;border:0;padding:0;background:none;font:700 10.5px var(--mono);letter-spacing:.22em}
+#chat .ch-k em{font-style:normal;color:var(--cr-mu);margin-left:8px;padding-left:8px;border-left:1px solid var(--cr-ln2);letter-spacing:.2em}
+#chat header b{font:800 22px/1.15 var(--sans,inherit);letter-spacing:-.01em;background:none;-webkit-text-fill-color:var(--cr-c1);color:var(--cr-c1);text-shadow:0 0 22px rgba(239,226,191,.18)}
+#chat header small{color:var(--cr-mu);font-size:11.5px}#chat header small span{color:var(--cr-c1);font:700 12px var(--mono)}
+#chat #chatlog{background-image:linear-gradient(rgba(239,226,191,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(239,226,191,.025) 1px,transparent 1px);background-size:28px 28px}
+#chat .cday::before{background:linear-gradient(90deg,transparent,var(--cr-ln2),transparent)}
+#chat .cday span{background:#07090e;border:1px solid var(--cr-ln);color:var(--cr-mu);letter-spacing:.16em;font-size:10.5px}
+/* 이름 줄: 선수와 이어진 닉네임은 주 라인 배지 + 링크(그 선수 리포트) */
+#chat .cn{color:var(--cr-tx);font-size:12px;margin:0 0 4px 2px}
+#chat .cn::before{width:5px;height:5px;box-shadow:none;background:hsl(var(--h) 55% 68%)}
+#chat a.cn.pl{text-decoration:none;cursor:pointer;border-radius:6px;padding:1px 6px 1px 1px;margin-left:0;transition:background .15s,color .15s}
+#chat a.cn.pl::before{display:none}
+#chat a.cn.pl:hover,#chat a.cn.pl:focus-visible{background:rgba(239,226,191,.08);color:#fff}
+#chat .cn-l{width:18px;height:18px;flex:none;display:grid;place-items:center;border-radius:6px;background:color-mix(in srgb,var(--lc) 20%,#0b0f17);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lc) 55%,transparent)}
+#chat .cn-l svg,#chat .cn-l .lic,#chat .cn-l img{width:12px;height:12px;color:var(--lc)}
+/* 말풍선: 남 = 어두운 유리 + 얇은 샴페인 선, 나 = 샴페인 빛 유리(눈부신 금색 대신). 크리스마스 장식 켠 동안(body.xchat)은 벨벳 말풍선(season.css) 그대로 */
+body:not(.xchat) #chat .cb{background:linear-gradient(180deg,rgba(18,22,32,.92),rgba(11,14,21,.92));border:1px solid var(--cr-ln);color:var(--cr-tx);box-shadow:0 8px 18px -14px #000}
+body:not(.xchat) #chat .cm.head:not(.me) .cb::before{background:linear-gradient(180deg,var(--cr-c1),var(--cr-c3))}
+body:not(.xchat) #chat .cm.me .cb{background:linear-gradient(160deg,rgba(239,226,191,.2),rgba(201,173,114,.1) 60%,rgba(140,116,70,.12));border-color:rgba(239,226,191,.38);color:#fbf3df;font-weight:500;box-shadow:0 8px 20px -14px rgba(239,226,191,.5),inset 0 1px 0 rgba(255,248,226,.12)}
+body:not(.xchat) #chat .cm.me .cb a.chatlink{color:var(--cr-c1)}
+#chat .cl small{color:#6f6c66}
+#chat .csys{background:linear-gradient(90deg,rgba(239,226,191,.03),rgba(239,226,191,.09),rgba(239,226,191,.03));border:1px solid var(--cr-ln);color:var(--cr-c2)}
+#chat .csys small{color:var(--cr-mu)}
+#chat .croll{border-color:var(--cr-ln2)}
+/* 입력창: 샴페인 테두리 유리 칸, 누르면 빛 테, 보내기 버튼은 샴페인 빛 + 지나가는 광택 */
+#chat #chatform{margin:4px 12px 14px;padding:6px;gap:4px;border:1px solid var(--cr-ln2);border-radius:16px;background:linear-gradient(180deg,rgba(18,22,32,.95),rgba(9,11,17,.95));box-shadow:inset 0 1px 0 rgba(255,248,226,.05),0 14px 28px -20px #000;transition:border-color .2s,box-shadow .2s}
+#chat #chatform:focus-within{border-color:rgba(239,226,191,.6);box-shadow:0 0 0 3px rgba(239,226,191,.08),0 0 24px -8px rgba(239,226,191,.35),inset 0 1px 0 rgba(255,248,226,.08)}
+#chat #chatinp{color:var(--cr-tx);font-size:13.5px}
+#chat #chatinp::placeholder{color:#6f6c66}
+#chat .cbtn2{width:34px;height:34px;border-radius:11px;background:transparent;border:1px solid transparent;color:var(--cr-mu);transition:color .15s,background .15s,border-color .15s}
+#chat .cbtn2:hover,#chat .cbtn2:focus-visible{color:var(--cr-c1);background:rgba(239,226,191,.07);border-color:var(--cr-ln)}
+#chat .cbtn2.go{position:relative;overflow:hidden;width:40px;color:#1d170b;background:linear-gradient(160deg,#f6ecd0,#d8bf86 55%,#a8894f);border-color:rgba(255,246,220,.7);box-shadow:0 6px 18px -8px rgba(239,226,191,.7)}
+#chat .cbtn2.go::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-120%);transition:transform .5s}
+#chat .cbtn2.go:hover::after,#chat #chatform:focus-within .cbtn2.go::after{transform:translateX(120%)}
+#chat .cbtn2.go:active{transform:scale(.94)}
+#chat #chattray{border-color:var(--cr-ln)}
+body.lite #chat .cbtn2.go::after{display:none}
+@media (min-width:861px){body.xmas #chat header{padding-top:30px}} /* 화면 위 크리스마스 화환에 LIVE 줄이 가리지 않게 */
