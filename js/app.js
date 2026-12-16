@@ -977,9 +977,9 @@ function checkPause() {
   }
 }
 setInterval(checkPause, 60e3); // 날짜가 바뀌면(한국 오후 4~5시) 자동으로 다시 연다
-// 안 보는 탭 쉬기(2026-12-10, 읽기 줄이기): 탭을 10분 넘게 가려 두면 실시간 구독(채팅·접속자·경기 등)을 끊고(store.doze), 다시 보면 바로 이어 받는다(store.wake —
+// 안 보는 탭 쉬기(2026-12-10, 읽기 줄이기): 탭을 3분 넘게 가려 두면(2026-12-16: 10분 → 3분, 롤 한 판 동안 숨겨 둔 탭의 읽기를 줄임) 실시간 구독(채팅·접속자·경기 등)을 끊고(store.doze), 다시 보면 바로 이어 받는다(store.wake —
 // 바뀐 것만 읽음, 도착하면 평소처럼 다시 그림). 팀 경매 화면·꼭 끝내야 하는 창(.lock)이 열려 있으면 쉬지 않는다. 설정·라인 지원(meta)·내 알림은 계속 듣는다
-const DOZE_MS = 10 * 60e3; let dozeT = 0;
+const DOZE_MS = 3 * 60e3; let dozeT = 0;
 const dozeOk = () => S.page !== 'auction' && !document.querySelector('#modal.on .lock') && !document.getElementById('np-maint');
 document.addEventListener('visibilitychange', () => {
   clearTimeout(dozeT);

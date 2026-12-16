@@ -108,6 +108,26 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
     ok(!w2.dup && w2.btn === '저장', '같은 팀이라도 챔피언이 다르면(같은 팀으로 여러 판) 묻지 않음');
     await E.click('#tsv-ok'); await E.waitForTimeout(1200);
     ok(Object.keys(be.db.matches).length === n1 + 1 && !E.errs.length, '저장은 평소대로 · 오류 없음 ' + E.errs.join(' | '));
+    // (2026-12-16) 챔피언을 안 적어도: 같은 팀·같은 승리 팀 경기가 20분 안에 있으면 경고(다른 기기에서 같은 판을 먼저 저장)
+    const noCh = { blue: ['', '', '', '', ''], red: ['', '', '', '', ''] };
+    const draft = (winner) => be.write('meta', 'todayDraft', { ...(be.db.meta.todayDraft || {}), blue, red, champs: noCh, bans: noCh, kda: {}, winner, updatedAt: Date.now() + 2e10 }, false, 'Z');
+    draft(''); await E.waitForTimeout(900);
+    await E.evaluate(() => document.querySelector('[data-a=tWin][data-w=blue]').click()); await E.waitForTimeout(300);
+    await E.evaluate(() => document.querySelector('[data-a=tSave]').click()); await E.waitForSelector('#modal.on .tsv', { timeout: 8000 }).catch(() => {});
+    const w3 = await E.evaluate(() => ({ dup: document.querySelector('#modal.on .tsv-dup')?.innerText || '', btn: document.getElementById('tsv-ok')?.innerText || '' }));
+    ok(/같은 팀·같은 결과 경기가 방금 저장됐어요/.test(w3.dup) && /블루 승리/.test(w3.dup) && w3.btn === '그래도 저장', `챔피언 없이도 20분 안 같은 팀·같은 승리 팀이면 경고 (${w3.dup.slice(0, 40)})`);
+    await E.evaluate(() => document.querySelector('#modal.on .tsv-b [data-a=close]').click()); await E.waitForTimeout(400);
+    // 결과(이긴 팀)가 다르면 다른 판 → 묻지 않음. 창을 띄운 뒤 다른 기기가 같은 판(레드 승리)을 먼저 저장하면 '저장'을 누를 때 다시 묻고 저장 안 함
+    await E.evaluate(() => document.querySelector('[data-a=tWin][data-w=red]').click()); await E.waitForTimeout(300);
+    await E.evaluate(() => document.querySelector('[data-a=tSave]').click()); await E.waitForSelector('#modal.on .tsv', { timeout: 8000 }).catch(() => {});
+    ok(!(await E.$('#modal.on .tsv-dup')) && (await E.$eval('#tsv-ok', (e) => e.innerText)) === '저장', '이긴 팀이 다르면(다른 판) 묻지 않음');
+    const n2 = Object.keys(be.db.matches).length;
+    be.write('matches', 'other', { id: 'other', at: Date.now() - 30e3, blue: [...blue], red: [...red], winner: 'red', champs: noCh, bans: noCh, kda: {}, upd: { __ts: Date.now() } }, false, 'Z'); await E.waitForTimeout(900);
+    await E.click('#tsv-ok'); await E.waitForTimeout(900);
+    const w4 = await E.evaluate(() => ({ dup: document.querySelector('#modal.on .tsv-dup')?.innerText || '', btn: document.getElementById('tsv-ok')?.innerText || '' }));
+    ok(Object.keys(be.db.matches).length === n2 + 1 && /레드 승리/.test(w4.dup) && w4.btn === '그래도 저장', `확인 창을 띄운 사이 다른 기기가 먼저 저장: 저장하지 않고 경고 창을 다시 띄움 (${w4.dup.slice(0, 30)})`);
+    await E.click('#tsv-ok'); await E.waitForTimeout(1200);
+    ok(Object.keys(be.db.matches).length === n2 + 2 && !(await E.$('#modal.on .tsv')) && !E.errs.length, "'그래도 저장'을 누르면 저장 · 오류 없음 " + E.errs.join(' | '));
   }
   // 휴대폰: 분석 창 세 줄 → 누르면 여섯 줄 다, 가로 넘침 없음 (10명 배치 상태여야 지표가 나온다)
   const M = await client(b, be, 'WORK', 'M', { ctx: await require('./harness').device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
