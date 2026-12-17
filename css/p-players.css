@@ -308,3 +308,21 @@
   .pv .sc-kv b{font-size:12.5px}.pv .sc-kv small{font-size:9.5px}
   .pv .sc-spk{width:64px}.pv .sc-dots .dots{gap:3px}.pv .sc-dots .dots i{font-size:0;width:8px;height:8px;min-width:0;padding:0;border-radius:50%;line-height:0}
 }
+/* 2026-12-16 두 선수 비교 보강: 레이더 겹쳐 보기 · 같은 챔피언 성적 */
+.vs-rad svg{display:block;width:100%;max-width:300px;margin:4px auto 0;overflow:visible}
+.vs-rad polygon.r{fill:none;stroke:rgba(255,255,255,.07)}.vs-rad polygon.r.mid{stroke:rgba(243,214,138,.25);stroke-dasharray:3 3}
+.vs-rad line{stroke:rgba(255,255,255,.06)}
+.vs-rad polygon.pa{fill:rgba(243,214,138,.18);stroke:#f3d68a;stroke-width:1.6;filter:drop-shadow(0 0 6px rgba(243,214,138,.5))}
+.vs-rad polygon.pb{fill:rgba(111,168,255,.14);stroke:#6fa8ff;stroke-width:1.4;stroke-dasharray:4 2}
+.vs-rad text{font-size:9.5px;fill:#a9b1c0}
+.vs-rk{display:flex;justify-content:center;gap:14px;font-size:12px;margin:2px 0 8px}
+.vs-rk span::before{content:"";display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+.vs-rk .a::before{background:#f3d68a}.vs-rk .b::before{background:#6fa8ff}
+.vs-rl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.vs-rl span{display:flex;align-items:baseline;justify-content:center;gap:4px;padding:5px 4px;border-radius:9px;background:rgba(255,255,255,.03);font-size:12px}
+.vs-rl small{font-size:10.5px;color:var(--mut);margin-right:2px}.vs-rl b{color:#cfd5df}.vs-rl b.lead{color:#f3d68a}.vs-rl b.b.lead{color:#6fa8ff}.vs-rl i{font-style:normal;color:var(--mut)}
+.vs-sc>b{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}.vs-sc>b span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.vs-sc .ci{width:22px;height:22px;border-radius:6px;flex:none}
+.vs-sc .vs-v small{display:block;font-size:10.5px;color:var(--mut)}
+.vs-row.vs-sc{grid-template-columns:minmax(52px,auto) minmax(0,1fr) 120px minmax(0,1fr) minmax(52px,auto)}
+@media (max-width:560px){.vs-rl{grid-template-columns:repeat(2,minmax(0,1fr))}.vs-row.vs-sc{grid-template-columns:minmax(40px,auto) minmax(0,1fr) 84px minmax(0,1fr) minmax(40px,auto)}}

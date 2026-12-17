@@ -2,16 +2,17 @@
 // 표지(등급·순위·OVR·MMR·인분) → 탭 [세부 등급 | 분석 리포트 | 라인 분석 | 전적 기록] → 01 세부 등급(지표마다 S~D) → 02 요약(총평·레이더·지난 내전 리뷰) → 03 강점 · 04 약점 → 05 처방·다음 목표 → 06 플레이 분석(리플레이) → 07 라인 분석 → 08 데이터 부록.
 // 저장하는 값 없음: 통계(S.st, 시즌이면 szStats)를 그대로 읽어 규칙으로 문장을 만든다. DB 쓰기는 롤 계정 저장뿐.
 
-import { gname, S, page, act, esc, ic, refresh, modal, closeModal, mh, toast, champIcon, artUrl, tileUrl, cardChamp, fmtDay, countUp, calm, szStats, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
-import { SC_MAX, szCur, szName, szList, szShort } from './stats.js';
+import { gname, S, page, act, esc, ic, refresh, col, settings, modal, closeModal, mh, toast, champIcon, artUrl, tileUrl, cardChamp, fmtDay, countUp, calm, szStats, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct } from './core.js';
+import { SC_MAX, szCur, szName, szList, szShort, compute } from './stats.js';
 import { derived, myGames, analyze, goals, laneReport, perf, statGrades, gradeOf, league, conf, expected, winGap, trendAgg, adj, champReport, SHRINK, vsOpp, SITS, CATS, LANE_KEYS, rate, r0, sgn, topPct, jo } from './scout.js';
 import { loginPid } from './login.js';
 import { pickChamp, baseChamp, sigChamp, skinList, skinBad, needAdmin, isAdmin, go } from './core.js';
+import { item as itemInfo, itemImg as ddItem, rune, runeImg, itemsReady } from './ddata.js';
 import './gacha.js'; // '카드 꾸미기'(decoOpen) 창 — 선수 상세 화면을 없애며 이 표지로 옮김(2026-12-16)
 
 const meKey = () => 'naejeon:me:' + S.key;
 // 로그인했으면 내 페이지는 늘 로그인한 선수부터 보여 준다. '선수 바꾸기'로 고른 사람(VIEW)은 내 페이지에 있는 동안만 유지
-let VIEW = '', MODE = '', ARG = ''; // MODE: '' 통산 · 'sz' 이번 시즌 · ARG: 주소로 고른 선수(#/me/id, 선수 카드·랭킹 등에서 들어옴)
+let VIEW = '', MODE = '', ARG = ''; // MODE: '' 통산 · 'sz' 이번 시즌 · 'r20' 최근 20판 · ARG: 주소로 고른 선수(#/me/id, 선수 카드·랭킹 등에서 들어옴)
 addEventListener('hashchange', () => { if (!/^#\/?me(\/|$)/.test(location.hash)) VIEW = ''; });
 function myId() {
   if (ARG && S.st.P[ARG]) return ARG;
@@ -36,6 +37,13 @@ const szBadges = (id) => szList().map((k) => szStats(k)).filter((x) => x.done).m
 const chap = (no, en, ko, body, cls = '') => `<section class="rp-ch rv ${cls}"><header class="rp-chh"><span class="rp-no mono">${no}</span><span class="rp-en mono">${en}</span><h2>${ko}</h2><i class="rp-rule"></i></header>${body}</section>`;
 const card = (cls, icon, title, body, more = '') => `<div class="rp-card rv ${cls}"><header>${ic(icon)}<h3>${title}</h3><span class="grow"></span>${more}</header>${body}</div>`;
 const wins = (a) => a.filter((g) => g.win).length;
+// 2026-12-16 표본 신뢰도: 승률의 90% 신뢰 구간(윌슨 구간). 판수가 적을수록 범위가 넓다 → '±n%p'와 막대 위 옅은 띠로 보여 줌
+export function wilson(w, g, z = 1.645) {
+  if (!g) return null;
+  const p = w / g, d = 1 + (z * z) / g, c = (p + (z * z) / (2 * g)) / d, h = (z * Math.sqrt((p * (1 - p)) / g + (z * z) / (4 * g * g))) / d;
+  return { lo: Math.max(0, c - h) * 100, hi: Math.min(1, c + h) * 100, pm: Math.round(h * 100) };
+}
+const wiTip = (w, g) => { const x = wilson(w, g); return x ? `실제 실력 승률은 90% 확률로 ${Math.round(x.lo)}~${Math.round(x.hi)}% 사이(${g}판 기준${g < 10 ? ' · 표본이 적어 참고용' : ''})` : ''; };
 const tone = (r) => (r === null ? '' : r >= 58 ? 'good' : r <= 42 ? 'bad' : '');
 
 // 네온 육각 레이더: 리그 평균(50) 기준선 + 내 백분위(빛나는 선·맥동 꼭짓점·회전하는 탐지 빛) + 비교 선수(파랑). 꼭짓점을 누르면 그 지표 설명 창
@@ -128,7 +136,7 @@ function chCard(x, me, i) {
     <i class="rp-chbg" aria-hidden="true"></i>
     <header>${champIcon(x.c)}<div class="rp-chn"><b>${esc(x.c)}</b><small class="mono">${LANE_NAME[x.lane]} · ${x.g}판 ${x.w}승 ${l}패</small></div><span class="rp-chg" title="${gr ? `리그 '선수×챔피언' 중 상위 ${topPct(x.p)}%` : '3판부터 등급을 매겨요'}"><b class="mono">${gr || '—'}</b><small>${gr ? `상위 ${topPct(x.p)}%` : '3판부터'}</small></span></header>
     <div class="rp-chs">
-      <div><small>승률</small><b class="mono ${tone(x.wr)}">${Math.round(x.wr)}<i>%</i></b><span class="rp-chwr"><i style="--w:${(x.wr / 100).toFixed(3)}"></i></span></div>
+      <div><small>승률</small><b class="mono ${tone(x.wr)}">${Math.round(x.wr)}<i>%</i></b><span class="rp-chwr" title="${wiTip(x.w, x.g)}">${(() => { const c = wilson(x.w, x.g); return c ? `<s style="left:${c.lo.toFixed(1)}%;width:${(c.hi - c.lo).toFixed(1)}%"></s>` : ''; })()}<i style="--w:${(x.wr / 100).toFixed(3)}"></i></span><em class="rp-pm mono" title="${wiTip(x.w, x.g)}">±${wilson(x.w, x.g)?.pm ?? 0}%p</em></div>
       <div><small>평균 인분</small><b class="mono ${A ? (A.inb >= 1.1 ? 'good' : A.inb <= 0.9 ? 'bad' : '') : ''}">${A ? A.inb.toFixed(2) : '—'}</b><span class="mut">${A ? `리플레이 ${x.n}판` : '리플레이 없음'}</span></div>
       <div><small>KDA</small><b class="mono">${A ? A.kda.toFixed(2) : '—'}</b><span class="mut">${A ? `${A.k.toFixed(1)}/${A.d.toFixed(1)}/${A.a.toFixed(1)}` : ''}</span></div>
       <div><small>예상 대비</small><b class="mono ${x.ex >= 1 ? 'good' : x.ex <= -1 ? 'bad' : ''}">${sgn(x.ex, 1)}<i>승</i></b><span class="mut">팀 전력 기준</span></div>
@@ -150,9 +158,33 @@ function champTab(st, id) {
 }
 // 최근 경기(lol.ps 참고): 결과 띠 · 챔피언 · KDA · N인분·등수 · 맞라인 비율 · 분당 CS · 팀운 · 배지(MVP·ACE·캐리·이변승·멀티킬) · MMR
 const LUCK = { 2: ['매우 좋음', 'good'], 1: ['좋음', 'good'], 0: ['보통', ''], '-1': ['나쁨', 'bad'], '-2': ['매우 나쁨', 'bad'] };
-function recentHTML(G) {
+// 2026-12-16 전적 목록(op.gg식으로 보강): 위에 고른 경기들의 요약(승패·승률·평균 KDA·킬관여·많이 한 챔피언·라인 비중), 승·패·라인 거르기,
+// 줄마다 아이템 7칸·킬관여·CS·두 팀 챔피언, 10판씩 더 보기. 줄을 누르면 경기 상세 창
+const LOG = { n: 10, f: '' };
+const itemImg = (it) => (it && S.ver ? `<img class="it" src="https://ddragon.leagueoflegends.com/cdn/${S.ver}/img/item/${it}.png" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<span class="it"></span>');
+function logSum(L) {
+  const n = L.length, w = wins(L), K = L.filter((g) => g.kda).map((g) => g.kda.map((v) => +v || 0)), P = L.filter((g) => g.pf).map((g) => g.pf);
+  const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null), k = [0, 1, 2].map((j) => avg(K.map((x) => x[j])));
+  const kr = K.length ? (k[0] + k[2]) / Math.max(0.1, k[1]) : null, kp = avg(P.map((r) => r.kp)), inb = avg(P.map((r) => r.inb)), wr = n ? Math.round((w / n) * 100) : 0;
+  const ch = {}; for (const g of L) if (g.champ) { const c = (ch[g.champ] ||= { c: g.champ, g: 0, w: 0, k: [0, 0, 0], kn: 0 }); c.g++; if (g.win) c.w++; if (g.kda) { c.kn++; g.kda.forEach((v, j) => (c.k[j] += +v || 0)); } }
+  const top = Object.values(ch).sort((a, b) => b.g - a.g || b.w - a.w).slice(0, 3);
+  const ln = Object.fromEntries(LANES.map((l) => [l, L.filter((g) => g.lane === l).length])), wi = wilson(w, n);
+  return `<div class="rp-lgs">
+    <div class="rp-lgd" style="--p:${wr}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" class="bg"/><circle cx="18" cy="18" r="15.9" class="fg" pathLength="100" stroke-dasharray="${wr} ${100 - wr}"/></svg><b class="mono">${wr}<i>%</i></b><small class="mono">${n}전 ${w}승 ${n - w}패</small>${wi ? `<em class="rp-pm mono" title="${wiTip(w, n)}">±${wi.pm}%p</em>` : ''}</div>
+    <div class="rp-lgk">${kr !== null ? `<b class="mono">${k[0].toFixed(1)} / <i>${k[1].toFixed(1)}</i> / ${k[2].toFixed(1)}</b><span class="mono ${kr >= 3 ? 'good' : kr < 1.8 ? 'bad' : ''}">${kr.toFixed(2)}:1 KDA</span>` : '<span class="mut">KDA 기록 없음</span>'}${kp !== null ? `<small>킬관여 <b class="mono">${Math.round(kp * 100)}%</b>${inb !== null ? ` · 평균 <b class="mono">${inb.toFixed(2)}</b>인분` : ''} <span class="mut">(리플레이 ${P.length}판)</span></small>` : ''}</div>
+    <div class="rp-lgc">${top.map((c) => { const r = c.kn ? (c.k[0] + c.k[2]) / Math.max(1, c.k[1]) : null; return `<span>${champIcon(c.c)}<span><b>${esc(c.c)}</b><small class="mono"><em class="${c.w / c.g >= 0.6 ? 'good' : c.w / c.g <= 0.4 ? 'bad' : ''}">${Math.round((c.w / c.g) * 100)}%</em> (${c.w}승 ${c.g - c.w}패)${r !== null ? ` · ${r.toFixed(1)} KDA` : ''}</small></span></span>`; }).join('') || '<span class="mut sm">챔피언 기록 없음</span>'}</div>
+    <div class="rp-lgl" title="고른 경기에서 라인 비중">${LANES.map((l) => `<span style="--lc:${LANE_COLOR[l]};--h:${n ? (ln[l] / n).toFixed(3) : 0}"><i></i>${LANE_ICON[l]}<small class="mono">${ln[l]}</small></span>`).join('')}</div>
+  </div>`;
+}
+function recentHTML(G, id) {
   if (!G.length) return '<p class="rp-empty">아직 출전한 경기가 없어요.</p>';
-  return `<div class="rp-ms">${G.slice(-10).reverse().map((g, i) => {
+  const F = LOG.f, L = G.filter((g) => (F === 'w' ? g.win : F === 'l' ? !g.win : F ? g.lane === F : true)).reverse(), lanes = LANES.filter((l) => G.some((g) => g.lane === l));
+  const chips = `<div class="rp-lgf" role="tablist">${[['', '전체'], ['w', '승리'], ['l', '패배']].map(([k, t]) => `<button class="${F === k ? 'on' : ''}" data-a="meLogF" data-f="${k}">${t}</button>`).join('')}${lanes.length > 1 ? lanes.map((l) => `<button class="${F === l ? 'on' : ''}" data-a="meLogF" data-f="${l}" style="--lc:${LANE_COLOR[l]}" aria-label="${LANE_NAME[l]}">${LANE_ICON[l]}</button>`).join('') : ''}</div>`;
+  if (!L.length) return chips + '<p class="rp-empty">고른 조건의 경기가 없어요.</p>';
+  const show = L.slice(0, LOG.n);
+  const nm = (pid) => esc(S.st.P[pid]?.name || S.store.data.players?.[pid]?.name || '');
+  const roster = (g) => `<span class="rp-mt">${['blue', 'red'].map((sd) => `<span class="${sd}">${g.m[sd].map((pid, j) => { const c = g.m.champs?.[sd]?.[j]; return `<i class="${pid === id ? 'me' : ''}" title="${nm(pid)}${c ? ' · ' + esc(c) : ''}">${c ? champIcon(c) : `<span class="rp-nc">${LANE_ICON[LANES[j]]}</span>`}<small>${nm(pid)}</small></i>`; }).join('')}</span>`).join('')}</span>`;
+  return `${chips}${logSum(L)}<div class="rp-ms">${show.map((g, i) => {
     const r = g.pf, k = g.kda, kr = k ? ((+k[0] + +k[2]) / Math.max(1, +k[1])) : null;
     const bd = [r?.mvp ? '<em class="bd mvp">MVP</em>' : '', r?.ace ? '<em class="bd ace">ACE</em>' : '', r?.carry && !r?.mvp ? '<em class="bd up">캐리</em>' : '', g.win && g.myP < 0.45 ? '<em class="bd up">이변승</em>' : '', !g.win && g.myP > 0.55 ? '<em class="bd dn">아쉬운 패</em>' : '',
       r?.pk ? '<em class="bd mk">펜타킬</em>' : r?.qk ? '<em class="bd mk">쿼드라킬</em>' : r?.tk ? '<em class="bd mk">트리플킬</em>' : ''].join('');
@@ -162,9 +194,12 @@ function recentHTML(G) {
       <span class="rp-mc">${g.champ ? champIcon(g.champ) : `<span class="rp-nc">${LANE_ICON[g.lane]}</span>`}<small>${LANE_NAME[g.lane]}</small></span>
       <span class="rp-kda">${k ? `<b class="mono">${k[0]} / <i>${k[1]}</i> / ${k[2]}</b><small class="mono ${kr >= 4 ? 'good' : kr < 1.5 ? 'bad' : ''}">${kr >= 99 ? 'Perfect' : kr.toFixed(2)} KDA</small>` : '<small class="mut">KDA 없음</small>'}</span>
       <span class="rp-pf">${r ? `<b><span class="mono">${r.inb.toFixed(1)}</span> 인분 <small class="mono">${r.rank}위</small></b><small>맞라인 <span class="mono">${r.laneG === null ? '—' : `${Math.round(r.laneG * 100)}:${100 - Math.round(r.laneG * 100)}`}</span> · 분당 <span class="mono">${r.cspm.toFixed(1)}</span> CS</small><small>팀운 <span class="${lk[1]}">${lk[0]}</span></small>` : '<small class="mut">리플레이 없음</small>'}</span>
-      <span class="rp-bds">${bd}</span></button>`;
-  }).join('')}</div>`;
+      <span class="rp-bds">${bd}</span>
+      <span class="rp-mx">${(() => { const x = g.m.stats?.[id]; const its = x?.items || []; return its.length ? `<span class="rp-its">${its.map(itemImg).join('')}</span>` : ''; })()}${r ? `<small class="mono">킬관여 ${Math.round(r.kp * 100)}% · CS ${Math.round(r.cspm * r.min)} (${r.cspm.toFixed(1)})</small>` : ''}</span>${roster(g)}</button>`;
+  }).join('')}</div>${L.length > show.length ? `<button class="btn ghost block rp-more" data-a="meLogMore">${ic('down')}10판 더 보기 <small class="mono">${show.length} / ${L.length}</small></button>` : ''}`;
 }
+act('meLogF', (d) => { LOG.f = d.f || ''; LOG.n = 10; refresh(); });
+act('meLogMore', () => { LOG.n += 10; refresh(); });
 
 // ---------- 롤 계정(솔랭·부계정): 창 없이 바로 입력하고 저장 ----------
 // players.riotId = '솔랭#태그,부계정1#태그,부계정2#태그' (첫 번째가 솔랭 계정, 나머지가 부계정. 라이엇 갱신·게임 불러오기·리플레이가 모두 이 값을 쓴다)
@@ -326,8 +361,12 @@ function gradeBoard(st, id, An, s) {
     }
   }
   const { res, play, sg, lane } = B;
-  const cbar = cid ? `<div class="rp-cmpbar on"><span class="rp-cmpv"><i class="rp-cmpdot"></i>vs <b>${esc(st.P[cid].name)}</b></span><span class="rp-cmps"><em class="good">앞섬 <b class="mono">${vs.up}</b></em><em>비슷 <b class="mono">${vs.eq}</b></em><em class="bad">뒤짐 <b class="mono">${vs.dn}</b></em></span><span class="grow"></span><button class="btn ghost xs" data-a="meCmpPick">${ic('swap')}바꾸기</button><button class="btn ghost xs" data-a="meCmpOff">${ic('x')}끄기</button></div>`
-    : `<div class="rp-cmpbar"><button class="btn ghost xs" data-a="meCmpPick">${ic('players')}다른 선수와 겹쳐 보기</button><small>등급표·레이더에 같은 지표를 겹쳐서 비교해요(백분위 5 이상 차이 = 앞섬·뒤짐)</small></div>`;
+  // 2026-12-16 비교 기준 고르기: 고르는 창 말고도 한 번에 — 같은 라인 1위(OVR) · 랭킹 1위 · 나와 OVR이 가장 비슷한 선수
+  const rk = derived(st).rank, me0 = st.P[id], pool = st.list.filter((p) => p.id !== id && p.g > 0);
+  const qs = [['라인 1위', pool.filter((p) => p.mainLane === ln).sort((a, b) => b.ovr - a.ovr)[0]], ['랭킹 1위', pool.filter((p) => rk[p.id]).sort((a, b) => rk[a.id] - rk[b.id])[0]], ['비슷한 OVR', [...pool].sort((a, b) => Math.abs(a.ovr - me0.ovr) - Math.abs(b.ovr - me0.ovr))[0]]].filter(([, p]) => p);
+  const quick = qs.length ? `<span class="rp-cmpq"><small>빠른 비교</small>${qs.map(([t, p]) => `<button class="${cid === p.id ? 'on' : ''}" data-a="meCmp" data-id="${p.id}" title="${esc(p.name)} · OVR ${p.ovr}${rk[p.id] ? ` · ${rk[p.id]}위` : ''}"><em>${t}</em>${esc(p.name)}</button>`).join('')}</span>` : '';
+  const cbar = cid ? `<div class="rp-cmpbar on"><span class="rp-cmpv"><i class="rp-cmpdot"></i>vs <b>${esc(st.P[cid].name)}</b></span><span class="rp-cmps"><em class="good">앞섬 <b class="mono">${vs.up}</b></em><em>비슷 <b class="mono">${vs.eq}</b></em><em class="bad">뒤짐 <b class="mono">${vs.dn}</b></em></span><span class="grow"></span>${quick}<button class="btn ghost xs" data-a="meCmpPick">${ic('swap')}바꾸기</button><button class="btn ghost xs" data-a="meCmpOff">${ic('x')}끄기</button></div>`
+    : `<div class="rp-cmpbar"><button class="btn ghost xs" data-a="meCmpPick">${ic('players')}다른 선수와 겹쳐 보기</button>${quick}<small>등급표·레이더에 같은 지표를 겹쳐서 비교해요(백분위 5 이상 차이 = 앞섬·뒤짐)</small></div>`;
   const key = `<p class="rp-gkey">등급 S 상위 15% · A 35% · B 60% · C 80% · D 그 아래 · 판수가 적으면 리그 평균 쪽으로 보정해서 매겨요 · 줄을 누르면 자세히 <span class="rp-gks">${cfHTML(conf(30))} 표본 30판↑ ${cfHTML(conf(12))} 12판↑ ${cfHTML(conf(1))} 참고용</span><span class="rp-gks"><span class="rp-dist demo"><i style="left:15%"></i><i style="left:40%"></i><i style="left:62%"></i><em style="left:40%"></em><u style="left:84%"></u></span> 점 = 리그 선수 · 금색 = 나 · 세로선 = 중간값 · 오른쪽일수록 좋음 · ▲▼ 최근 10판 추세</span></p>`;
   return `${expCard(expected(st, id), s)}${cbar}${key}<div class="rp-gbd">
     ${gGroup('결과 지표', 'RESULTS', res)}
@@ -352,6 +391,117 @@ function inbChart(rs) {
     <p class="rp-foot"><i class="dw"></i>승리 <i class="dl"></i>패배 · 팀 다섯 명의 합이 5인분 · 최근 ${sl.length}판</p>`;
 }
 const dayOf = (r) => S.st.MI[r.m.id]?.day || '';
+// ---------- 2026-12-16 퍼포먼스 분포·기복: 판마다 인분 히스토그램 + 표준편차로 안정형/기복형, 잘한 판·못한 판 평균, 1.2인분↑ 판 승률 ----------
+const avgOf = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+const sdOf = (a) => { const m = avgOf(a); return a.length > 1 ? Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)) : 0; };
+function distCard(st, id, rs) {
+  if (rs.length < 5) return '<p class="rp-empty">리플레이 경기가 5판 이상이면 분포를 그려요.</p>';
+  const v = rs.map((r) => r.inb), m = avgOf(v), sd = sdOf(v), B = 0.2, lo = 0, nb = 13; // 0~2.6인분, 마지막 칸은 그 이상
+  const bins = Array.from({ length: nb }, (_, i) => ({ a: lo + i * B, w: 0, l: 0 }));
+  for (const r of rs) { const i = Math.min(nb - 1, Math.max(0, Math.floor((r.inb - lo) / B))); bins[i][r.win ? 'w' : 'l']++; }
+  const mx = Math.max(1, ...bins.map((b) => b.w + b.l)), sorted = [...v].sort((a, b) => a - b), q = Math.max(1, Math.floor(v.length / 4));
+  const lowA = avgOf(sorted.slice(0, q)), hiA = avgOf(sorted.slice(-q)), big = rs.filter((r) => r.inb >= 1.2), small = rs.filter((r) => r.inb < 0.8);
+  // 리그 기복(5판↑ 선수들의 표준편차) 속 내 위치
+  const peers = Object.entries(perf(st).byPid).filter(([, a]) => a.length >= 5).map(([, a]) => sdOf(a.map((r) => r.inb))).sort((a, b) => a - b);
+  const rank = peers.length ? Math.round((peers.filter((x) => x > sd).length / peers.length) * 100) : null; // 높을수록 안정적
+  const type = rank === null ? '' : rank >= 67 ? ['안정형', 'good', '판마다 비슷한 몫을 해내요. 팀이 계산하기 쉬운 선수'] : rank <= 33 ? ['롤러코스터형', 'bad', '터지는 판과 조용한 판의 차이가 커요. 못한 판의 바닥을 올리는 게 승률에 가장 빨리 듭니다'] : ['보통', '', '리그 평균 정도의 기복'];
+  const x = (val) => Math.min(100, Math.max(0, ((val - lo) / (B * nb)) * 100));
+  return `<div class="rp-dst">
+    <div class="rp-dsh">${bins.map((b, i) => `<span style="--h:${((b.w + b.l) / mx).toFixed(3)};--wv:${b.w + b.l ? (b.w / (b.w + b.l)).toFixed(3) : 0}" title="${b.a.toFixed(1)}${i === nb - 1 ? '↑' : '~' + (b.a + B).toFixed(1)}인분 · ${b.w + b.l}판 (${b.w}승 ${b.l}패)"><i></i></span>`).join('')}
+      <em class="mn" style="left:${x(m).toFixed(1)}%" title="평균 ${m.toFixed(2)}인분"></em><em class="one" style="left:${x(1).toFixed(1)}%"></em></div>
+    <div class="rp-dsx mono"><span>0</span><span>1.0</span><span>2.0</span><span>2.6↑</span></div>
+    <div class="rp-dsk">
+      <div><small>평균 ± 편차</small><b class="mono">${m.toFixed(2)} <i>± ${sd.toFixed(2)}</i></b></div>
+      <div><small>기복</small><b class="${type ? type[1] : ''}">${type ? type[0] : '—'}</b>${rank !== null ? `<span class="mono">${rank >= 50 ? `리그 안정성 상위 ${Math.max(1, 100 - rank)}%` : `리그 안정성 하위 ${Math.max(1, rank)}%`}</span>` : ''}</div>
+      <div><small>못한 판 / 잘한 판</small><b class="mono">${lowA.toFixed(2)} <i>/</i> ${hiA.toFixed(2)}</b><span>하위·상위 ${q}판 평균</span></div>
+      <div><small>1.2인분↑ 승률</small><b class="mono ${big.length ? tone(pct(wins(big), big.length)) : ''}">${big.length ? pct(wins(big), big.length) + '%' : '—'}</b><span>${big.length}판 · 0.8↓ ${small.length ? pct(wins(small), small.length) + '%' : '—'}</span></div>
+    </div>
+    ${type ? `<p class="rp-say">${esc(type[2])}</p>` : ''}
+    <p class="rp-foot"><i class="dw"></i>막대 속 파란 비율 = 그 구간 승률 · 금색 선 = 내 평균 · 점선 = 1인분</p>
+  </div>`;
+}
+// ---------- 2026-12-16 플레이스타일 지문: 딜 구성(물리·마법·고정), 팀 안 비중(딜·골드·탱킹·시야·킬관여) vs 같은 라인 평균, 리그 스타일 지도 ----------
+function visSh(r) { const t = r.m[r.side].reduce((a, pid) => a + (+r.m.stats?.[pid]?.vis || 0), 0); return t > 0 ? (+r.m.stats?.[r.id]?.vis || 0) / t : null; }
+function styleOf(rows) {
+  const v2 = rows.filter((r) => r.v2), sum = (k) => v2.reduce((a, r) => a + (r[k] || 0), 0), dt = sum('pd') + sum('md') + sum('td');
+  const vs = rows.map(visSh).filter((x) => x !== null);
+  return { n: rows.length, pd: dt ? sum('pd') / dt : null, md: dt ? sum('md') / dt : null, td: dt ? sum('td') / dt : null,
+    dmg: avgOf(rows.map((r) => r.dmgSh)), gold: avgOf(rows.map((r) => r.goldSh)), tank: avgOf(rows.map((r) => r.tankSh)), kp: avgOf(rows.map((r) => r.kp)), vis: avgOf(vs) };
+}
+function styleCard(st, id, rs) {
+  if (rs.length < 3) return '<p class="rp-empty">리플레이 경기가 3판 이상이면 스타일을 분석해요.</p>';
+  const s = st.P[id], ln = s.mainLane, me = styleOf(rs), P = perf(st);
+  const laneRows = P.rows.filter((r) => r.lane === ln && r.id !== id), L = styleOf(laneRows);
+  const bars = [['dmg', '딜 비중'], ['gold', '골드 비중'], ['tank', '탱킹 비중'], ['vis', '시야 비중'], ['kp', '킬 관여']].map(([k, nm]) => {
+    const a = me[k], b = L[k]; if (a === null || a === undefined) return '';
+    const mx = Math.max(0.5, a, b || 0), d = b ? a / b : 1;
+    return `<div class="rp-sb"><small>${nm}</small><span class="rp-sbb"><i style="--w:${(a / mx).toFixed(3)}"></i>${b ? `<em style="left:${((b / mx) * 100).toFixed(1)}%" title="${LANE_NAME[ln]} 평균 ${Math.round(b * 100)}%"></em>` : ''}</span><b class="mono">${Math.round(a * 100)}%</b><span class="mono ${d >= 1.1 ? 'good' : d <= 0.9 ? 'bad' : 'mut'}">${b ? (d >= 1 ? '+' : '') + Math.round((d - 1) * 100) + '%' : ''}</span></div>`;
+  }).join('');
+  // 스타일 이름: 라인 평균 대비
+  const r = (k) => (me[k] && L[k] ? me[k] / L[k] : 1), tags = [];
+  if (r('dmg') >= 1.12 && r('dmg') > r('gold') * 1.04) tags.push(['효율 캐리', '받은 골드보다 딜 비중이 더 커요']);
+  else if (r('dmg') >= 1.12) tags.push(['딜 캐리', '팀 딜을 많이 책임져요']);
+  if (r('tank') >= 1.15) tags.push(['앞라인', '맞아 주는 몫이 커요']);
+  if (r('kp') >= 1.08) tags.push(['교전 중심', '킬 관여가 높아요']);
+  if (r('vis') >= 1.15) tags.push(['시야 장악', '팀 시야를 많이 맡아요']);
+  if (r('gold') >= 1.1 && r('dmg') < 1) tags.push(['골드 과식', '골드 비중에 비해 딜이 적어요']);
+  if (!tags.length) tags.push(['균형형', '라인 평균과 비슷한 비중']);
+  // 리그 스타일 지도: x = 딜 비중, y = 탱킹 비중 (3판↑ 선수, 점 = 선수 평균)
+  const pts = Object.entries(P.byPid).filter(([, a]) => a.length >= 3).map(([pid, a]) => ({ pid, ...styleOf(a) }));
+  const xs = pts.map((p) => p.dmg), ys = pts.map((p) => p.tank), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const X = (v) => 8 + ((v - x0) / (x1 - x0 || 1)) * 84, Y = (v) => 92 - ((v - y0) / (y1 - y0 || 1)) * 84;
+  const dmgD = me.pd !== null ? [['물리', me.pd, '#ef8a5b'], ['마법', me.md, '#6fa8ff'], ['고정', me.td, '#efe2bf']] : null;
+  let acc = 0;
+  return `<div class="rp-sty">
+    <div class="rp-stl">
+      <div class="rp-stt">${tags.slice(0, 3).map(([t, d]) => `<span title="${esc(d)}"><b>${esc(t)}</b><small>${esc(d)}</small></span>`).join('')}</div>
+      ${bars}
+      <p class="rp-foot">막대 = 나(리플레이 ${me.n}판) · 금색 눈금 = ${LANE_NAME[ln]} 평균 · 오른쪽 % = 라인 평균 대비</p>
+    </div>
+    <div class="rp-str">
+      ${dmgD ? `<div class="rp-dd"><svg viewBox="0 0 42 42" aria-hidden="true">${dmgD.map(([, v, c]) => { const el = `<circle cx="21" cy="21" r="15.9" fill="none" stroke="${c}" stroke-width="5" pathLength="100" stroke-dasharray="${(v * 100).toFixed(2)} ${(100 - v * 100).toFixed(2)}" stroke-dashoffset="${(-acc * 100).toFixed(2)}"/>`; acc += v; return el; }).join('')}</svg><div>${dmgD.map(([n, v, c]) => `<span><i style="background:${c}"></i>${n} <b class="mono">${Math.round(v * 100)}%</b></span>`).join('')}<small>챔피언에게 준 피해 구성</small></div></div>` : ''}
+      ${pts.length >= 4 ? `<div class="rp-map" role="img" aria-label="리그 스타일 지도"><span class="q q1">브루저</span><span class="q q2">탱커</span><span class="q q3">유틸</span><span class="q q4">캐리</span>
+        ${pts.map((p) => `<i class="${p.pid === id ? 'me' : ''}" style="left:${X(p.dmg).toFixed(1)}%;top:${Y(p.tank).toFixed(1)}%;--lc:${LANE_COLOR[st.P[p.pid]?.mainLane] || '#888'}" title="${esc(st.P[p.pid]?.name || '')} · 딜 ${Math.round(p.dmg * 100)}% · 탱킹 ${Math.round(p.tank * 100)}%"></i>`).join('')}
+        <small class="ax x">딜 비중 →</small><small class="ax y">탱킹 비중 →</small></div><p class="rp-foot">점 = 리그 선수(색 = 주 라인) · 금색 = 나</p>` : ''}
+    </div>
+  </div>`;
+}
+// ---------- 2026-12-16 빌드 분석(챔피언 탭): 리플레이의 최종 아이템·룬으로 챔피언별 핵심 아이템·신발·핵심 룬의 사용률·승률, 같은 챔피언을 한 리그 다른 선수들과 비교 ----------
+const BLD = { c: '' };
+function buildCard(st, id) {
+  const P = perf(st), mine = (P.byPid[id] || []).filter((r) => r.champ && r.m.stats?.[id]?.items);
+  if (!mine.length) return '';
+  const by = {}; for (const r of mine) (by[r.champ] ||= []).push(r);
+  const champs = Object.keys(by).sort((a, b) => by[b].length - by[a].length);
+  const c = by[BLD.c] ? BLD.c : champs[0], rows = by[c], others = P.rows.filter((r) => r.champ === c && r.id !== id && r.m.stats?.[r.id]?.items);
+  const tally = (rs, pick) => { const t = {}; for (const r of rs) for (const k of new Set(pick(r))) { const o = (t[k] ||= { k, g: 0, w: 0 }); o.g++; if (r.win) o.w++; } return t; };
+  const its = (r, kind) => (r.m.stats[r.id]?.items || []).filter((x) => x && itemInfo(x)?.kind === kind);
+  const ready = itemsReady();
+  const tbl = (kind, title, max) => {
+    const T = tally(rows, (r) => its(r, kind)), O = tally(others, (r) => its(r, kind));
+    const list = Object.values(T).sort((a, b) => b.g - a.g || b.w - a.w).slice(0, max);
+    if (!list.length) return '';
+    return `<div class="rp-bt"><h4>${title}</h4>${list.map((x) => { const o = O[x.k], wi = wilson(x.w, x.g);
+      return `<div class="rp-bi"><span class="rp-bin">${ddItem(x.k, 'it')}<b>${esc(itemInfo(x.k)?.name || '')}</b></span>
+        <span class="rp-bv"><small>사용</small><b class="mono">${pct(x.g, rows.length)}%</b><i style="--w:${(x.g / rows.length).toFixed(3)}"></i></span>
+        <span class="rp-bv"><small>승률</small><b class="mono ${x.g >= 3 ? tone(pct(x.w, x.g)) : ''}">${pct(x.w, x.g)}%</b><em class="rp-pm mono" title="${wiTip(x.w, x.g)}">${x.g}판</em></span>
+        <span class="rp-bv lg"><small>리그</small>${o ? `<b class="mono">${pct(o.g, others.length)}%</b><em class="mono">승 ${pct(o.w, o.g)}%</em>` : `<b class="mut">${others.length ? '안 씀' : '—'}</b>`}</span></div>`; }).join('')}</div>`;
+  };
+  const ks = rows.filter((r) => r.m.stats[id].ru?.[0]);
+  const runeT = ks.length ? (() => { const T = tally(ks, (r) => [r.m.stats[id].ru[0] + '|' + (r.m.stats[id].ru[7] || 0)]), O = tally(others.filter((r) => r.m.stats[r.id].ru?.[0]), (r) => [r.m.stats[r.id].ru[0] + '|' + (r.m.stats[r.id].ru[7] || 0)]);
+    return `<div class="rp-bt"><h4>핵심 룬 · 보조 빌드</h4>${Object.values(T).sort((a, b) => b.g - a.g).slice(0, 4).map((x) => { const [k, sub] = x.k.split('|'), o = O[x.k];
+      return `<div class="rp-bi"><span class="rp-bin">${runeImg(k, 'ru')}${+sub ? runeImg(sub, 'ru sub') : ''}<b>${esc(rune(k)?.name || '')}${+sub ? ` <small>+ ${esc(rune(sub)?.name || '')}</small>` : ''}</b></span>
+        <span class="rp-bv"><small>사용</small><b class="mono">${pct(x.g, ks.length)}%</b><i style="--w:${(x.g / ks.length).toFixed(3)}"></i></span>
+        <span class="rp-bv"><small>승률</small><b class="mono ${x.g >= 3 ? tone(pct(x.w, x.g)) : ''}">${pct(x.w, x.g)}%</b><em class="rp-pm mono">${x.g}판</em></span>
+        <span class="rp-bv lg"><small>리그</small>${o ? `<b class="mono">${o.g}판</b><em class="mono">승 ${pct(o.w, o.g)}%</em>` : '<b class="mut">—</b>'}</span></div>`; }).join('')}</div>`; })()
+    : '<p class="rp-foot">룬은 2026-12-17 이후에 올린 리플레이부터 모여요(그 전에 올린 경기는 리플레이를 다시 올리면 채워져요).</p>';
+  return `<div class="rp-card rv rp-bld"><header>${ic('bolt')}<h3>빌드 분석 <small class="mono">BUILD</small></h3><span class="grow"></span><small class="mut">리플레이 최종 아이템 기준</small></header>
+    <div class="rp-bch">${champs.map((x) => `<button class="${x === c ? 'on' : ''}" data-a="meBld" data-c="${esc(x)}">${champIcon(x)}<span>${esc(x)}</span><small class="mono">${by[x].length}</small></button>`).join('')}</div>
+    ${ready ? `<div class="rp-bg">${tbl('core', '핵심 아이템', 6)}<div>${tbl('boots', '신발', 3)}${runeT}</div></div>` : '<p class="rp-empty">아이템 정보를 불러오는 중…</p>'}
+    <p class="rp-foot">${esc(c)} · 내 ${rows.length}판 · 리그 다른 선수 ${others.length}판 · '리그' = 같은 챔피언을 한 다른 선수들의 사용률·승률 · 판수가 적으면 참고용</p></div>`;
+}
+act('meBld', (d) => { BLD.c = d.c; refresh(); });
+
 // ---------- 06 라인 분석 ----------
 let LT = '';
 function laneTabs(st, s, id) {
@@ -405,7 +555,23 @@ act('meCmpOff', () => { CMP = ''; refresh(); });
 act('meGr', (d) => { const t = GT[d.k ? GTK[d.k] ?? -1 : +d.i]; if (t) modal(popHTML(t), 'rp-pops'); });
 document.addEventListener('keydown', (e) => { const el = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-a="meGr"]'); if (el) { e.preventDefault(); el.click(); } });
 act('meLT', (d) => { LT = d.l; const el = document.querySelector('.rp-lane-box'); if (!el) return refresh(); const id = myId(), st = curSt(); el.innerHTML = laneTabs(st, st.P[id] || S.st.P[id], id); el.querySelectorAll('.rv').forEach((e) => e.classList.add('in')); });
-const curSt = () => (MODE === 'sz' && S.st.matches.length ? szStats(szCur()).st : S.st);
+// 2026-12-16 기간 '최근 20판': 이 선수의 최근 20판이 시작된 때부터 리그 전체 경기로 다시 계산(MMR은 그 직전 값에서 이어서, 시즌 계산과 같은 방식).
+// 비교 대상(리그 백분위)도 같은 기간이라 '요즘 폼'끼리 비교된다. 20판 이하면 통산과 같음
+const R20 = 20, RC = new Map();
+function recentInfo(id) {
+  const G = S.st.matches.filter((m) => m.blue.includes(id) || m.red.includes(id));
+  if (G.length <= R20) return null;
+  const since = G[G.length - R20].at, key = since;
+  if (RC.get('st') !== S.st) { RC.clear(); RC.set('st', S.st); }
+  if (!RC.has(key)) {
+    const ms = col('matches').filter((m) => !m.deleted && m.winner && m.at >= since), mmr0 = {};
+    for (const p of S.st.list) { let v = p.mmrInit; for (const h of p.hist) { if (h.at >= since) break; v = h.mmr; } mmr0[p.id] = v; }
+    RC.set(key, { since, n: ms.length, st: compute(col('players'), ms, settings(), { mmr0 }) });
+  }
+  return RC.get(key);
+}
+const curSt = () => (MODE === 'sz' && S.st.matches.length ? szStats(szCur()).st : MODE === 'r20' ? recentInfo(myId())?.st || S.st : S.st);
+const modeName = () => (MODE === 'sz' ? szName(szCur()) : MODE === 'r20' ? `최근 ${R20}판` : '통산');
 
 // ---------- 화면 ----------
 // 살아 있는 효과: 표지(그림 천천히 확대·훑는 빛·먼지·등급 도장·한 줄 평), 최근 경기 흐르는 띠, 구역은 화면에 들어올 때 차례로 등장(막대가 자라고 선이 그려지고 숫자가 올라감),
@@ -438,7 +604,7 @@ page('me', {
     const l = s.g - s.w, last = G[G.length - 1];
     const streakTxt = s.cur >= 2 ? `${s.cur}연승` : s.cur <= -2 ? `${-s.cur}연패` : last ? (last.win ? '직전 승' : '직전 패') : '—';
     const btns = `${loginPid() && id !== loginPid() ? `<button class="btn ghost xs me-sw me-back" data-a="meSet" data-id="${loginPid()}" aria-label="내 페이지로">${ic('user')}<span>나로</span></button>` : ''}${loginPid() && id === loginPid() ? `<button class="btn ghost xs me-sw me-pin" data-a="myPinChange" aria-label="PIN 바꾸기">${ic('lock')}<span>PIN</span></button>` : ''}<button class="btn ghost xs me-sw" data-a="meSwitch" aria-label="선수 바꾸기">${ic('swap')}<span>선수 바꾸기</span></button>${!loginPid() || id === loginPid() ? `<button class="btn ghost xs me-sw me-deco" data-a="decoOpen" data-id="${id}" aria-label="카드 꾸미기" title="가챠에서 뽑은 챔피언·스킨으로 꾸미기 (본인 PIN)">${ic('star')}<span>꾸미기</span></button>` : ''}<button class="btn ghost xs me-sw me-adm" data-a="cardEdit" data-id="${id}" aria-label="카드 수정(관리자)" title="카드 수정 (관리자 PIN 필요)">${ic('edit')}</button>`;
-    const modeTabs = S.st.matches.length ? `<div class="rp-mode" role="tablist" aria-label="분석 기간"><button class="${MODE ? '' : 'on'}" data-a="meMode" data-m="">통산</button><button class="${MODE ? 'on' : ''}" data-a="meMode" data-m="sz">${esc(szName(szk).split(' · ')[0])}</button></div>` : '';
+    const modeTabs = S.st.matches.length ? `<div class="rp-mode" role="tablist" aria-label="분석 기간"><button class="${MODE ? '' : 'on'}" data-a="meMode" data-m="">통산</button><button class="${MODE === 'sz' ? 'on' : ''}" data-a="meMode" data-m="sz">${esc(szName(szk).split(' · ')[0])}</button><button class="${MODE === 'r20' ? 'on' : ''}" data-a="meMode" data-m="r20" title="${(() => { const ri = recentInfo(id); return ri ? `${new Date(ri.since).getMonth() + 1}/${new Date(ri.since).getDate()}부터(이 선수의 최근 ${R20}판) 리그 전체 ${ri.n}경기로 다시 계산 — 리그 비교도 같은 기간` : `아직 ${R20}판 이하라 통산과 같아요`; })()}">최근 ${R20}판</button></div>` : '';
     const hasPf = A && A.n >= 1, rs = perf(st).byPid[id] || [];
     const rv = An.review;
     return `<div class="rp" style="--tc:${LANE_COLOR[base.mainLane]}">
@@ -456,7 +622,7 @@ page('me', {
         <div><small>랭킹</small>${r ? `<b class="mono"><span data-count="${r}">${r}</span><i>위</i></b><span class="mono">/ ${d.n}명 ${rankPill(id, d)}</span>` : '<b class="me-na">—</b><span>1판부터</span>'}</div>
         <div><small>OVR</small><b class="mono" data-count="${s.ovr}">${s.ovr}</b><span>라인 점수 + MMR</span></div>
         <div><small>MMR</small><b class="mono" data-count="${Math.round(s.mmr)}">${Math.round(s.mmr).toLocaleString()}</b><span>${last ? `지난 판 <b class="${last.dm >= 0 ? 'good' : 'bad'}">${sgn(last.dm, 1)}</b>` : '시작 값'}</span></div>
-        <div><small>승률</small><b class="mono ${tone(s.rg ? s.wr : null)}">${s.rg ? `<span data-count="${s.wr}">${s.wr}</span><i>%</i>` : '—'}</b><span>${s.g}판 ${s.w}승 ${l}패</span></div>
+        <div><small>승률</small><b class="mono ${tone(s.rg ? s.wr : null)}">${s.rg ? `<span data-count="${s.wr}">${s.wr}</span><i>%</i>` : '—'}</b><span title="${wiTip(s.w, s.g)}">${s.g}판 ${s.w}승 ${l}패${s.g ? ` <em class="rp-pm mono">±${wilson(s.w, s.g).pm}</em>` : ''}</span></div>
         <div><small>평균 인분</small><b class="mono ${hasPf && A.inb >= 1.1 ? 'good' : hasPf && A.inb <= 0.9 ? 'bad' : ''}">${hasPf ? A.inb.toFixed(2) : '—'}</b><span>${hasPf ? `MVP ${A.mvp} · ACE ${A.ace}` : '리플레이 필요'}</span></div>
         <div><small>흐름</small><b class="mono ${s.cur >= 2 ? 'good' : s.cur <= -2 ? 'bad' : ''}">${streakTxt}</b><span>최다 ${s.maxStreak}연승</span></div>
       </div>
@@ -469,7 +635,7 @@ page('me', {
     </div>
     <div class="rp-pane" data-t="ana"${TAB === 'ana' ? '' : ' hidden'}>
     ${chap('02', 'EXECUTIVE SUMMARY', '요약', `<div class="rp-sum">
-      ${card('verdict', 'mega', '분석관 총평', `<p class="rp-say">${esc(An.sum)}</p><p class="rp-meta mono">${MODE === 'sz' ? esc(szName(szk)) : '통산'} · ${An.M.n}판 · 리플레이 ${A ? A.n : 0}판 · 비교 대상 ${An.L.n}명</p>`)}
+      ${card('verdict', 'mega', '분석관 총평', `<p class="rp-say">${esc(An.sum)}</p><p class="rp-meta mono">${esc(modeName())} · ${An.M.n}판 · 리플레이 ${A ? A.n : 0}판 · 비교 대상 ${An.L.n}명</p>`)}
       ${card('radar', 'star', hasPf && A.n >= 3 ? '플레이 지표 레이더' : '능력치 레이더', radar(...radArgs(st, id, An, hasPf && A.n >= 3)), '<small class="mut">리그 백분위</small>')}
       ${rv ? card('review wide', 'cal', `지난 내전 리뷰 <small class="mono">${fmtDay(rv.day)}</small>`, `<p class="rp-say">${esc(rv.text)}</p><div class="rp-rvg">${rv.D.map((g) => `<button class="rp-rvm ${g.win ? 'w' : 'l'}" data-a="matchDetail" data-id="${g.m.id}" title="${g.win ? '승' : '패'}${g.champ ? ' · ' + esc(g.champ) : ''}${g.pf ? ` · ${g.pf.inb.toFixed(2)}인분` : ''}">${g.champ ? champIcon(g.champ) : LANE_ICON[g.lane]}<b>${g.win ? 'W' : 'L'}</b>${g.pf?.mvp ? '<em>MVP</em>' : g.pf?.ace ? '<em class="a">ACE</em>' : ''}</button>`).join('')}</div>`) : ''}
     </div>`)}
@@ -481,18 +647,20 @@ page('me', {
     ${chap('06', 'PLAY ANALYSIS', '플레이 분석', hasPf ? `<div class="rp-data">
       ${card('inb wide', 'rank', 'N인분 추이', inbChart(rs))}
       ${card('wf wide', 'target', '승리 공식 · 이길 때 vs 질 때', winHTML(winGap(st, id)))}
+      ${card('sty wide', 'players', '플레이스타일 지문 <small class="mono">STYLE</small>', styleCard(st, id, rs))}
+      ${card('dst wide', 'scale', '퍼포먼스 분포 · 기복 <small class="mono">CONSISTENCY</small>', distCard(st, id, rs))}
     </div>` : '<p class="rp-empty">리플레이가 올라간 경기가 아직 없어요. 리플레이 탭에서 .rofl 파일을 올리면 N인분·라인전·시야 같은 플레이 지표가 채워져요.</p>')}
     </div>
     <div class="rp-pane" data-t="lane"${TAB === 'lane' ? '' : ' hidden'}>
     ${chap('07', 'LANE BREAKDOWN', '라인 분석', `<div class="rp-card rv rp-lane-box">${laneTabs(st, s, id)}</div>`)}
     </div>
     <div class="rp-pane" data-t="champ"${TAB === 'champ' ? '' : ' hidden'}>
-    ${chap('08', 'CHAMPION REPORT', '챔피언 리포트', champTab(st, id))}
+    ${chap('08', 'CHAMPION REPORT', '챔피언 리포트', champTab(st, id) + buildCard(st, id))}
     </div>
     <div class="rp-pane" data-t="log"${TAB === 'log' ? '' : ' hidden'}>
     ${chap('09', 'DATA APPENDIX', '데이터 부록', `<div class="rp-data">
       ${card('mmr wide', 'rank', 'MMR 추이', mmrChart(s, G), G.length ? '<a class="lnk sm" href="#/matches">전체 기록</a>' : '')}
-      ${card('recent wide', 'matches', '최근 경기', recentHTML(G))}
+      ${card('recent wide', 'matches', '전적', recentHTML(G, id))}
     </div>`)}
     </div>`}
     <p class="hint rp-hint">이 리포트는 내전 기록만으로 자동 작성돼요(저장하지 않고 볼 때마다 다시 계산, 문장은 내전이 끝날 때마다 새로 골라요). N인분 = 팀 안 비중(킬 관여·딜·골드·탱킹·시야·CC·오브젝트·생존)의 가중합 × 5, 팀 합계 5인분. 리그 비교는 5판 이상 뛴 선수 기준 백분위, 라인 지표는 같은 라인끼리 비교해요. <a class="lnk" href="#/players">선수 카드 목록</a></p>
