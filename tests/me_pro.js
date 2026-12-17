@@ -53,6 +53,9 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const ci = await P.$eval('#cp-info', (e) => e.innerText).catch(() => '');
   ok(ci.includes(ch) && /판수/.test(ci) && /장인/.test(ci) && /소환사 주문/.test(ci), `지금 챔피언(${ch}) 정보: 판수·장인·주문 안내`);
   ok(!!(await P.$('#cp-info .ci-ln span')) && !!(await P.$('#cp-info .ci-pf')), '라인 분포 · 리플레이 평균 지표');
+  await P.click('#cp-info [data-a=ciTab][data-t=ps]'); await P.waitForSelector('#cp-info .ps-src', { timeout: 5000 }).catch(() => {}); await P.waitForTimeout(800);
+  ok(/LOL\.PS 데이터/.test(await P.$eval('#cp-info', (e) => e.innerText).catch(() => '')) && (await P.$$('#cp-info .ps-tiers button')).length === 3, "LOL.PS 추천 탭: 'LOL.PS 데이터' 표시 · 티어 3개");
+  await P.click('#cp-info [data-a=ciTab][data-t=lg]'); await P.waitForTimeout(200);
   await P.keyboard.press('Escape');
   ok(!P.errs.length, '오류 없음 ' + P.errs.join(' | '));
   await b.close();

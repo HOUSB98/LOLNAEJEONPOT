@@ -18,7 +18,7 @@ const MAP = {
   'js/board.js': ['board_', 'draw_look', 'auction_view', 'quality'], 'js/dice.js': ['today_', 'board_select'], 'js/today.js': ['today_', 'board_', 'draw_look', 'polish'], 'css/p-today.css': ['today_', 'board_', 'draw_look'],
   'js/talk.js': ['chat_posts_limit', 'swap_and_edit', 'draw_look', 'multi_device'], 'js/vote.js': ['vote'],
   'js/gacha.js': ['xmas_event', 'nav_detail', 'login'], 'css/p-gacha.css': ['xmas_event'],
-  'js/players.js': ['nav_detail', 'players_vs'], 'css/p-players.css': ['nav_detail', 'players_vs'],
+  'js/players.js': ['nav_detail', 'players_vs'], 'js/chinfo.js': ['me_pro', 'home_more'], 'css/p-players.css': ['nav_detail', 'players_vs'],
   'js/login.js': ['login', 'multi_device', 'me_account'], 'js/me.js': ['me_account', 'login'], 'css/p-me.css': ['me_account'],
   'js/social.js': ['chat_', 'login', 'intro_xmas', 'write_fuse', 'multi_device', 'perf_rest', 'xmas_chat', 'kakao_share'],
   'js/kakao.js': ['kakao_share'], 'js/recruit.js': ['recruit', 'kakao_share'],

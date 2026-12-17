@@ -2841,7 +2841,7 @@ body.lite #chat .cbtn2.go::after{display:none}
 
 /* ---------- 챔피언 고르기 창 · 챔피언 정보 패널(2026-12-17, js/chinfo.js) ---------- */
 .sheet.cp-wide{width:min(1080px,100%)}
-.cp-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px}
+.cp-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:14px}
 .cp-main{display:flex;flex-direction:column;min-height:0}
 .cp-info{min-height:0;overflow-y:auto;border:1px solid rgba(233,214,170,.18);border-radius:14px;padding:12px;background:linear-gradient(170deg,rgba(26,23,17,.95),rgba(9,11,16,.96));box-shadow:inset 0 1px 0 rgba(255,240,200,.05);font-size:12.5px}
 .ci-hint{margin:40% 8px 0;text-align:center;color:var(--mut);line-height:1.6}
@@ -2866,7 +2866,7 @@ body.lite #chat .cbtn2.go::after{display:none}
 .ci-row:has(.ci-ru.tr){grid-template-columns:auto auto minmax(0,1fr) 74px 52px}
 .ci-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ci-n small{color:var(--mut)}
 .ci-it{width:26px;height:26px;border-radius:6px;border:1px solid rgba(233,214,170,.25);display:inline-block}.ci-it.lg{width:32px;height:32px}
-.ci-ru{width:24px;height:24px;display:inline-block}.ci-ru.ks{width:28px;height:28px}.ci-ru.tr{width:18px;height:18px;opacity:.85}
+.ci-ru{width:24px;height:24px;display:inline-block}.ci-ru.kst{width:28px;height:28px}.ci-ru.tr{width:18px;height:18px;opacity:.85}
 .ci-v{display:flex;flex-direction:column;gap:2px}.ci-v b{font-size:12px}.ci-bar{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}.ci-bar u{display:block;height:100%;background:var(--gold)}
 .ci-w{text-align:right;font-size:12px;display:flex;flex-direction:column}.ci-w small{font-size:9.5px;color:var(--mut)}
 .ci-page{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.03)}
@@ -2881,3 +2881,47 @@ body.lite #chat .cbtn2.go::after{display:none}
   .ci-kpi b{font-size:14px}.ci-pf{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
 @media (max-width:799px){.cp-body.ci-on .cp-rec{display:none}}
+
+/* ---------- 챔피언 창(2026-12-17): 누가 썼나 + 챔피언 정보(내전 기록 · LOL.PS 추천) ---------- */
+.chtop.lean.one{grid-template-columns:1fr}.chtop.lean.one .trk{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));column-gap:22px}
+.sheet.chp-wide{width:min(1080px,100%);height:min(820px,92vh);display:flex;flex-direction:column;overflow:hidden}
+.chp-m{flex:1;min-height:0;display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px}
+.chp-m>.chp{display:flex;flex-direction:column;min-height:0}.chp-m .chp-l{flex:1;min-height:0}#modal .sheet.chp-wide .chp-l{max-height:none}
+.chp-ci{min-height:0;overflow-y:auto;border:1px solid rgba(233,214,170,.18);border-radius:14px;padding:12px;background:linear-gradient(170deg,rgba(26,23,17,.95),rgba(9,11,16,.96));font-size:12.5px}
+.chp-more{margin-left:8px}
+@media (max-width:860px){.sheet.chp-wide{height:92vh}.chp-m{display:flex;flex-direction:column;overflow-y:auto}.chp-m>.chp{flex:none}.chp-m .chp-l{max-height:30vh!important;flex:none}.chp-ci{overflow:visible;flex:none}}
+.ci-nm em{font-style:normal;font-size:11px;color:var(--mut)}
+.ci-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px 0 0;padding:3px;border-radius:11px;background:rgba(0,0,0,.35);border:1px solid rgba(233,214,170,.14)}
+.ci-tabs button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px;border:0;border-radius:8px;background:none;color:var(--mut);font:700 13px var(--sans);cursor:pointer}
+.ci-tabs button small{font-weight:400;font-size:10px;opacity:.8}.ci-tabs button.on{background:linear-gradient(180deg,rgba(217,164,65,.28),rgba(217,164,65,.12));color:#f6e7c1;box-shadow:inset 0 0 0 1px rgba(217,164,65,.5)}
+.ci-body{padding-top:4px}
+.ci-h{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px;font-size:13px;color:#f3e6c4;letter-spacing:.02em}.ci-h small{font-weight:400;font-size:10px;padding:1px 6px;border-radius:99px;background:rgba(80,140,255,.16);color:#9fc0ff;border:1px solid rgba(80,140,255,.35)}
+.ci-sec h6{margin:8px 0 2px;font-size:10.5px;color:var(--mut);font-weight:600}
+.ci-kpi.ps{grid-template-columns:repeat(5,auto);margin-top:10px}
+.cp-info .lnk,.chp-ci .lnk{background:none;border:0;padding:0;color:var(--gold);text-decoration:underline;cursor:pointer;font:inherit}
+p.ci-sp{display:block}
+img.ci-sx,span.ci-sx{width:24px;height:24px;border-radius:6px;border:1px solid rgba(233,214,170,.25);margin:0;padding:0;display:inline-block}
+.ps-src{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0;font-size:11px;color:var(--mut)}.ps-src b{padding:2px 8px;border-radius:99px;background:rgba(80,140,255,.16);color:#a9c6ff;border:1px solid rgba(80,140,255,.4);font-size:11px}
+.ps-tiers,.ps-ln{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 0}
+.ps-tiers button,.ps-ln button{padding:4px 10px;border-radius:99px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);color:var(--mut);font:600 11.5px var(--sans);cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.ps-tiers button.on{color:#f6e7c1;border-color:rgba(217,164,65,.6);background:rgba(217,164,65,.16)}
+.ps-ln button.on{color:#fff;border-color:var(--lc);background:color-mix(in srgb,var(--lc) 18%,transparent)}.ps-ln svg,.ps-ln .ic{width:12px;height:12px}.ps-ln small{opacity:.7}.ps-no{font-size:11px;color:var(--mut);align-self:center}
+.ps-rps{display:grid;grid-template-columns:1fr;gap:8px;margin-top:6px}
+.ps-rp{border:1px solid rgba(233,214,170,.16);border-radius:12px;padding:9px 10px;background:rgba(255,255,255,.025)}
+.ps-rp header{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}.ps-rp header b{color:#f3e6c4;font-size:12.5px}.ps-rp header span{font-size:11.5px}.ps-rp header small{margin-left:auto;color:var(--mut);font-size:10px}
+.ps-rp header em{font-style:normal}
+.ps-rr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 0}.ps-rr.sub{border-top:1px dashed rgba(255,255,255,.08)}
+.ps-tree{display:flex;align-items:center;gap:4px;min-width:74px;font-size:11px;color:var(--mut)}
+.ps-ks{display:flex;align-items:center;gap:5px}.ps-ks b{font-size:12px;color:#f3e6c4}.ci-ru.big{width:36px;height:36px}
+.ps-rs{display:flex;gap:8px;flex-wrap:wrap}.ps-rs span{display:flex;align-items:center;gap:3px}.ps-rs small{font-size:10.5px;color:var(--text);opacity:.85}
+.ps-sh{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}.ps-sh i{font-style:normal;font-size:10px;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.06);color:var(--mut)}
+.ps-bl{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.06)}
+.ps-bl>span{display:inline-flex;align-items:center;gap:3px}.ps-bl small{font-size:10px;color:var(--mut);margin-right:2px}.ps-bl i{font-style:normal;color:var(--mut);font-size:10px}.ps-bl .ci-it{width:24px;height:24px}
+.ci-grid.two{grid-template-columns:1fr}
+.ci-row.ps2{grid-template-columns:auto auto minmax(0,1fr) 74px 58px}.ci-row.ps3{grid-template-columns:auto minmax(0,1fr) 74px 58px}
+.ps-3c{display:flex;align-items:center;gap:2px}.ps-3c i{font-style:normal;color:var(--mut);font-size:10px}.ps-3c .ci-it{width:24px;height:24px}
+.ps-duo{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.ps-duo span{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:6px;align-items:center;padding:5px 7px;border-radius:9px;background:rgba(255,255,255,.035)}
+.ps-duo .ci{grid-row:span 2;width:30px;height:30px;border-radius:7px}.ps-duo b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ps-duo em{font-style:normal;font-weight:700;font-size:12px;text-align:right}
+.ps-duo small{font-size:10px;color:var(--lc);display:inline-flex;align-items:center;gap:2px}.ps-duo small svg{width:10px;height:10px}.ps-duo i{font-style:normal;font-size:10px;color:var(--mut);text-align:right}
+@media (min-width:1000px){.chp-ci .ps-rps{grid-template-columns:1fr 1fr}.chp-ci .ci-grid,.chp-ci .ci-grid.two{grid-template-columns:1fr 1fr}}
