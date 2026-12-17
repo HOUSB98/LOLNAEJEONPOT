@@ -22,6 +22,8 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   const v = await A.evaluate(() => ({ nav: document.querySelectorAll('#nav a').length, main: document.getElementById('main').innerText.replace('불러오는 중…', '').trim().length, names: [...document.querySelectorAll('.lg-names button')].map((x) => x.textContent) }));
   ok(!v.nav && !v.main, '주소(#/rank)로 들어와도 메뉴·본문 없이 로그인 창만: ' + JSON.stringify({ nav: v.nav, main: v.main }));
   ok(v.names.length === live.length - 1 && !v.names.includes(GONE.name), `등록된 선수만(지운 선수 제외) ${v.names.length}명`);
+  const lob = await A.evaluate(() => ({ cols: [...document.querySelectorAll('.lg-col .lg-ch')].map((x) => x.textContent.replace(/\d+$/, '')), av: document.querySelectorAll('.lg-names .lg-av').length, n: document.querySelectorAll('.lg-names [data-lg]').length }));
+  ok(lob.cols.join() === '탑,정글,미드,원딜,서폿' && lob.av === lob.n, '로비형: 주 라인별 다섯 칸 + 선수마다 동그라미 초상 ' + JSON.stringify(lob));
   // 2) PIN 없는 선수: 이름 누르면 새 PIN 정하기(두 번), 다르면 거절
   await A.click(`.lg-names button[data-lg="${P1.id}"]`); await A.waitForSelector('#lg-p2');
   await A.fill('#lg-p', '1357'); await A.fill('#lg-p2', '1358'); await A.click('#lg-f .btn'); await A.waitForTimeout(400);

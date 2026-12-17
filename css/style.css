@@ -2965,3 +2965,48 @@ body.lite .ci-glow,.still .ci-glow{animation:none}
 #navln.draw.go circle{opacity:1;transition:opacity .2s}
 body.lite #navln path,body.lite #navln circle{filter:none}
 @media (max-width:860px){#navln{display:none!important}}
+/* 로그인 이름 고르기: 게임 로비형(2026-12-17). 주 라인별 다섯 칸 + 가장 많이 한 챔피언 동그라미 초상(login.js names). PIN 단계는 큰 초상 */
+.np-login.lobby{background:radial-gradient(1200px 600px at 50% -10%,rgba(200,170,110,.16),transparent 60%),radial-gradient(900px 500px at 50% 120%,rgba(10,200,185,.07),transparent 60%),linear-gradient(180deg,#0a0f18,#03060b);align-items:safe center}
+.np-login.lobby::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(200,170,110,.035) 0 1px,transparent 1px 80px),repeating-linear-gradient(0deg,rgba(200,170,110,.035) 0 1px,transparent 1px 80px);-webkit-mask:radial-gradient(closest-side,#000,transparent);mask:radial-gradient(closest-side,#000,transparent)}
+.np-login.lobby>.panel{position:relative;max-width:1120px;background:none;border:0;box-shadow:none;padding:28px 24px 30px}
+.np-login.lobby .lg-logo{width:min(70%,250px);filter:drop-shadow(0 4px 18px rgba(0,0,0,.8))}
+.np-login.lobby .lg-in{gap:8px}
+.lg-k{display:flex;align-items:center;gap:14px;font:700 11px/1 var(--mono,monospace);letter-spacing:.42em;color:#c8aa6e}
+.lg-k::before,.lg-k::after{content:"";width:70px;height:1px;background:linear-gradient(90deg,transparent,#c8aa6e)}.lg-k::after{transform:scaleX(-1)}
+.np-login.lobby .lg-in h1{font-size:30px;font-weight:800;letter-spacing:-.01em;background:linear-gradient(180deg,#fff6dc,#c8aa6e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.np-login.lobby .mut,.np-login.lobby .hint{color:#8c96a8}
+.np-login.lobby .lg-last{width:auto;max-width:none;min-height:0;margin-top:8px;display:flex;align-items:center;gap:10px;padding:6px 18px 6px 6px;border-radius:99px;border:1px solid rgba(200,170,110,.55);background:linear-gradient(90deg,rgba(200,170,110,.18),rgba(200,170,110,.04));color:#f0e6d2;font:inherit;font-size:15px;cursor:pointer;box-shadow:0 0 24px -6px rgba(200,170,110,.5);transition:box-shadow .2s,transform .2s}
+.np-login.lobby .lg-last:hover,.np-login.lobby .lg-last:focus-visible{box-shadow:0 0 30px -2px rgba(200,170,110,.75);outline:none}
+.np-login.lobby .lg-last small{color:#c8aa6e;font-weight:600;font-size:12px}
+.np-login.lobby .lg-last .lg-av{width:40px;height:40px;padding:2px}
+.np-login.lobby .lg-names{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;width:100%;max-height:none;overflow:visible;margin-top:12px;padding:0}
+.lg-col{position:relative;border-radius:14px;padding:14px 10px 16px;background:linear-gradient(180deg,rgba(20,28,42,.75),rgba(8,12,20,.6));border:1px solid rgba(200,170,110,.16);min-width:0}
+.lg-col::before{content:"";position:absolute;left:18%;right:18%;top:-1px;height:2px;background:linear-gradient(90deg,transparent,#c8aa6e,transparent)}
+.lg-ch{display:flex;align-items:center;justify-content:center;gap:7px;font-weight:800;font-size:14px;color:#f0e6d2;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid rgba(200,170,110,.14)}
+.lg-ch .lic{width:18px;height:18px;color:#c8aa6e}.lg-ch em{font-style:normal;font-size:11px;color:#7d8798;font-weight:600}
+.lg-g{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 6px}
+.np-login.lobby .lg-names .lg-pp{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;min-height:0;padding:2px;border:0;border-radius:10px;background:none;color:#d9cfbb;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.lg-pp>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-av{position:relative;flex:none;display:grid;place-items:center;width:64px;height:64px;border-radius:50%;padding:3px;background:conic-gradient(from 210deg,#785a28,#c8aa6e,#f0e6d2,#c8aa6e,#785a28);transition:transform .18s,box-shadow .18s}
+.lg-av img{width:100%;height:100%;border-radius:50%;display:block;border:2px solid #0a0f18;object-fit:cover;background:#0a0f18}
+.lg-av>.lic{width:100%;height:100%;box-sizing:border-box;padding:24%;border-radius:50%;border:2px solid #0a0f18;background:#111a29;color:#c8aa6e}
+.np-login.lobby .lg-names .lg-pp:hover,.np-login.lobby .lg-names .lg-pp:focus-visible{background:none;color:#fff6dc;outline:none}
+.lg-pp:hover .lg-av,.lg-pp:focus-visible .lg-av{transform:scale(1.07);box-shadow:0 0 0 2px rgba(240,230,210,.25),0 0 22px 2px rgba(200,170,110,.7)}
+.lg-pp:active .lg-av{transform:scale(.97)}
+.lg-pp.me .lg-av::after{content:"최근";position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);font:800 9px/1 var(--sans);padding:3px 6px;border-radius:99px;background:#c8aa6e;color:#0a0f18}
+.lg-av.big{width:128px;height:128px;padding:4px;margin-top:6px;background:conic-gradient(from 210deg,#785a28,#c8aa6e,#fff6dc,#c8aa6e,#785a28);box-shadow:0 0 60px 4px rgba(200,170,110,.4)}
+.lg-av.big img{border-width:3px}
+.lg-ln{display:flex;align-items:center;gap:6px;margin:0;color:#c8aa6e;font-size:13px;font-weight:700}.lg-ln .lic{width:16px;height:16px}
+.np-login.lobby .lg-f .btn.pri{border-radius:4px;border:1px solid #c8aa6e;background:linear-gradient(180deg,#1e2328,#0f1317);color:#f0e6d2;font-weight:800;letter-spacing:.2em;box-shadow:inset 0 0 18px rgba(200,170,110,.25),0 0 18px -4px rgba(200,170,110,.6)}
+.np-login.lobby .lg-f .inp{border-color:rgba(200,170,110,.4);background:rgba(10,15,24,.8)}
+@media (max-width:760px){
+  .np-login.lobby>.panel{padding:16px 12px 24px}.np-login.lobby .lg-logo{width:min(56%,190px);margin-bottom:2px}.np-login.lobby .lg-in h1{font-size:23px}.np-login.lobby .lg-in>.mut{font-size:12.5px}
+  .lg-pp.me>span:last-child{margin-top:3px}.lg-k::before,.lg-k::after{width:40px}
+  .np-login.lobby .lg-names{grid-template-columns:1fr;gap:8px}
+  .lg-col{padding:8px 8px 10px}.lg-col::before{left:8%;right:auto;width:30%}
+  .lg-ch{justify-content:flex-start;font-size:12.5px;padding:0 2px 6px;margin-bottom:8px;gap:5px}.lg-ch .lic{width:15px;height:15px}
+  .lg-g{grid-template-columns:repeat(5,1fr);gap:9px 2px}
+  .np-login.lobby .lg-names .lg-pp{font-size:11px;gap:4px}.lg-av{width:46px;height:46px;padding:2px}.lg-av img{border-width:1.5px}
+  .lg-pp.me .lg-av::after{font-size:8px;padding:2px 5px;bottom:-5px}
+  .lg-av.big{width:104px;height:104px}
+}
