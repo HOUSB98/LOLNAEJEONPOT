@@ -11,12 +11,12 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const A = await client(b, be, 'WORK', 'A'); await A.addInitScript(() => localStorage.setItem('naejeon:lite', '0'));
   await open(A, 'today', 1200);
   const set = (bl, rd) => A.evaluate(async ([bl, rd]) => { const { refresh } = await import('/js/core.js'); const { setDraftTeams } = await import('/js/today.js'); setDraftTeams(bl, rd); refresh(); }, [bl, rd]).then(() => A.waitForTimeout(900)); // 색·분위기 칸은 글자가 부딪히는 순간(약 0.54초)에 바뀜
-  const st = () => A.evaluate(() => { const a = document.querySelector('.arena'); return { mt: document.getElementById('main').dataset.mt || '', ac: a.classList.contains('mt-' + (document.getElementById('main').dataset.mt || 'x')), fx: a.querySelector(':scope>.mtfx')?.dataset.k || '', bl: getComputedStyle(document.getElementById('main')).getPropertyValue('--blue').trim(), tag: document.querySelector('.mt-tag em')?.textContent || '', inn: a.classList.contains('mt-in'), ser: document.querySelector('.sb-vs.ser')?.innerText.replace(/\s/g, '') || '', ana: document.querySelectorAll('.ana .ar').length, empty: !!document.querySelector('.ana.empty') }; });
+  const st = () => A.evaluate(() => { const a = document.querySelector('.arena'); return { mt: document.getElementById('main').dataset.mt || '', ac: a.classList.contains('mt-' + (document.getElementById('main').dataset.mt || 'x')), fx: a.querySelector(':scope>.mtfx')?.dataset.k || '', bl: getComputedStyle(document.getElementById('main')).getPropertyValue('--blue').trim(), tag: document.querySelector('.mt-tag em')?.textContent || '', inn: a.classList.contains('mt-in'), ser: document.querySelector('.sb-vs.ser')?.innerText.replace(/\s/g, '') || '', ana: document.querySelectorAll('.ana .tq:not(.wait)').length, empty: !!document.querySelector('.ana .tq.blue.wait') && !!document.querySelector('.ana .tq.red:not(.wait)') }; });
   const R = ['q5', 'q6', 'q7', 'q8', 'q9'];
   await set(['q0', 'q1', 'q2', 'q3'], R);
-  let s = await st(); ok(!s.mt && !s.tag && s.empty, '9명: 연출 없음 · 분석 창은 안내 문구');
+  let s = await st(); ok(!s.mt && !s.tag && s.empty, '9명: 연출 없음 · 덜 찬 블루 칸은 안내 문구, 다 찬 레드 칸은 팀 분석');
   await set(['q0', 'q1', 'q2', 'q3', 'q4'], R);
-  s = await st(); ok(s.mt === 'even' && s.ac && s.fx === 'even' && s.tag === '均衡' && s.inn && s.ana === 6, `점수 같음: 균형(均衡) · 분위기 칸 · 성립 연출 · 분석 6줄 (${JSON.stringify(s)})`);
+  s = await st(); ok(s.mt === 'even' && s.ac && s.fx === 'even' && s.tag === '均衡' && s.inn && s.ana === 2, `점수 같음: 균형(均衡) · 분위기 칸 · 성립 연출 · 팀 분석 두 칸 (${JSON.stringify(s)})`);
   await set(['z1', 'q1', 'q2', 'q3', 'q4'], R);
   s = await st(); ok(s.mt === 'close' && s.fx === 'close' && s.tag === '接戰', '5점 차: 접전(接戰, 50점 만점에서 7.5점 이하)');
   await set(['z3', 'q1', 'q2', 'q3', 'q4'], R);

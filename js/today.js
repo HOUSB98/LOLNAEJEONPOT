@@ -215,7 +215,7 @@ page('today', {
           return `<div class="lb-box ${side}${(side === 'blue' ? bx : rx) ? '' : ' none'}"><div class="lb-tot" title="바텀 점수 = 원딜·서폿 평균(팀 점수 합에는 두 사람 점수가 그대로 들어감)"><em>바텀 평균</em>${sc}</div>${slot(side, 3)}${slot(side, 4)}</div>`; };
         return top3 + `<div class="lrow lbot" data-k="lb" style="--d:3;--lc:${LANE_COLOR.adc};--lc2:${LANE_COLOR.sup}">${box('blue')}<div class="lmid lb-mid" title="바텀 점수(원딜·서폿 평균): 블루 ${((A.bs + U.bs) / 2).toFixed(1)} · 레드 ${((A.rs + U.rs) / 2).toFixed(1)}"><span class="lm-ic">${LANE_ICON.adc}</span><span class="lm-ic" style="--lc:${LANE_COLOR.sup}">${LANE_ICON.sup}</span>${gtxt(bg, bboth, '바텀')}</div>${box('red')}${adv(bg, bboth)}</div>`;
       })()}
-      ${anaHTML(ev, st, d, full)}
+      ${anaHTML(ev, st, d)}
       <div class="syn" data-k="syn"><small>SYNERGY</small>${duo('blue')}<i>VS</i>${duo('red')}${mt ? `<button class="mt-snd" data-a="tMtSnd" title="균형·접전·우세·도전 효과음 켜기·끄기" aria-label="연출 효과음" aria-pressed="${mtMuted() ? 'false' : 'true'}">${ic(mtMuted() ? 'mute' : 'sound')}</button>` : ''}</div>
     </section>
 
@@ -239,35 +239,90 @@ page('today', {
 const RC = 2 * Math.PI * 50; // 호의 둘레(반지름 50)
 // 우세 팀 점수판 테두리를 따라 도는 빛(바깥 틀이 테두리 모양으로 자르고, 안쪽 빛 판만 회전 → 그래픽 카드가 처리)
 const FAV_RING = '<i class="sb-ring" aria-hidden="true"><i></i></i>';
-const TK = { open: false }; // 휴대폰 해설: 두 줄만 보이고 누르면 펼침(PC는 늘 다 보임, CSS)
-act('tTalk', (d, el) => { TK.open = !TK.open; el.classList.toggle('open', TK.open); const b = el.querySelector('.talk-more'); if (b) b.textContent = TK.open ? '접기' : '더 보기'; });
 
-// ---------- 분석 창(2026-12-14, 예전 해설 글 대신): 지표마다 가운데 축에서 앞선 팀 쪽으로 막대가 뻗는다 ----------
-// t: -1(레드 우세) ~ 1(블루 우세). 막대 길이 = |t| × 칸 절반. 휴대폰은 세 줄만 보이고 누르면 펼침(TK)
-function anaHTML(ev, st, d, full) {
-  if (!full) return `<div class="ana empty" data-k="tk">${ic('scores')}<p>양 팀 10명을 모두 배치하면 전력 분석이 나옵니다</p></div>`;
-  const P = (id) => st.P[id], sum = (ids, f) => ids.reduce((a, id) => a + (P(id) ? f(P(id)) : 0), 0);
-  const cl = (x) => Math.max(-1, Math.min(1, x));
-  const form = (ids) => { const g = sum(ids, (s) => s.recent.length), w = sum(ids, (s) => s.recent.filter(Boolean).length); return g ? (w / g) * 100 : null; };
-  const wr = (ids) => { const g = sum(ids, (s) => s.rg), w = sum(ids, (s) => s.rw); return g ? (w / g) * 100 : null; };
-  let hb = 0, hr = 0; ev.lanes.forEach((x) => { const v = st.laneVs[x.b]?.[x.lane + '|' + x.r]; if (v) { hb += v.w; hr += v.g - v.w; } });
-  const fb = form(d.blue), fr = form(d.red), wb = wr(d.blue), wrr = wr(d.red), gb = sum(d.blue, (s) => s.g), gr = sum(d.red, (s) => s.g);
-  const pc = (v) => (v === null ? '—' : Math.round(v) + '%');
-  const rows = [
-    ['라인 점수', ev.bs.toFixed(1), ev.rs.toFixed(1), cl((ev.bs - ev.rs) / sk(12))],
-    ['평균 MMR', Math.round(ev.mmrB), Math.round(ev.mmrR), cl((ev.mmrB - ev.mmrR) / 80)],
-    ['최근 폼', pc(fb), pc(fr), fb === null || fr === null ? 0 : cl((fb - fr) / 40)],
-    ['라인 맞대결', hb + hr ? hb + '승' : '—', hb + hr ? hr + '승' : '—', hb + hr ? cl((hb - hr) / (hb + hr)) : 0],
-    ['누적 승률', pc(wb), pc(wrr), wb === null || wrr === null ? 0 : cl((wb - wrr) / 20)],
-    ['경험', gb + '판', gr + '판', Math.max(gb, gr) ? cl((gb - gr) / Math.max(gb, gr)) : 0],
-  ];
-  const row = ([lb, a, b, t]) => { const w = Math.max(6, Math.abs(t) * 100).toFixed(0), s = t > 0.02 ? 'b' : t < -0.02 ? 'r' : ''; return `<div class="ar${s ? ' ' + s : ''}"><b class="mono av">${a}</b><span class="ab"><i style="width:${s === 'b' ? w : 0}%"></i></span><em>${lb}</em><span class="ab"><i style="width:${s === 'r' ? w : 0}%"></i></span><b class="mono av">${b}</b></div>`; };
-  const nb = rows.filter((r) => r[3] > 0.02).length, nr = rows.filter((r) => r[3] < -0.02).length;
-  const L5 = ev.lanes, grp = [...L5.slice(0, 3).map((x) => ({ ic: LANE_ICON[x.lane], nm: LANE_NAME[x.lane], g: x.bs - x.rs })), { ic: LANE_ICON.adc, nm: '바텀', g: (L5[3].bs + L5[4].bs - L5[3].rs - L5[4].rs) / 2 }]; // 원딜·서폿은 바텀 하나로(평균 = 합 ÷ 2)
-  const key = grp.sort((a, b) => Math.abs(b.g) - Math.abs(a.g))[0], kg = key.g;
-  const chips = [`<span class="ana-c">지표 우위 <b class="blue">${nb}</b> : <b class="red">${nr}</b></span>`,
-    Math.abs(kg) >= sk(1) ? `<span class="ana-c">승부처 ${key.ic}${key.nm} <b class="${kg > 0 ? 'blue' : 'red'} mono">${kg > 0 ? '◀' : ''}${Math.abs(kg).toFixed(1)}${kg < 0 ? '▶' : ''}</b></span>` : `<span class="ana-c">라인 차이 고름</span>`];
-  return `<div class="ana${TK.open ? ' open' : ''}" data-k="tk" data-a="tTalk"><div class="ana-h"><small>${ic('scores')}ANALYSIS</small>${chips.join('')}<button class="talk-more" aria-label="분석 펼치기">${TK.open ? '접기' : '더 보기'}</button></div><div class="ana-g">${rows.map(row).join('')}</div></div>`;
+// ---------- 팀 분석(2026-12-17, 예전 지표 막대 대신): 블루·레드 두 칸에 팀 컨셉 · 컬러 · 방향성 ----------
+// 칸은 진영을 따라간다(진영 교체·선수 교체 때 내용이 바로 바뀌고, 바뀔 때 두 칸이 제 진영 쪽에서 살짝 들어오는 연출). 한 팀이 다섯 명 다 차면 그 팀 칸이 나온다.
+// 컨셉: 챔피언 역할군(고른 챔피언, 없으면 그 선수가 가장 많이 한 챔피언) → 역할군이 흩어지면 라인 힘으로.
+// 컬러: 리플레이 지표(라인 평균 대비 딜·시야·골드, 킬관여, 데스) · 최근 폼 · 체급(MMR) · 경험 · 소통 · 듀오 중 두드러진 3개(키워드).
+// 방향성: 탑·정글·미드·바텀(원딜·서폿 평균) 중 상대보다 가장 앞선 곳을 살리는 한 문장 + 크게 밀리는 곳이 있으면 덧붙임.
+const TU = { top: '탑', jg: '정글', mid: '미드', bot: '바텀' };
+const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); }; // 받침 있으면 a(은·이), 없으면 b(는·가)
+const TC_PLAN = { // [문장 끝, 이어 붙일 때]
+  top: ['탑 주도권으로 전령·사이드를 먼저 잡아요', '탑 주도권으로 전령·사이드를 먼저 잡고'],
+  jg: ['정글 우위로 초반 갱킹·오브젝트를 챙겨요', '정글 우위로 초반 갱킹·오브젝트를 챙기고'],
+  mid: ['미드 주도권으로 합류 싸움을 이끌어요', '미드 주도권으로 합류 싸움을 이끌고'],
+  bot: ['바텀 우위로 용 싸움을 주도해요', '바텀 우위로 용 싸움을 주도하고'],
+};
+const TC_ROLE = { // 역할군 → 컨셉(문턱 = 다섯 명 중 그 역할이 이만큼은 있어야)
+  Tank: ['한타 탱커진', '앞라인이 두꺼운 조합', 1.8], Assassin: ['암살 다이브', '뒤를 노리는 돌진 조합', 1.8], Mage: ['마법 포킹', '멀리서 깎는 마법 조합', 2.2],
+  Fighter: ['난전 브루저', '붙어서 싸우는 조합', 2.2], Marksman: ['원거리 화력', '지속 딜이 강한 조합', 1.8], Support: ['보호 유틸', '아군을 지키는 조합', 2],
+};
+function teamCard(side, d, ev, st) {
+  const ids = d[side], o = side === 'blue' ? 'red' : 'blue', n = ids.filter(Boolean).length, T = side === 'blue' ? 'BLUE' : 'RED';
+  if (n < 5) return `<div class="tq ${side} wait"><div class="tq-h"><small>${T} TEAM</small></div><p class="tq-wait">다섯 명을 채우면 팀 컨셉이 나와요 <b class="mono">${n}/5</b></p></div>`;
+  const P = ids.map((id) => st.P[id]).filter(Boolean), full = d[o].every(Boolean), f = side === 'blue' ? 'bs' : 'rs', g = side === 'blue' ? 'rs' : 'bs', L = ev.lanes;
+  // 컨셉: 역할군 합(고른 챔피언 1, 없으면 가장 많이 한 챔피언 0.7 · 두 번째 역할은 절반)
+  const role = {};
+  ids.forEach((id, i) => {
+    let ch = d.champs[side][i], w = 1;
+    if (!ch) { const s = st.P[id], top = s && Object.entries(s.champs).sort((a, b) => b[1].g - a[1].g)[0]; if (top && top[1].g >= 2) { ch = top[0]; w = 0.7; } }
+    (S.champBy?.[ch]?.tags || []).forEach((t, j) => { role[t] = (role[t] || 0) + w * (j ? 0.5 : 1); });
+  });
+  const unit = (k, fld) => (k === 'bot' ? (L[3][fld] + L[4][fld]) / 2 : L[LANES.indexOf(k)][fld]);
+  const gap = Object.keys(TU).map((k) => ({ k, v: full ? unit(k, f) - unit(k, g) : 0, s: unit(k, f) })).sort((a, b) => b.v - a.v);
+  const rc = Object.entries(TC_ROLE).map(([t, c]) => ({ c, r: (role[t] || 0) / c[2] })).sort((a, b) => b.r - a.r)[0];
+  let con;
+  if (rc && rc.r >= 1) con = rc.c;
+  else { const best = [...gap].sort((a, b) => (full ? b.v - a.v : b.s - a.s))[0], ok = !full || best.v >= sk(1.5);
+    con = ok ? { top: ['상체 캐리', '탑에서 힘을 받는 팀'], jg: ['정글 주도', '정글이 판을 짜는 팀'], mid: ['미드 중심', '미드에서 흐름을 만드는 팀'], bot: ['바텀 캐리', '바텀이 키를 쥔 팀'] }[best.k] : ['균형형', '라인마다 고른 팀']; }
+  // 컬러: 두드러진 순으로 3개
+  const dx = P.filter((s) => s.dx && s.dx.g >= 2).map((s) => s.dx), av = (fn) => (dx.length >= 3 ? dx.reduce((a, x) => a + fn(x), 0) / dx.length : null);
+  const dmg = av((x) => x.idx.dmg), vis = av((x) => x.idx.vis), gold = av((x) => x.idx.gold), kps = dx.filter((x) => x.kp !== null), kp = kps.length >= 3 ? kps.reduce((a, x) => a + x.kp, 0) / kps.length : null;
+  const kd = dx.filter((x) => x.kda), de = kd.length >= 3 ? kd.reduce((a, x) => a + x.kda[1], 0) / kd.length : null;
+  const rg = P.reduce((a, s) => a + s.recent.length, 0), rw = P.reduce((a, s) => a + s.recent.filter(Boolean).length, 0), form = rg >= 8 ? rw / rg : null;
+  const mmr = (x) => x.reduce((a, id) => a + (st.P[id]?.mmr || 0), 0) / 5, mg = full ? mmr(ids) - mmr(d[o]) : 0;
+  const gs = P.reduce((a, s) => a + s.g, 0), go2 = full ? d[o].reduce((a, id) => a + (st.P[id]?.g || 0), 0) : 0;
+  const tk = ids.map((id) => talkOf(id)).filter(Boolean), duo = bestDuo(ids, st), off = ids.filter((id, i) => st.P[id] && st.P[id].mainLane !== LANES[i]).length;
+  const C = [];
+  const add = (on, t, w, tip, tone = '') => { if (on) C.push({ t, w, tip, tone }); };
+  add(dmg !== null && dmg >= 103, '화력 집중', (dmg - 100) / 5, `딜 지수 평균 ${Math.round(dmg)} (라인 평균 100)`, 'hot');
+  add(vis !== null && vis >= 104, '시야 장악', (vis - 100) / 5, `시야 지수 평균 ${Math.round(vis)} (라인 평균 100)`);
+  add(gold !== null && gold >= 104, '성장 우선', (gold - 100) / 6, `골드 지수 평균 ${Math.round(gold)} (라인 평균 100)`);
+  add(kp !== null && kp >= 0.53, '교전 합류', (kp - 0.5) / 0.05, `킬관여 평균 ${Math.round(kp * 100)}%`);
+  add(de !== null && de <= 4.5, '안정 운영', (5 - de) / 0.8, `평균 데스 ${de?.toFixed(1)}`);
+  add(de !== null && de >= 5.8, '공격 성향', (de - 5) / 0.8, `평균 데스 ${de?.toFixed(1)} · 적극적으로 싸움`, 'hot');
+  add(form !== null && form >= 0.58, '상승세', (form - 0.5) / 0.07, `최근 ${rg}판 ${rw}승`, 'good');
+  add(form !== null && form <= 0.42, '반등 노림', (0.5 - form) / 0.07, `최근 ${rg}판 ${rw}승`);
+  add(mg >= 15, '체급 우위', mg / 20, `평균 MMR ${Math.round(mg)} 높음`, 'good');
+  add(mg <= -15, '언더독', -mg / 20, `평균 MMR ${Math.round(-mg)} 낮음 · 이기면 크게 오름`);
+  add(full && go2 > 0 && gs >= go2 * 1.3, '경험 많음', gs / go2, `다섯 명 합 ${gs}판 (상대 ${go2}판)`);
+  add(gs < 25, '새 얼굴', 1.2, `다섯 명 합 ${gs}판`);
+  add(tk.includes(4), '샷콜 보유', 1.3, '샷콜러가 있는 팀');
+  add(tk.length >= 4 && tk.reduce((a, x) => a + x, 0) / tk.length <= 1.6, '과묵한 팀', 1.1, '말수 적은 사람이 많아요');
+  add(!!duo && duo.g >= 3 && pct(duo.w, duo.g) >= 60, '듀오 호흡', duo ? pct(duo.w, duo.g) / 50 : 0, duo ? `${gname(duo.a)} + ${gname(duo.b)} 같은 팀 ${duo.g}판 ${pct(duo.w, duo.g)}%` : '');
+  add(off >= 2, '포지션 변수', off * 0.6, `주라인이 아닌 사람 ${off}명`);
+  const lead = full ? gap.filter((x) => x.v >= sk(1)).length : 0;
+  add(lead >= 3, `${lead}라인 우세`, lead * 0.5, `탑·정글·미드·바텀 중 ${lead}곳에서 앞서요`, 'good');
+  add(full && lead === 1 && gap[0].v >= sk(3), `${TU[gap[0].k]} 한방`, gap[0].v / sk(3), `${TU[gap[0].k]}에서 크게 앞서요`, 'hot');
+  const chips = C.sort((a, b) => b.w - a.w).slice(0, 3);
+  // 방향성
+  let dir;
+  if (!full) dir = '상대 팀이 다 차면 라인을 비교해 방향이 나와요.';
+  else {
+    const hi = gap[0], lo = gap[gap.length - 1], s1 = sk(1);
+    if (hi.v < s1 && lo.v > -s1) dir = '라인이 고르니 운영과 한타 집중력 싸움이에요.';
+    else if (hi.v < s1) dir = `라인전은 밀리니 ${jo(TU[lo.k], '을', '를')} 버티고 한타로 뒤집어요.`;
+    else dir = lo.v <= -sk(2) ? `${TC_PLAN[hi.k][1]}, ${jo(TU[lo.k], '은', '는')} 버텨요.` : TC_PLAN[hi.k][0] + '.';
+  }
+  // 키 플레이어: 라인 점수가 가장 높은 사람(같으면 최근 폼)
+  const ki = ids.map((id, i) => ({ id, i, v: L[i][f] + (st.P[id]?.recent.filter(Boolean).length || 0) * 0.01 })).sort((a, b) => b.v - a.v)[0];
+  return `<div class="tq ${side}"><div class="tq-h"><small>${T} TEAM</small><span class="tq-key" title="라인 점수가 가장 높은 사람">${LANE_ICON[LANES[ki.i]]}<b>${esc(gname(ki.id))}</b><em>키 플레이어</em></span></div>
+    <div class="tq-row"><div class="tq-con" title="${con[1]}"><em>컨셉</em><b>${con[0]}</b></div>
+    <div class="tq-col"><em>컬러</em>${chips.length ? chips.map((c) => `<span class="${c.tone}" title="${esc(c.tip)}">${c.t}</span>`).join('') : '<span>무난한 밸런스</span>'}</div></div>
+    <p class="tq-dir"><em>방향</em>${dir}</p></div>`;
+}
+function anaHTML(ev, st, d) {
+  return `<div class="ana tqs" data-k="tk">${teamCard('blue', d, ev, st)}${teamCard('red', d, ev, st)}</div>`;
 }
 
 // ---------- 시리즈 점수판: 같은 열 명이 이어서 하는 판들의 승수(지금 블루 자리에 선 다섯 명 기준, 진영을 바꿔도 팀을 따라감) ----------

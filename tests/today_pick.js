@@ -129,13 +129,17 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
     await E.click('#tsv-ok'); await E.waitForTimeout(1200);
     ok(Object.keys(be.db.matches).length === n2 + 2 && !(await E.$('#modal.on .tsv')) && !E.errs.length, "'그래도 저장'을 누르면 저장 · 오류 없음 " + E.errs.join(' | '));
   }
-  // 휴대폰: 분석 창 세 줄 → 누르면 여섯 줄 다, 가로 넘침 없음 (10명 배치 상태여야 지표가 나온다)
+  // 2026-12-17 팀 분석 두 칸(블루·레드): 컨셉·컬러·방향 · 진영을 바꾸면 칸 내용도 진영을 따라 바뀜 (휴대폰, 가로 넘침 없음)
   const M = await client(b, be, 'WORK', 'M', { ctx: await require('./harness').device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
   await open(M, 'today', 1500);
   await M.evaluate(async () => { const { refresh, S } = await import('/js/core.js'); const { setDraftTeams } = await import('/js/today.js'); const ids = Object.keys(S.st.P); setDraftTeams(ids.slice(0, 5), ids.slice(5, 10)); refresh(); }); await M.waitForTimeout(600);
-  const vis = () => M.evaluate(() => ({ n: [...document.querySelectorAll('.ana .ar')].filter((e) => e.offsetParent).length, open: document.querySelector('.ana').classList.contains('open'), w: document.documentElement.scrollWidth }));
-  const t1 = await vis(); await M.click('.ana'); await M.waitForTimeout(300); const t2 = await vis();
-  ok(t1.n === 3 && t2.open && t2.n === 6 && t1.w <= 360, `휴대폰 분석 창: 처음 ${t1.n}줄 → 누르면 ${t2.n}줄 · 넘침 없음`);
+  const tq = () => M.evaluate(() => { const c = (s) => document.querySelector('.ana .tq.' + s); const t = (s) => c(s)?.innerText.replace(/\s+/g, ' ') || ''; const r = (s) => c(s)?.getBoundingClientRect(); return { b: t('blue'), r: t('red'), side: !!(r('blue') && r('red') && Math.abs(r('blue').top - r('red').top) < 2 && r('blue').right <= r('red').left), w: document.documentElement.scrollWidth }; });
+  const q1 = await tq();
+  ok(q1.side && q1.w <= 360 && !!(await M.$('.tq.blue .tq-con b')) && !!(await M.$('.tq.red .tq-dir')) && (await M.$$('.tq-col span')).length >= 2, `팀 분석: 블루·레드 나란히 두 칸 · 컨셉·컬러·방향 · 넘침 없음 (${q1.b.slice(0, 50)})`);
+  const strip = (x) => x.replace(/^(BLUE|RED) TEAM /, '');
+  await M.evaluate(async () => { const { refresh } = await import('/js/core.js'); const { setDraftTeams } = await import('/js/today.js'); const { S } = await import('/js/core.js'); const ids = Object.keys(S.st.P); setDraftTeams(ids.slice(5, 10), ids.slice(0, 5)); refresh(); }); await M.waitForTimeout(600);
+  const q2 = await tq();
+  ok(strip(q2.b) === strip(q1.r) && strip(q2.r) === strip(q1.b), `진영 교체: 두 칸 내용이 진영을 따라 바뀜 (${strip(q2.b).slice(0, 30)})`);
   ok(!M.errs.length, '휴대폰 오류 없음 ' + M.errs.join(' | '));
   console.log('오류:', [...A.errs, ...B.errs].join(' | ') || '없음'); ok(!A.errs.length && !B.errs.length, '페이지 오류 없음');
   await b.close();
