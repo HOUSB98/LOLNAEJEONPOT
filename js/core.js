@@ -217,6 +217,7 @@ export function render() {
   const main = document.getElementById('main');
   const f = document.activeElement, fid = f && main.contains(f) ? f.id : '', sel = fid && f.selectionStart;
   document.querySelectorAll('#nav a, #side .side-mini a').forEach((a) => a.classList.toggle('on', navOn(a.dataset.p)));
+  requestAnimationFrame(navLine);
   document.querySelectorAll('#tabbar [data-p]').forEach((a) => a.classList.toggle('on', a.dataset.cat ? MCAT() === a.dataset.cat : a.dataset.p === S.page || (a.dataset.p === 'more' && !TAB_ON.includes(MCAT() || S.page))));
   document.getElementById('league').textContent = settings().leagueName || '친구 내전 리그';
   const need = pages[S.page].css;
@@ -477,6 +478,24 @@ act('navGrp', (d) => {
 const RAIL = [{ id: 'home', t: '홈', ic: 'home' }, { id: 'play', t: '내전', ic: 'today' }, { id: 'stat', t: '기록', ic: 'rank' }, { id: 'fun', t: '즐길 거리', ic: 'gacha' }];
 const RAIL_CAT = {};
 (() => { const g = navGroups(); RAIL.forEach((c, i) => { c.items = g[i]?.items || []; c.items.forEach(([p]) => (RAIL_CAT[p] = c.id)); }); Object.entries(PARENT).forEach(([p, r]) => (RAIL_CAT[p] = RAIL_CAT[r])); RAIL_CAT.recap = 'stat'; RAIL_CAT.recruit = 'play'; })();
+// 왼쪽 메뉴 연결선: 지금 메뉴에서 금빛 선이 나와 메뉴와 본문 사이 틈에서 위아래로 갈라져 본문 옆을 따라 흐른다(PC만).
+// 다른 메뉴로 가면 선이 메뉴에서 새로 그려진다. 같은 메뉴에서 다시 그릴 때·창 크기·메뉴 접기·사이드바 스크롤은 자리만 옮긴다
+let NL = { p: '', k: '' };
+function navLine() {
+  const g = document.getElementById('navln'); if (!g) return;
+  const a = document.querySelector('#nav a.on, #side .side-mini a.on'), m = document.getElementById('main');
+  if (innerWidth <= 860 || document.body.classList.contains('bare') || !a || !a.offsetParent) { g.classList.remove('on'); NL.k = ''; return; }
+  const r = a.getBoundingClientRect(), mr = m.getBoundingClientRect(), side = document.getElementById('side').getBoundingClientRect();
+  const y = Math.round(r.top + r.height / 2), x0 = Math.round(r.right + 2), cx = Math.round(Math.max(side.right + 6, mr.left + parseFloat(getComputedStyle(m).paddingLeft) - 13)), H = innerHeight;
+  if (y < 0 || y > H) { g.classList.remove('on'); NL.k = ''; return; }
+  const k = [x0, y, cx, H].join(','), p = a.dataset.p; if (k === NL.k && p === NL.p) return;
+  const fresh = p !== NL.p; NL = { p, k };
+  g.classList.remove('go'); g.setAttribute('viewBox', `0 0 ${innerWidth} ${H}`);
+  const arm = (dir) => `M${x0} ${y} H${cx - 8} Q${cx} ${y} ${cx} ${y + dir * 8} V${dir < 0 ? 0 : H}`;
+  g.innerHTML = `<defs><linearGradient id="nlg" gradientUnits="userSpaceOnUse" x1="0" y1="${y - 280}" x2="0" y2="${y + 280}"><stop offset="0" stop-color="#e8c27a" stop-opacity="0"/><stop offset=".5" stop-color="#ffe3a6"/><stop offset="1" stop-color="#e8c27a" stop-opacity="0"/></linearGradient></defs><path pathLength="1" d="${arm(-1)}"/><path pathLength="1" d="${arm(1)}"/><circle cx="${x0}" cy="${y}" r="3.5"/>`;
+  g.classList.add('on'); g.classList.toggle('draw', fresh && !calm());
+  if (fresh && !calm()) { g.getBoundingClientRect(); g.classList.add('go'); } else g.classList.remove('go');
+}
 export function initShell() {
   initPerf(); initVer();
   document.querySelector('.sidefoot')?.insertAdjacentHTML('beforeend', liteBtn() + diagBtn() + (localStorage.getItem('naejeon:login:' + S.key) ? `<button class="btn ghost xs out-btn" data-a="logout" title="이 기기에서 로그아웃(다음에 들어올 때 이름·PIN을 다시 넣음)">${ic('lock')}로그아웃</button>` : ''));
@@ -528,6 +547,10 @@ export function initShell() {
     } else { clearTimeout(main.cvT); main.classList.remove('cv-off'); }
   });
   parseHash(); render();
+  document.body.insertAdjacentHTML('beforeend', '<svg id="navln" aria-hidden="true"></svg>');
+  const nl = () => requestAnimationFrame(navLine); nl();
+  addEventListener('resize', nl); document.getElementById('side').addEventListener('scroll', nl, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(nl).observe(document.getElementById('nav'));
 }
 
 // ---------- 표시 도우미 ----------
