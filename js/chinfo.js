@@ -17,8 +17,8 @@ const SHARD = { 5008: '적응형', 5005: '공격 속도', 5007: '스킬 가속',
 const TREE_C = { 8000: '#e2c178', 8100: '#e0525c', 8200: '#9b8cff', 8300: '#4cc3d1', 8400: '#8fd36a' }; // 룬 계열 색(빛)
 
 // ---------- 보기 상태(창을 열 때 reset) ----------
-const CI = { tab: 'ps', tier: 2, view: { ps: 'sum', lg: 'sum' }, bi: 0 };
-export function ciReset() { CI.tab = 'ps'; CI.tier = 2; CI.view = { ps: 'sum', lg: 'sum' }; CI.bi = 0; ps(2); }
+const CI = { tab: 'ps', tier: 2, view: { ps: 'sum', lg: 'sum' }, bi: 0, who: '' }; // who: 챔피언 창 왼쪽에서 고른 선수(그 선수 판만, 2026-12-17)
+export function ciReset() { CI.tab = 'ps'; CI.tier = 2; CI.view = { ps: 'sum', lg: 'sum' }; CI.bi = 0; CI.who = ''; ps(2); }
 
 // ---------- LOL.PS 스냅샷(티어마다 한 파일, 처음 볼 때 한 번) ----------
 const PS = {};
@@ -42,15 +42,21 @@ act('ciTab', (d, el) => { CI.tab = d.t; redraw(el.closest('.ci-box')); });
 act('ciTier', (d, el) => { CI.tier = +d.t; redraw(el.closest('.ci-box')); });
 act('ciLane', (d, el) => { const b = el.closest('.ci-box'); b.dataset.l = d.l; redraw(b); });
 act('ciView', (d, el) => { CI.view[CI.tab] = d.v; redraw(el.closest('.ci-box')); });
+// 2026-12-17 챔피언 창 왼쪽 '누가 썼나'에서 선수를 누르면 오른쪽이 그 선수의 이 챔피언 기록(내전 기록 · 한눈 요약)으로. 다시 누르거나 '전체'면 돌아감
+act('ciWho', (d) => {
+  CI.who = CI.who === d.id ? '' : d.id || ''; CI.tab = 'lg'; CI.view.lg = 'sum';
+  document.querySelectorAll('[data-a=ciWho][data-id]').forEach((b) => b.classList.toggle('on', !!CI.who && b.dataset.id === CI.who));
+  redrawAll();
+});
 act('ciBuild', (d, el) => { CI.bi = +d.i; redraw(el.closest('.ci-box')); });
 
 // ---------- 경기 기록에서 한 챔피언 ----------
-function base(st, name) {
+function base(st, name, who = '') {
   const o = { g: 0, w: 0, ban: 0, mg: 0, lane: {}, users: {} };
   for (const m of st.matches) {
     if ([...(m.champs?.blue || []), ...(m.champs?.red || [])].includes(name)) o.mg++;
     for (const side of ['blue', 'red']) {
-      (m.champs?.[side] || []).forEach((cn, i) => { if (cn !== name || !m[side][i]) return;
+      (m.champs?.[side] || []).forEach((cn, i) => { if (cn !== name || !m[side][i] || (who && m[side][i] !== who)) return;
         const win = m.winner === side, l = LANES[i], id = m[side][i];
         o.g++; if (win) o.w++;
         const L = (o.lane[l] ||= { g: 0, w: 0 }); L.g++; if (win) L.w++;
@@ -126,13 +132,14 @@ function psTab(name, lane) {
 
 // ---------- 내전 기록 탭 ----------
 function lgTab(st, name, lane, pid) {
-  const B = base(st, name), N = st.matches.length || 1, wr = B.g ? pct(B.w, B.g) : null;
-  const rows = perf(st).rows.filter((r) => r.champ === name && r.m.stats?.[r.id]);
+  const who = CI.who && st.P[CI.who] ? CI.who : '';
+  const B = base(st, name, who), N = st.matches.length || 1, wr = B.g ? pct(B.w, B.g) : null;
+  const rows = perf(st).rows.filter((r) => r.champ === name && r.m.stats?.[r.id] && (!who || r.id === who));
   const v = CI.view.lg;
   const views = seg('ciView', v, [['sum', '한눈 요약'], ['item', '아이템'], ['rune', '룬'], ['who', '장인·지표']], 'view');
-  const ctl = `<span class="ci-src lg"><b>내전 데이터</b>경기 ${B.g}판 · 리플레이 ${rows.length}판</span>`;
+  const ctl = who ? `<span class="ci-src lg who"><b>${esc(st.P[who].name)}의 ${esc(name)}</b>경기 ${B.g}판 · 리플레이 ${rows.length}판</span><button class="ci-all" data-a="ciWho" data-id="">${'전체 선수 보기'}</button>` : `<span class="ci-src lg"><b>내전 데이터</b>경기 ${B.g}판 · 리플레이 ${rows.length}판</span>`;
   if (!B.g && !B.ban) return { ctl, views: '', body: `<p class="ci-none">우리 리그에서 아직 아무도 안 한 챔피언이에요. <button class="lnk" data-a="ciTab" data-t="ps">LOL.PS 추천 보기</button></p>` };
-  const strip = kpis([['판수', B.g], ['승률', wr === null ? '—' : wr + '%', B.g >= 3 ? tone(wr) : ''], ['픽률', pct(B.mg, N) + '%'], ['밴', B.ban], ['리플레이', rows.length + '판']]);
+  const strip = kpis([['판수', B.g], ['승률', wr === null ? '—' : wr + '%', B.g >= 3 ? tone(wr) : ''], ...(who ? [['KDA', rows.length ? (rows.reduce((a, r) => a + r.k + r.a, 0) / Math.max(1, rows.reduce((a, r) => a + r.d, 0))).toFixed(2) : '—'], ['인분', rows.length ? (rows.reduce((a, r) => a + (r.inb || 0), 0) / rows.length).toFixed(2) : '—']] : [['픽률', pct(B.mg, N) + '%'], ['밴', B.ban]]), ['리플레이', rows.length + '판']]);
   const its = (r, kind) => (r.m.stats[r.id].items || []).filter((x) => x && item(x)?.kind === kind);
   const hasIt = rows.filter((r) => (r.m.stats[r.id].items || []).some(Boolean)), hasRu = rows.filter((r) => r.m.stats[r.id].ru?.[0]);
   if (rows.length && !itemsReady()) waitItems();
@@ -143,7 +150,7 @@ function lgTab(st, name, lane, pid) {
   const coreT = top(tally(hasIt, (r) => its(r, 'core')), 6), bootT = top(tally(hasIt, (r) => its(r, 'boots')), 2);
   const core3 = (() => { const x = top(tally(hasIt, (r) => { const a = [...new Set(its(r, 'core'))].sort((p, q) => p - q); return a.length >= 3 ? [a.slice(0, 3).join('-')] : []; }), 1)[0]; return x && x.g >= 2 ? x : null; })();
   const users = Object.entries(B.users).sort((a, b) => b[1].g - a[1].g || b[1].w - a[1].w).slice(0, 3);
-  const whoLine = users.length ? `<div class="ci-us"><small>장인</small>${users.map(([id, u]) => `<span class="${id === pid ? 'me' : ''}"><b>${esc(st.P[id]?.name || '?')}</b><em class="mono ${u.g >= 3 ? tone(pct(u.w, u.g)) : ''}">${u.g}판 ${pct(u.w, u.g)}%</em></span>`).join('')}</div>` : '';
+  const whoLine = users.length && !who ? `<div class="ci-us"><small>장인</small>${users.map(([id, u]) => `<span class="${id === pid ? 'me' : ''}"><b>${esc(st.P[id]?.name || '?')}</b><em class="mono ${u.g >= 3 ? tone(pct(u.w, u.g)) : ''}">${u.g}판 ${pct(u.w, u.g)}%</em></span>`).join('')}</div>` : '';
   let body = '';
   if (!rows.length && v !== 'who') body = `${strip}${whoLine}<p class="ci-none">이 챔피언은 리플레이가 올라간 경기가 없어 아이템·룬 데이터가 아직 없어요. <button class="lnk" data-a="ciTab" data-t="ps">LOL.PS 추천 보기</button></p>`;
   else if (!ok && v !== 'who') body = `${strip}${whoLine}<p class="ci-none">아이템 정보를 불러오는 중…</p>`;

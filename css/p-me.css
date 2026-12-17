@@ -669,3 +669,12 @@ body.lite .rp .rp-chc::after,body.lite .rp .rp-chg b{animation:none!important}
 .rp-bv .rp-pm{margin:0;justify-self:start}
 .rp-bv.lg b{color:var(--rp-c2)}
 @media (max-width:860px){.rp-sty,.rp-bg{grid-template-columns:minmax(0,1fr)}.rp-dsk{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-bi{grid-template-columns:minmax(0,1fr) 56px 56px 56px;gap:6px}}
+/* 2026-12-17 분석관 총평: 라인별 코멘트(라인 핵심 지표로만) · 라인 분석 등급과 글자 사이 */
+.rp-vl{display:grid;gap:8px;margin-top:12px}
+.rp-vli{position:relative;padding:9px 12px 10px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--lc) 30%,transparent);background:linear-gradient(90deg,color-mix(in srgb,var(--lc) 12%,transparent),transparent 70%)}
+.rp-vli::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--lc)}
+.rp-vli header{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.rp-vlic{display:inline-grid;place-items:center;width:20px;height:20px;color:var(--lc)}.rp-vlic .lic,.rp-vlic svg{width:18px;height:18px}
+.rp-vli header b{font-size:13.5px}.rp-vli header small{color:var(--rp-mut,#8b94a6);font-size:11.5px}.rp-vli header .rp-lgr{margin-left:auto}
+.rp-vli p{margin:0;font-size:13px;line-height:1.6;color:var(--rp-tx,#cfd6e2)}
+.rp-lin .rp-lgr{margin-right:8px}

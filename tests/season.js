@@ -1,5 +1,5 @@
 // 시즌제 점검: 3개월(분기, 새벽 6시 기준) · 2026년 4분기 = 시즌 0(프리시즌) · 시즌 경계 · MMR은 시즌이 바뀌어도 이어짐(통산과 같은 값)
-// · 시즌 순위(최다 출전의 절반 이상 중 승률 → 판수 → MMR) · 랭킹 기본 = 이번 시즌(기준 문구) ↔ 통산(OVR 순) · 홈 시즌 띠(남은 날 / 종료 n일 전 / 지난 시즌 1위)
+// · 시즌 순위(20판 이상 중 승률 → 판수 → MMR) · 랭킹 기본 = 이번 시즌(기준 문구) ↔ 통산(OVR 순) · 홈 시즌 띠(남은 날 / 종료 n일 전 / 지난 시즌 1위)
 // · 새 시즌 첫날(빈 시즌) · 끝난 시즌 1~3위 배지 · 선수 상세 시즌 기록 · 휴대폰 가로 넘침 없음
 // · 시즌 경계: 열어 둔 화면이 새 시즌으로 · 첫날 홈 지난 시즌 최종 결과 칸(1~3위·MVP) · 하루 뒤 평소 띠
 const { chromium } = require('playwright'); const { makeSeed, client, device, open, Backend } = require('./harness');
@@ -32,19 +32,19 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
     const [a, bb] = [ss.a, ss.b], inSz = S.st.matches.filter((m) => m.at >= a && m.at < bb).length;
     const mmrSame = ss.st.list.every((s) => Math.abs(s.mmr - S.st.P[s.id].mmr) < 1e-9);
     const gSame = ss.st.list.every((s) => s.g === S.st.matches.filter((m) => m.at >= a && m.at < bb && (m.blue.includes(s.id) || m.red.includes(s.id))).length);
-    const need = Math.ceil(ss.max / 2), elig = ss.st.list.filter((s) => s.g >= need && s.g > 0);
+    const need = 20, elig = ss.st.list.filter((s) => s.rg >= need && s.g > 0);
     const sorted = ss.ranked.every((s, i, x) => i === 0 || x[i - 1].w / x[i - 1].g > s.w / s.g || (x[i - 1].w / x[i - 1].g === s.w / s.g && (x[i - 1].g > s.g || (x[i - 1].g === s.g && x[i - 1].mmr >= s.mmr))));
     return { n: ss.n, inSz, mmrSame, gSame, need: ss.need === need, elig: elig.length === ss.ranked.length, sorted, srk: ss.ranked.every((s, i) => s.srk === i + 1) && ss.st.list.filter((s) => !s.srk).every((s) => s.g < need) };
   });
   ok(r.n === r.inSz && r.gSame, `시즌 0 경기만 집계(${r.n}경기, 선수별 판수 일치)`);
   ok(r.mmrSame, 'MMR은 시즌이 바뀌어도 이어짐: 시즌 MMR = 통산 MMR');
-  ok(r.need && r.elig && r.sorted && r.srk, '시즌 순위: 최다 출전 절반(올림) 이상만, 승률 → 판수 → MMR 순, 미달은 순위 없음');
+  ok(r.need && r.elig && r.sorted && r.srk, '시즌 순위: 20판 이상만(2026-12-17 고정), 승률 → 판수 → MMR 순, 미달은 순위 없음');
   // 3) 랭킹 화면: 기본 이번 시즌 + 기준 문구, 통산으로 바꾸면 OVR 순
   await open(A, 'rank', 0); await A.clock.runFor(1200);
   const rk = await A.evaluate(() => ({ tag: document.querySelector('.h2row .tag.gold')?.innerText, on: document.querySelector('.sz-seg button.on')?.innerText.replace(/\s+/g, ' '), rule: document.querySelector('.sz-rule')?.innerText, first: document.querySelector('.tbl.lb tbody tr .rkb')?.innerText, unr: document.querySelectorAll('.tbl.lb tbody tr.unr').length }));
   const want = await A.evaluate(async () => { const { szStats } = await import('/js/core.js'); const ss = szStats('2026Q4'); return { top: ss.ranked[0].name, need: ss.need, max: ss.max, unr: ss.st.list.filter((s) => s.g > 0 && !s.srk).length }; });
   ok(rk.tag === 'SEASON 0' && /S0/.test(rk.on) && /진행 중/.test(rk.on), '랭킹 기본은 이번 시즌(S0 진행 중)');
-  ok(rk.rule.includes(`최다 출전 ${want.max}판의 절반인 ${want.need}판 이상`) && rk.rule.includes('승률 순'), '순위 기준 문구(작게): ' + rk.rule);
+  ok(rk.rule.includes(`${want.need}판 이상`) && want.need === 20 && rk.rule.includes('승률 순'), '순위 기준 문구(작게): ' + rk.rule);
   ok(rk.first === '1' && rk.unr === want.unr && (await A.$eval('.spot.s1 b', (e) => e.innerText)) === want.top, `시즌 1위가 맨 위·TOP 카드, 기준 미달 ${want.unr}명은 순위 없이 아래`);
   const sv = await A.evaluate(() => ({ big: document.querySelector('.spot.s1 .sp-val small')?.textContent, meta: document.querySelector('.spot.s1 .sp-meta')?.innerText }));
   ok(sv.big === 'OVR' && /%/.test(sv.meta), 'TOP 카드 큰 숫자는 시즌에서도 OVR(승률은 아랫줄): ' + JSON.stringify(sv));
@@ -58,7 +58,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const nts = (P) => P.evaluate(() => [...document.querySelectorAll('#main .hm-nt-i')].map((e) => e.innerText.replace(/\s+/g, ' ')).join(' | '));
   const h1 = await A.$eval('.sz-home', (e) => e.innerText.replace(/\s+/g, ' ')), n1 = await nts(A);
   ok(/시즌 0 · 프리시즌/.test(h1) && /남은 35일/.test(h1) && new RegExp(`시즌 0 · 프리시즌 현재 1위 ${want.top}`).test(n1), '홈(2026-12-11 개편): 머리 줄 시즌 칩(이름 · 남은 날) + 소식 줄에 현재 1위: ' + h1 + ' / ' + n1.slice(0, 80));
-  await A.click('.sz-home'); await A.clock.runFor(2000);
+  await A.click('.sz-home'); await A.clock.runFor(5000);
   ok((await A.evaluate(() => location.hash)) === '#/rank' && /S0/.test(await A.$eval('.sz-seg button.on', (e) => e.innerText)), '시즌 칩을 누르면 이번 시즌 순위로');
   errs.push(...A.errs);
   const E = await go('E', '2026-12-28T20:00:00');

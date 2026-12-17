@@ -35,7 +35,12 @@ const infinite = () => document.getAnimations().filter((a) => a.effect?.getCompu
   ok(await on(), '홈으로 돌아오면 다시 돎');
   const errs = [...A.errs]; await A.context().close();
   // ③ 자동 가벼운 모드(저장된 선택 없음, 코어 8개인 PC로 흉내)
-  const auto = () => { localStorage.removeItem('naejeon:lite'); Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 }); Object.defineProperty(navigator, 'deviceMemory', { get: () => 8 }); };
+  // 2026-12-17: 그래픽 카드 없이 그리는 환경(시험 브라우저 = SwiftShader)은 처음부터 가벼운 모드 → '그래픽 카드 있음'도 흉내
+  const auto0 = () => { localStorage.removeItem('naejeon:lite'); Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 }); Object.defineProperty(navigator, 'deviceMemory', { get: () => 8 }); };
+  const auto = () => { localStorage.removeItem('naejeon:lite'); Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 }); Object.defineProperty(navigator, 'deviceMemory', { get: () => 8 }); const g = WebGLRenderingContext.prototype.getParameter; WebGLRenderingContext.prototype.getParameter = function (k) { return k === 0x9246 ? 'ANGLE (NVIDIA GeForce)' : g.call(this, k); }; };
+  const SW = await mk('SW', {}, auto0); await open(SW, 'home', 800);
+  ok(await SW.evaluate(() => document.body.classList.contains('lite')), '그래픽 카드 없이 그리는 PC(소프트웨어 렌더링): 처음부터 가벼운 모드');
+  await SW.context().close();
   const F = await mk('F', {}, auto); await open(F, 'home', 0);
   await F.waitForTimeout(9000);
   ok(!(await F.evaluate(() => document.body.classList.contains('lite'))), '부드러운 PC: 가벼운 모드가 저절로 켜지지 않음');

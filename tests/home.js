@@ -108,8 +108,8 @@ const champs = async (P) => {
   ok(f1.feat === (f0.feat + 1) % f1.n && f1.img && f1.img !== f0.img && cap === want, `구를 누르면 다음 스킨으로(구 안 그림 · 이름표 "${cap}")`);
   const face = await A.evaluate(() => { const on = document.querySelector('#main .hm-face i.on'), f = document.querySelector('#main .hm-face'); return { n: document.querySelectorAll('#main .hm-face i.on').length, bg: getComputedStyle(on).backgroundSize, round: getComputedStyle(f).borderRadius, clip: getComputedStyle(f).overflow }; });
   ok(face.n === 1 && face.bg === 'cover' && face.round === '50%' && face.clip === 'hidden', '스킨 그림 한 장이 둥근 구 안을 꽉 채움(cover · 원형): ' + JSON.stringify(face));
-  const p0 = await A.$eval('#main .hm-face i.on', (e) => e.style.backgroundPositionX); await A.waitForTimeout(800);
-  ok(p0 !== await A.$eval('#main .hm-face i.on', (e) => e.style.backgroundPositionX), '가만히 둬도 그림이 구 표면처럼 천천히 흐름(돎)');
+  const p0 = await A.$eval('#main .hm-face i.on', (e) => e.style.transform); await A.waitForTimeout(800);
+  ok(p0 !== await A.$eval('#main .hm-face i.on', (e) => e.style.transform), '가만히 둬도 그림이 구 표면처럼 천천히 흐름(돎, 2026-12-17부터 transform으로)');
   // 소식 줄: 5초마다 다음 소식
   const n0 = await A.$eval('#main .hm-nt-i.on', (e) => e.dataset.i);
   await A.mouse.move(5, 5); await A.waitForTimeout(5600);

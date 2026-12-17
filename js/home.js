@@ -131,8 +131,10 @@ function draw(dt) {
   const yaw = O.rotY + O.tiltY, pit = O.rotX + O.tiltX;
   // 챔피언이 늘 잘 보이게: 스킨 일러스트(centered)는 챔피언이 가운데라 가운데를 기준으로 잡고, 회전에 따라 좌우로 조금만(±7%) 흔들려 구 표면이 도는 느낌만 낸다
   // (구는 정사각형이라 그림 높이에 맞춰 꽉 채우면 챔피언 전신이 들어오고 양옆 배경만 잘린다) · 위아래 기울기는 살짝 위아래로
-  const px = (50 - 7 * Math.sin(yaw)).toFixed(2) + '%', py = (Math.max(-1, Math.min(1, (pit + 0.2) * 1.6)) * 2).toFixed(2) + '%';
-  for (const f of O.faces) { f.style.backgroundPositionX = px; f.style.transform = `translate3d(0,${py},0)`; }
+  // 2026-12-17 버벅임 줄이기: 예전엔 배경 위치(background-position)를 매 프레임 바꿔 큰 그림을 계속 다시 그렸다 → 그림 칸을 양옆으로 넓혀 두고 transform으로만 옮김(그래픽 카드가 처리, 다시 그리기 없음)
+  const px = (4.4 * Math.sin(yaw)).toFixed(2) + '%', py = (Math.max(-1, Math.min(1, (pit + 0.2) * 1.6)) * 2).toFixed(2) + '%';
+  const tf = `translate3d(${px},${py},0)`;
+  for (const f of O.faces) if (f._tf !== tf) { f._tf = tf; f.style.transform = tf; }
   // 궤도 고리: 좌우로 돌리면 기울기가 조금씩 바뀌고, 마우스 기울기를 따라 살짝 더 눕는다
   const tilt = (-13 + 6 * Math.sin(yaw * 0.5) + O.tiltY * 10).toFixed(2), sq = (1 + Math.max(-0.35, Math.min(0.35, pit * 0.35))).toFixed(3);
   for (const e of O.orbits) e.style.transform = `translate(-50%,-50%) rotate(${tilt}deg) scaleY(${sq})`;

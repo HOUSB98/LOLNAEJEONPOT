@@ -2394,7 +2394,7 @@ a.hm-hud{transition:transform .25s}a.hm-hud:hover{transform:translateX(3px)}a.hm
 @keyframes hmComet{to{stroke-dashoffset:-100}}
 /* 유리 구슬: 스킨 한 장이 둥근 구 안을 꽉 · 금속 금테(겹 그림자) · 왼쪽 위 반사광 · 아래 맺힌 빛 · 가장자리 굴절 */
 .hm-face{position:absolute;inset:4.55%;z-index:1;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 40% 35%,#1d2a45,#070b14 75%);box-shadow:0 0 0 1.5px #2b1e09,0 0 0 3.5px rgba(246,227,168,.8),0 0 0 6px rgba(126,88,26,.95),0 0 0 7.5px rgba(255,236,190,.4),0 30px 90px rgba(0,0,0,.72),0 0 110px rgba(217,164,65,.3);transform:translateZ(0)}
-.hm-face i{position:absolute;inset:-3% 0;background:var(--img) 50% 50%/cover no-repeat;opacity:0;transition:opacity 1.3s ease;will-change:transform;filter:brightness(1.12) saturate(1.12) contrast(1.04)}
+.hm-face i{position:absolute;inset:-3% -12%;background:var(--img) 50% 50%/cover no-repeat;opacity:0;transition:opacity 1.3s ease;will-change:transform;filter:brightness(1.12) saturate(1.12) contrast(1.04)}
 .hm-face i.on{opacity:1}
 .hm-face::before{content:"";position:absolute;z-index:2;inset:1.6%;border-radius:50%;pointer-events:none;border-top:1.5px solid rgba(255,255,255,.4);border-left:1px solid rgba(255,255,255,.16);border-right:1px solid transparent;border-bottom:1px solid rgba(255,214,140,.22);filter:blur(.4px)}
 .hm-face::after{content:"";position:absolute;z-index:1;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse 44% 26% at 35% 17%,rgba(255,255,255,.4) 0,rgba(255,255,255,.12) 50%,transparent 74%),radial-gradient(ellipse 58% 22% at 50% 97%,rgba(255,214,140,.38),transparent 72%),radial-gradient(circle at 50% 50%,transparent 57%,rgba(4,6,12,.22) 77%,rgba(4,6,12,.7) 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 0 -26px 54px rgba(255,190,90,.14),inset 20px 24px 54px rgba(140,180,255,.12)}
@@ -2617,24 +2617,26 @@ body.lite .hm-bg,body.lite .hm-nt,body.lite .hm-sz,body.lite .hm-on{-webkit-back
 @media (prefers-reduced-motion:reduce){.hm-bg i,.hm-glow,.hm-go::after,.hm-on i,.hm-steps li.on::before,.hm-spin i,.hm-r1,.hm-r2,.hm-r3,.hm-pr,.hm-ol,.hm-beam,.hm-cue i,.hm-stage::after{animation:none}.hm-ol{display:none}.hm.intro *,.hm.intro *::after{animation:none!important}.hm-deck.wait .hm-card{opacity:1;transform:none}}
 body.idle .hm *,body.idle .hm *::before,body.idle .hm *::after{animation-play-state:paused}
 /* 우주 배경 위 층(그림 파일 없이 CSS만): 별 3겹이 천천히 흐르고, 별 층이 구 쪽으로 빨려 들어가며 사라짐 — 첫 화면에만 */
-.hm-hero::after{content:"";position:absolute;z-index:-1;pointer-events:none;inset:calc(var(--pt,14px)*-1) calc(var(--pr,28px)*-1) 0 calc(var(--pl,28px)*-1);
+/* 2026-12-17 버벅임 줄이기: 별 흐름은 배경 위치(매 프레임 다시 그림) 대신 한 칸(420px) 더 넓힌 층을 transform으로 옮김 · 빨려 드는 별 층은 크기 240→130vmax(보이는 모습 같음) */
+.hm-sky{position:absolute;z-index:-1;pointer-events:none;overflow:hidden;inset:calc(var(--pt,14px)*-1) calc(var(--pr,28px)*-1) 0 calc(var(--pl,28px)*-1)}
+.hm-sky>i{position:absolute;top:0;right:0;bottom:-420px;left:-420px;will-change:transform;
   background:
     radial-gradient(1.4px 1.4px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 27% 72%,#cfe0ff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 41% 9%,#fff4d6 50%,transparent 51%),
     radial-gradient(1px 1px at 58% 84%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 73% 27%,#dfe8ff 50%,transparent 51%),radial-gradient(1px 1px at 88% 63%,#fff 50%,transparent 51%),
     radial-gradient(1.8px 1.8px at 94% 12%,#ffe9b0 50%,transparent 51%),radial-gradient(1px 1px at 6% 91%,#fff 50%,transparent 51%),radial-gradient(1.2px 1.2px at 35% 45%,#fff 50%,transparent 51%),
     radial-gradient(1px 1px at 66% 52%,#cfe0ff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 19% 58%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 82% 92%,#fff 50%,transparent 51%);
   background-size:420px 420px;opacity:.55;animation:hmStars 160s linear infinite}
-.hm-hero::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:50%;top:46%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;border-radius:50%;
+.hm-hero::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:50%;top:46%;width:130vmax;height:130vmax;margin:-65vmax 0 0 -65vmax;border-radius:50%;will-change:transform;
   background:radial-gradient(1.5px 1.5px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 33% 72%,#cfe0ff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 58% 9%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 81% 41%,#ffe6b0 50%,transparent 51%),radial-gradient(1px 1px at 67% 88%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 24% 51%,#dfe8ff 50%,transparent 51%),radial-gradient(1px 1px at 91% 77%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 46% 34%,#fff 50%,transparent 51%),
   repeating-conic-gradient(from 0deg,rgba(255,220,160,.05) 0 6deg,transparent 6deg 30deg);
   background-size:180px 180px,180px 180px,180px 180px,180px 180px,180px 180px,180px 180px,180px 180px,180px 180px,100% 100%;
   -webkit-mask:radial-gradient(circle,transparent 4%,#000 22%,#000 45%,transparent 70%);mask:radial-gradient(circle,transparent 4%,#000 22%,#000 45%,transparent 70%);
   animation:hmSuck 9s cubic-bezier(.55,0,1,.45) infinite}
-@keyframes hmStars{to{background-position:420px -420px}}
+@keyframes hmStars{to{transform:translate3d(420px,-420px,0)}} /* 예전 배경 위치 흐름과 같은 모양(한 칸 = 420px), 넓힌 쪽은 .hm-sky가 잘라 냄 */
 @keyframes hmSuck{0%{transform:scale(1.25) rotate(0);opacity:0}15%{opacity:.7}85%{opacity:.5}100%{transform:scale(.18) rotate(70deg);opacity:0}}
-body.lite .hm-hero::after,body.idle .hm-hero::after{animation:none}
+body.lite .hm-sky>i,body.idle .hm-sky>i{animation:none}
 body.lite .hm-hero::before,body.idle .hm-hero::before{animation:none;opacity:.3}
-@media (prefers-reduced-motion:reduce){.hm-hero::after{animation:none}.hm-hero::before{animation:none;opacity:.3}}
+@media (prefers-reduced-motion:reduce){.hm-sky>i{animation:none}.hm-hero::before{animation:none;opacity:.3}}
 #main:has(>.hm){overflow:clip}
 /* 익명 게시판 목록 촘촘하게(2026-12-14): 여백·글자 정리, 왼쪽 금빛 선, 수정·삭제는 내 글만 바로(나머지는 ⋯) */
 .tk-list{gap:8px}
@@ -2945,3 +2947,10 @@ body.lite .ci-glow,.still .ci-glow{animation:none}
   .ci-cs{width:60px}.ci-it.lg{width:38px;height:38px}.ci-duo{grid-template-columns:1fr 1fr}
   .ci-kp{gap:4px}.ci-kp span{min-width:0;flex:1 1 17%;padding:5px 7px}.ci-kp b{font-size:13px}.ci-kp small{font-size:9.5px;white-space:nowrap}
 }
+/* 2026-12-17 큰 챔피언 창 왼쪽 선수 → 오른쪽에 그 선수의 기록 */
+.chp-l li .chp-who{grid-row:span 2;display:flex;align-items:center;gap:7px;min-width:0;padding:2px 6px 2px 2px;margin-left:-2px;border:1px solid transparent;border-radius:99px;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.chp-l li .chp-who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chp-l li .chp-who:hover span{color:var(--gold)}
+.chp-l li .chp-who .ci{width:24px;height:24px;border-radius:50%;flex:none}
+.chp-l li .chp-who.on{border-color:rgba(217,164,65,.6);background:rgba(217,164,65,.12);box-shadow:0 0 12px -4px var(--gold)}.chp-l li .chp-who.on span{color:var(--gold);font-weight:700}
+.ci-src.who{border-color:rgba(217,164,65,.6)}
+.ci-all{padding:4px 11px;border-radius:99px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:#cfd6e2;font-size:12px;cursor:pointer}.ci-all:hover{border-color:var(--gold);color:var(--gold)}
