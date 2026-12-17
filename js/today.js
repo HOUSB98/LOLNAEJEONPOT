@@ -6,6 +6,7 @@ import { notify } from './hook.js';
 import { seriesUsed, matchCard } from './app.js';
 import { sysChat } from './social.js';
 import { boardLive, talkOf, talkIcon } from './board.js';
+import { champInfo, ready as ciReady } from './chinfo.js';
 
 const five = () => ['', '', '', '', ''];
 const blank = () => ({ blue: five(), red: five(), winner: '', champs: { blue: five(), red: five() }, bans: { blue: five(), red: five() }, kda: {}, newSeries: false, at: '', more: false });
@@ -497,7 +498,7 @@ function champRec(id, lane) {
 }
 act('tChamp', (d) => {
   const dr = D(), i = +d.i, id = dr[d.s][i];
-  pickChamp({ title: `${id ? S.st.P[id]?.name : LANE_NAME[LANES[i]]} 챔피언`, used: usedNow(dr, `c${d.s}${i}`), current: dr.champs[d.s][i], rec: id ? champRec(id, LANES[i]) : [], onPick(n) { D().champs[d.s][i] = n; keep(); } });
+  pickChamp({ title: `${id ? S.st.P[id]?.name : LANE_NAME[LANES[i]]} 챔피언`, used: usedNow(dr, `c${d.s}${i}`), current: dr.champs[d.s][i], rec: id ? champRec(id, LANES[i]) : [], info: (n) => champInfo(n, LANES[i], id), infoReady: ciReady, onPick(n) { D().champs[d.s][i] = n; keep(); } });
 });
 act('tBan', (d) => {
   const dr = D(), i = +d.i;

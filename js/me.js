@@ -8,6 +8,7 @@ import { derived, myGames, analyze, goals, laneReport, perf, statGrades, gradeOf
 import { loginPid } from './login.js';
 import { pickChamp, baseChamp, sigChamp, skinList, skinBad, needAdmin, isAdmin, go } from './core.js';
 import { item as itemInfo, itemImg as ddItem, rune, runeImg, itemsReady } from './ddata.js';
+import { vsView } from './players.js';
 import './gacha.js'; // '카드 꾸미기'(decoOpen) 창 — 선수 상세 화면을 없애며 이 표지로 옮김(2026-12-16)
 
 const meKey = () => 'naejeon:me:' + S.key;
@@ -195,7 +196,7 @@ function recentHTML(G, id) {
       <span class="rp-kda">${k ? `<b class="mono">${k[0]} / <i>${k[1]}</i> / ${k[2]}</b><small class="mono ${kr >= 4 ? 'good' : kr < 1.5 ? 'bad' : ''}">${kr >= 99 ? 'Perfect' : kr.toFixed(2)} KDA</small>` : '<small class="mut">KDA 없음</small>'}</span>
       <span class="rp-pf">${r ? `<b><span class="mono">${r.inb.toFixed(1)}</span> 인분 <small class="mono">${r.rank}위</small></b><small>맞라인 <span class="mono">${r.laneG === null ? '—' : `${Math.round(r.laneG * 100)}:${100 - Math.round(r.laneG * 100)}`}</span> · 분당 <span class="mono">${r.cspm.toFixed(1)}</span> CS</small><small>팀운 <span class="${lk[1]}">${lk[0]}</span></small>` : '<small class="mut">리플레이 없음</small>'}</span>
       <span class="rp-bds">${bd}</span>
-      <span class="rp-mx">${(() => { const x = g.m.stats?.[id]; const its = x?.items || []; return its.length ? `<span class="rp-its">${its.map(itemImg).join('')}</span>` : ''; })()}${r ? `<small class="mono">킬관여 ${Math.round(r.kp * 100)}% · CS ${Math.round(r.cspm * r.min)} (${r.cspm.toFixed(1)})</small>` : ''}</span>${roster(g)}</button>`;
+      <span class="rp-mx">${(() => { const x = g.m.stats?.[id]; const its = x?.items || []; return its.length ? `<span class="rp-mi">${its.map(itemImg).join('')}</span>` : ''; })()}${r ? `<small class="mono">킬관여 ${Math.round(r.kp * 100)}% · CS ${Math.round(r.cspm * r.min)} (${r.cspm.toFixed(1)})</small>` : ''}</span>${roster(g)}</button>`;
   }).join('')}</div>${L.length > show.length ? `<button class="btn ghost block rp-more" data-a="meLogMore">${ic('down')}10판 더 보기 <small class="mono">${show.length} / ${L.length}</small></button>` : ''}`;
 }
 act('meLogF', (d) => { LOG.f = d.f || ''; LOG.n = 10; refresh(); });
@@ -250,7 +251,9 @@ act('meLane', (d) => { PK.lane = d.l || ''; pkApply(); });
 const CAT_DESC = { lane: '맞라인 대비 골드·CS 비율(100 = 같음)', fight: '킬 관여·분당 딜·딜 비중·KDA(라인 평균 = 100)', grow: '분당 골드·CS(라인 평균 = 100)', vision: '분당 시야·와드 설치·제거(라인 평균 = 100)', live: '데스·죽어 있던 시간이 적을수록 높음(라인 평균 = 100)', team: '탱킹 비중·CC·팀 힐/보호막·오브젝트(라인 평균 = 100)' };
 // 탭: 긴 리포트를 네 쪽으로 나눠 한 번에 하나만(그리기는 모두, 안 보이는 쪽은 hidden). 고른 탭은 내 페이지에 있는 동안 유지
 let TAB = 'grade';
-const TABS = [['grade', '01', '세부 등급', 'rank', '등급'], ['ana', '02–06', '분석 리포트', 'mega', '분석'], ['lane', '07', '라인 분석', 'players', '라인'], ['champ', '08', '챔피언', 'champs', '챔피언'], ['log', '09', '전적 기록', 'matches', '전적']];
+const TABS = [['grade', '01', '세부 등급', 'rank', '등급'], ['ana', '02–06', '분석 리포트', 'mega', '분석'], ['lane', '07', '라인 분석', 'players', '라인'], ['champ', '08', '챔피언', 'champs', '챔피언'], ['log', '09', '전적 기록', 'matches', '전적'], ['vs', '10', '선수 비교', 'scale', '비교']];
+// 2026-12-17 선수 비교(선수 카드 화면에서 옮김): 이 페이지 선수(왼쪽) vs 고른 선수(오른쪽). 주소 #/me/A/vs/B로 바로 열림, VSB = 오른쪽
+let VSB = '', VSH = '';
 const tabBar = () => `<nav class="rp-tabs" role="tablist" aria-label="리포트 구역">${TABS.map(([k, no, nm, icn, sh]) => `<button role="tab" aria-selected="${TAB === k}" class="${TAB === k ? 'on' : ''}" data-a="meTab" data-t="${k}" aria-label="${nm}">${ic(icn)}<span class="mono">${no}</span><b>${nm}</b><em>${sh}</em></button>`).join('')}</nav>`;
 act('meTab', (d) => {
   TAB = d.t; const rp = document.querySelector('.rp'); if (!rp) return refresh();
@@ -594,8 +597,9 @@ function spot() {
   }, { passive: true });
 }
 page('me', {
-  render(pid) {
+  render(pid, sub, other) {
     ARG = pid && S.st.P[pid] ? pid : '';
+    if (sub === 'vs') { VSB = other || ''; if (VSH !== location.hash) { VSH = location.hash; TAB = 'vs'; } } else VSH = '';
     if (!S.st.list.length) return `<h1>${ic('user')}내 페이지</h1><div class="panel empty">등록된 선수가 없어요.</div>`;
     const id = myId();
     if (!id) return `<div class="me-hello"><h1>${ic('user')}내 페이지</h1><p>누구신가요? 이름을 한 번 고르면 이 기기에서 기억해요.<br><small>다른 사람의 페이지도 언제든 바꿔 볼 수 있어요. 아무것도 저장되지 않아요.</small></p>${picker('')}</div>`;
@@ -662,6 +666,9 @@ page('me', {
       ${card('mmr wide', 'rank', 'MMR 추이', mmrChart(s, G), G.length ? '<a class="lnk sm" href="#/matches">전체 기록</a>' : '')}
       ${card('recent wide', 'matches', '전적', recentHTML(G, id))}
     </div>`)}
+    </div>
+    <div class="rp-pane" data-t="vs"${TAB === 'vs' ? '' : ' hidden'}>
+    ${chap('10', 'HEAD TO HEAD', '선수 비교', `<p class="rp-foot rp-vsn">통산 기록 기준 · 오른쪽 이름을 바꿔 다른 선수와 비교 · 가운데 버튼으로 좌우 바꾸기</p><div class="rp-vs">${vsView(id, VSB)}</div>`)}
     </div>`}
     <p class="hint rp-hint">이 리포트는 내전 기록만으로 자동 작성돼요(저장하지 않고 볼 때마다 다시 계산, 문장은 내전이 끝날 때마다 새로 골라요). N인분 = 팀 안 비중(킬 관여·딜·골드·탱킹·시야·CC·오브젝트·생존)의 가중합 × 5, 팀 합계 5인분. 리그 비교는 5판 이상 뛴 선수 기준 백분위, 라인 지표는 같은 라인끼리 비교해요. <a class="lnk" href="#/players">선수 카드 목록</a></p>
     </div>`;

@@ -600,8 +600,8 @@ body.lite .rp .rp-chc::after,body.lite .rp .rp-chg b{animation:none!important}
 .rp .rp-res{grid-area:res}.rp .rp-mc{grid-area:ch}.rp .rp-kda{grid-area:kda}.rp .rp-pf{grid-area:pf}.rp .rp-bds{grid-area:bds;justify-content:flex-start}.rp .rp-mx{grid-area:mx}.rp .rp-mt{grid-area:mt}
 .rp .rp-bds:empty{display:none}
 .rp-mx{display:grid;gap:4px;min-width:0}
-.rp-its{display:flex;gap:2px}
-.rp-its .it{width:22px;height:22px;border-radius:5px;background:rgba(255,255,255,.05);flex:none}
+.rp-mi{display:flex;gap:2px}
+.rp-mi .it{width:22px;height:22px;border-radius:5px;background:rgba(255,255,255,.05);flex:none}
 .rp-mx small{font-size:11px;color:var(--rp-mu);white-space:nowrap}
 .rp-mt{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:0}
 .rp-mt>span{display:grid;gap:1px;min-width:0}
@@ -618,7 +618,7 @@ body.lite .rp .rp-chc::after,body.lite .rp .rp-chg b{animation:none!important}
   .rp-lgs{grid-template-columns:auto 1fr;gap:12px}.rp-lgc{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}
   .rp-lgc>span{flex-direction:column;align-items:flex-start;gap:3px}
 }
-@media (max-width:420px){.rp-its .it{width:19px;height:19px}.rp-lgc{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.rp-mi .it{width:19px;height:19px}.rp-lgc{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* ---------- 2026-12-16 분포·기복 ---------- */
 .rp-dsh{position:relative;display:flex;align-items:flex-end;gap:3px;height:120px;padding:0 2px;border-bottom:1px solid var(--rp-ln2)}
 .rp-dsh span{flex:1;height:calc(var(--h) * 100%);min-height:2px;border-radius:4px 4px 0 0;background:rgba(239,125,145,.45);position:relative;overflow:hidden}
