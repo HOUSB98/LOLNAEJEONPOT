@@ -40,12 +40,11 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.$eval('#chtb td.chp', (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await A.waitForTimeout(400); await A.click('#chtb td.chp'); await A.waitForTimeout(250);
   ok(/S\d/.test(await A.$eval('#modal .chp-h', (e) => e.innerText).catch(() => '')), '표의 챔피언 이름을 누르면 챔피언 정보 창(고른 시즌 표시)');
   // 2026-12-17 챔피언 정보 창: 누가 썼나 + 내전 기록 탭 · LOL.PS 추천 탭(추천 룬 2가지·스펠·듀오, 출처 표시)
-  ok(!!(await A.$('#modal .chp-m .chp-l')) && !!(await A.$('#modal .ci-box .ci-tabs')), '창 안에 사용자 목록 + 챔피언 정보(탭 두 개)');
+  ok(!!(await A.$('#modal .chp-m .chp-l')) && !!(await A.$('#modal .ci-box .ci-seg.src')), '창 안에 사용자 목록 + 챔피언 정보(탭 두 개)');
   ok(!(await A.$('#main .chtop .ins')), '챔피언 화면 위 초상화 칸(최고 승률·고전 중) 없음');
-  await A.click('#modal [data-a=ciTab][data-t=ps]'); await A.waitForSelector('#modal .ps-src', { timeout: 5000 }).catch(() => {});
-  await A.waitForTimeout(1500);
-  const ps = await A.$eval('#modal .ci-body', (e) => e.innerText).catch(() => '');
-  ok(/LOL\.PS 데이터/.test(ps) && (/추천 룬 2/.test(ps) || /데이터가 없어요/.test(ps)), 'LOL.PS 추천 탭: \'LOL.PS 데이터\' 표시 · 추천 룬 2가지(또는 표본 없음 안내)');
+  await A.waitForSelector('#modal .ci-src', { timeout: 5000 }).catch(() => {}); await A.waitForTimeout(1200);
+  const ps = await A.$eval('#modal .ci-box', (e) => e.innerText).catch(() => '');
+  ok(/LOL\.PS 데이터/.test(ps) && (/추천 룬 2/.test(ps) || /데이터가 없어요/.test(ps)), '처음부터 LOL.PS 추천: \'LOL.PS 데이터\' 표시 · 추천 룬 2가지(또는 표본 없음 안내)');
   await A.keyboard.press('Escape'); await A.waitForTimeout(300);
   // 케미 화면 없음
   await A.evaluate(() => (location.hash = '#/chem')); await A.waitForTimeout(800);

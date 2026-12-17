@@ -34,7 +34,7 @@ import { votesChanged, votePop } from './vote.js';
 import { xmasOn, SEASON } from './season.js';
 import { kakaoBtn } from './kakao.js';
 import { perf } from './scout.js'; // 경기 상세 분석·리그 메타(2026-12-16)
-import { champInfo } from './chinfo.js'; // 챔피언 창: 내전 빌드·LOL.PS 추천(2026-12-17)
+import { champInfo, ciReset } from './chinfo.js'; // 챔피언 창: 내전 빌드·LOL.PS 추천(2026-12-17)
 import { LANE_COLOR } from './core.js';
 import { item as itemInfo, itemImg as ddItem, runeImg, itemsReady } from './ddata.js'; // 카카오톡 공유 버튼(경기 상세)
 import { mountRecruit, onRecruit, recruitInfo } from './recruit.js'; // 오늘 내전 모집(시간·참가 인원·카톡) // 크리스마스·새해 장식 코드는 시즌에만 받는다
@@ -243,7 +243,7 @@ function chPopHTML(name) {
 function chPopClose() { document.getElementById('chpop')?.remove(); }
 // 2026-12-17 챔피언 창(챔피언 화면 등): 왼쪽 '누가 썼나' + 오른쪽 챔피언 정보(내전 기록 빌드 · LOL.PS 추천 룬·스펠·듀오). 홈의 작은 창은 그대로 두고 '자세히'로 이 창을 연다
 function chFull(n) {
-  chPopClose();
+  chPopClose(); ciReset();
   const ln = S.page === 'champs' && CH.lane !== 'all' ? CH.lane : '';
   modal(`${mh('챔피언 정보')}<div class="chp-m"><div class="chp">${chPopHTML(n)}</div><div class="chp-ci">${champInfo(n, ln)}</div></div>`, 'chp-sheet chp-wide');
 }
@@ -930,8 +930,6 @@ page('champs', {
     const st = CH.sz === 'all' ? S.st : szStats(CH.sz === 'cur' ? szCur() : CH.sz).st, q = CH.q.replace(/\s/g, ''), maxG = Math.max(1, ...st.champs.map((c) => c.g));
     const all = st.champs.map((c) => ({ ...c, tier: tierOf(c, maxG) }));
     const picked = all.filter((c) => c.g), totalPicks = picked.reduce((a, c) => a + c.g, 0);
-    const vseg = `<div class="seg ch-view">${[['champ', '챔피언'], ['meta', '리그 메타']].map(([k, t]) => `<button class="${CH.view === k ? 'on' : ''}" data-a="chView" data-v="${k}">${t}</button>`).join('')}</div>`;
-    if (CH.view === 'meta') return `<div class="h2row"><h1>${ic('champs')}리그 메타</h1><span class="grow"></span>${vseg}</div>${chSzSeg()}${metaHTML(st)}`;
     if (!picked.length) return `<h1>${ic('champs')}챔피언 분석</h1>${chSzSeg()}<div class="panel empty">${CH.sz === 'all' ? '챔피언 기록이 없습니다. 경기 입력 때 챔피언을 고르면 이곳에 티어와 통계가 쌓입니다.' : '이 시즌에는 아직 챔피언 기록이 없어요.'}</div>`;
     const val = { tier: (c) => c.tier || 9, g: (c) => c.g, w: (c) => c.w, wr: (c) => (c.g ? c.w / c.g : -1) };
     CH.rows = all.map((c) => ({ name: c.name, key: c.name.replace(/\s/g, ''), tier: c.tier, g: c.g, w: c.w }));
@@ -942,7 +940,7 @@ page('champs', {
     const marks = {};
     if (CH.lane === 'all') LANES.forEach((l) => laneTierList(l, st).forEach((c) => { if (c.mark && marks[c.name] !== 'op') marks[c.name] = c.mark; }));
     const tl = CH.lane === 'all' ? picked.map((c) => ({ ...c, mark: marks[c.name] })) : laneTierList(CH.lane, st);
-    return `<div class="h2row"><h1>${ic('champs')}챔피언 분석</h1><span class="tag">${picked.length}종 · ${totalPicks}픽 · 다양성 ${Math.round((picked.length / totalPicks) * 100)}%</span><span class="grow"></span>${vseg}<span class="chq-w"><input id="chq" class="inp" placeholder="챔피언 검색" value="${esc(CH.q)}" data-i="chQ" autocomplete="off" aria-controls="chq-r"><span class="chq-r" id="chq-r" hidden></span></span></div>
+    return `<div class="h2row"><h1>${ic('champs')}챔피언 분석</h1><span class="tag">${picked.length}종 · ${totalPicks}픽 · 다양성 ${Math.round((picked.length / totalPicks) * 100)}%</span><span class="grow"></span><a class="btn xs ghost ch-meta" href="#/meta">${ic('meta')}리그 분석</a><span class="chq-w"><input id="chq" class="inp" placeholder="챔피언 검색" value="${esc(CH.q)}" data-i="chQ" autocomplete="off" aria-controls="chq-r"><span class="chq-r" id="chq-r" hidden></span></span></div>
     ${chSzSeg()}
     <div class="chtop lean one">
       <div class="stat gold toprank"><small>MOST PICKED · 선택 순위 TOP ${topN.length}</small><div class="trk">${topN.map((c, i) => `<div class="trk-r r${i + 1}" style="--d:${i}"><i class="mono">${i + 1}</i>${champIcon(c.name, 'sm')}<span>${esc(c.name)}</span><u><s style="width:${(c.g / topMax) * 100}%"></s></u><b class="mono">${c.g}<small>픽</small></b><em class="mono ${wrClass(pct(c.w, c.g))}">${pct(c.w, c.g)}%</em></div>`).join('')}</div></div>
@@ -959,7 +957,13 @@ page('champs', {
   },
 });
 act('chLane', (d) => { CH.lane = d.l; refresh(); });
-act('chView', (d) => { CH.view = d.v; refresh(); });
+// 2026-12-17 리그 분석(예전 챔피언 화면의 '리그 메타' 탭)을 따로 화면으로: 블루 승률·예측 적중률·경기 시간·라인 영향력·자원 분배·아이템 메타
+page('meta', {
+  render() {
+    const st = CH.sz === 'all' ? S.st : szStats(CH.sz === 'cur' ? szCur() : CH.sz).st;
+    return `<div class="h2row"><h1>${ic('meta')}리그 분석</h1><span class="tag">경기 ${st.matches.length}판</span><span class="grow"></span><a class="btn xs ghost" href="#/champs">${ic('champs')}챔피언</a></div>${chSzSeg()}${st.matches.length ? metaHTML(st) : '<div class="panel empty">경기 기록이 아직 없어요.</div>'}`;
+  },
+});
 act('chSort', (d) => { if (CH.sort === d.k) CH.dir *= -1; else { CH.sort = d.k; CH.dir = d.k === 'tier' ? 1 : -1; } refresh(); });
 // 검색: 화면 전체를 다시 그리지 않고 표의 줄만 숨김/보임(입력칸이 바뀌지 않아 한글 조합이 끊기지 않음)
 // + 검색창 바로 아래에 결과(최대 8개: 아이콘·티어·픽·승률)를 작게 띄우고, 누르면 아래 전체 통계 표의 그 줄로 이동해 반짝
