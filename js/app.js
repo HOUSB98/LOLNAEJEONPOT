@@ -34,6 +34,7 @@ import { votesChanged, votePop } from './vote.js';
 import { xmasOn, SEASON } from './season.js';
 import { kakaoBtn } from './kakao.js';
 import { perf } from './scout.js'; // 경기 상세 분석·리그 메타(2026-12-16)
+import { champInfo } from './chinfo.js'; // 챔피언 창: 내전 빌드·LOL.PS 추천(2026-12-17)
 import { LANE_COLOR } from './core.js';
 import { item as itemInfo, itemImg as ddItem, runeImg, itemsReady } from './ddata.js'; // 카카오톡 공유 버튼(경기 상세)
 import { mountRecruit, onRecruit, recruitInfo } from './recruit.js'; // 오늘 내전 모집(시간·참가 인원·카톡) // 크리스마스·새해 장식 코드는 시즌에만 받는다
@@ -236,13 +237,20 @@ function chPopHTML(name) {
   const st = S.page === 'champs' && CH.sz !== 'all' ? szStats(CH.sz === 'cur' ? szCur() : CH.sz).st : S.st;
   const rows = st.list.map((s) => ({ s, v: s.champs?.[name] })).filter((x) => x.v?.g).sort((a, b) => b.v.g - a.v.g || b.v.w - a.v.w);
   const g = rows.reduce((a, x) => a + x.v.g, 0), w = rows.reduce((a, x) => a + x.v.w, 0);
-  return `<div class="chp-h">${champIcon(name, 'sm')}<b>${esc(name)}</b><small>${g ? `${g}판 · 승률 ${pct(w, g)}%` : '기록 없음'}${S.page === 'champs' && CH.sz !== 'all' ? ` · ${szShort(CH.sz === 'cur' ? szCur() : CH.sz)}` : ''}</small></div>
+  return `<div class="chp-h">${champIcon(name, 'sm')}<b>${esc(name)}</b><small>${g ? `${g}판 · 승률 ${pct(w, g)}%` : '기록 없음'}${S.page === 'champs' && CH.sz !== 'all' ? ` · ${szShort(CH.sz === 'cur' ? szCur() : CH.sz)}` : ''}</small>${S.page === 'home' ? `<button class="btn xs ghost chp-more" data-a="chFull" data-n="${esc(name)}">빌드·룬 자세히</button>` : ''}</div>
     ${rows.length ? `<ol class="chp-l">${rows.map(({ s, v }) => `<li><a href="#/me/${encodeURIComponent(s.id)}">${champIcon(sigChamp(s), 'face')}<span>${gname(s.id, s.name)}</span></a><b class="mono">${v.g}판</b><em class="mono ${wrClass(Math.round((v.w / v.g) * 100))}">${pct(v.w, v.g)}%</em><small class="mono">${v.w}승 ${v.g - v.w}패</small></li>`).join('')}</ol>` : '<p class="mut sm">이 챔피언을 한 사람이 아직 없어요.</p>'}`;
 }
 function chPopClose() { document.getElementById('chpop')?.remove(); }
+// 2026-12-17 챔피언 창(챔피언 화면 등): 왼쪽 '누가 썼나' + 오른쪽 챔피언 정보(내전 기록 빌드 · LOL.PS 추천 룬·스펠·듀오). 홈의 작은 창은 그대로 두고 '자세히'로 이 창을 연다
+function chFull(n) {
+  chPopClose();
+  const ln = S.page === 'champs' && CH.lane !== 'all' ? CH.lane : '';
+  modal(`${mh('챔피언 정보')}<div class="chp-m"><div class="chp">${chPopHTML(n)}</div><div class="chp-ci">${champInfo(n, ln)}</div></div>`, 'chp-sheet chp-wide');
+}
+act('chFull', (d) => chFull(d.n));
 act('chPop', (d, el) => {
   if (!d.n) return;
-  if (innerWidth <= 860) { chPopClose(); return void modal(`${mh('챔피언 기록')}<div class="chp">${chPopHTML(d.n)}</div>`, 'chp-sheet'); }
+  if (S.page !== 'home' || innerWidth <= 860) return chFull(d.n);
   const was = document.getElementById('chpop'); chPopClose(); if (was && was.dataset.n === d.n) return; // 같은 챔피언을 다시 누르면 닫기
   const box = document.createElement('div'); box.id = 'chpop'; box.className = 'chp'; box.dataset.n = d.n; box.dataset.y = scrollY; box.setAttribute('role', 'dialog'); box.innerHTML = chPopHTML(d.n);
   document.body.appendChild(box);
@@ -929,8 +937,6 @@ page('champs', {
     CH.rows = all.map((c) => ({ name: c.name, key: c.name.replace(/\s/g, ''), tier: c.tier, g: c.g, w: c.w }));
     const rows = [...all].sort((a, b) => CH.dir * (val[CH.sort](a) - val[CH.sort](b)) || b.g - a.g || b.w - a.w);
     const th = (k, t) => `<th class="s ${CH.sort === k ? 'on' : ''}" data-a="chSort" data-k="${k}">${t}${CH.sort === k ? (CH.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`;
-    const q2 = picked.filter((c) => c.g >= 2), best = [...q2].sort((a, b) => b.w / b.g - a.w / a.g || b.g - a.g)[0], worst = [...q2].sort((a, b) => a.w / a.g - b.w / b.g || b.g - a.g)[0];
-    const ins = (cap, title, name, sub, tone, cls = '') => `<div class="ins ${tone} ${cls}" style="--img:url('${tileUrl(name)}')"><small>${cap}</small><span>${title}</span><b>${esc(name || '—')}</b><em>${sub}</em></div>`;
     const topN = picked.slice(0, 7), topMax = topN[0].g;
     // "전체" 탭에서도 표시를 유지한다: 어느 한 라인에서라도 OP/꿀벌이면 붙인다(둘 다면 OP 우선)
     const marks = {};
@@ -938,10 +944,8 @@ page('champs', {
     const tl = CH.lane === 'all' ? picked.map((c) => ({ ...c, mark: marks[c.name] })) : laneTierList(CH.lane, st);
     return `<div class="h2row"><h1>${ic('champs')}챔피언 분석</h1><span class="tag">${picked.length}종 · ${totalPicks}픽 · 다양성 ${Math.round((picked.length / totalPicks) * 100)}%</span><span class="grow"></span>${vseg}<span class="chq-w"><input id="chq" class="inp" placeholder="챔피언 검색" value="${esc(CH.q)}" data-i="chQ" autocomplete="off" aria-controls="chq-r"><span class="chq-r" id="chq-r" hidden></span></span></div>
     ${chSzSeg()}
-    <div class="chtop lean">
+    <div class="chtop lean one">
       <div class="stat gold toprank"><small>MOST PICKED · 선택 순위 TOP ${topN.length}</small><div class="trk">${topN.map((c, i) => `<div class="trk-r r${i + 1}" style="--d:${i}"><i class="mono">${i + 1}</i>${champIcon(c.name, 'sm')}<span>${esc(c.name)}</span><u><s style="width:${(c.g / topMax) * 100}%"></s></u><b class="mono">${c.g}<small>픽</small></b><em class="mono ${wrClass(pct(c.w, c.g))}">${pct(c.w, c.g)}%</em></div>`).join('')}</div></div>
-      ${best ? ins('HIGHEST WIN RATE', '최고 승률 (2픽 이상)', best.name, `${best.g}전 ${best.w}승 · ${pct(best.w, best.g)}%`, 'teal') : '<div></div>'}
-      ${worst && worst !== best ? ins('LOWEST WIN RATE', '고전 중인 카드', worst.name, `${worst.g}전 ${worst.w}승 · ${pct(worst.w, worst.g)}%`, 'red') : '<div></div>'}
     </div>
     <div class="sec-h"><h2>티어 리스트</h2><span class="mut sm">보정 승률(표본 반영) + 선택 빈도 기준 · 내전 데이터 한정</span><span class="grow"></span><span class="asof mono">기준 ${today()}</span></div>
     ${laneSeg(CH.lane, 'chLane', true)}

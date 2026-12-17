@@ -2,12 +2,13 @@
 // 처음 필요할 때 한 번만 받아 기억하고, 다 받으면 화면을 다시 그린다(받기 전에는 아이템 번호 그림만). DB 쓰기 없음
 import { S, refresh } from './core.js';
 
-const D = { ver: '', items: null, runes: null, busy: false };
+const D = { ver: '', items: null, runes: null, spells: null, busy: false };
 function load() {
   if (!S.ver || D.busy || (D.ver === S.ver && D.items)) return;
   D.busy = true; D.ver = S.ver;
   const u = (f) => fetch(`https://ddragon.leagueoflegends.com/cdn/${S.ver}/data/ko_KR/${f}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  Promise.all([u('item'), u('runesReforged')]).then(([it, ru]) => {
+  Promise.all([u('item'), u('runesReforged'), u('summoner')]).then(([it, ru, sm]) => {
+    D.spells = {}; for (const x of Object.values(sm?.data || {})) D.spells[x.key] = { name: x.name, img: x.image?.full || '' }; // 소환사 주문(2026-12-17): 번호(key) → 이름·그림
     D.items = it?.data || {};
     D.runes = {};
     for (const tree of ru || []) {
@@ -30,3 +31,6 @@ export const itemsReady = () => (load(), !!D.items);
 export const itemImg = (id, cls = 'it') => (id && S.ver ? `<img class="${cls}" src="https://ddragon.leagueoflegends.com/cdn/${S.ver}/img/item/${id}.png" alt="" title="${(item(id)?.name || '').replace(/"/g, '&quot;')}" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="${cls}"></span>`);
 export function rune(id) { load(); return D.runes?.[id] || (id ? { name: `룬 ${id}`, icon: '' } : null); }
 export const runeImg = (id, cls = 'ru') => { const r = rune(id); return r?.icon ? `<img class="${cls}" src="https://ddragon.leagueoflegends.com/cdn/img/${r.icon}" alt="" title="${r.name.replace(/"/g, '&quot;')}" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="${cls}"></span>`; };
+// 소환사 주문(2026-12-17, LOL.PS 추천 스펠 표시용): 번호 → { name, img }
+export function spell(id) { load(); return D.spells?.[id] || (id ? { name: `주문 ${id}`, img: '' } : null); }
+export const spellImg = (id, cls = 'sp') => { const x = spell(id); return x?.img && S.ver ? `<img class="${cls}" src="https://ddragon.leagueoflegends.com/cdn/${S.ver}/img/spell/${x.img}" alt="" title="${x.name.replace(/"/g, '&quot;')}" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="${cls}"></span>`; };
