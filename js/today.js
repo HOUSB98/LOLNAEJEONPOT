@@ -406,10 +406,12 @@ function splitLink() {
   a.querySelectorAll('.sp-on').forEach((e) => e.classList.remove('sp-on'));
   const plan = splitPlan();
   let svg = a.querySelector(':scope>svg.sp-link');
-  if (!plan) { svg?.remove(); SP.ro?.disconnect(); SP.ro = null; SP.sig = ''; return; }
+  if (!plan) { svg?.remove(); a.querySelector(':scope>.sp-mvw')?.remove(); SP.ro?.disconnect(); SP.ro = null; SP.sig = ''; return; }
   const sig = plan.map((p) => p.side + p.g.join('')).join('|');
   let fresh = sig !== SP.sig; SP.sig = sig;
   if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'sp-link'); svg.setAttribute('aria-hidden', 'true'); a.appendChild(svg); }
+  // 흐르는 빛 점은 SVG 선 그림(번짐 필터 2겹)을 매 프레임 다시 그리지 않도록 선 위를 달리는 작은 점(offset-path)으로 따로 둔다(2026-12-17 점검)
+  let mvw = a.querySelector(':scope>.sp-mvw'); if (!mvw) { mvw = document.createElement('div'); mvw.className = 'sp-mvw'; mvw.setAttribute('aria-hidden', 'true'); a.appendChild(mvw); }
   plan.forEach((p) => p.g.forEach((g) => spCell(a, p.side, g)?.classList.add('sp-on')));
   const draw = () => {
     const ar = a.getBoundingClientRect(); if (!ar.width) return;
@@ -427,12 +429,19 @@ function splitLink() {
     }).join('');
     // 같은 자리면 그대로 둔다(흐르는 빛 점이 처음부터 다시 돌지 않게). 새로 생긴 연결이면 한 번 그려지는 연출
     if (html === svg.dataset.h && !fresh) return;
-    svg.dataset.h = html; svg.innerHTML = html; svg.classList.toggle('draw', fresh); fresh = false;
+    svg.dataset.h = html; svg.innerHTML = html; svg.classList.toggle('draw', fresh);
+    mvw.innerHTML = [...svg.querySelectorAll('.sp-g')].map((g) => `<i class="sp-mv ${g.classList[1]}" style="offset-path:path('${g.querySelector('.sp-dot').getAttribute('d')}');--spc:var(--${g.classList[1]})"></i>`).join('');
+    mvw.classList.toggle('draw', fresh); fresh = false;
   };
-  draw();
+  // 화면에 막 들어온 때는 줄마다 아래에서 떠오르는 연출(#main.enter의 rise, 0.5초+줄별 지연) 중이라 칸 위치가 아직 아래에 있다.
+  // 그때 그으면 휴대폰·다른 화면에서 넘어온 사람의 선 끝이 칸 가운데보다 14px쯤 아래에 남는다(2026-12-17 점검) → 떠오르기가 끝난 뒤에 긋는다
+  const rising = document.getAnimations?.().filter((x) => x.animationName === 'rise' && x.playState !== 'finished' && x.effect?.target && (a.contains(x.effect.target) || x.effect.target.contains(a))) || [];
+  let wait = rising.length > 0;
+  if (wait) Promise.all(rising.map((x) => x.finished.catch(() => {}))).then(() => { wait = false; if (a.isConnected && svg.isConnected) draw(); });
+  else draw();
   // 창 크기·글자 줄바꿈으로 칸 위치가 바뀌면 선만 다시 긋는다(그리는 연출은 처음 한 번만)
   SP.ro?.disconnect();
-  SP.ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (a.isConnected && svg.isConnected) draw(); }) : null;
+  SP.ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!wait && a.isConnected && svg.isConnected) draw(); }) : null;
   SP.ro?.observe(a);
 }
 function mtAfter(entering) {

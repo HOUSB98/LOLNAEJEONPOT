@@ -433,3 +433,25 @@ body.lite .sp-link *{animation:none!important}
 /* 아주 좁은 휴대폰(아이폰 SE 1세대 등 375px 미만): 예상 승률 원이 양 팀 점수 칸·승리 버튼을 덮지 않게 줄이고, ⋯ 버튼은 누르기 쉽게(2026-12-17 점검) */
 @media (max-width:374px){.wring{width:90px;height:90px}.wr-c b{font-size:22px}#main .wr-c small{font-size:9px;bottom:calc(50% + 9px)}}
 @media (max-width:860px){.btn.td-more{min-width:38px;justify-content:center}}
+/* 2026-12-17 점검: 테두리 빛을 '마스크 씌운 큰 판 돌리기' 대신 테두리를 따라 달리는 빛줄기 두 개(offset-path)로.
+   마스크 아래에서 큰 판을 돌리면 매 프레임 칸 전체를 다시 합성해야 해 그래픽 성능이 낮은 PC에서 팀 구성 화면이 버벅였다(측정: 가만히 있을 때 41→60fps).
+   보이는 모양(팀 색 빛 두 줄이 테두리를 돌며 끝이 하얗게 빛남)은 같다. offset-path를 모르는 브라우저는 예전 방식 그대로 */
+.mt-even .mt-edge{--mta:#e8ecf4;--mtb:#c9d2e2}.mt-close .mt-edge{--mta:#ff9cc6;--mtb:#8fb4ff}.mt-lead .mt-edge{--mta:var(--lead-a);--mtb:var(--lead-b)}.mt-chal .mt-edge{--mta:var(--chal-a);--mtb:var(--chal-b)}
+@supports (offset-path:inset(0 round 16px)){
+  .mt-edge:not(.soft){-webkit-mask:none;mask:none;padding:0;overflow:visible;container-type:normal}
+  .mt-edge:not(.soft)::before,.mt-edge:not(.soft)::after{content:"";position:absolute;left:0;top:0;width:min(34%,320px);height:2px;margin:0;border-radius:2px;offset-path:inset(1px round 15px);offset-rotate:auto;offset-anchor:100% 50%;offset-distance:0%;
+    background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--c) 35%,transparent) 45%,var(--c) 88%,#fff);filter:drop-shadow(0 0 3px var(--c));animation:mtComet var(--es,11s) linear infinite;will-change:offset-distance}
+  .mt-edge:not(.soft)::before{--c:var(--mta)}
+  .mt-edge:not(.soft)::after{--c:var(--mtb);animation-delay:calc(var(--es,11s) * -.5)}
+  @keyframes mtComet{to{offset-distance:100%}}
+}
+/* 연결선 흐르는 빛 점(2026-12-17 점검): SVG 점선 애니메이션 대신 선 위를 달리는 작은 점. offset-path를 모르는 브라우저는 예전 SVG 점 */
+.arena>.sp-mvw{position:absolute!important;left:0;top:0;width:0;height:0;z-index:3!important;pointer-events:none;display:none}
+.sp-mv{position:absolute;left:0;top:0;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 4px 1px var(--spc),0 0 10px 3px color-mix(in srgb,var(--spc) 70%,transparent);offset-rotate:0deg;animation:spMv 2.8s linear infinite;will-change:offset-distance}
+.sp-mv.red{animation-direction:reverse}
+.sp-mvw.draw .sp-mv{animation:spIn .4s .7s both,spMv 2.8s .7s linear infinite}.sp-mvw.draw .sp-mv.red{animation:spIn .4s .7s both,spMv 2.8s .7s linear infinite reverse}
+@keyframes spMv{from{offset-distance:0%}to{offset-distance:100%}}
+@supports (offset-path:path('M0 0H1')){.arena>.sp-mvw{display:block}.sp-link .sp-dot{display:none!important}}
+@media (max-width:860px){.sp-mv{width:5px;height:5px}}
+body.lite .sp-mvw{display:none!important}
+@media (prefers-reduced-motion:reduce){.sp-mvw{display:none!important}}
