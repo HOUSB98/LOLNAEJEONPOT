@@ -301,3 +301,5 @@
   #main[data-pg="admin"] .tbl.score th{padding:11px 5px}
 }
 @media (max-width:400px){#main[data-pg="admin"] .ad-acts .btn{padding-left:6px;padding-right:6px;font-size:11.5px;min-width:0}}
+/* 아주 좁은 휴대폰: 점수표 파일 두 버튼을 한 줄 통째로(글자 잘림 방지, 2026-12-17 점검) */
+@media (max-width:400px){.ad-acts>.ad-grp{flex-basis:100%}}

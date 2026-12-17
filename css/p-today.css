@@ -430,3 +430,6 @@ body.lite .mtfx>*:not(.mt-axis){display:none}body.lite #main[data-pg="today"]{tr
 body.lite .sp-link .sp-dot{display:none}
 body.lite .sp-link *{animation:none!important}
 @media (prefers-reduced-motion:reduce){.sp-link .sp-dot{display:none}.sp-link *{animation:none!important}}
+/* 아주 좁은 휴대폰(아이폰 SE 1세대 등 375px 미만): 예상 승률 원이 양 팀 점수 칸·승리 버튼을 덮지 않게 줄이고, ⋯ 버튼은 누르기 쉽게(2026-12-17 점검) */
+@media (max-width:374px){.wring{width:90px;height:90px}.wr-c b{font-size:22px}#main .wr-c small{font-size:9px;bottom:calc(50% + 9px)}}
+@media (max-width:860px){.btn.td-more{min-width:38px;justify-content:center}}
