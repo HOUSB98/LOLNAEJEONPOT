@@ -342,10 +342,14 @@ export function setLite(on, save = true) {
   if (save) localStorage.setItem(LITE_KEY, on ? '1' : '0');
   document.querySelectorAll('[data-a="liteToggle"]').forEach((b) => { b.classList.toggle('on', on); b.querySelector('u') && (b.querySelector('u').textContent = on ? 'ON' : 'OFF'); });
 }
+// 그래픽 카드 없이 CPU로 그리는 환경(원격 데스크톱·가상 PC·드라이버 없음 등): 빛·흐림 효과가 특히 느리다 → 처음부터 가벼운 모드(2026-12-17)
+function softGpu() {
+  try { const g = document.createElement('canvas').getContext('webgl'); if (!g) return true; const x = g.getExtension('WEBGL_debug_renderer_info'); const r = x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(r); } catch { return false; }
+}
 function initPerf() {
   const pref = localStorage.getItem(LITE_KEY);
   if (pref) setLite(pref === '1', false);
-  else if ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4) setLite(true, false);
+  else if ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || softGpu()) setLite(true, false);
   else { // 프레임이 자주 끊기면 자동으로 가볍게: 접속 4초 뒤 한 번, 그 뒤에도 30초마다 2초씩 확인(롤을 켜서 느려진 경우 등)
     // 끊김 판단: 이 모니터의 한 프레임 시간(빠른 쪽 10% 값 = 60Hz면 약 17ms, 144Hz면 약 7ms)의 1.6배(최소 22ms)보다 늦은 프레임이
     // 4분의 1을 넘거나, 40ms 넘게 멈춘 프레임이 18개를 넘으면 버벅이는 것으로 본다. 꾸준히 30~40fps로 덜컥거리는 경우도 잡는다.
@@ -357,7 +361,8 @@ function initPerf() {
         if (d.length < 121) return requestAnimationFrame(f);
         d.shift(); // 첫 값은 재기 시작한 시점과의 간격이라 뺀다
         const base = [...d].sort((a, b) => a - b)[Math.floor(d.length * 0.1)], lim = Math.max(22, base * 1.6);
-        done(d.filter((x) => x > 40).length > 18 || d.filter((x) => x > lim).length > d.length / 4 || base > 28); // base > 28: 빠른 프레임조차 28ms 넘음 = 꾸준히 35fps 아래
+        const avg = d.reduce((a, b) => a + b, 0) / d.length; // 2026-12-17: 꾸준히 40fps 언저리(평균이 한 프레임의 1.45배↑ · 21ms↑)도 버벅임으로 — '물속에서 움직이는 듯한' 느린 화면
+        done(d.filter((x) => x > 40).length > 18 || d.filter((x) => x > lim).length > d.length / 4 || base > 28 || (avg > base * 1.45 && avg > 21)); // base > 28: 빠른 프레임조차 28ms 넘음 = 꾸준히 35fps 아래
       });
     };
     const ok = () => !document.hidden && document.hasFocus() && !document.body.classList.contains('lite') && !localStorage.getItem(LITE_KEY);

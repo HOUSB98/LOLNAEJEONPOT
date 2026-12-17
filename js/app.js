@@ -233,19 +233,19 @@ setInterval(() => {
 }, 30e3);
 // 챔피언을 누르면 작은 창: 누가 몇 판 했고 각자 승률은 몇 %인지. 이미 계산된 통계(선수별 챔피언 기록)만 써서 읽기·쓰기 0
 // 챔피언 화면에서 시즌을 골랐으면 그 시즌 기록으로. PC는 누른 자리 옆 작은 창, 휴대폰은 아래 창
-function chPopHTML(name) {
+function chPopHTML(name, full = false) { // full: 큰 챔피언 창(선수를 누르면 오른쪽에 그 선수 기록, 2026-12-17)
   const st = S.page === 'champs' && CH.sz !== 'all' ? szStats(CH.sz === 'cur' ? szCur() : CH.sz).st : S.st;
   const rows = st.list.map((s) => ({ s, v: s.champs?.[name] })).filter((x) => x.v?.g).sort((a, b) => b.v.g - a.v.g || b.v.w - a.v.w);
   const g = rows.reduce((a, x) => a + x.v.g, 0), w = rows.reduce((a, x) => a + x.v.w, 0);
   return `<div class="chp-h">${champIcon(name, 'sm')}<b>${esc(name)}</b><small>${g ? `${g}판 · 승률 ${pct(w, g)}%` : '기록 없음'}${S.page === 'champs' && CH.sz !== 'all' ? ` · ${szShort(CH.sz === 'cur' ? szCur() : CH.sz)}` : ''}</small>${S.page === 'home' ? `<button class="btn xs ghost chp-more" data-a="chFull" data-n="${esc(name)}">빌드·룬 자세히</button>` : ''}</div>
-    ${rows.length ? `<ol class="chp-l">${rows.map(({ s, v }) => `<li><a href="#/me/${encodeURIComponent(s.id)}">${champIcon(sigChamp(s), 'face')}<span>${gname(s.id, s.name)}</span></a><b class="mono">${v.g}판</b><em class="mono ${wrClass(Math.round((v.w / v.g) * 100))}">${pct(v.w, v.g)}%</em><small class="mono">${v.w}승 ${v.g - v.w}패</small></li>`).join('')}</ol>` : '<p class="mut sm">이 챔피언을 한 사람이 아직 없어요.</p>'}`;
+    ${rows.length ? `<ol class="chp-l">${rows.map(({ s, v }) => `<li>${full ? `<button class="chp-who" data-a="ciWho" data-id="${esc(s.id)}" title="${esc(s.name)}의 ${esc(name)} 빌드 보기">` : `<a href="#/me/${encodeURIComponent(s.id)}">`}${champIcon(sigChamp(s), 'face')}<span>${gname(s.id, s.name)}</span>${full ? '</button>' : '</a>'}<b class="mono">${v.g}판</b><em class="mono ${wrClass(Math.round((v.w / v.g) * 100))}">${pct(v.w, v.g)}%</em><small class="mono">${v.w}승 ${v.g - v.w}패</small></li>`).join('')}</ol>` : '<p class="mut sm">이 챔피언을 한 사람이 아직 없어요.</p>'}`;
 }
 function chPopClose() { document.getElementById('chpop')?.remove(); }
 // 2026-12-17 챔피언 창(챔피언 화면 등): 왼쪽 '누가 썼나' + 오른쪽 챔피언 정보(내전 기록 빌드 · LOL.PS 추천 룬·스펠·듀오). 홈의 작은 창은 그대로 두고 '자세히'로 이 창을 연다
 function chFull(n) {
   chPopClose(); ciReset();
   const ln = S.page === 'champs' && CH.lane !== 'all' ? CH.lane : '';
-  modal(`${mh('챔피언 정보')}<div class="chp-m"><div class="chp">${chPopHTML(n)}</div><div class="chp-ci">${champInfo(n, ln)}</div></div>`, 'chp-sheet chp-wide');
+  modal(`${mh('챔피언 정보')}<div class="chp-m"><div class="chp">${chPopHTML(n, true)}</div><div class="chp-ci">${champInfo(n, ln)}</div></div>`, 'chp-sheet chp-wide');
 }
 act('chFull', (d) => chFull(d.n));
 act('chPop', (d, el) => {
@@ -523,7 +523,7 @@ page('home', {
     HM.ds = ds; HM.a = a;
     return `<div class="hm">
       <section class="hm-hero">
-        <div class="hm-bg" data-k="bg" aria-hidden="true"><i class="on"${bg ? ` style="--img:url('${esc(bg)}')"` : ''}></i><i></i></div>
+        <div class="hm-bg" data-k="bg" aria-hidden="true"><i class="on"${bg ? ` style="--img:url('${esc(bg)}')"` : ''}></i><i></i></div><div class="hm-sky" data-k="sky" aria-hidden="true"><i></i></div>
         <header class="hm-top" data-k="top"><h1 class="hm-brand"><b>${esc(settings().leagueName || '친구 내전 리그')}</b><small>IN-HOUSE LEAGUE${S.st.sum.n ? ` · ${S.st.sum.n.toLocaleString()} GAMES` : ''}</small></h1><span class="grow"></span>${scChip()}${szChip()}<span class="hm-on" title="지금 사이트에 접속한 사람"><i></i><b class="mono"></b><span>명 접속</span></span></header>
         <div class="hm-stage">${titleHTML()}${sideL()}${items.length ? orbHTML(items) : '<div class="hm-orb empty" data-k="orb"></div>'}${sideR()}</div>
         ${actBtn(a)}
@@ -612,7 +612,7 @@ page('rank', {
     const cols = COLS[LB.view], sortCol = cols.find((c) => c[0] === LB.sort) || cols[0];
     const sig = cardChamp; // 선수가 고른 대표 챔피언
     const base = st.list.filter((s) => s.g >= 1 || LB.view === 'score');
-    // 시즌 순위: 순위에 든 사람(최다 출전의 절반 이상) 승률 순 → 아직 덜 뛴 사람은 판수 순으로 아래에
+    // 시즌 순위: 순위에 든 사람(20판 이상, 2026-12-17) 승률 순 → 아직 덜 뛴 사람은 판수 순으로 아래에
     const rows = srk ? [...ss.ranked, ...base.filter((s) => !s.srk).sort((a, b) => b.g - a.g || b.ovr - a.ovr)]
       : base.sort((a, b) => LB.dir * (sortCol[2](a) - sortCol[2](b)) || b.ovr - a.ovr);
     // 순위 변동은 기본 정렬(시즌 순위·통산 OVR 순)일 때만
@@ -672,7 +672,7 @@ function szBar(k, ss) {
   // 휴대폰(600px 이하)에서는 순위 기준·시즌 기록을 접어 두고 '기준' 버튼으로 펼친다(순위표가 화면 아래로 밀리지 않게). PC는 늘 펼침
   return `<div class="sz-bar${LB.more ? ' more' : ''}">${seg}
     <div class="sz-info"><b>${szName(k)}</b><small>${szMonths(k)}${ss.done ? ' · 종료' : ` · 남은 ${left}일`}</small><button class="sz-tog" data-a="szMore" aria-expanded="${!!LB.more}">기준${rec ? '·기록' : ''}<i aria-hidden="true">▾</i></button></div>
-    <p class="sz-rule">${ss.n ? `순위 기준: 이 시즌 최다 출전 ${ss.max}판의 절반인 <b>${ss.need}판 이상</b> 뛴 소환사 중 승률 순 (같으면 판수 → MMR)` : '아직 이 시즌 경기가 없어요 · 순위 기준: 이 시즌 최다 출전 판수의 절반 이상 뛴 소환사 중 승률 순'}</p>
+    <p class="sz-rule">${ss.n ? `순위 기준: 이 시즌 <b>${ss.need}판 이상</b> 뛴 소환사 중 승률 순 (같으면 판수 → MMR)` : '아직 이 시즌 경기가 없어요 · 순위 기준: 이 시즌 최다 출전 판수의 절반 이상 뛴 소환사 중 승률 순'}</p>
     ${rec ? `<div class="sz-rec">${rec}</div>` : ''}</div>`;
 }
 act('szMore', (d, el) => { LB.more = !LB.more; el.closest('.sz-bar')?.classList.toggle('more', LB.more); el.setAttribute('aria-expanded', LB.more); }); // 다시 그리지 않고 칸만 펼침/접기

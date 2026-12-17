@@ -331,6 +331,51 @@ const CAT_TXT = {
   live: { s: ['생존 능력', '같은 라인 평균보다 잘 죽지 않아요'], w: ['잦은 데스', '같은 라인 평균보다 자주, 오래 죽어요'], fix: () => '상대 정글·서폿이 미니맵에 안 보이면 라인을 당겨 서고, 시야 없는 곳으로 먼저 들어가지 마세요. 데스 1개를 줄이는 게 킬 1개보다 값져요.' },
   team: { s: ['팀 기여', '탱킹·CC·팀 힐/보호막·오브젝트 기여가 높아요'], w: ['팀 기여 부족', '탱킹·CC·오브젝트 기여가 같은 라인 평균보다 낮아요'], fix: () => '오브젝트 싸움에 먼저 도착해 자리를 잡고, CC기는 우리 딜러가 따라올 수 있을 때 쓰세요. 이겼을 때 포탑·용으로 이득을 바꾸는 콜을 해 보세요.' },
 };
+const CAT_LANE = {
+  sup: { fight: { s: ['교전 합류', '킬 관여·CC로 싸움을 여는 횟수가 같은 라인 평균을 크게 웃돌아요'], w: ['교전 합류 부족', '킬 관여·CC 기여가 같은 라인 평균보다 낮아요'], fix: () => '원딜 옆에만 있기보다 정글과 함께 미드·강가로 움직여 싸움을 먼저 열어 보세요.' } },
+  jg: { lane: { s: ['정글 주도권', '상대 정글보다 골드·CS를 꾸준히 더 챙겨요'], w: ['정글 주도권 열세', '상대 정글보다 골드·CS를 덜 챙기는 판이 많아요'], fix: (s) => LANE_TIP[s.mainLane] } },
+};
+// ---------- 라인별 코멘트(2026-12-17, 분석관 총평 아래): 라인마다 그 라인의 핵심 지표(LANE_KEYS)로만 말한다 ----------
+const LP = { // [강점 문장, 약점 문장]
+  laneG: ['라인전에서 골드 우위를 꾸준히 가져가요', '라인전 골드에서 밀리는 판이 많아요'],
+  laneC: ['CS 싸움에서 맞라인보다 앞서요', 'CS 싸움에서 맞라인에게 밀려요'],
+  tankpm: ['앞라인에서 피해를 잘 받아 줘요', '앞라인으로 받아 주는 피해가 적어요'],
+  turpm: ['포탑을 잘 밀어 사이드 압박이 좋아요', '포탑 압박이 약한 편이에요'],
+  cspm: ['파밍이 안정적이에요', '파밍 속도가 느린 편이에요'],
+  dthpm: ['잘 죽지 않아요', '데스가 잦은 편이에요'],
+  kp: ['싸움마다 빠짐없이 합류해요', '싸움 합류가 늦는 편이에요'],
+  objpm: ['용·전령·바론 같은 오브젝트를 잘 챙겨요', '오브젝트 기여가 적은 편이에요'],
+  jkpm: ['정글링 동선이 효율적이에요', '정글링 효율이 아쉬워요'],
+  vpm: ['시야를 넉넉하게 밝혀요', '시야 점수가 낮은 편이에요'],
+  ccpm: ['CC로 싸움을 잘 열어 줘요', 'CC 기여가 적은 편이에요'],
+  dpm: ['딜을 많이 넣어 줘요', '딜량이 아쉬운 편이에요'],
+  dmgSh: ['팀 딜을 책임지는 비중이 커요', '팀 안 딜 비중이 낮은 편이에요'],
+  eff: ['번 골드에 비해 딜 효율이 좋아요', '골드에 비해 딜 효율이 아쉬워요'],
+  wpm: ['와드를 부지런히 깔아요', '와드 설치가 적은 편이에요'],
+  wkpm: ['상대 와드를 잘 지워요', '상대 와드 제거가 적은 편이에요'],
+  utilpm: ['힐·보호막으로 아군을 잘 지켜 줘요', '힐·보호막 기여가 적은 편이에요'],
+};
+const LROLE = { top: '사이드를 버티고 미는 자리', jg: '판을 짜고 오브젝트를 챙기는 자리', mid: '딜과 합류를 함께 책임지는 자리', adc: '후반 딜을 책임지는 자리', sup: '시야와 아군 보호를 맡는 자리' };
+const LFIX = { laneG: '초반 3분은 CS만 챙기고 상대 정글 위치를 확인한 뒤 싸워 보세요', laneC: '막타 연습과 웨이브 관리에 신경 써 보세요', tankpm: '한타 때 한 발 앞에서 시선을 끌어 주세요', turpm: '라인을 밀었으면 포탑에 평타 몇 대를 더 넣고 빠지세요', cspm: '귀환 전에 웨이브를 다 먹고 가는 습관을 들여 보세요', dthpm: '시야 없는 곳 진입을 줄이고 상대 정글 위치부터 확인하세요', kp: '미니맵을 자주 보고 싸움 10초 전에 미리 움직여 보세요', objpm: '오브젝트 1분 전에는 근처에서 준비해 두세요', jkpm: '캠프 사이 동선을 줄이고 쉬는 시간 없이 돌아 보세요', vpm: '귀환할 때마다 제어 와드를 하나씩 사 두세요', ccpm: '싸움 시작 신호를 CC로 먼저 걸어 보세요', dpm: '한타 때 앞 대상보다 닿는 대상을 꾸준히 때려 보세요', dmgSh: '안전한 거리에서 오래 딜을 넣는 데 집중해 보세요', eff: '코어 아이템 완성 시점을 앞당겨 보세요', wpm: '장신구 와드는 쿨마다 바로 쓰세요', wkpm: '렌즈로 바꾸고 강가·정글 입구 와드를 지워 보세요', utilpm: '싸움 직전 아군에게 보호막·힐을 먼저 걸어 주세요' };
+export function laneNotes(st, id) {
+  const s = st.P[id]; if (!s) return [];
+  const seed = id + '|' + (st.lastDay || '');
+  return LANES.filter((l) => s.lanes[l].g >= 3).sort((a, b) => (b === s.mainLane) - (a === s.mainLane) || s.lanes[b].g - s.lanes[a].g).slice(0, 3).map((l) => { // 주라인 먼저, 그다음 판수 순 · 최대 3개
+    const R = laneReport(st, id, l), L = s.lanes[l], wr = Math.round((L.w / L.g) * 100), nm = LANE_NAME[l], out = [];
+    const it = (R.items || []).filter((x) => x.p !== null), good = it.filter((x) => x.p >= 62).sort((a, b) => b.p - a.p), bad = it.filter((x) => x.p <= 35).sort((a, b) => a.p - b.p);
+    if (!R.A || R.A.n < 2) {
+      out.push(wr >= 58 ? `${nm}에서는 결과가 좋아요. 리플레이가 쌓이면 라인 지표로 이유를 짚어 드릴게요.` : wr <= 42 ? `${nm} 승률이 낮은 편이에요. 리플레이가 쌓이면 어디서 밀리는지 짚어 드릴게요.` : `${jo(nm, '은', '는')} ${LROLE[l]}예요. 리플레이가 쌓이면 라인 지표 코멘트가 붙어요.`);
+    } else {
+      if (good[0]) out.push(`${pick(['특히 ', '무엇보다 ', ''], seed + l)}${LP[good[0].k]?.[0] || good[0].name + '이 좋아요'}(${good[0].name} 상위 ${topPct(good[0].p)}%).` + (good[1] ? ` ${LP[good[1].k]?.[0] || ''}.` : ''));
+      else out.push(`${nm} 핵심 지표가 고르게 평균 근처예요.`);
+      if (bad[0]) out.push(`다만 ${LP[bad[0].k]?.[1] || bad[0].name + '이 아쉬워요'}(하위 ${bad[0].p || 1}%). ${LFIX[bad[0].k] || ''}${LFIX[bad[0].k] ? '.' : ''}`.trim());
+      else if (good.length >= 2) out.push(`${LROLE[l]}에서 제 몫 이상을 해 주고 있어요.`);
+    }
+    const V = vsOpp(st, id, l), hi = V.groups?.find((x) => x.k === 'hi');
+    if (hi && hi.g >= 3 && hi.wr !== null) out.push(hi.wr >= 55 ? `강한 상대를 만나도 ${hi.g}판 승률 ${Math.round(hi.wr)}%로 밀리지 않아요.` : hi.wr <= 30 ? `강한 상대를 만난 ${hi.g}판은 승률 ${Math.round(hi.wr)}%로 고전했어요.` : '');
+    return { l, g: L.g, w: L.w, wr, grade: R.grade || null, text: out.filter(Boolean).join(' ') };
+  });
+}
 export const AXES = [['ovr', '실력', 'OVR'], ['wr', '승률', '승률'], ['form', '폼', '최근 10판 승률'], ['clutch', '역전력', '열세 예상 경기 승률'], ['stable', '안정감', '우세 예상 경기 승률'], ['pool', '챔프 폭', '챔피언 가짓수']];
 const GRADES = [[85, 'S'], [65, 'A'], [40, 'B'], [20, 'C'], [0, 'D']];
 // 세부 지표 하나의 등급(리그·라인 백분위 기준, 종합 등급과 같은 기준: S 85 · A 65 · B 40 · C 20 이상)
@@ -468,7 +513,9 @@ export function analyze(st, id) {
   for (const [k, label] of CATS) cat[k] = { k, label, v: M['c_' + k] ?? null, p: pctile(st, 'c_' + k, adj(M, 'c_' + k) ?? null) };
   if (A && A.n >= 3) {
     for (const [k] of CATS) {
-      const c = cat[k], T = CAT_TXT[k]; if (c.p === null) continue;
+      // 2026-12-17 라인 특성: 서폿 주력은 성장(골드·CS)을 강점·약점으로 안 다루고, 교전은 딜 대신 킬 관여·CC로 말한다
+      if (k === 'grow' && s.mainLane === 'sup') continue;
+      const c = cat[k], T = (CAT_LANE[s.mainLane] || {})[k] || CAT_TXT[k]; if (c.p === null) continue;
       const vs = k === 'lane' ? `맞라인 대비 ${r0(c.v)}` : `라인 평균 대비 ${r0(c.v)}`;
       if (c.p >= 78) push(str, { ic: 'bolt', k: 'c' + k, t: T.s[0], ev: `상위 ${topPct(c.p)}% · ${vs}`, body: `${T.s[1]}. 리플레이 ${A.n}판 기준이에요.`, z: (c.p - 50) / 22 + 0.3, bar: { me: c.p, lg: 50, raw: true } });
       else if (c.p <= 22) push(wk, { ic: 'alert', k: 'c' + k, t: T.w[0], ev: `하위 ${c.p || 1}% · ${vs}`, body: `${T.w[1]}. 리플레이 ${A.n}판 기준이에요.`, z: (50 - c.p) / 22 + 0.3, fix: T.fix(s), bar: { me: c.p, lg: 50, raw: true } });
@@ -609,11 +656,17 @@ export function analyze(st, id) {
       `한 단계 올라서려면 ${q(b.t, '을', '를')} 보완해야 해요(${b.ev}).`,
     ], seed + 'c'));
     else sum.push('뚜렷한 약점이 보이지 않는 게 가장 큰 장점이에요.');
+    // 2026-12-17 총평 보강: 두 번째 강점 · 최근 흐름 · 라인 비중 · 한마디
+    const a2 = str[1];
+    if (a2) sum.push(pick([`${q(a2.t, '도', '도')} 눈여겨볼 만해요(${a2.ev}).`, `여기에 ${q(a2.t, '까지', '까지')} 갖췄어요(${a2.ev}).`], seed + 'd'));
+    if (n >= 10 && M.form !== null && M.wr !== null) { const df = M.form - M.wr; sum.push(df >= 10 ? `최근 10판 승률이 ${r0(M.form)}%로 통산보다 높아 흐름이 좋아요.` : df <= -10 ? `최근 10판 승률이 ${r0(M.form)}%로 통산보다 낮아 잠깐 주춤한 상태예요.` : `최근 10판도 통산과 비슷한 ${r0(M.form)}%로 꾸준해요.`); }
+    const lp = LANES.filter((l) => s.lanes[l].g).sort((x, y) => s.lanes[y].g - s.lanes[x].g), l0 = lp[0], l1 = lp[1];
+    if (l0) { const r = Math.round((s.lanes[l0].g / Math.max(1, s.g)) * 100); sum.push(l1 && s.lanes[l1].g >= 3 ? `경기의 ${r}%를 ${LANE_NAME[l0]}에서 뛰었고, ${LANE_NAME[l1]}에서도 ${s.lanes[l1].g}판을 소화했어요.` : `경기의 ${r}%를 ${LANE_NAME[l0]}에서 뛴 한 우물 스타일이에요.`); }
   }
 
   // 지난 내전 리뷰
   const review = lastDayReview(st, id, M, seed);
-  return (o.an[id] = { M, L, A, cat, str, wk, ax, comp, grade, arch, tags, sum: sum.join(' '), review });
+  return (o.an[id] = { M, L, A, cat, str, wk, ax, comp, grade, arch, tags, sum: sum.join(' '), review, lanes: n >= 3 ? laneNotes(st, id) : [] });
 }
 
 // 지난 내전(마지막 내전 날) 리뷰: 그날 내 경기만 모아 평소와 비교한다

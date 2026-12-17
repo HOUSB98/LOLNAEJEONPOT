@@ -151,10 +151,11 @@ function champTab(st, id) {
   const R = champReport(st, id);
   if (!R.list.length) return '<p class="rp-empty">챔피언이 적힌 경기가 아직 없어요. 경기를 저장할 때 챔피언을 넣으면 챔피언별 리포트가 채워져요.</p>';
   const graded = R.list.filter((x) => CH_GR(x)), best = [...graded].sort((a, b) => b.p - a.p)[0], worst = [...graded].sort((a, b) => a.p - b.p)[0];
-  const main = R.list.filter((x) => x.g >= 2).slice(0, 8), mainSet = new Set(main.map((x) => x.c)), rest = R.list.filter((x) => !mainSet.has(x.c));
+  const byGr = (a, b) => (CH_GR(b) ? 1 : 0) - (CH_GR(a) ? 1 : 0) || (CH_GR(a) ? b.p - a.p : 0) || b.g - a.g; // 2026-12-17 등급 높은 순(등급 없는 3판 미만은 뒤로)
+  const main = R.list.filter((x) => x.g >= 2).slice(0, 8).sort(byGr), mainSet = new Set(main.map((x) => x.c)), rest = R.list.filter((x) => !mainSet.has(x.c));
   const lead = best ? `${jo(best.c, '이', '가')} 가장 믿을 만한 챔피언이에요(${best.g8}등급, ${best.g}판 승률 ${Math.round(best.wr)}%).${worst && worst !== best && worst.p < 40 ? ` ${jo(worst.c, '은', '는')} ${worst.g}판 승률 ${Math.round(worst.wr)}%로 아직 손에 덜 익었어요.` : ''}` : '아직 3판 이상 쓴 챔피언이 없어서 등급은 매기지 않았어요.';
   return `<div class="rp-card rv rp-chsum">${ic('champs')}<div><p class="rp-say">${esc(lead)}</p><p class="rp-meta mono">챔피언 ${R.kinds}종 · 등급 = 리그 전체 '선수×챔피언'(3판↑) 가운데 승률·인분 백분위(판수 보정) · 지표 막대 = 평소의 나 100</p></div></div>
-    <div class="rp-chg-w">${(main.length ? main : R.list.slice(0, 4)).map((x, i) => chCard(x, R.me, i)).join('')}</div>
+    <div class="rp-chg-w">${(main.length ? main : R.list.slice(0, 4).sort(byGr)).map((x, i) => chCard(x, R.me, i)).join('')}</div>
     ${rest.length && main.length ? `<div class="rp-card rv"><header>${ic('champs')}<h3>그 밖의 챔피언 <small class="mono">${rest.length}</small></h3></header><div class="rp-chx">${rest.map((x) => `<span title="${esc(x.say)}">${champIcon(x.c)}<b>${esc(x.c)}</b><small class="mono">${x.g}판 ${x.w}승</small></span>`).join('')}</div></div>` : ''}`;
 }
 // 최근 경기(lol.ps 참고): 결과 띠 · 챔피언 · KDA · N인분·등수 · 맞라인 비율 · 분당 CS · 팀운 · 배지(MVP·ACE·캐리·이변승·멀티킬) · MMR
@@ -526,7 +527,7 @@ function laneTabs(st, s, id) {
 // 맞라인 상대 수준별 표: 강한 상대(상대 라인 점수가 기준 이상 높음) · 비슷 · 약한 상대
 function voHTML(V) {
   if (!V.mine) return `<p class="rp-empty">${esc(V.say)}</p>`;
-  const f = (v) => (v === null ? '—' : `${Math.round(v * 100)}:${100 - Math.round(v * 100)}`), th = String(V.th).replace(/\.0$/, '');
+  const f = (v) => (v === null ? '—' : `${Math.round(v * 100)}:${100 - Math.round(v * 100)}`), th = String(+(+V.th).toFixed(2));
   const col = (x) => `<div class="rp-voc ${x.k}"><b>${x.label}</b><small class="mono">${x.k === 'hi' ? `상대 점수 +${th}↑` : x.k === 'lo' ? `상대 점수 −${th}↓` : `±${th} 안`}</small>
     <span><small>판수</small><strong class="mono">${x.g}</strong></span><span><small>승률</small><strong class="mono ${tone(x.wr)}">${x.wr === null ? '—' : `${r0(x.wr)}%`}</strong></span>
     <span><small>골드 비율</small><strong class="mono">${f(x.laneG)}</strong></span><span><small>CS 비율</small><strong class="mono">${f(x.laneC)}</strong></span><span><small>인분</small><strong class="mono">${x.inb === null ? '—' : x.inb.toFixed(2)}</strong></span></div>`;
@@ -639,7 +640,7 @@ page('me', {
     </div>
     <div class="rp-pane" data-t="ana"${TAB === 'ana' ? '' : ' hidden'}>
     ${chap('02', 'EXECUTIVE SUMMARY', '요약', `<div class="rp-sum">
-      ${card('verdict', 'mega', '분석관 총평', `<p class="rp-say">${esc(An.sum)}</p><p class="rp-meta mono">${esc(modeName())} · ${An.M.n}판 · 리플레이 ${A ? A.n : 0}판 · 비교 대상 ${An.L.n}명</p>`)}
+      ${card('verdict', 'mega', '분석관 총평', `<p class="rp-say">${esc(An.sum)}</p>${An.lanes?.length ? `<div class="rp-vl">${An.lanes.map((x) => `<div class="rp-vli" style="--lc:${LANE_COLOR[x.l]}"><header><span class="rp-vlic">${LANE_ICON[x.l]}</span><b>${LANE_NAME[x.l]}</b><small class="mono">${x.g}판 ${x.w}승 · <span class="${tone(x.wr)}">${x.wr}%</span></small>${x.grade ? `<i class="rp-lgr g-${x.grade}" title="라인 등급">${x.grade}</i>` : ''}</header><p>${esc(x.text)}</p></div>`).join('')}</div>` : ''}<p class="rp-meta mono">${esc(modeName())} · ${An.M.n}판 · 리플레이 ${A ? A.n : 0}판 · 비교 대상 ${An.L.n}명</p>`)}
       ${card('radar', 'star', hasPf && A.n >= 3 ? '플레이 지표 레이더' : '능력치 레이더', radar(...radArgs(st, id, An, hasPf && A.n >= 3)), '<small class="mut">리그 백분위</small>')}
       ${rv ? card('review wide', 'cal', `지난 내전 리뷰 <small class="mono">${fmtDay(rv.day)}</small>`, `<p class="rp-say">${esc(rv.text)}</p><div class="rp-rvg">${rv.D.map((g) => `<button class="rp-rvm ${g.win ? 'w' : 'l'}" data-a="matchDetail" data-id="${g.m.id}" title="${g.win ? '승' : '패'}${g.champ ? ' · ' + esc(g.champ) : ''}${g.pf ? ` · ${g.pf.inb.toFixed(2)}인분` : ''}">${g.champ ? champIcon(g.champ) : LANE_ICON[g.lane]}<b>${g.win ? 'W' : 'L'}</b>${g.pf?.mvp ? '<em>MVP</em>' : g.pf?.ace ? '<em class="a">ACE</em>' : ''}</button>`).join('')}</div>`) : ''}
     </div>`)}

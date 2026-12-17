@@ -22,10 +22,10 @@ function spark(s, W = 96, H = 24) {
 };
 const tone = (s) => (!s.rg ? '' : s.wr >= 58 ? 'good' : s.wr <= 42 ? 'bad' : '');
 function card(s, i, rk) {
-  const A = analyze(S.st, s.id), g = A.grade;
+  const A = analyze(S.st, s.id); // 2026-12-17 카드의 종합 등급 표시는 없앰
   return `<a class="pcard sc ${skinTier(s)}${xmf(s)}" href="#/me/${s.id}" style="--tc:${LANE_COLOR[s.mainLane]};--img:url('${tileUrl(cardChamp(s))}');--d:${Math.min(i, 16)}">${xmf(s) ? '<i class="pc-snow" aria-hidden="true"></i>' : ''}
     <i class="sc-art" aria-hidden="true"></i><i class="sc-veil" aria-hidden="true"></i><i class="sc-glow" aria-hidden="true"></i>
-    <div class="sc-top"><span class="sc-no mono">NO.${String(rk).padStart(2, '0')}</span><span class="sc-ln" title="${LANE_NAME[s.mainLane]}">${LANE_ICON[s.mainLane]}</span><span class="grow"></span><b class="sc-gr g-${g || 'na'}" title="종합 등급(내 페이지와 같음)">${g || '—'}</b></div>
+    <div class="sc-top"><span class="sc-no mono">NO.${String(rk).padStart(2, '0')}</span><span class="sc-ln" title="${LANE_NAME[s.mainLane]}">${LANE_ICON[s.mainLane]}</span></div>
     <div class="sc-body">
       <div class="sc-nm"><b>${gname(s.id, s.name)}</b><small>${esc(A.arch)}</small></div>
       <div class="sc-ovr mono"><small>OVR</small>${s.ovr}</div>
