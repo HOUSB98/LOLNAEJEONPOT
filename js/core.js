@@ -80,6 +80,7 @@ const I = {
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>',
   mute: '<path d="M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5"/>',
   talk: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.500h5"/>',
+  meta: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/><circle cx="20" cy="7" r="1.2"/>',
   lrank: '<path d="M4 20V12h4v8"/><path d="M10 20V5h4v15"/><path d="M16 20v-6h4v6"/><path d="M3 20h18"/>',
   vote: '<path d="M3 12h18v9H3z"/><path d="M8.500 12V3.500h7V12"/><path d="M7 15.500h10"/><path d="m10.300 7.600 1.300 1.300 2.300-2.400"/>',
   gacha: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><circle cx="12" cy="12" r="2.600"/><path d="M9.500 6.500a6 6 0 0 1 3-.900" opacity=".5"/>',
@@ -166,7 +167,7 @@ export const recapYear = (d = new Date()) => (d.getMonth() === 0 ? d.getFullYear
 export const NAV = [
   ['home', '홈'], ['me', '내 페이지'],
   ['', '내전'], ['today', '팀 구성하기'], ['matches', '경기 기록'], ['auction', '팀 경매'],
-  ['', '기록'], ['rank', '랭킹'], ['players', '선수 카드'], ['champs', '챔피언'], ['lrank', '라인 등수'],
+  ['', '기록'], ['rank', '랭킹'], ['players', '선수 카드'], ['champs', '챔피언'], ['meta', '리그 분석'], ['lrank', '라인 등수'],
   ['', '즐길 거리'], ...(xevOn() ? [['xmas', '크리스마스', 'EVENT']] : []), ['gacha', '가챠'], ['talk', '익명 게시판'],
 ]; // 투표는 2026-12-09부터 익명 게시판 위쪽 탭(SUBS.talk)
 // 합친 화면: 메뉴에는 대표 한 칸만, 들어가면 위쪽 탭으로 오간다(주소는 예전 그대로 열림). 연말 결산은 홈 띠로
@@ -800,7 +801,7 @@ let pickCb = null;
 let cpInfo = null;
 function cpShow(n) {
   const box = document.getElementById('cp-info'); if (!box || !cpInfo) return;
-  if (!n) { box.innerHTML = '<p class="ci-hint">챔피언을 검색하거나 마우스를 올리면 우리 리그의 빌드·룬·승률이 여기 보여요.</p>'; box.dataset.n = ''; box.parentElement.classList.remove('ci-on'); return; }
+  if (!n) { box.innerHTML = '<p class="ci-hint">챔피언을 검색하면 바로 여기에 LOL.PS 추천 룬·스펠·아이템 빌드가 떠요.<br><small>마우스를 올려도 보여요 · 내전 기록은 위쪽 버튼으로</small></p>'; box.dataset.n = ''; box.parentElement.classList.remove('ci-on'); return; }
   if (box.dataset.n === n && !box.dataset.stale) return;
   box.dataset.n = n; delete box.dataset.stale; box.innerHTML = cpInfo.fn(n); box.scrollTop = 0; box.parentElement.classList.add('ci-on');
   if (cpInfo.ready && !cpInfo.ready()) { box.dataset.stale = '1'; clearTimeout(cpInfo.t); cpInfo.t = setTimeout(() => { if (box.isConnected && box.dataset.n === n) cpShow(n); }, 600); }
