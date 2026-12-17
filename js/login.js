@@ -5,7 +5,8 @@
 // - 접속 유지: 화면을 보고 있는 동안은 계속 유지하고, 떠난(탭을 닫거나 숨긴) 뒤 30분이 지나면 다시 묻는다
 // - 관리자 PIN으로도 들어올 수 있다(선수가 아닌 관리자가 선수를 추가할 수 있게)
 // 이 확인은 화면 단계의 잠금이다(데이터 자체의 보안은 초대 링크 코드와 Firestore 규칙이 맡는다)
-import { S, esc, toast, settings, col, sha, act, moreHooks, modal, mh, closeModal } from './core.js';
+import { S, esc, toast, settings, col, sha, act, moreHooks, modal, mh, closeModal, LANE_ICON, champImgMap } from './core.js';
+import { LANES, LANE_NAME } from './stats.js';
 import { pinHash, gmeSet } from './gacha.js';
 
 const TTL = 30 * 60e3; // 떠난 뒤 이만큼 지나면 다시 로그인
@@ -15,7 +16,7 @@ const read = () => { try { return JSON.parse(localStorage.getItem(K()) || 'null'
 const write = (v) => { try { v ? localStorage.setItem(K(), JSON.stringify(v)) : localStorage.removeItem(K()); } catch {} };
 // 시험용(가짜 사이트 주소에서만): 기존 시험들은 로그인 없이 바로 들어간다. 실제 사이트 주소에서는 아무 효과 없음
 const skip = () => { try { return location.origin === 'https://site.test' && localStorage.getItem('naejeon:loginskip') === '1'; } catch { return false; } };
-const players = () => col('players').filter((p) => !p.deleted && p.name).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+const players = () => col('players').filter((p) => !p.deleted && p.name).sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true })); // 선수2가 선수10보다 앞에
 const alive = (p) => !!p && !p.deleted;
 
 // 지금 로그인한 선수 id(관리자 입장이나 로그인 전이면 '')
@@ -91,16 +92,38 @@ async function show() {
   });
 }
 const inner = () => document.querySelector('#np-login .lg-in');
+// 이름 고르기는 게임 로비처럼: 주 라인(stats.js와 같은 규칙: 정한 주 라인, 없으면 라인 점수가 가장 높은 라인)별 다섯 칸, 동그라미 초상은 내전에서 가장 많이 한 챔피언
+// (판이 없으면 라인 아이콘). 챔피언 그림 주소는 기기에 저장된 챔피언 목록에서, 없으면 받는 대로 채운다
+const mainLane = (p) => p.mainLane || LANES.reduce((a, l) => ((p.scores?.[l] || 0) > (p.scores?.[a] || 0) ? l : a), 'top');
+let IMG = null, imgWait = null;
+function prof() {
+  const by = {};
+  for (const m of col('matches')) {
+    if (m.deleted) continue;
+    for (const side of ['blue', 'red']) (m[side] || []).forEach((id, i) => { const o = (by[id] ||= { g: 0, c: {} }); o.g++; const ch = m.champs?.[side]?.[i]; if (ch) o.c[ch] = (o.c[ch] || 0) + 1; });
+  }
+  for (const o of Object.values(by)) o.ch = Object.entries(o.c).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  return by;
+}
+const av = (ch, lane, cls = '') => `<span class="lg-av ${cls}" data-ch="${esc(ch || '')}">${ch && IMG?.[ch] ? `<img src="${esc(IMG[ch])}" alt="" decoding="async">` : LANE_ICON[lane]}</span>`;
+function fillImgs() {
+  if (IMG) return;
+  imgWait ||= champImgMap().then((m) => { IMG = m; document.querySelectorAll('#np-login .lg-av[data-ch]').forEach((e) => { const u = IMG[e.dataset.ch]; if (u) e.innerHTML = `<img src="${esc(u)}" alt="" decoding="async">`; }); }).catch(() => {});
+}
 function names() {
-  L.pid = ''; const list = players(), adm = !!settings().pinHash;
+  L.pid = ''; const list = players(), adm = !!settings().pinHash, pf = prof();
   let last = ''; try { last = localStorage.getItem(LAST()) || ''; } catch {}
   const lp = list.find((p) => p.id === last);
   if (lp && L.pre?.pid !== lp.id) { L.pre = { pid: lp.id, p: S.store.getFast('gacha', lp.id) }; L.pre.p.catch(() => {}); } // 지난번 선수의 PIN 정보는 창이 뜨자마자 미리 받아 둔다(누르면 바로 PIN 칸)
-  inner().innerHTML = `<h1 id="lg-h">누구세요?</h1><p class="mut">본인 이름을 누르고 PIN을 넣으면 들어와요.</p>
-    ${lp ? `<button type="button" class="btn pri lg-last" data-lg="${esc(lp.id)}">${esc(lp.name)}(으)로 들어가기</button>` : ''}
-    ${list.length ? `<div class="lg-names">${list.map((p) => `<button type="button" data-lg="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>` : '<p class="hint">등록된 선수가 없어요. 관리자에게 문의해 주세요.</p>'}
+  const by = Object.fromEntries(LANES.map((l) => [l, []])); list.forEach((p) => by[mainLane(p)].push(p));
+  const btn = (p) => `<button type="button" class="lg-pp${p === lp ? ' me' : ''}" data-lg="${esc(p.id)}">${av(pf[p.id]?.ch, mainLane(p))}<span>${esc(p.name)}</span></button>`;
+  document.getElementById('np-login').classList.add('lobby');
+  inner().innerHTML = `<div class="lg-k">SELECT SUMMONER</div><h1 id="lg-h">누구세요?</h1><p class="mut">본인 이름을 누르고 PIN을 넣으면 들어와요</p>
+    ${lp ? `<button type="button" class="lg-last" data-lg="${esc(lp.id)}">${av(pf[lp.id]?.ch, mainLane(lp))}<b>${esc(lp.name)}</b><small>(으)로 바로 들어가기 →</small></button>` : ''}
+    ${list.length ? `<div class="lg-names">${LANES.map((l) => `<section class="lg-col"><div class="lg-ch">${LANE_ICON[l]}${LANE_NAME[l]}<em>${by[l].length}</em></div><div class="lg-g">${by[l].map(btn).join('')}</div></section>`).join('')}</div>` : '<p class="hint">등록된 선수가 없어요. 관리자에게 문의해 주세요.</p>'}
     <p class="hint">이름이 없으면 관리자에게 선수 추가를 부탁해 주세요.</p>
     ${adm ? `<details class="lg-adm"><summary>관리자 입장</summary><form id="lg-af" class="row"><input class="inp grow" id="lg-ap" type="password" inputmode="numeric" autocomplete="off" placeholder="관리자 PIN" aria-label="관리자 PIN"><button class="btn">입장</button></form></details>` : ''}`;
+  fillImgs();
   inner().querySelectorAll('[data-lg]').forEach((b) => (b.onclick = () => pick(b.dataset.lg)));
   inner().querySelector('#lg-af')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -121,7 +144,8 @@ async function pick(pid) {
   clearTimeout(slow);
   if (doc?.cached && !doc.pinHash) { try { doc = await S.store.get('gacha', pid); } catch {} } // 저장된 값에 PIN이 없으면 새로 정하기 전에 서버로 꼭 확인
   L.busy = false; L.pid = pid; L.doc = doc; L.has = !!doc?.pinHash;
-  inner().innerHTML = `<h1 id="lg-h">${esc(p?.name || '?')}</h1>
+  const pf = prof()[pid] || {};
+  inner().innerHTML = `${p ? av(pf.ch, mainLane(p), 'big') : ''}<h1 id="lg-h">${esc(p?.name || '?')}</h1>${p ? `<p class="lg-ln">${LANE_ICON[mainLane(p)]}${LANE_NAME[mainLane(p)]} · ${pf.g || 0}판</p>` : ''}
     <p class="mut">${L.has ? '본인 PIN을 넣어 주세요.' : '처음이네요! 앞으로 쓸 PIN(숫자 4~8자리)을 정해 주세요.'}<br><small>가챠·크리스마스 이벤트와 같은 PIN이에요.</small></p>
     <form id="lg-f" class="lg-f"><input class="inp" id="lg-p" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="${L.has ? 'PIN' : '새 PIN (4~8자리)'}" aria-label="PIN">
       ${L.has ? '' : '<input class="inp" id="lg-p2" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN 한 번 더" aria-label="PIN 한 번 더">'}

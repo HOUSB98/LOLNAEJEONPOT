@@ -809,6 +809,14 @@ export function prefetchChamps() {
     return { ver, data: (await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/ko_KR/champion.json`)).json()).data };
   })());
 }
+// 챔피언 이름 → 작은 초상 주소(로그인 창처럼 챔피언 목록을 아직 안 올린 때도 쓰게): 올린 목록 → 기기에 저장된 목록 → 받는 중인 목록 순
+export async function champImgMap() {
+  const of = (l) => Object.fromEntries(l.map((c) => [c.name, c.img]));
+  if (S.champs?.length) return of(S.champs);
+  const c = champCache(); if (c?.list) return of(c.list);
+  const got = await prefetchChamps().catch(() => null);
+  return got ? Object.fromEntries(Object.values(got.data).map((x) => [x.name, `https://ddragon.leagueoflegends.com/cdn/${got.ver}/img/champion/${x.image.full}`])) : {};
+}
 export async function loadChamps() {
   const KEY = CHAMP_KEY;
   const set = (o) => { S.ver = o.ver; S.champs = o.list; S.champBy = Object.fromEntries(o.list.map((c) => [c.name, c])); };
