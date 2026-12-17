@@ -208,7 +208,7 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 .slot.emp .sl-body{position:relative;z-index:1}
 @media (max-width:860px){.sl-ghost{width:46px;height:46px}}
 
-/* ===== 팀 분석(2026-12-17, today.js teamCard): 블루·레드 두 칸 — 컨셉 · 컬러 · 방향성 · 키 플레이어 ===== */
+/* ===== 팀 분석(2026-12-17, today.js teamCard): 블루·레드 두 칸 — 컨셉 · 컬러 · 방향성 ===== */
 .ana.tqs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
 .tq{--tq:var(--bl2);--tqd:rgba(59,130,246,.16);position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:8px 14px 9px;border-radius:12px;border:1px solid color-mix(in srgb,var(--tq) 38%,transparent);background:linear-gradient(135deg,var(--tqd),rgba(10,13,20,.5) 70%);box-shadow:0 0 18px -8px var(--tq),inset 0 1px 0 rgba(255,255,255,.04);animation:tqInL .45s cubic-bezier(.2,.8,.2,1)}
 .tq.red{--tq:var(--rd2);--tqd:rgba(239,68,68,.15);background:linear-gradient(225deg,var(--tqd),rgba(10,13,20,.5) 70%);animation-name:tqInR}
@@ -218,9 +218,6 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 body.lite .tq{animation:none}
 .tq-h{display:flex;align-items:center;gap:8px;min-width:0}
 .tq-h small{font:800 11px var(--mono);letter-spacing:.2em;color:var(--tq)}
-.tq-key{margin-left:auto;display:inline-flex;align-items:center;gap:5px;min-width:0;font-size:12px;color:#d7deea}
-.tq-key .lic{width:14px;height:14px;flex:none}.tq-key b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tq-key em{font-style:normal;font-size:10.5px;color:var(--mut);white-space:nowrap}
 .tq em{font-style:normal}
 .tq-row{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;min-width:0}
 .tq-con,.tq-col,.tq-dir{display:flex;align-items:baseline;gap:8px;min-width:0;margin:0}
@@ -236,7 +233,7 @@ body.lite .tq{animation:none}
 @media (max-width:600px){.ana.tqs{gap:8px}.tq{padding:9px 10px 10px;gap:6px}
   .tq-row{gap:5px}.tq-con b{font-size:15.5px}
   .tq-con>em,.tq-col>em,.tq-dir>em{display:none}.tq-col span{font-size:11px;padding:1px 7px}.tq-dir{font-size:11.5px;line-height:1.4}
-  .tq-key em{display:none}.tq-h small{font-size:10px;letter-spacing:.12em}}
+  .tq-h small{font-size:10px;letter-spacing:.12em}}
 
 /* ===== 시리즈 점수판(VS 자리): 같은 열 명이 이어서 한 판들의 승수 ===== */
 .sb-vs.ser{display:inline-flex;align-items:center;gap:7px;bottom:-12px;padding:2px 13px;font:800 15px/1.15 var(--mono);letter-spacing:0;text-indent:0}

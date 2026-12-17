@@ -314,9 +314,7 @@ function teamCard(side, d, ev, st) {
     else if (hi.v < s1) dir = `라인전은 밀리니 ${jo(TU[lo.k], '을', '를')} 버티고 한타로 뒤집어요.`;
     else dir = lo.v <= -sk(2) ? `${TC_PLAN[hi.k][1]}, ${jo(TU[lo.k], '은', '는')} 버텨요.` : TC_PLAN[hi.k][0] + '.';
   }
-  // 키 플레이어: 라인 점수가 가장 높은 사람(같으면 최근 폼)
-  const ki = ids.map((id, i) => ({ id, i, v: L[i][f] + (st.P[id]?.recent.filter(Boolean).length || 0) * 0.01 })).sort((a, b) => b.v - a.v)[0];
-  return `<div class="tq ${side}"><div class="tq-h"><small>${T} TEAM</small><span class="tq-key" title="라인 점수가 가장 높은 사람">${LANE_ICON[LANES[ki.i]]}<b>${esc(gname(ki.id))}</b><em>키 플레이어</em></span></div>
+  return `<div class="tq ${side}"><div class="tq-h"><small>${T} TEAM</small></div>
     <div class="tq-row"><div class="tq-con" title="${con[1]}"><em>컨셉</em><b>${con[0]}</b></div>
     <div class="tq-col"><em>컬러</em>${chips.length ? chips.map((c) => `<span class="${c.tone}" title="${esc(c.tip)}">${c.t}</span>`).join('') : '<span>무난한 밸런스</span>'}</div></div>
     <p class="tq-dir"><em>방향</em>${dir}</p></div>`;
