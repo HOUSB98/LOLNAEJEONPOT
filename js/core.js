@@ -184,8 +184,8 @@ const navGroups = () => { const g = [{ t: '', items: [] }]; NAV.forEach((n) => (
 function pageTitle() {
   if (S.page === 'home') return 'NAEJEONPOT · 내전 기록실';
   const nm = NAV_ALL.find((n) => n[0] === S.page)?.[1] || pages[S.page]?.title || ''; // 왼쪽 메뉴에 없는 화면(내전 모집)은 page()의 title
-  const P = S.st?.P || {}, vs = S.page === 'players' && S.arg[0] === 'vs'; // 선수 비교(#/players/vs/A/B): 'A vs B'
-  const who = vs ? (P[S.arg[1]] && P[S.arg[2]] ? `${P[S.arg[1]].name} vs ${P[S.arg[2]].name}` : '선수 비교') : S.page === 'players' && S.arg[0] && P[S.arg[0]]?.name;
+  const P = S.st?.P || {}, vs = S.page === 'me' && S.arg[1] === 'vs'; // 선수 비교(#/me/A/vs/B): 'A vs B'
+  const who = vs ? (P[S.arg[0]] && P[S.arg[2]] ? `${P[S.arg[0]].name} vs ${P[S.arg[2]].name}` : '선수 비교') : S.page === 'players' && S.arg[0] && P[S.arg[0]]?.name;
   return [who, nm, 'NAEJEONPOT'].filter(Boolean).join(' · ');
 }
 export function go(hash) { if (MH.backing) MH.next = hash; else location.hash = hash; } // 창 기록을 되돌리는 중이면 끝난 뒤에 이동
@@ -193,6 +193,8 @@ function parseHash() {
   const [p, ...arg] = location.hash.replace(/^#\/?/, '').split('/');
   // 선수 상세 화면은 2026-12-16 없앰 → 그 선수의 리포트(내 페이지 #/me/id)로. 옛 링크·즐겨찾기도 그대로 통함
   if (p === 'players' && arg[0] && arg[0] !== 'vs') { window.history.replaceState(window.history.state, '', '#/me/' + arg[0]); return parseHash(); }
+  // 두 선수 비교는 2026-12-17 내 페이지 탭으로: #/players/vs/A/B → #/me/A/vs/B
+  if (p === 'players' && arg[0] === 'vs') { window.history.replaceState(window.history.state, '', arg[1] ? `#/me/${arg[1]}/vs${arg[2] ? '/' + arg[2] : ''}` : '#/me'); return parseHash(); }
   S.page = pages[p] ? p : 'home'; S.arg = arg.map(decodeURIComponent);
 }
 let raf = 0, lastRoute = '';
@@ -793,22 +795,36 @@ export async function loadChamps() {
   } catch (e) { console.warn('챔피언 목록을 불러오지 못했습니다', e); }
 }
 let pickCb = null;
-export function pickChamp({ title, used = {}, current = '', onPick, noClear = false, note = '', rec = [] }) {
-  pickCb = onPick;
+// info(name) → 챔피언 정보 패널 HTML(2026-12-17, 팀 구성하기: js/chinfo.js). 검색 첫 결과·마우스를 올린 챔피언·지금 챔피언을 보여 준다.
+// infoReady() → 아이템 이름 데이터가 다 왔는지(늦게 오면 한 번 다시 그림)
+let cpInfo = null;
+function cpShow(n) {
+  const box = document.getElementById('cp-info'); if (!box || !cpInfo) return;
+  if (!n) { box.innerHTML = '<p class="ci-hint">챔피언을 검색하거나 마우스를 올리면 우리 리그의 빌드·룬·승률이 여기 보여요.</p>'; box.dataset.n = ''; box.parentElement.classList.remove('ci-on'); return; }
+  if (box.dataset.n === n && !box.dataset.stale) return;
+  box.dataset.n = n; delete box.dataset.stale; box.innerHTML = cpInfo.fn(n); box.scrollTop = 0; box.parentElement.classList.add('ci-on');
+  if (cpInfo.ready && !cpInfo.ready()) { box.dataset.stale = '1'; clearTimeout(cpInfo.t); cpInfo.t = setTimeout(() => { if (box.isConnected && box.dataset.n === n) cpShow(n); }, 600); }
+}
+export function pickChamp({ title, used = {}, current = '', onPick, noClear = false, note = '', rec = [], info = null, infoReady = null }) {
+  pickCb = onPick; cpInfo = info ? { fn: info, ready: infoReady } : null;
   // 추천(팀 짜기: 그 선수의 장인 챔피언 · 그 라인에서 많이 이긴 챔피언) — 맨 위 한 줄, 이미 쓴 챔피언은 뺌
   const recs = rec.filter((r) => r && r.n && !used[r.n]).slice(0, 6), byN = Object.fromEntries(S.champs.map((c) => [c.name, c]));
   const recRow = recs.length ? `<div class="cp-rec"><small>추천</small>${recs.map((r) => `<button class="cp-r ${r.n === current ? 'cur' : ''}" data-a="cp" data-n="${esc(r.n)}" title="${esc(r.t || '')}">${byN[r.n] ? `<img src="${byN[r.n].img}" alt="" loading="lazy">` : ''}<b>${esc(r.n)}</b><em>${esc(r.s || '')}</em></button>`).join('')}</div>` : '';
   const grid = S.champs.map((c) => `<button class="cp ${used[c.name] ? 'used' : ''} ${c.name === current ? 'cur' : ''}" data-a="cp" data-n="${esc(c.name)}" data-k="${esc(c.name.replace(/\s/g, '') + ' ' + cho(c.name.replace(/\s/g, '')))}" ${used[c.name] ? `disabled title="${esc(used[c.name])}"` : ''}><img src="${c.img}" loading="lazy" alt=""><span>${esc(c.name)}</span></button>`).join('');
-  const el = modal(`${mh(esc(title))}
-    <div class="row"><input id="cpq" class="inp grow" placeholder="챔피언 검색 (초성 가능: ㅇㄹ)" data-i="cpq" autocomplete="off">
+  const body = `<div class="row"><input id="cpq" class="inp grow" placeholder="챔피언 검색 (초성 가능: ㅇㄹ)" data-i="cpq" autocomplete="off">
     ${noClear ? '' : '<button class="btn" data-a="cp" data-n="">비우기</button>'}</div>${note ? `<p class="mut sm">${note}</p>` : ''}${recRow}
-    ${S.champs.length ? `<div class="cpgrid" id="cpgrid">${grid}</div><p class="cp-empty mut" id="cp-empty" hidden>검색 결과가 없습니다.</p>` : `<p class="mut">챔피언 목록을 불러오지 못했습니다. 이름을 직접 입력하고 Enter를 누르세요.</p>`}`, 'tall cp-picker');
+    ${S.champs.length ? `<div class="cpgrid" id="cpgrid">${grid}</div><p class="cp-empty mut" id="cp-empty" hidden>검색 결과가 없습니다.</p>` : `<p class="mut">챔피언 목록을 불러오지 못했습니다. 이름을 직접 입력하고 Enter를 누르세요.</p>`}`;
+  const el = modal(`${mh(esc(title))}${cpInfo ? `<div class="cp-body"><div class="cp-main">${body}</div><aside class="cp-info" id="cp-info" aria-live="polite"></aside></div>` : body}`, `tall cp-picker${cpInfo ? ' cp-wide' : ''}`);
   const q = el.querySelector('#cpq');
   q.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     const first = el.querySelector('.cp:not([hidden]):not([disabled])');
     if (first) first.click(); else if (!S.champs.length && q.value.trim()) { closeModal(); pickCb(q.value.trim()); }
   });
+  if (cpInfo) {
+    cpShow(current);
+    if (matchMedia('(hover: hover)').matches) el.querySelector('#cpgrid')?.addEventListener('pointerover', (e) => { const b = e.target.closest('.cp'); if (b && b.dataset.n) cpShow(b.dataset.n); });
+  }
   if (matchMedia('(min-width: 800px)').matches) q.focus();
 }
 act('cpq', (d, el) => {
@@ -818,6 +834,7 @@ act('cpq', (d, el) => {
   buttons.forEach((b) => { b.hidden = !!q && !b.dataset.k.includes(q); if (!b.hidden) visible++; });
   const empty = document.getElementById('cp-empty');
   if (empty) empty.hidden = visible > 0;
+  if (cpInfo) cpShow(q ? document.querySelector('#cpgrid .cp:not([hidden])')?.dataset.n || '' : '');
 });
 act('cp', (d) => { closeModal(); pickCb?.(d.n); });
 

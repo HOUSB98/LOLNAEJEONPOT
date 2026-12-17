@@ -1,4 +1,4 @@
-// 선수 카드 목록(2026-12-16 내 페이지 컨셉으로 개편: 스카우팅 카드) / 솔랭 분석 / 두 선수 비교. 카드를 누르면 그 선수의 리포트(#/me/id)
+// 선수 카드 목록(2026-12-16 내 페이지 컨셉으로 개편: 스카우팅 카드) / 솔랭 분석. 두 선수 비교(vsView)는 내 페이지 탭에서 그린다. 카드를 누르면 그 선수의 리포트(#/me/id)
 // 선수 상세 화면(홀로 카드·#/players/id)은 2026-12-16 없앰: 옛 주소는 core.js parseHash가 #/me/id로 바꾼다. 카드 꾸미기·관리자 카드 수정은 내 페이지 표지로 옮김
 import { S, page, act, esc, go, refresh, dots, tileUrl, ic, LANES, LANE_NAME, LANE_ICON, LANE_COLOR } from './core.js';
 import { cardChamp, gname, loginId, champIcon, fmtDT, wrClass, pct } from './core.js';
@@ -35,7 +35,7 @@ function card(s, i, rk) {
 }
 function listView() {
   const st = S.st, n = st.list.length;
-  const seg = `<div class="seg pv-seg">${[['card', '카드'], ['solo', '솔랭 분석']].map(([k, t]) => `<button class="${PV.view === k ? 'on' : ''}" data-a="pvView" data-v="${k}">${t}</button>`).join('')}<a href="#/players/vs" class="seg-a">${ic('scale')}비교</a></div>`;
+  const seg = `<div class="seg pv-seg">${[['card', '카드'], ['solo', '솔랭 분석']].map(([k, t]) => `<button class="${PV.view === k ? 'on' : ''}" data-a="pvView" data-v="${k}">${t}</button>`).join('')}</div>`;
   if (!n) return `<h1>${ic('players')}선수 카드</h1><div class="panel empty">등록된 선수가 없습니다.<br><a class="btn pri" href="#/admin/players">관리에서 선수 추가 / 시트 데이터 가져오기</a></div>`;
   const avg = Math.round(st.list.reduce((a, s) => a + s.ovr, 0) / n), act = st.list.filter((s) => s.g).length;
   const hd = (t, sub) => `<header class="pv-hd"><div class="pv-ht"><small class="mono">PLAYER DATABASE</small><h1>${ic('players')}${t}</h1><p class="pv-sum"><span><b class="mono">${n}</b>명</span><span>출전 <b class="mono">${act}</b>명</span><span>평균 OVR <b class="mono">${avg}</b></span>${sub || ''}</p></div>${seg}</header>`;
@@ -57,16 +57,16 @@ function listView() {
   return `<div class="pv">${hd('선수 카드')}${lt}${groups}<p class="hint pv-hint">카드를 누르면 그 선수의 스카우팅 리포트가 열려요. 등급(S~D)·한 줄 유형은 리포트와 같은 계산(5판 이상부터), 번호는 리그 OVR 순위예요.</p></div>`;
 }
 
-// ---------- 두 선수 비교(2026-12-16, #/players/vs/A/B) ----------
+// ---------- 두 선수 비교(2026-12-16) — 2026-12-17 내 페이지 '선수 비교' 탭으로 옮김(#/me/A/vs/B, 옛 #/players/vs/A/B는 core.js가 바꿔 줌) ----------
 // 저장 없이 경기 기록에서 바로 센다: 맞대결(상대 팀으로 만난 판·같은 라인 맞상대), 같은 팀일 때, 지표·라인 점수·자주 쓰는 챔피언을 나란히
 const VS = { a: '', b: '' }; // 지금 보이는 두 사람(주소에 B가 없어 자동으로 고른 경우도)
 const vsPick = (st, a) => { // B를 안 골랐으면: 가장 많이 상대한 선수 → 없으면 OVR 순으로 A 다음 사람
   const vs = st.list.filter((x) => x.id !== a).map((x) => [x.id, st.versus[a + '>' + x.id]?.g || 0]).sort((x, y) => y[1] - x[1]);
   return vs[0]?.[1] ? vs[0][0] : st.byOvr.find((x) => x.id !== a)?.id || '';
 };
-function vsView(a, b) {
+export function vsView(a, b) {
   const st = S.st, list = st.list;
-  if (list.length < 2) return `<div class="h2row"><a class="btn xs" href="#/players">← 목록</a></div><div class="panel empty">비교하려면 선수가 두 명 이상 있어야 해요.</div>`;
+  if (list.length < 2) return `<div class="panel empty">비교하려면 선수가 두 명 이상 있어야 해요.</div>`;
   if (!st.P[a]) a = (st.P[loginId()] && loginId()) || st.byOvr[0].id;
   if (!st.P[b] || b === a) b = vsPick(st, a);
   const A = st.P[a], B = st.P[b]; VS.a = a; VS.b = b;
@@ -142,15 +142,14 @@ function vsView(a, b) {
       return `<button class="vs-g ${same ? 'same' : 'opp'}" data-a="matchDetail" data-id="${m.id}" aria-label="#${st.MI[m.id]?.no ?? ''} 경기 자세히"><span class="mono">#${st.MI[m.id]?.no ?? '?'} · ${fmtDT(m.at)}</span><em>${same ? '같은 팀' : '상대 팀'}</em>
         <span class="vs-gp ${wa ? 'w' : 'l'}">${chOf(m, a) ? champIcon(chOf(m, a)) : ''}<b>${esc(A.name)}</b>${wa ? '승' : '패'}</span>
         <span class="vs-gp ${m.winner === sb ? 'w' : 'l'}">${chOf(m, b) ? champIcon(chOf(m, b)) : ''}<b>${esc(B.name)}</b>${m.winner === sb ? '승' : '패'}</span></button>`; }).join('') || '<p class="mut vs-none">함께한 경기가 아직 없어요.</p>'}</section>`;
-  return `<div class="h2row"><a class="btn xs" href="#/players">← 목록</a><h1 class="vs-h1">${ic('scale')}선수 비교</h1><span class="grow"></span></div>
-  <div class="vs-head">${head(A, 'a')}<div class="vs-mid"><b>VS</b><button class="btn xs ghost vs-swap" data-a="vsSwap" title="좌우 바꾸기" aria-label="좌우 바꾸기">${ic('swap')}</button></div>${head(B, 'b')}</div>
+  return `<div class="vs-head">${head(A, 'a')}<div class="vs-mid"><b>VS</b><button class="btn xs ghost vs-swap" data-a="vsSwap" title="좌우 바꾸기" aria-label="좌우 바꾸기">${ic('swap')}</button></div>${head(B, 'b')}</div>
   <div class="vs-grid">${rec}${radar}${cmp}${lanes}${champs}${sameCh}</div>${games}`;
 }
-act('vsSel', (d, el) => { const cur = { ...VS, [d.k]: el.value }; if (cur.a === cur.b) cur[d.k === 'a' ? 'b' : 'a'] = VS[d.k]; go(`#/players/vs/${cur.a}/${cur.b}`); }); // 같은 사람을 고르면 서로 자리 바꿈
-act('vsSwap', () => go(`#/players/vs/${VS.b}/${VS.a}`));
+act('vsSel', (d, el) => { const cur = { ...VS, [d.k]: el.value }; if (cur.a === cur.b) cur[d.k === 'a' ? 'b' : 'a'] = VS[d.k]; go(`#/me/${cur.a}/vs/${cur.b}`); }); // 같은 사람을 고르면 서로 자리 바꿈
+act('vsSwap', () => go(`#/me/${VS.b}/vs/${VS.a}`));
 page('players', {
   css: ['players', 'gacha'], // 화면 전용 스타일(css/p-players.css) + 카드에 붙는 가챠 스킨 등급 테두리(css/p-gacha.css)
-  render: (id, a, b) => (id === 'vs' ? vsView(a, b) : listView()),
+  render: () => listView(),
   after() { // 카드 위 마우스 빛(내 페이지와 같은 효과). 한 번만 붙임
     if (spotOn || matchMedia('(hover: none)').matches) return; spotOn = true;
     document.addEventListener('pointermove', (e) => {

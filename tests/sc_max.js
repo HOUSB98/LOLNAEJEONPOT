@@ -9,7 +9,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const W = await client(b, be, 'WORK', 'A'); const errs = []; W.on('pageerror', (e) => errs.push(e.message));
   const V = await client(b, be, 'WORK', 'V'); V.on('pageerror', (e) => errs.push(e.message));
   await open(W, 'admin', 1000); await tab(W); await W.waitForTimeout(400);
-  await open(V, 'players/vs/p0/p1', 1500);
+  await open(V, 'me/p0/vs/p1', 1500);
   ok(await W.$eval('#scmax', (e) => e.value === '50'), '입력칸: 지금 최대 50(기본)');
   ok(await V.evaluate(() => /50점 만점/.test(document.body.textContent)), "다른 접속자: '50점 만점'");
   W.on('dialog', (d) => d.accept());

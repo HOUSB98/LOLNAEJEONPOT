@@ -1,5 +1,5 @@
 // 2026-12-16 전문 분석 보강: 내 페이지(기간 '최근 20판' · 승률 오차 범위 · 빠른 비교 · op.gg식 전적 거르기/더 보기 · 플레이스타일 · 분포·기복 · 빌드 분석),
-// 경기 상세 '경기 분석', 챔피언 화면 '리그 메타' 탭, 두 선수 비교(레이더·리플레이 지표·같은 챔피언·맞라인 라인전)
+// 경기 상세 '경기 분석', 챔피언 화면 '리그 메타' 탭, 두 선수 비교(내 페이지 탭 · 레이더·리플레이 지표·같은 챔피언·맞라인 라인전), 팀 구성하기 챔피언 정보 패널
 const { chromium } = require('playwright'); const H = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -21,7 +21,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await P.click('[data-a=meMode][data-m=""]'); await P.waitForTimeout(800);
   await P.click('[data-a=meTab][data-t=log]'); await P.waitForTimeout(800);
   const n0 = (await P.$$('.rp-card.recent .rp-m')).length;
-  ok(n0 === 10 && !!(await P.$('.rp-lgs')) && (await P.$$('.rp-card.recent .rp-its')).length === 10, `전적: 요약 + 10줄 + 줄마다 아이템 (${n0})`);
+  ok(n0 === 10 && !!(await P.$('.rp-lgs')) && (await P.$$('.rp-card.recent .rp-mi')).length === 10, `전적: 요약 + 10줄 + 줄마다 아이템 (${n0})`);
   await P.click('[data-a=meLogMore]'); await P.waitForTimeout(600);
   ok((await P.$$('.rp-card.recent .rp-m')).length === 20, '10판 더 보기 → 20줄');
   await P.click('[data-a=meLogF][data-f=w]'); await P.waitForTimeout(600);
@@ -40,6 +40,20 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await H.open(P, 'players/vs/' + pid + '/' + pid2, 1200);
   ok(!!(await P.$('.vs-rad polygon.pa')) && !!(await P.$('.vs-rad polygon.pb')), '두 선수 비교: 레이더 겹쳐 보기');
   ok(/평균 인분/.test(await P.$eval('.vs-cmp', (e) => e.innerText)) && !!(await P.$('.vs-same')), '리플레이 지표 비교 · 같은 챔피언 성적');
+  ok(await P.evaluate(() => location.hash) === '#/me/' + pid + '/vs/' + pid2 && !!(await P.$('.rp-pane[data-t=vs]:not([hidden]) .vs-head')), "옛 비교 주소 → 내 페이지 '선수 비교' 탭(#/me/A/vs/B)");
+  await H.open(P, 'players', 1000);
+  ok(!(await P.$('a[href="#/players/vs"]')), '선수 카드 화면에는 비교 버튼 없음');
+  // 2026-12-17 팀 구성하기 챔피언 고르기 창: 챔피언 정보 패널(리그 판수·라인·장인·빌드·룬·주문 안내)
+  const ch = (() => { const c = {}; for (const m of seed.matches) if (!m.deleted) (m.champs?.blue || []).slice(0, 1).forEach((x) => x && (c[x] = (c[x] || 0) + 1)); return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; })();
+  await H.open(P, 'today', 1200);
+  await P.click('[data-a=tChamp][data-s=blue][data-i="0"]'); await P.waitForTimeout(300);
+  ok(!!(await P.$('#modal .cp-info')), '챔피언 창 옆에 정보 패널');
+  await P.fill('#cpq', ch); await P.keyboard.press('Enter'); await P.waitForTimeout(400);
+  await P.click('[data-a=tChamp][data-s=blue][data-i="0"]'); await P.waitForTimeout(600);
+  const ci = await P.$eval('#cp-info', (e) => e.innerText).catch(() => '');
+  ok(ci.includes(ch) && /판수/.test(ci) && /장인/.test(ci) && /소환사 주문/.test(ci), `지금 챔피언(${ch}) 정보: 판수·장인·주문 안내`);
+  ok(!!(await P.$('#cp-info .ci-ln span')) && !!(await P.$('#cp-info .ci-pf')), '라인 분포 · 리플레이 평균 지표');
+  await P.keyboard.press('Escape');
   ok(!P.errs.length, '오류 없음 ' + P.errs.join(' | '));
   await b.close();
 })();

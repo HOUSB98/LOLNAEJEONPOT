@@ -1,4 +1,4 @@
-// 두 선수 비교(2026-12-16, #/players/vs/A/B): 맞대결·같은 팀 전적·함께한 경기 수를 시험 쪽에서 경기 기록으로 따로 세어 화면과 비교,
+// 두 선수 비교(2026-12-16, 2026-12-17부터 내 페이지 탭 #/me/A/vs/B): 맞대결·같은 팀 전적·함께한 경기 수를 시험 쪽에서 경기 기록으로 따로 세어 화면과 비교,
 // 들어가는 길(선수 목록 '비교'·선수 상세 '다른 선수와 비교'), 선수 바꾸기(같은 사람을 고르면 자리 바꿈)·좌우 바꾸기, B를 안 고르면 가장 많이 상대한 선수,
 // 탭 제목 'A vs B', 경기 줄을 누르면 경기 상세 창, 휴대폰 가로 넘침 없음, 읽기·쓰기 0(저장 없이 계산)
 const { chromium } = require('playwright'); const { makeSeed, client, device, open, Backend } = require('./harness');
@@ -15,13 +15,12 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
     return { og, ow, tg, tw, meet }; };
   const a = [...live][0], c = [...live].slice(1).find((x) => { const k = count(a, x); return k.og > 0 && k.ow * 2 !== k.og; }), want = count(a, c); // 승수가 서로 다른 짝(좌우 바꾸기 확인용)
 
-  await open(P, 'players', 1200);
-  ok(!!(await P.$('.seg a[href="#/players/vs"]')), "선수 목록 위쪽에 '비교' 버튼");
-  await P.click('.seg a[href="#/players/vs"]'); await P.waitForSelector('.vs-head', { timeout: 5000 }).catch(() => {});
-  ok(await P.$$eval('.vs-card', (e) => e.length === 2), '비교 화면: 두 선수 카드');
+  await open(P, 'me/' + a, 1200);
+  await P.click('[data-a=meTab][data-t=vs]'); await P.waitForSelector('.rp-pane[data-t=vs]:not([hidden]) .vs-head', { timeout: 5000 }).catch(() => {});
+  ok(await P.$$eval('.rp-pane[data-t=vs]:not([hidden]) .vs-card', (e) => e.length === 2), "내 페이지 '선수 비교' 탭: 두 선수 카드");
 
-  const r0 = be.reads, w0 = be.writes;
-  await open(P, `players/vs/${a}/${c}`, 1200);
+  const r0 = be.reads, w0 = be.writes, c0 = JSON.stringify(be.byCol);
+  await open(P, `me/${a}/vs/${c}`, 1200);
   const v = await P.evaluate(() => ({ score: [...document.querySelectorAll('.vs-score b')].map((e) => +e.textContent), n: document.querySelector('.vs-score span')?.textContent || '',
     tog: document.querySelector('.vs-rec .vs-kv b')?.textContent || '', meet: document.querySelector('.vs-games .ph small')?.textContent || '', title: document.title,
     rows: document.querySelectorAll('.vs-cmp .vs-row').length, lanes: document.querySelectorAll('.vs-lanes .vs-row').length, games: document.querySelectorAll('.vs-games .vs-g').length }));
@@ -37,15 +36,15 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   // 좌우 바꾸기 → 맞대결 숫자도 뒤집힘
   await P.click('[data-a=vsSwap]'); await P.waitForTimeout(700);
   const sw = await P.evaluate(() => ({ h: location.hash, score: [...document.querySelectorAll('.vs-score b')].map((e) => +e.textContent) }));
-  ok(sw.h === `#/players/vs/${c}/${a}` && sw.score[0] === want.og - want.ow && sw.score[1] === want.ow, `좌우 바꾸기: 주소·점수 뒤집힘 (${sw.score.join(':')})`);
+  ok(sw.h === `#/me/${c}/vs/${a}` && sw.score[0] === want.og - want.ow && sw.score[1] === want.ow, `좌우 바꾸기: 주소·점수 뒤집힘 (${sw.score.join(':')})`);
   // 오른쪽 선수 바꾸기 · 같은 사람을 고르면 자리 바꿈
   const third = [...live].find((x) => x !== a && x !== c);
   await P.selectOption('.vs-sel[data-k=b]', third); await P.waitForTimeout(700);
-  ok((await P.evaluate(() => location.hash)) === `#/players/vs/${c}/${third}`, '오른쪽 선수 바꾸기');
+  ok((await P.evaluate(() => location.hash)) === `#/me/${c}/vs/${third}`, '오른쪽 선수 바꾸기');
   await P.selectOption('.vs-sel[data-k=a]', third); await P.waitForTimeout(700);
-  ok((await P.evaluate(() => location.hash)) === `#/players/vs/${third}/${c}`, '왼쪽에 오른쪽과 같은 사람을 고르면 서로 자리 바꿈');
+  ok((await P.evaluate(() => location.hash)) === `#/me/${third}/vs/${c}`, '왼쪽에 오른쪽과 같은 사람을 고르면 서로 자리 바꿈');
   // B 없이: 가장 많이 상대한 선수
-  await open(P, `players/vs/${a}`, 1000);
+  await open(P, `players/vs/${a}`, 1000); // 옛 주소도 내 페이지 비교 탭으로
   const most = [...live].filter((x) => x !== a).map((x) => [x, count(a, x).og]).sort((x, y) => y[1] - x[1])[0];
   const shownB = await P.$eval('.vs-sel[data-k=b]', (e) => e.value);
   ok(shownB === most[0] || count(a, shownB).og === most[1], `오른쪽을 안 고르면 가장 많이 상대한 선수 (${most[1]}판)`);
@@ -53,12 +52,12 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await P.click('.vs-games .vs-g'); await P.waitForSelector('#modal.on', { timeout: 4000 }).catch(() => {});
   ok(!!(await P.$('#modal.on')), '함께한 경기를 누르면 경기 상세 창');
   await P.keyboard.press('Escape'); await P.waitForTimeout(400);
-  ok(be.writes === w0, `비교 화면은 쓰기 0 (읽기 차이 ${be.reads - r0}: 화면 이동 중 다른 구독 포함)`);
+  ok(be.writes === w0 || console.log(c0, JSON.stringify(be.byCol)), `비교 화면은 쓰기 0 (읽기 차이 ${be.reads - r0}: 화면 이동 중 다른 구독 포함)`);
   ok(!P.errs.length, '오류 없음 ' + P.errs.join(' | '));
 
   // 휴대폰
   const M = await client(b, be, 'WORK', 'M', { ctx: await device(b, be, 'WORK', 'M', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }) });
-  await open(M, `players/vs/${a}/${c}`, 1500);
+  await open(M, `me/${a}/vs/${c}`, 1500);
   const mo = await M.evaluate(() => { const W = innerWidth; const bad = [...document.querySelectorAll('#main .vs-head *, #main .vs-grid *, #main .vs-games *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > W + 1; }).map((e) => e.className).slice(0, 3); return { page: document.documentElement.scrollWidth - W, bad }; });
   ok(mo.page <= 0 && !mo.bad.length, `휴대폰 360px: 가로 넘침 없음 ${mo.bad.join(',')}`);
   ok(!M.errs.length, '휴대폰 오류 없음 ' + M.errs.join(' | '));
