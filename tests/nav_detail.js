@@ -52,6 +52,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(y0 > 300 && Math.abs(y1 - y0) < 5, `뒤로 가면 보던 위치(${y0} → ${y1})`);
   await A.click('#nav a[data-p=home]'); await A.waitForTimeout(600); await A.click('#nav a[data-p=rank]'); await A.waitForTimeout(800);
   ok(await A.evaluate(() => scrollY) === 0, '메뉴로 다시 들어가면 맨 위(새 방문)');
+  const nl = await A.evaluate(() => { const g = document.getElementById('navln'), c = g?.querySelector('circle'), r = document.querySelector('#nav a[data-p=rank]').getBoundingClientRect(); return { on: g?.classList.contains('on'), n: g?.querySelectorAll('path').length, dy: c ? Math.abs(+c.getAttribute('cy') - (r.top + r.height / 2)) : 99 }; });
+  ok(nl.on && nl.n === 2 && nl.dy < 2, `메뉴 연결선: 지금 메뉴(랭킹)에서 나와 위아래 두 갈래(${JSON.stringify(nl)})`);
   // 탭 제목
   const title = () => A.evaluate(() => document.title);
   ok(await title() === '랭킹 · NAEJEONPOT', '탭 제목: ' + await title());
@@ -66,6 +68,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await open(M, 'home', 1500);
   await M.tap('[data-a=tabMore]'); await M.waitForTimeout(300); await M.tap('#modal.on a[href="#/gacha"]'); await M.waitForTimeout(800);
   ok(await M.evaluate(() => location.hash) === '#/gacha' && !(await M.$('#modal.on')), '휴대폰 더보기 → 가챠 이동, 창 닫힘');
+  ok(await M.evaluate(() => { const g = document.getElementById('navln'); return !g || getComputedStyle(g).display === 'none'; }), '휴대폰: 메뉴 연결선 숨김');
   await M.evaluate(() => history.back()); await M.waitForTimeout(700);
   ok(await M.evaluate(() => location.hash) === '#/home', '뒤로 가기 → 홈(더보기 창 기록 없음)');
   await M.tap('[data-a=tabMore]'); await M.waitForTimeout(300);
