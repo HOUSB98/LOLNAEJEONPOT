@@ -32,7 +32,10 @@ setTimeout(() => (window.requestIdleCallback || setTimeout)(() => LAZY_GET.forEa
 import { watchPosts, postsChanged } from './talk.js';
 import { votesChanged, votePop } from './vote.js';
 import { xmasOn, SEASON } from './season.js';
-import { kakaoBtn } from './kakao.js'; // 카카오톡 공유 버튼(경기 상세)
+import { kakaoBtn } from './kakao.js';
+import { perf } from './scout.js'; // 경기 상세 분석·리그 메타(2026-12-16)
+import { LANE_COLOR } from './core.js';
+import { item as itemInfo, itemImg as ddItem, runeImg, itemsReady } from './ddata.js'; // 카카오톡 공유 버튼(경기 상세)
 import { mountRecruit, onRecruit, recruitInfo } from './recruit.js'; // 오늘 내전 모집(시간·참가 인원·카톡) // 크리스마스·새해 장식 코드는 시즌에만 받는다
 
 const num = (v, cls = '') => `<td class="num ${cls}">${v}</td>`;
@@ -798,7 +801,7 @@ act('matchDetail', (d) => {
     return `<div class="rteam ${side} ${m.winner === side ? 'win' : ''}"><div class="rth"><b>${side === 'blue' ? 'BLUE' : 'RED'}</b><em>${m.winner === side ? 'VICTORY' : 'DEFEAT'}</em><span class="mono">${Object.keys(m.kda || {}).length ? ks.join(' / ') : ''}${has ? ` · ${n(sum('gold'))}G · 피해 ${n(sum('dmg'))}` : ''}</span></div>
     <div class="tw"><table class="tbl rtbl"><thead><tr><th></th><th class="l">선수</th><th>KDA</th>${has ? '<th>CS</th><th>골드</th><th class="l">가한 피해 / 받은 피해</th><th>시야</th><th class="l">아이템</th>' : ''}</tr></thead><tbody>
     ${m[side].map((id, i) => { const k = m.kda?.[id], x = m.stats?.[id] || {}, ch = m.champs?.[side]?.[i];
-      return `<tr><td>${LANE_ICON[LANES[i]]}</td><td class="l"><span class="rch">${champIcon(ch)}<span><b>${pname(id)}</b><small>${esc(ch || '챔피언 기록 없음')}${x.lvl ? ` · Lv${x.lvl}` : ''}</small></span></span></td>
+      return `<tr><td>${LANE_ICON[LANES[i]]}</td><td class="l"><span class="rch">${champIcon(ch)}${x.ru?.[0] ? `<span class="md-ru">${runeImg(x.ru[0], 'ru')}${x.ru[7] ? runeImg(x.ru[7], 'ru sub') : ''}</span>` : ''}<span><b>${pname(id)}</b><small>${esc(ch || '챔피언 기록 없음')}${x.lvl ? ` · Lv${x.lvl}` : ''}</small></span></span></td>
         <td class="mono">${k ? `${k.join('/')}<small> ${((k[0] + k[2]) / Math.max(1, k[1])).toFixed(1)}</small>` : '—'}</td>
         ${has ? `<td class="mono">${n(x.cs)}<small> ${min ? ((+x.cs || 0) / min).toFixed(1) : ''}</small></td><td class="mono">${n(x.gold)}</td>
         <td class="l"><div class="dbar"><i class="d" style="width:${((+x.dmg || 0) / maxD) * 100}%"></i><span class="mono">${n(x.dmg)}</span></div><div class="dbar"><i class="t" style="width:${((+x.taken || 0) / maxT) * 100}%"></i><span class="mono">${n(x.taken)}</span></div></td>
@@ -808,8 +811,65 @@ act('matchDetail', (d) => {
   modal(`${mh(`경기 #${mi.no} 상세`)}
     <div class="sub mdsub"><span class="mono">${fmtDT(m.at)}</span>${min ? `<span class="mono">${Math.floor(min)}분 ${String(Math.round((min % 1) * 60)).padStart(2, '0')}초</span>` : ''}<span>예상 블루 ${Math.round(mi.pBlue * 100)}%</span><span>점수 ${mi.bs} : ${mi.rs}</span>${mi.upset ? '<span class="tag bad">UPSET</span>' : ''}</div>
     ${team('blue')}${team('red')}
+    ${has ? mdAna(m, st) : ''}
     <div class="row md-act"><span class="mut sm grow">${has ? '리플레이 기록이 적용된 경기입니다.' : '직접 입력한 기록이라 라인업과 KDA만 있습니다. 이 경기의 리플레이(.rofl)를 넣으면 CS·골드·피해량·시야·아이템이 채워집니다.'}</span>${kakaoBtn('match', m.id)}<button class="btn ghost" data-a="matchSwap" data-id="${m.id}" title="블루와 레드를 거꾸로 기록했을 때: 두 팀의 진영만 맞바꿔요(선수·챔피언·KDA·승패는 그대로)">${ic('swap')}진영 바꾸기</button><button class="btn ${has ? '' : 'gold'}" data-a="matchReplay" data-id="${m.id}">${has ? '리플레이 교체' : '리플레이 넣기'}</button></div>`, 'xwide');
 });
+// 2026-12-16 경기 상세 분석(리플레이 경기): 팀 지표 비교(가운데로 모이는 막대) · 라인 맞대결(골드·CS·딜·인분) · 인분 순위(MVP·ACE)
+function mdAna(m, st) {
+  const rs = perf(st).byMatch[m.id]; if (!rs?.length) return '';
+  const X = (id) => m.stats?.[id] || {}, min = (m.dur || 0) / 60000;
+  const sum = (side, f) => m[side].reduce((a, id) => a + f(id), 0);
+  const kOf = (id, j) => +m.kda?.[id]?.[j] || 0;
+  const rows = [['킬', (id) => kOf(id, 0)], ['골드', (id) => +X(id).gold || 0], ['챔피언 피해', (id) => +X(id).dmg || 0], ['받은 피해', (id) => +X(id).taken || 0], ['CS', (id) => +X(id).cs || 0], ['시야 점수', (id) => +X(id).vis || 0], ['오브젝트 피해', (id) => +X(id).obj || 0], ['포탑 파괴', (id) => +X(id).tw || 0]];
+  const k = (v) => (v >= 10000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v).toLocaleString('ko-KR'));
+  const cmp = rows.map(([t, f]) => { const b = sum('blue', f), r = sum('red', f), tot = b + r; if (!tot) return '';
+    return `<div class="md-cr"><span class="mono ${b > r ? 'lead' : ''}">${k(b)}</span><span class="md-cb"><i class="b" style="width:${((b / tot) * 100).toFixed(1)}%"></i><i class="r" style="width:${((r / tot) * 100).toFixed(1)}%"></i></span><span class="mono ${r > b ? 'lead' : ''}">${k(r)}</span><small>${t}</small></div>`; }).join('');
+  const by = Object.fromEntries(rs.map((r) => [r.id, r]));
+  const lanes = LANES.map((l, i) => { const a = by[m.blue[i]], b = by[m.red[i]]; if (!a || !b) return '';
+    const g = a.laneG ?? 0.5, c = a.laneC ?? 0.5, dd = (+X(a.id).dmg || 0) - (+X(b.id).dmg || 0), lead = (g - 0.5) + (c - 0.5) * 0.5 + (a.inb - b.inb) * 0.2;
+    return `<div class="md-ln ${lead > 0.02 ? 'bw' : lead < -0.02 ? 'rw' : ''}"><span class="md-lp b">${champIcon(a.champ)}<b>${pname(a.id)}</b><small class="mono">${a.inb.toFixed(1)}인분</small></span>
+      <span class="md-lm"><em>${LANE_ICON[l]}</em><span class="md-gb" title="골드 ${Math.round(g * 100)} : ${100 - Math.round(g * 100)}"><i style="width:${(g * 100).toFixed(1)}%"></i></span><small class="mono">골드 ${Math.round(g * 100)}:${100 - Math.round(g * 100)} · CS ${Math.round(c * 100)}:${100 - Math.round(c * 100)} · 딜 ${dd >= 0 ? '+' : ''}${k(dd)}</small></span>
+      <span class="md-lp r">${champIcon(b.champ)}<b>${pname(b.id)}</b><small class="mono">${b.inb.toFixed(1)}인분</small></span></div>`; }).join('');
+  const rank = [...rs].sort((a, b) => a.rank - b.rank), mx = Math.max(...rank.map((r) => r.inb));
+  const rk = rank.map((r) => `<div class="md-rk ${r.side}"><i class="mono">${r.rank}</i>${champIcon(r.champ)}<b>${pname(r.id)}</b>${r.mvp ? '<em class="bd mvp">MVP</em>' : r.ace ? '<em class="bd ace">ACE</em>' : ''}<span class="md-rb"><u style="width:${((r.inb / mx) * 100).toFixed(1)}%"></u></span><span class="mono">${r.inb.toFixed(2)}</span><small class="mono">킬관여 ${Math.round(r.kp * 100)}% · 딜 ${Math.round(r.dmgSh * 100)}%</small></div>`).join('');
+  return `<div class="md-ana"><h3>${ic('target')}경기 분석</h3>
+    <div class="md-ag"><section><h4>팀 지표 <small>블루 ↔ 레드</small></h4>${cmp}</section><section><h4>인분 순위 <small>팀 다섯 명 합 = 5인분</small></h4>${rk}</section></div>
+    <section><h4>라인 맞대결 <small>골드·CS 비율 = 블루 : 레드${min ? ` · ${Math.round(min)}분 경기` : ''}</small></h4>${lanes}</section></div>`;
+}
+// 2026-12-16 리그 메타 대시보드(챔피언 화면 '리그 메타' 탭): 진영 승률·경기 시간·예측 적중률 추이·라인 영향력·라인별 자원 분배·아이템 메타
+const wil = (w, g, z = 1.645) => { if (!g) return 0; const p = w / g, d = 1 + (z * z) / g; return Math.round(((z * Math.sqrt((p * (1 - p)) / g + (z * z) / (4 * g * g))) / d) * 100); };
+function metaHTML(st) {
+  const ms = st.matches, n = ms.length; if (!n) return '<div class="panel empty">경기 기록이 아직 없어요.</div>';
+  const bw = ms.filter((m) => m.winner === 'blue').length, durs = ms.map((m) => (m.dur || 0) / 60000).filter((x) => x >= 5), avgD = durs.length ? durs.reduce((a, b) => a + b, 0) / durs.length : 0;
+  const pred = ms.map((m) => { const p = st.MI[m.id]?.pBlue ?? 0.5; return Math.abs(p - 0.5) < 0.005 ? null : (p > 0.5) === (m.winner === 'blue'); }).filter((x) => x !== null);
+  const acc = pred.length ? Math.round((pred.filter(Boolean).length / pred.length) * 100) : null, P = perf(st), rep = new Set(P.rows.map((r) => r.m.id)).size;
+  const kpi = (t, v, sub, cls = '') => `<div class="mt-k ${cls}"><small>${t}</small><b class="mono">${v}</b><span>${sub}</span></div>`;
+  // 예측 적중률 추이: 최근 30경기 이동 적중률
+  const W = 30, roll = pred.length > W ? pred.map((_, i) => (i < W - 1 ? null : pred.slice(i - W + 1, i + 1).filter(Boolean).length / W)).filter((x) => x !== null) : [];
+  const line = roll.length > 1 ? (() => { const w = 600, h = 120, X = (i) => (i / (roll.length - 1)) * w, Y = (v) => h - ((v - 0.3) / 0.5) * h;
+    return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="mt-line"><line x1="0" x2="${w}" y1="${Y(0.5)}" y2="${Y(0.5)}" class="half"/><polyline points="${roll.map((v, i) => `${X(i).toFixed(1)},${Math.max(0, Math.min(h, Y(v))).toFixed(1)}`).join(' ')}"/></svg><p class="mut sm">최근 ${W}경기 이동 적중률 · 점선 = 50%(동전 던지기) · 지금 ${Math.round(roll[roll.length - 1] * 100)}%</p>`; })() : '<p class="mut sm">경기가 30판을 넘으면 추이를 그려요.</p>';
+  // 경기 시간 분포 + 구간별 블루 승률
+  const DB = [[0, 20, '~20분'], [20, 25, '20~25'], [25, 30, '25~30'], [30, 35, '30~35'], [35, 40, '35~40'], [40, 999, '40분~']];
+  const dm = ms.filter((m) => (m.dur || 0) >= 5 * 60000), dbins = DB.map(([a, b, t]) => { const g = dm.filter((m) => m.dur / 60000 >= a && m.dur / 60000 < b); return { t, n: g.length, bw: g.filter((m) => m.winner === 'blue').length }; }), dmx = Math.max(1, ...dbins.map((x) => x.n));
+  const dur = dm.length ? `<div class="mt-hist">${dbins.map((x) => `<span title="${x.t} · ${x.n}경기${x.n ? ` · 블루 승률 ${Math.round((x.bw / x.n) * 100)}%` : ''}"><i style="--h:${(x.n / dmx).toFixed(3)}"><u style="--b:${x.n ? (x.bw / x.n).toFixed(3) : 0.5}"></u></i><b class="mono">${x.n}</b><small>${x.t}</small></span>`).join('')}</div><p class="mut sm">막대 = 경기 수 · 안쪽 파랑 비율 = 그 시간대 블루 승률</p>` : '<p class="mut sm">경기 시간은 리플레이를 올린 경기부터 모여요.</p>';
+  // 라인 영향력: 그 라인 라인전(골드 비율)을 이긴 팀의 승률. 높을수록 그 라인이 승패를 크게 좌우
+  const inf = LANES.map((l) => { const rr = P.rows.filter((r) => r.side === 'blue' && r.lane === l && r.laneG !== null && Math.abs(r.laneG - 0.5) > 0.01); const won = rr.filter((r) => (r.laneG > 0.5) === r.win).length; return { l, n: rr.length, wr: rr.length ? won / rr.length : null }; });
+  const shares = LANES.map((l) => { const rr = P.rows.filter((r) => r.lane === l); const av = (k) => (rr.length ? rr.reduce((a, r) => a + (r[k] || 0), 0) / rr.length : 0); return { l, gold: av('goldSh'), dmg: av('dmgSh'), tank: av('tankSh') }; });
+  const infH = P.rows.length ? `<div class="mt-inf">${[...inf].sort((a, b) => (b.wr ?? 0) - (a.wr ?? 0)).map((x) => `<div style="--lc:${LANE_COLOR[x.l]}"><span>${LANE_ICON[x.l]}${LANE_NAME[x.l]}</span><span class="mt-bar"><i style="width:${x.wr === null ? 0 : Math.max(0, (x.wr - 0.4) / 0.6) * 100}%"></i></span><b class="mono">${x.wr === null ? '—' : Math.round(x.wr * 100) + '%'}</b><small class="mono">${x.n}경기 ±${wil(Math.round((x.wr || 0) * x.n), x.n)}</small></div>`).join('')}</div><p class="mut sm">그 라인에서 골드를 더 번 팀의 승률(리플레이 경기) · 높을수록 그 라인이 승패를 크게 좌우</p>` : '<p class="mut sm">리플레이 경기가 쌓이면 보여요.</p>';
+  const shH = P.rows.length ? `<div class="mt-sh">${shares.map((x) => `<div style="--lc:${LANE_COLOR[x.l]}"><span>${LANE_ICON[x.l]}</span>${[['골드', x.gold, 'g'], ['딜', x.dmg, 'd'], ['탱킹', x.tank, 't']].map(([t, v, c]) => `<span class="mt-sv ${c}" title="${t} ${Math.round(v * 100)}%"><i style="--w:${Math.min(1, v / 0.4).toFixed(3)}"></i><small>${t}</small><b class="mono">${Math.round(v * 100)}%</b></span>`).join('')}</div>`).join('')}</div><p class="mut sm">라인별로 팀 안에서 가져가는 평균 비중(팀 합 100%)</p>` : '';
+  // 아이템 메타: 리그에서 많이 간 완성 아이템 TOP 10
+  const IT = {}; if (itemsReady()) for (const r of P.rows) for (const x of new Set(r.m.stats?.[r.id]?.items || [])) { if (!x || itemInfo(x)?.kind !== 'core') continue; const o = (IT[x] ||= { x, g: 0, w: 0 }); o.g++; if (r.win) o.w++; }
+  const itL = Object.values(IT).sort((a, b) => b.g - a.g).slice(0, 10);
+  const itH = itL.length ? `<div class="mt-it">${itL.map((o, i) => `<div><i class="mono">${i + 1}</i>${ddItem(o.x)}<b>${esc(itemInfo(o.x)?.name || '')}</b><span class="mono">${o.g}회</span><span class="mono ${wrClass(pct(o.w, o.g))}">${pct(o.w, o.g)}%</span></div>`).join('')}</div>` : `<p class="mut sm">${P.rows.length ? '아이템 정보를 불러오는 중…' : '리플레이 경기가 쌓이면 보여요.'}</p>`;
+  return `<div class="mt-kpi">${kpi('경기', n.toLocaleString(), `리플레이 분석 ${rep}경기 (${Math.round((rep / n) * 100)}%)`)}${kpi('블루 승률', Math.round((bw / n) * 100) + '%', `±${wil(bw, n)}%p · 레드 ${n - bw}승`, Math.abs(bw / n - 0.5) > 0.06 ? 'hot' : '')}${kpi('평균 경기 시간', avgD ? `${Math.floor(avgD)}분 ${String(Math.round((avgD % 1) * 60)).padStart(2, '0')}초` : '—', durs.length ? `${durs.length}경기 기준` : '리플레이 경기부터')}${kpi('예측 적중률', acc === null ? '—' : acc + '%', `${pred.length}경기 · 라인 점수로 본 우세 팀이 이긴 비율`)}${kpi('이변', Math.round((ms.filter((m) => st.MI[m.id]?.upset).length / n) * 100) + '%', '열세 예상 팀이 이긴 경기')}</div>
+  <div class="mt-g">
+    <section class="panel"><div class="ph"><b>예측 적중률 추이</b></div>${line}</section>
+    <section class="panel"><div class="ph"><b>경기 시간 분포</b></div>${dur}</section>
+    <section class="panel"><div class="ph"><b>라인 영향력</b></div>${infH}</section>
+    <section class="panel"><div class="ph"><b>라인별 자원 분배</b></div>${shH || '<p class="mut sm">리플레이 경기가 쌓이면 보여요.</p>'}</section>
+    <section class="panel mt-wide"><div class="ph"><b>아이템 메타</b><small class="mut">리그에서 많이 간 완성 아이템 · 승률</small></div>${itH}</section>
+  </div>`;
+}
 // 진영 바꾸기: 블루/레드를 거꾸로 적은 경기를 바로잡는다. 두 팀이 통째로 자리를 바꿀 뿐 누가 누구와 한 팀이었는지, 누가 이겼는지는 그대로다.
 // 바꾸는 값: 선수 목록·챔피언·밴·승리 진영·저장 당시 점수(bs↔rs, 블루 예상 승률 → 1-값). KDA·리플레이 기록(stats)은 선수 id 기준이라 그대로.
 // 바꾸기 전 경기는 되돌리기 기록(history 'match-edit')에 남긴다. 다시 누르면 원래대로 돌아간다.
@@ -846,7 +906,7 @@ export function exportMatches() {
 act('exportCsv', exportMatches);
 
 // ---------- 챔피언 ----------
-const CH = { sort: 'tier', dir: 1, q: '', lane: 'all', sz: 'all' }; // 처음엔 전체 챔피언 티어 · sz: 시즌 고르기('all' = 통산, 'cur' = 이번 시즌, 그 밖 = 시즌 키)
+const CH = { sort: 'tier', dir: 1, q: '', lane: 'all', sz: 'all', view: 'champ' }; // view: 'champ' 챔피언 · 'meta' 리그 메타(2026-12-16) // 처음엔 전체 챔피언 티어 · sz: 시즌 고르기('all' = 통산, 'cur' = 이번 시즌, 그 밖 = 시즌 키)
 // 시즌 고르기(랭킹과 같은 모양): 시즌 통계는 시즌마다 한 번만 계산해 기억(core.js szStats)
 const chSzSeg = () => { const cur = szCur(); return `<div class="sz-seg ch-sz" role="tablist">${szList().map((q) => `<button class="${(CH.sz === 'cur' ? cur : CH.sz) === q ? 'on' : ''}" data-a="chSz" data-v="${q === cur ? 'cur' : q}" role="tab">${szShort(q)}${q === cur ? '<i>진행 중</i>' : ''}</button>`).join('')}<button class="${CH.sz === 'all' ? 'on' : ''}" data-a="chSz" data-v="all" role="tab">통산</button></div>`; };
 act('chSz', (d) => { CH.sz = d.v; refresh(); });
@@ -862,6 +922,8 @@ page('champs', {
     const st = CH.sz === 'all' ? S.st : szStats(CH.sz === 'cur' ? szCur() : CH.sz).st, q = CH.q.replace(/\s/g, ''), maxG = Math.max(1, ...st.champs.map((c) => c.g));
     const all = st.champs.map((c) => ({ ...c, tier: tierOf(c, maxG) }));
     const picked = all.filter((c) => c.g), totalPicks = picked.reduce((a, c) => a + c.g, 0);
+    const vseg = `<div class="seg ch-view">${[['champ', '챔피언'], ['meta', '리그 메타']].map(([k, t]) => `<button class="${CH.view === k ? 'on' : ''}" data-a="chView" data-v="${k}">${t}</button>`).join('')}</div>`;
+    if (CH.view === 'meta') return `<div class="h2row"><h1>${ic('champs')}리그 메타</h1><span class="grow"></span>${vseg}</div>${chSzSeg()}${metaHTML(st)}`;
     if (!picked.length) return `<h1>${ic('champs')}챔피언 분석</h1>${chSzSeg()}<div class="panel empty">${CH.sz === 'all' ? '챔피언 기록이 없습니다. 경기 입력 때 챔피언을 고르면 이곳에 티어와 통계가 쌓입니다.' : '이 시즌에는 아직 챔피언 기록이 없어요.'}</div>`;
     const val = { tier: (c) => c.tier || 9, g: (c) => c.g, w: (c) => c.w, wr: (c) => (c.g ? c.w / c.g : -1) };
     CH.rows = all.map((c) => ({ name: c.name, key: c.name.replace(/\s/g, ''), tier: c.tier, g: c.g, w: c.w }));
@@ -874,7 +936,7 @@ page('champs', {
     const marks = {};
     if (CH.lane === 'all') LANES.forEach((l) => laneTierList(l, st).forEach((c) => { if (c.mark && marks[c.name] !== 'op') marks[c.name] = c.mark; }));
     const tl = CH.lane === 'all' ? picked.map((c) => ({ ...c, mark: marks[c.name] })) : laneTierList(CH.lane, st);
-    return `<div class="h2row"><h1>${ic('champs')}챔피언 분석</h1><span class="tag">${picked.length}종 · ${totalPicks}픽 · 다양성 ${Math.round((picked.length / totalPicks) * 100)}%</span><span class="grow"></span><span class="chq-w"><input id="chq" class="inp" placeholder="챔피언 검색" value="${esc(CH.q)}" data-i="chQ" autocomplete="off" aria-controls="chq-r"><span class="chq-r" id="chq-r" hidden></span></span></div>
+    return `<div class="h2row"><h1>${ic('champs')}챔피언 분석</h1><span class="tag">${picked.length}종 · ${totalPicks}픽 · 다양성 ${Math.round((picked.length / totalPicks) * 100)}%</span><span class="grow"></span>${vseg}<span class="chq-w"><input id="chq" class="inp" placeholder="챔피언 검색" value="${esc(CH.q)}" data-i="chQ" autocomplete="off" aria-controls="chq-r"><span class="chq-r" id="chq-r" hidden></span></span></div>
     ${chSzSeg()}
     <div class="chtop lean">
       <div class="stat gold toprank"><small>MOST PICKED · 선택 순위 TOP ${topN.length}</small><div class="trk">${topN.map((c, i) => `<div class="trk-r r${i + 1}" style="--d:${i}"><i class="mono">${i + 1}</i>${champIcon(c.name, 'sm')}<span>${esc(c.name)}</span><u><s style="width:${(c.g / topMax) * 100}%"></s></u><b class="mono">${c.g}<small>픽</small></b><em class="mono ${wrClass(pct(c.w, c.g))}">${pct(c.w, c.g)}%</em></div>`).join('')}</div></div>
@@ -893,6 +955,7 @@ page('champs', {
   },
 });
 act('chLane', (d) => { CH.lane = d.l; refresh(); });
+act('chView', (d) => { CH.view = d.v; refresh(); });
 act('chSort', (d) => { if (CH.sort === d.k) CH.dir *= -1; else { CH.sort = d.k; CH.dir = d.k === 'tier' ? 1 : -1; } refresh(); });
 // 검색: 화면 전체를 다시 그리지 않고 표의 줄만 숨김/보임(입력칸이 바뀌지 않아 한글 조합이 끊기지 않음)
 // + 검색창 바로 아래에 결과(최대 8개: 아이콘·티어·픽·승률)를 작게 띄우고, 누르면 아래 전체 통계 표의 그 줄로 이동해 반짝

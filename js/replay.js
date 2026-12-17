@@ -61,6 +61,8 @@ function toRows(meta) {
       cc: n(p.TIME_CCING_OTHERS), wk: n(p.WARD_KILLED), cw: n(p.VISION_WARDS_BOUGHT_IN_GAME),
       dk: n(p.DOUBLE_KILLS), tk: n(p.TRIPLE_KILLS), qk: n(p.QUADRA_KILLS), pk: n(p.PENTA_KILLS), spree: n(p.LARGEST_KILLING_SPREE),
       tw: n(p.TURRETS_KILLED || p.TURRET_TAKEDOWNS), spent: n(p.GOLD_SPENT), dead: n(p.TOTAL_TIME_SPENT_DEAD), crit: n(p.LARGEST_CRITICAL_STRIKE),
+      // 2026-12-16 룬: 핵심 룬(PERK0)·나머지 룬 5개·주 빌드·보조 빌드 번호. 파일에 없으면 0(저장 안 함). 소환사 주문은 리플레이 결과에 번호가 없어 저장하지 않음
+      ru: [0, 1, 2, 3, 4, 5].map((i) => n(p['PERK' + i])).concat([n(p.PERK_PRIMARY_STYLE), n(p.PERK_SUB_STYLE)]),
     };
   });
   // 포지션 정보가 없는 경우(일부 사용자 설정 게임)는 팀 안에서 비어 있는 라인을 순서대로 채운다
@@ -72,7 +74,7 @@ function toRows(meta) {
   return rows;
 }
 // 경기 문서에 저장할 선수별 상세 기록 (Firestore: undefined 금지 → 전부 숫자)
-const statsOf = (r) => ({ v: 2, cs: r.cs, gold: r.gold, dmg: r.dmg, taken: r.taken, vis: r.vis, wards: r.wards, lvl: r.lvl, multi: r.multi, items: r.items, ...Object.fromEntries(XKEYS.map((k) => [k, r[k] || 0])) });
+const statsOf = (r) => ({ v: 2, cs: r.cs, gold: r.gold, dmg: r.dmg, taken: r.taken, vis: r.vis, wards: r.wards, lvl: r.lvl, multi: r.multi, items: r.items, ...(r.ru?.[0] ? { ru: r.ru } : {}), ...Object.fromEntries(XKEYS.map((k) => [k, r[k] || 0])) });
 const fmtDur = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`; };
 const itemImg = (id) => (id && S.ver ? `<img class="it" src="https://ddragon.leagueoflegends.com/cdn/${S.ver}/img/item/${id}.png" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<span class="it"></span>');
 
