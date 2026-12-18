@@ -290,7 +290,9 @@
 .pv .pv-hint{margin:0}
 .pv .solo{margin:0}
 .lite .pv .sc-art,.lite .pv .pcard.sc{transition:none}
-@media (prefers-reduced-motion:reduce){.pv .pcard.sc,.pv .sc-art{transition:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .pv .pcard.sc,html.rm .pv .sc-art{transition:none}
+
 @media (max-width:640px){
   .pv .pv-hd{padding:16px}
   .pv .pv-ht h1{font-size:23px}

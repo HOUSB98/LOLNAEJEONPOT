@@ -266,7 +266,7 @@ const FAV_RING = '<i class="sb-ring" aria-hidden="true"><i></i></i>';
 const ORC = { done: '', run: '', t: 0, t2: 0, t3: 0 };
 const orcSet = (sig) => { const [a, ai] = String(sig).split('/'); return a.split(',').sort().join() + '/' + ai; }; // 진영과 상관없는 열 명 + AI 기준
 const orcSwap = (sig) => !!ORC.done && ORC.done !== sig && orcSet(ORC.done) === orcSet(sig); // 연출을 마친 라인업에서 진영만 바뀜
-const orcQuiet = () => document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const orcQuiet = () => document.body.classList.contains('lite') || NP_RM();
 function anaHTML(ev, st, d) {
   const full = isFull(d), sig = oracleSig(d);
   return oracleHTML(st, d, ev, full, ORC.done === sig || orcSwap(sig) || orcQuiet() ? 'done' : 'idle');
@@ -438,7 +438,7 @@ function mtAfter(entering) {
 }
 function mtIntro(a, k, snd) {
   clearTimeout(MT.t); a.classList.remove('mt-in'); MT.endAt = performance.now() + 2750;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { mtApply(k, false); return; }
+  if (NP_RM()) { mtApply(k, false); return; }
   requestAnimationFrame(() => {
     if (!a.isConnected || MT.k !== k) return;
     if (snd && !mtMuted() && document.visibilityState === 'visible') setTimeout(() => mtSound(k), 0);

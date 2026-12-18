@@ -337,10 +337,10 @@ act('tabMore', () => {
 // 장식용 반복 애니메이션·흐림 효과·배경 캔버스를 끈다. 저장된 선택이 없으면 기기 사양과 처음 몇 초의 프레임으로 자동 결정한다.
 // 창이 비활성(게임 화면을 보는 중)이면 본문 장식 애니메이션을 멈춘다. 게시판·주사위 같은 중계 연출(#modal)은 계속 돈다.
 const LITE_KEY = 'naejeon:lite';
-export const calm = () => document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const calm = () => document.body.classList.contains('lite') || NP_RM();
 export function setLite(on, save = true) {
   document.body.classList.toggle('lite', on);
-  if (save) localStorage.setItem(LITE_KEY, on ? '1' : '0');
+  if (save) { localStorage.setItem(LITE_KEY, on ? '1' : '0'); window.NP_RMU?.(); } // 가벼운 모드를 직접 끄면 기기의 '움직임 줄이기'도 무시(index.html html.rm)
   document.querySelectorAll('[data-a="liteToggle"]').forEach((b) => { b.classList.toggle('on', on); b.querySelector('u') && (b.querySelector('u').textContent = on ? 'ON' : 'OFF'); });
 }
 // 그래픽 카드 없이 CPU로 그리는 환경(원격 데스크톱·가상 PC·드라이버 없음 등): 빛·흐림 효과가 특히 느리다 → 처음부터 가벼운 모드(2026-12-17)
@@ -454,7 +454,7 @@ act('diagCopy', async () => {
     `사이트 버전: ${window.NP_V || '?'}`,
     `화면: ${screen.width}×${screen.height} · 배율 ${devicePixelRatio} · 창 ${innerWidth}×${innerHeight} · 확대 ${Math.round((outerWidth / innerWidth) * 100) || '?'}%`,
     `프레임: 실제 ${f.fps}fps · 모니터 약 ${f.hz}Hz · 늦은 프레임 ${f.slow}% · 가장 긴 멈춤 ${f.max}ms`,
-    `설정: 가벼운 모드 ${b.contains('lite') ? 'ON' : 'OFF'}(${localStorage.getItem(LITE_KEY) ? '직접 선택' : '자동'}) · 움직임 줄이기 ${matchMedia('(prefers-reduced-motion: reduce)').matches ? 'ON' : 'OFF'} · 시즌 장식 ${b.contains('xmas') || b.contains('newyear') ? 'ON' : 'OFF'} · 창 활성 ${document.hasFocus() ? '예' : '아니오'}`,
+    `설정: 가벼운 모드 ${b.contains('lite') ? 'ON' : 'OFF'}(${localStorage.getItem(LITE_KEY) ? '직접 선택' : '자동'}) · 움직임 줄이기 ${matchMedia('(prefers-reduced-motion: reduce)').matches ? (NP_RM() ? 'ON' : 'ON(가벼운 모드를 직접 꺼서 사이트는 무시)') : 'OFF'} · 시즌 장식 ${b.contains('xmas') || b.contains('newyear') ? 'ON' : 'OFF'} · 창 활성 ${document.hasFocus() ? '예' : '아니오'}`,
     `기기: 코어 ${n.hardwareConcurrency || '?'} · 메모리 ${n.deviceMemory ? n.deviceMemory + 'GB↑' : '?'} · 그래픽 ${gpuName()}`,
     `브라우저: ${brand || ''} · ${ua?.platform || n.platform || ''}`,
     `UA: ${n.userAgent}`,
@@ -975,7 +975,7 @@ export const swiping = () => !!SW && SW.lock > 0;
 // 클릭·터치한 자리에 얇은 금빛 원이 한 번 퍼지고 사라짐(2026-12-15, 1년 내내 · 예전 크리스마스 반짝이 대신).
 // 가벼운 모드·움직임 줄이기 설정이면 안 함. 원 하나를 잠깐 붙였다 지우므로 화면 그리기에 부담 없음
 document.addEventListener('pointerdown', (e) => {
-  if (e.button > 0 || !e.isPrimary || document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (e.button > 0 || !e.isPrimary || document.body.classList.contains('lite') || NP_RM()) return;
   const r = document.createElement('i'); r.className = 'tap-ring'; r.setAttribute('aria-hidden', 'true');
   r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
   document.body.appendChild(r); r.addEventListener('animationend', () => r.remove()); setTimeout(() => r.remove(), 900);

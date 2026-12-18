@@ -91,7 +91,9 @@
 .gx-miss span{color:var(--mut)}
 .gx-x{position:absolute;left:50%;bottom:12%;translate:-50% 0;min-width:120px} /* 가운데 맞춤은 translate로(버튼 공통 :hover·:active transform이 덮어써 오른쪽으로 튀던 것) */
 body.gx-shake #gx{animation:gxquake .45s linear}
-@media (prefers-reduced-motion:reduce){.gx *{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .gx *{animation-duration:.01ms!important;animation-iteration-count:1!important}
+
 .pc-gc{display:inline-flex;align-items:center;gap:6px;margin:6px auto 0;padding:4px 12px;border-radius:99px;border:1px solid var(--line2);background:var(--panel2);font-size:12px;color:var(--mut)}
 .pc-gc b{color:var(--gold2)}
 .pc-gc svg{width:14px;height:14px}

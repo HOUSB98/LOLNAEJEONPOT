@@ -245,7 +245,7 @@ act('xvAgain5', () => { closeModal(); setTimeout(() => drawN(5), 120); });
 // 선물이 흔들리고 열리는 연출(0.9초 + 빛 0.5초). 움직임 줄이기 설정이면 짧게
 function openFx(tr) {
   const g = document.querySelector('.xv-gift'); if (!g) return Promise.resolve();
-  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rm = NP_RM();
   g.classList.remove('shake', 'pop', 'leg', 'epi'); void g.offsetWidth; g.classList.add('shake', tr);
   return new Promise((r) => setTimeout(() => { g.classList.remove('shake'); g.classList.add('pop'); setTimeout(() => { g.classList.remove('pop', 'leg', 'epi'); r(); }, rm ? 150 : 520); }, rm ? 200 : 900));
 }

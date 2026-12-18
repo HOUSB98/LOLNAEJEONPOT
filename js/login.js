@@ -79,7 +79,7 @@ moreHooks.push(() => (read() ? '<button class="btn" data-a="logout">로그아웃
 // 이 기기에서 지난번에 들어온 선수는 미리 골라져 있어 PIN만 넣으면 됨. PIN이 맞으면 칸이 가라앉고 카메라가 위로 올라가
 // 노을이 아래로 빠지며 별이 가득한 밤하늘 → 그 밤하늘이 홈 화면으로 바뀜(약 2.8초). 가벼운 모드·동작 줄이기는 바로 들어감
 const L = { pre: null, doc: null, pid: '', has: false, wrong: 0, until: 0, busy: false, adm: false };
-const quiet = () => document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const quiet = () => document.body.classList.contains('lite') || NP_RM();
 // 별: 세 묶음(서로 다른 박자로 반짝임) × 위로 갈수록 촘촘하게. box-shadow 한 줄로 그려 요소 수를 늘리지 않는다(휴대폰도 가볍게)
 function stars(W, H, n, top, seed) {
   let r = seed; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
