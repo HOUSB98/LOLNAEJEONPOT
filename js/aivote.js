@@ -124,9 +124,12 @@ function paint(d) {
   el.classList.toggle('done', done);
   el.querySelectorAll('.av-c').forEach((b) => {
     const k = b.dataset.k, n = c[k] || 0;
-    const nb = b.querySelector('[data-av=n]'); if (nb && nb.textContent !== String(n)) { nb.textContent = n; nb.classList.remove('bump'); void nb.offsetWidth; nb.classList.add('bump'); }
-    const pp = b.querySelector('[data-av=pips]'); if (pp) pp.innerHTML = '<i></i>'.repeat(Math.min(n, 12)) + (n > 12 ? `<em>+${n - 12}</em>` : '');
-    b.style.setProperty('--share', total ? (n / total).toFixed(3) : 0);
+    const nb = b.querySelector('[data-av=n]');
+    if (nb && nb.textContent !== String(n)) { // 표 수가 바뀐 카드만 고친다
+      nb.textContent = n; nb.classList.remove('bump'); requestAnimationFrame(() => nb.classList.add('bump'));
+      const pp = b.querySelector('[data-av=pips]'); if (pp) pp.innerHTML = '<i></i>'.repeat(Math.min(n, 12)) + (n > 12 ? `<em>+${n - 12}</em>` : '');
+    }
+    const sh = total ? (n / total).toFixed(3) : '0'; if (b.style.getPropertyValue('--share') !== sh) b.style.setProperty('--share', sh);
     b.classList.toggle('mine', mine === k); b.setAttribute('aria-pressed', mine === k ? 'true' : 'false');
     b.classList.toggle('win', done && d.pick === k); b.classList.toggle('lose', done && d.pick !== k);
     b.classList.toggle('lead', !done && total > 0 && n === Math.max(...Object.values(c)));
@@ -225,6 +228,7 @@ function goAi(d) {
 // ---------- 다른 사람의 변경 받기(app.js 의 meta 구독이 바뀔 때마다 부름) ----------
 export function watchAiVote(initial) {
   const d = cur(); if (!d) return;
+  if (!S.st) { setTimeout(() => watchAiVote(initial), 200); return; } // 처음 접속: 통계(S.st)는 첫 화면을 그릴 때 계산되므로 그 뒤에 창을 그림
   if (initial) { // 처음 접속: 이미 지난 이동 신호는 무시, 진행 중인 투표는 바로 보여 줌
     if (d.status === 'done' && d.goAt && now() - d.goAt > 3000) AV.went = d.rid + ':' + d.goAt;
   }

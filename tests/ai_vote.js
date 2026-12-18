@@ -98,6 +98,12 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await open(C, 'players', 800);
   await A.click('[data-a=tAi]'); await A.waitForTimeout(1500);
   ok(!!(await C.$('#modal.on .av')), '다른 화면(선수)에 있던 C에게도 창');
+  // 투표 중에 새로 들어온 사람(F)도 같은 창(처음 접속 때 통계 계산 전이라도 오류 없이)
+  await B.click('#modal.on .av-c[data-k=tm]'); await B.waitForTimeout(500);
+  const F = await client(b, be, 'WORK', 'F'); await open(F, 'players', 1500);
+  const fv = await F.evaluate(() => ({ av: !!document.querySelector('#modal.on .av'), n: document.querySelector('#modal.on .av-c[data-k=tm] [data-av=n]')?.textContent, go: !!document.querySelector('#modal.on [data-a=avGo]') }));
+  ok(fv.av && fv.n === '1' && !fv.go, '투표 중에 들어온 사람도 같은 창 · 지금 표 수 · 확정 버튼 없음 ' + JSON.stringify(fv));
+  ALL.push(['F', F]);
   await A.click('#modal.on [data-a=avCancel]'); await A.waitForTimeout(1500);
   const cn = await Promise.all(ALL.map(([, P]) => P.$('#modal.on .av')));
   ok(D().status === 'closed' && cn.every((x) => !x) && JSON.stringify([be.db.meta.todayDraft.blue, be.db.meta.todayDraft.red, be.db.meta.todayDraft.ai]) === before, '취소: 모두의 창 닫힘 · 팀·기준 그대로');
