@@ -2,7 +2,7 @@
 import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, settings, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
 import { evalLineup, bestDuo, todayG, adjWr, sk, SC_MAX, mtLimits, AI_SPLITS } from './stats.js';
-import { openAiVote } from './aivote.js';
+import { openAiVote, aiVoteLive } from './aivote.js';
 import { notify } from './hook.js';
 import { seriesUsed, matchCard } from './app.js';
 import { sysChat } from './social.js';
@@ -559,8 +559,18 @@ act('tMenu', (d, el) => { el.closest('.td-acts')?.classList.toggle('mopen'); });
 document.addEventListener('click', (e) => { const o = document.querySelector('.td-acts.mopen'); if (o && !e.target.closest?.('[data-a=tMenu]')) o.classList.remove('mopen'); });
 // AI 추천(2026-12-18): 바로 바꾸지 않고 접속자 모두에게 투표 창을 연다(aivote.js). 기준 4가지를 미리 보고 함께 고른 뒤 연 사람이 확정
 const AI_SHORT = { tj: '탑·정글', tm: '탑·미드', tb: '탑·바텀', min: '최소차' };
+// 함께 보는 창 겹침 막기(2026-12-18): 라인 지원·AI 추천 투표·라인 주사위는 접속자 모두의 창을 바꾸므로, 하나가 진행 중이면 다른 것을 시작하지 않는다
+// (예: 라인 지원 창을 숨긴 사람이 주사위를 굴리면 다른 사람들의 지원 창이 주사위 창으로 바뀌어 지원하던 화면이 사라졌다). 막히면 이유를 알려 줌
+export function sharedBusy(me = '') {
+  const m = S.store?.data?.meta || {}, now = S.store?.serverNow?.() || Date.now();
+  if (me !== 'board' && boardLive()) return '라인 지원이 진행 중이에요. 끝난 뒤에 해 주세요';
+  if (me !== 'ai' && aiVoteLive()) return 'AI 추천 투표 중이에요. 끝난 뒤에 해 주세요';
+  if (me !== 'dice' && now < (+m.dice?.startAt || 0) + 6500) return '주사위가 굴러가는 중이에요. 잠시 뒤에 해 주세요';
+  return '';
+}
 act('tAi', () => {
   const dr = D(); if (!isFull(dr)) return toast('양 팀 10명을 모두 배치해 주세요');
+  const busy = sharedBusy('ai'); if (busy) return toast(busy);
   document.querySelector('.td-acts.mopen')?.classList.remove('mopen');
   openAiVote(LANES.map((_, i) => [dr.blue[i], dr.red[i]]));
 });
