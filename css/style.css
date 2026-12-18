@@ -2244,6 +2244,8 @@ body.lite .lp-card.mine .lp-ch em,body.lite .lp-my.sealed::after{animation:none!
 .lp-pgl button{width:100%;justify-content:flex-start;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lp-pgl button.old:not(.on){opacity:.55}
 .lp-pickh{margin:4px 0 0}
+/* PC(2026-12-18): 참가자 고르기 창을 넓혀 주라인 칸(탑·정글·미드·원딜·서폿·주라인 없음)을 한 줄에 — 서폿 칸이 아래로 밀리지 않게 */
+@media (min-width:900px){.sheet.tall.lp-setup{width:min(1180px,100%)}.lp-pick.lp-pick5{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);max-height:62vh}}
 @media (max-width:600px){.lp-pick.lp-pick5{grid-template-columns:minmax(0,1fr);max-height:52vh}.lp-pgl{flex-direction:row;flex-wrap:wrap}.lp-pgl button{width:auto}}
 
 /* ===== 라인 추첨 창(2026-12-13): 처음의 간단한 추첨(라인 줄마다 빛이 이름 사이를 돌다 멈춤)을 흑금으로 고급스럽게. 그림 없이 CSS만 =====
