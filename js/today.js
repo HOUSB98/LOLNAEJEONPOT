@@ -1,7 +1,8 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
 import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, settings, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
-import { evalLineup, bestDuo, aiBalance, todayG, adjWr, sk, SC_MAX, mtLimits, splitMsg, aiSplitNow, AI_SPLITS } from './stats.js';
+import { evalLineup, bestDuo, todayG, adjWr, sk, SC_MAX, mtLimits, AI_SPLITS } from './stats.js';
+import { openAiVote } from './aivote.js';
 import { notify } from './hook.js';
 import { seriesUsed, matchCard } from './app.js';
 import { sysChat } from './social.js';
@@ -9,7 +10,7 @@ import { boardLive, talkOf, talkIcon } from './board.js';
 import { champInfo, ciReset } from './chinfo.js';
 
 const five = () => ['', '', '', '', ''];
-const blank = () => ({ blue: five(), red: five(), winner: '', champs: { blue: five(), red: five() }, bans: { blue: five(), red: five() }, kda: {}, newSeries: false, at: '', more: false });
+const blank = () => ({ blue: five(), red: five(), winner: '', champs: { blue: five(), red: five() }, bans: { blue: five(), red: five() }, kda: {}, newSeries: false, at: '', more: false, ai: '', aiRid: '' });
 const remoteDraft = () => S.store?.data?.meta?.todayDraft || null;
 let draftUpdatedAt = 0;
 let draftBase = null;
@@ -18,7 +19,7 @@ function draftState(d) {
   return JSON.stringify({
     blue: d.blue, red: d.red, winner: d.winner || '',
     champs: d.champs, bans: d.bans, kda: d.kda || {},
-    newSeries: !!d.newSeries, at: d.at || '', more: !!d.more, gw: !!d.gw
+    newSeries: !!d.newSeries, at: d.at || '', more: !!d.more, gw: !!d.gw, ai: d.ai || '', aiRid: d.aiRid || ''
   });
 }
 
@@ -40,7 +41,7 @@ function mergeDraftChanges(base, local, remote) {
     arr('bans', side);
   });
 
-  const scalars = ['winner', 'newSeries', 'at', 'more', 'gw']; // gw: 옛 문파전 표시(문파 기능은 없앴고, 옛 경기를 고칠 때 값만 그대로 둔다)
+  const scalars = ['winner', 'newSeries', 'at', 'more', 'gw', 'ai', 'aiRid']; // gw: 옛 문파전 표시(문파 기능은 없앴고, 옛 경기를 고칠 때 값만 그대로 둔다)
   scalars.forEach((k) => {
     const b = base?.[k], l = local?.[k], r = remote?.[k];
     if (l !== b) next[k] = l;
@@ -142,11 +143,29 @@ const keep = () => {
   refresh();
 };
 const toLocal = (at) => { const d = new Date(at - new Date().getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
-export function setDraftTeams(blue, red) {
-  D(); draft = { ...blank(), blue: [...blue, ...five()].slice(0, 5), red: [...red, ...five()].slice(0, 5) };
+// ai: AI 팀 나누기 기준(tj·tm·tb·min). 비어 있으면 색감 효과·연결선이 꺼진 상태(라인 지원으로 새 라인업이 들어오면 비움, 2026-12-18)
+export function setDraftTeams(blue, red, ai = '') {
+  D(); draft = { ...blank(), blue: [...blue, ...five()].slice(0, 5), red: [...red, ...five()].slice(0, 5), ai };
   draftUpdatedAt = Date.now(); draft.updatedAt = draftUpdatedAt;
   localStorage.setItem(dkey(), JSON.stringify(draft)); syncDraft();
 }
+// AI 추천 투표 결과 반영(aivote.js): 라인별 두 사람이 같으면 진영만 바꾸고(챔피언도 사람을 따라감), 다르면 그 라인을 결과대로 채운다.
+// 기준(ai)과 투표 번호(aiRid)를 같이 적어, 여러 기기가 반영해도 한 번만(같은 aiRid면 그대로). sync: 공용 라인업(meta/todayDraft)에도 보냄
+export function applyAiDraft(blue, red, k, rid, sync) {
+  const d = D(); if (edit) return false;
+  if (d.aiRid === rid && d.ai === k && LANES.every((_, i) => d.blue[i] === blue[i] && d.red[i] === red[i])) { if (sync === 'force') syncDraft(); return false; }
+  LANES.forEach((_, i) => {
+    if (d.blue[i] === blue[i] && d.red[i] === red[i]) return;
+    if (d.blue[i] === red[i] && d.red[i] === blue[i]) { [d.blue[i], d.red[i]] = [d.red[i], d.blue[i]]; [d.champs.blue[i], d.champs.red[i]] = [d.champs.red[i], d.champs.blue[i]]; return; }
+    d.blue[i] = blue[i]; d.red[i] = red[i]; d.champs.blue[i] = ''; d.champs.red[i] = '';
+  });
+  d.ai = k; d.aiRid = rid;
+  draftUpdatedAt = Date.now(); d.updatedAt = draftUpdatedAt;
+  localStorage.setItem(dkey(), JSON.stringify(d));
+  if (sync) syncDraft();
+  return true;
+}
+export const draftNow = () => D(); // aivote.js: 지금 라인업 읽기
 // 리플레이 분석 결과를 입력 화면에 채운다(저장은 사용자가 확인 후 직접)
 export function importDraft(x) {
   D(); draft = { ...blank(), ...x, more: true };
@@ -178,7 +197,7 @@ page('today', {
     const any = d.blue.some(Boolean) || d.red.some(Boolean), pb = any ? Math.round(ev.pBlue * 100) : 50;
     const filled = [...d.blue, ...d.red].filter(Boolean).length;
     const full = isFull(d);
-    const mt = (MT.tier = full ? tierOf(ev) : ''), ss = serScore(sr, d);
+    const mt = (MT.tier = full && (edit || d.ai) ? tierOf(ev) : ''), ss = serScore(sr, d);
     // 우세 팀(점수 합이 더 높은 팀 = 예상 승률이 더 높은 팀): 10명이 다 차고 점수가 다를 때만. 차이가 클수록 빛이 진해진다(--wi 0.35~1)
     const fav = full && pb !== 50 ? (pb > 50 ? 'blue' : 'red') : '', wi = Math.min(1, Math.max(0.35, (Math.max(pb, 100 - pb) - 50) / 30));
     // 팀 합 소통(보여 주기만, 팀 짜기에는 안 씀): 고른 사람들의 합 · 몇 명이 골랐는지. 아무도 안 골랐으면 표시 안 함
@@ -198,7 +217,7 @@ page('today', {
     const winBtn = (side) => (edit ? '' : `<button class="sb-win ${side}" data-a="tWinSave" data-w="${side}" ${full ? '' : 'disabled'} title="${full ? `${side === 'blue' ? '블루' : '레드'} 승리로 경기 결과 저장(확인 창이 한 번 떠요)` : '10명을 모두 배치하면 저장할 수 있어요'}">${ic('rank')}${side === 'blue' ? '블루' : '레드'} 승리</button>`);
     const duo = (side) => { const b = bestDuo(d[side], st); return b ? `<span class="${side}">${gname(b.a)} + ${gname(b.b)} <b class="mono">${pct(b.w, b.g)}%</b> <small>${b.g}판</small></span>` : `<span class="mut">${side === 'blue' ? '블루' : '레드'} — 함께한 기록 부족</span>`; };
     return `<div class="h2row td-h" data-k="hd"><h1>${ic('today')}${edit ? `경기 수정 <span class="mono">#${st.MI[edit.id]?.no ?? ''}</span>` : '팀 구성하기'}</h1><span class="tag ${full ? 'ok' : ''}">${filled}/10 배치</span>${mt ? `<span class="mt-tag mt-${mt}" title="${MTT[mt].tip}"><em>${MTT[mt].k}</em>${MTT[mt].ko}</span>` : ''}<span class="grow"></span><span class="td-acts">
-      ${edit ? '<a class="btn" href="#/matches">취소</a>' : `<button class="btn gold" data-a="tAi" ${full ? '' : 'disabled'} title="${full ? '라인은 그대로 두고 블루·레드를 다시 나눕니다 (관리 화면의 AI 팀 나누기 기준에 맞춰, 그중 점수 차가 가장 작게)' : '10명을 모두 배치하면 쓸 수 있어요'}">${ic('bolt')}AI<span class="m-hide"> 추천</span></button><button class="btn gold gbtn ${boardLive() ? 'bd-on' : ''}" data-a="tBoard" title="라인 지원: 모두 함께 원하는 라인 고르기 → 몰린 라인은 추첨">${ic('users')}<span><span class="n-hide">라인 </span>${boardLive() ? '지원 중' : '지원'}</span></button><button class="btn gold" data-a="tDice">${ic('dice')}<span class="n-hide">라인 </span>주사위</button><span class="td-sub"><button class="btn td-mini" data-a="tSwap" title="블루·레드 진영 교체" aria-label="진영 교체">${ic('swap')}<span class="td-mt">진영 교체</span></button><button class="btn td-mini td-clr" data-a="tClear" title="라인업과 입력 내용 비우기" aria-label="비우기">${ic('trash')}<span class="td-mt">비우기</span></button></span><button class="btn td-mini td-more" data-a="tMenu" aria-label="더 보기" title="AI 추천 · 진영 교체 · 비우기">⋯</button>`}</span></div>
+      ${edit ? '<a class="btn" href="#/matches">취소</a>' : `<button class="btn gold ai-btn${full && !d.ai ? ' ai-nudge' : ''}${d.ai ? ' ai-set' : ''}" data-a="tAi" ${full ? '' : 'disabled'} title="${full ? '접속자 모두에게 AI 추천 창이 열려요: 기준 4가지(탑·정글 / 탑·미드 / 탑·바텀 / 점수 최소차)를 미리 보고 함께 투표 → 연 사람이 확정(30초가 지나면 가장 많이 고른 기준)' : '10명을 모두 배치하면 쓸 수 있어요'}">${ic('bolt')}AI<span class="m-hide"> ${d.ai ? '· ' + (AI_SHORT[d.ai] || '추천') : '추천'}</span></button>${full && !d.ai ? '<span class="ai-tip" aria-hidden="true">기준을 골라 팀을 나눠 보세요</span>' : ''}<button class="btn gold gbtn ${boardLive() ? 'bd-on' : ''}" data-a="tBoard" title="라인 지원: 모두 함께 원하는 라인 고르기 → 몰린 라인은 추첨">${ic('users')}<span><span class="n-hide">라인 </span>${boardLive() ? '지원 중' : '지원'}</span></button><button class="btn gold" data-a="tDice">${ic('dice')}<span class="n-hide">라인 </span>주사위</button><span class="td-sub"><button class="btn td-mini" data-a="tSwap" title="블루·레드 진영 교체" aria-label="진영 교체">${ic('swap')}<span class="td-mt">진영 교체</span></button><button class="btn td-mini td-clr" data-a="tClear" title="라인업과 입력 내용 비우기" aria-label="비우기">${ic('trash')}<span class="td-mt">비우기</span></button></span><button class="btn td-mini td-more${full && !d.ai ? ' ai-nudge' : ''}" data-a="tMenu" aria-label="더 보기" title="AI 추천 · 진영 교체 · 비우기">⋯</button>`}</span></div>
     <section class="arena">
       <div class="scorebar" data-k="sb" style="--wi:${fav ? wi.toFixed(2) : 0}"><div class="sb blue${fav === 'blue' ? ' fav' : ''}">${fav === 'blue' ? FAV_RING : ''}<small>BLUE TEAM</small><b class="mono" data-live="bs" title="팀 점수 = 다섯 명 라인 점수 합(바텀도 원딜·서폿 그대로 더함)">${ev.bs.toFixed(1)}</b><span><em class="sb-hap">5명 합</em><i class="sb-dot"> · </i>평균 MMR ${ev.mmrB ? Math.round(ev.mmrB) : '—'}</span>${tkSum(d.blue)}${winBtn('blue')}</div>
         <div class="sb-mid">${winRing(pb, full, any, filled, wi)}${mt ? mtIn(mt) : ''}${ss ? `<i class="sb-vs ser" title="이 시리즈(같은 열 명) ${ss.n}판 결과 · 다음은 ${ss.n + 1}번째 판" aria-label="시리즈 블루 ${ss.b} 대 레드 ${ss.r}"><b class="${ss.b > ss.r ? 'lead' : ''}">${ss.b}</b><span>:</span><b class="${ss.r > ss.b ? 'lead' : ''}">${ss.r}</b></i>` : '<i class="sb-vs" aria-hidden="true">VS</i>'}</div>
@@ -335,6 +354,7 @@ function serScore(sr, d) {
 // 10명이 다 차면 팀 점수 합 차이로 단계를 정한다. 0점 = 균형(흰·검 고요), MT_CLOSE 이하 = 접전(정마대전 매화·마교), 그 사이 = 우세(연노랑·연주황 햇살), MT_CHAL 이상 = 도전(사파이어·루비 열기).
 // 단계가 바뀌면 두 한자가 양쪽에서 날아와 예상 승률 원 가운데서 부딪히고, 부딪히는 순간(MT_HIT) 화면 색(#main data-mt)·분위기 입자가 함께 바뀐다.
 // 라인업은 모두가 같이 보므로(meta/todayDraft) 접속자 모두 같은 때 바뀐다. 라인 지원 창이 떠 있는 동안은 미뤘다가 창이 닫히면 진행(board.js 라인업 확인 → 모두 같이 닫힘)
+// 2026-12-18: 라인업에 AI 기준(draft.ai)이 있어야 단계·색감 효과가 켜진다(라인 지원으로 막 들어온 라인업은 꺼진 채, AI 추천 투표가 확정되는 순간 모두 같이 연출 — aivote.js). 경기 수정 화면은 항상
 // 문턱은 20점 만점 때 3·10점 → 최대 점수에 맞춰 늘림(sk). 2026-12-15: 관리 화면에서 바꿀 수 있음(meta/settings.mtClose·mtChal, 정할 때의 최대 점수 mtSm 기준)
 // 2026-12-15: 접전과 도전 사이(예전엔 연출 없음)에 '우세(優勢)' 단계 추가 — 연노랑·연주황 햇살
 const MT_HIT = 540;
@@ -362,9 +382,13 @@ const mtIn = (t) => `<div class="mtin mt-${t}" aria-hidden="true"><b class="mti-
 // tier: 지금 라인업의 단계 · k: 마지막으로 연출을 시작한 단계 · shown: 화면 색이 지금 바뀌어 있는 단계 · wait: 라인 지원 창 때문에 미룬 중 · cue: 다음 연출은 소리도(모두 같이 닫힘)
 const MT = { tier: '', k: '', shown: '', t: 0, h: 0, font: false, wait: false, cue: false };
 export function mtCue() { MT.cue = true; }
+// AI 추천 확정(aivote.js): 같은 단계여도 연출을 처음부터 다시(효과음 포함)
+export function mtReplay() { MT.k = ''; MT.cue = true; }
+export function tierOfGap(g) { mtSync(); g = Math.abs(g); return g < 0.05 ? 'even' : g <= MT_CLOSE ? 'close' : g >= MT_CHAL ? 'chal' : 'lead'; }
+export const tierName = (t) => MTT[t] || null;
 const mtMuted = () => { try { return localStorage.getItem('naejeon:mtmute') === '1'; } catch { return false; } };
 act('tMtSnd', (d, el) => { const m = !mtMuted(); try { localStorage.setItem('naejeon:mtmute', m ? '1' : '0'); } catch {} el.innerHTML = ic(m ? 'mute' : 'sound'); el.setAttribute('aria-pressed', m ? 'false' : 'true'); if (!m) mtSound(MT.tier || 'even'); toast(m ? '연출 효과음을 껐어요' : '연출 효과음을 켰어요'); });
-const boardUp = () => !!document.querySelector('#modal.on .lp');
+const boardUp = () => !!document.querySelector('#modal.on .lp, #modal.on .av'); // 라인 지원 창·AI 추천 투표 창
 // 라인 지원 창이 닫히면(라인업 확인·Esc 등 어떤 방법이든) 미뤄 둔 연출을 진행
 new MutationObserver(() => { if (MT.wait && !boardUp() && S.page === 'today') { MT.wait = false; mtAfter(false); } }).observe(document.getElementById('modal'), { attributes: true, attributeFilter: ['class'] });
 // 화면 색·분위기 입자를 단계 k로 바꾼다. fade: 새 입자를 서서히(부딪히는 순간), 아니면 바로(다시 그린 뒤 맞춤)
@@ -379,13 +403,13 @@ function mtApply(k, fade) {
   a.insertAdjacentHTML('afterbegin', `<div class="mtfx${fade ? ' fresh' : ''}" data-k="${k}" aria-hidden="true">${MT_EDGE}${MT_FX[k]}</div>`);
   if (fade) { const f = a.firstElementChild; requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('fresh'))); }
 }
-// 2026-12-16 팀 나누기 기준 연결선: 관리 > 'AI 팀 나누기 기준'이 정해져 있고 10명이 다 찼을 때, 그 기준의 두 묶음(예: 탑+바텀 / 정글+미드)
+// 2026-12-16 팀 나누기 기준 연결선: 라인업의 AI 기준(draft.ai, 2026-12-18부터 AI 추천 투표로 정함)이 묶음 기준(tj·tm·tb)이고 10명이 다 찼을 때, 그 기준의 두 묶음(예: 탑+바텀 / 정글+미드)
 // 중 각 팀이 강한 묶음의 두 칸을 팀 색으로 빛내고, 팀 바깥쪽 가장자리로 두 칸을 잇는 빛나는 선(흐르는 빛 점 + 처음 한 번 그려지는 연출)을 긋는다.
 // 지금 라인업(손으로 바꾼 것 포함)으로 매번 계산. 한 팀이 두 묶음 다 강하면 그 팀의 더 강한 묶음 하나만. 세기는 항상 같음
 const SP = { sig: '', ro: null };
 const SP_ROW = { top: 0, jg: 1, mid: 2, bot: 3 };
 function splitPlan() {
-  const d = D(), st = S.st, k = aiSplitNow(st);
+  const d = D(), st = S.st, k = AI_SPLITS[d.ai] ? d.ai : '';
   if (!k || !isFull(d)) return null;
   const ev = evalLineup(d.blue, d.red, st), L = ev.lanes;
   const u = (g, side) => { const f = side === 'blue' ? 'bs' : 'rs'; return g === 'bot' ? (L[3][f] + L[4][f]) / 2 : L[SP_ROW[g]][f]; };
@@ -578,20 +602,12 @@ act('tKda', (d, el) => {
 // 휴대폰 팀 구성 머리(2026-12-07): 지원·주사위만 크게 두고 AI 추천·진영 교체·비우기는 ⋯ 안에(PC는 그대로 한 줄)
 act('tMenu', (d, el) => { el.closest('.td-acts')?.classList.toggle('mopen'); });
 document.addEventListener('click', (e) => { const o = document.querySelector('.td-acts.mopen'); if (o && !e.target.closest?.('[data-a=tMenu]')) o.classList.remove('mopen'); });
-// AI 추천: 라인별 두 사람은 그대로, 블루/레드만 다시 나눈다(챔피언 선택도 사람을 따라간다)
+// AI 추천(2026-12-18): 바로 바꾸지 않고 접속자 모두에게 투표 창을 연다(aivote.js). 기준 4가지를 미리 보고 함께 고른 뒤 연 사람이 확정
+const AI_SHORT = { tj: '탑·정글', tm: '탑·미드', tb: '탑·바텀', min: '최소차' };
 act('tAi', () => {
   const dr = D(); if (!isFull(dr)) return toast('양 팀 10명을 모두 배치해 주세요');
-  const r = aiBalance(LANES.map((_, i) => [dr.blue[i], dr.red[i]]), S.st);
-  if (!r) return;
-  const sm = splitMsg(r.split) ? ' · ' + splitMsg(r.split) : '';
-  if (!r.swaps) return toast(`이미 ${r.split && !r.split.fail ? '기준에 맞는' : '가장 균형 잡힌'} 배치예요 · 점수 차 ${r.diff.toFixed(1)}${sm}`);
-  LANES.forEach((_, i) => {
-    if (r.blue[i] === dr.blue[i]) return;
-    [dr.blue[i], dr.red[i]] = [dr.red[i], dr.blue[i]];
-    [dr.champs.blue[i], dr.champs.red[i]] = [dr.champs.red[i], dr.champs.blue[i]];
-  });
-  keep(); burst(innerWidth / 2, innerHeight / 3, 60);
-  toast(`AI 추천 배치 · 점수 ${r.bs.toFixed(1)} : ${r.rs.toFixed(1)} (차이 ${r.diff.toFixed(1)})${sm}`);
+  document.querySelector('.td-acts.mopen')?.classList.remove('mopen');
+  openAiVote(LANES.map((_, i) => [dr.blue[i], dr.red[i]]));
 });
 act('tSwap', () => { const dr = D(); [dr.blue, dr.red] = [dr.red, dr.blue]; [dr.champs.blue, dr.champs.red] = [dr.champs.red, dr.champs.blue]; [dr.bans.blue, dr.bans.red] = [dr.bans.red, dr.bans.blue]; if (dr.winner) dr.winner = dr.winner === 'blue' ? 'red' : 'blue'; keep(); });
 act('tClear', () => { if (confirm('라인업과 입력 내용을 모두 비울까요?')) { draft = blank(); keep(); } });
@@ -658,7 +674,7 @@ async function saveMatch(d, btn) {
   sysChat(`경기 기록 · ${dr.winner === 'blue' ? '블루' : '레드'} 승리 (${m[dr.winner].map((p) => S.st.P[p]?.name).join(', ')})`);
   notify('match', id); // 디스코드 알림(연동 서버가 설정돼 있을 때만)
   lastSaved = id;
-  draft = { ...blank(), blue: dr.blue, red: dr.red }; // 같은 팀으로 다음 판을 바로 기록할 수 있게 라인업은 유지
+  draft = { ...blank(), blue: dr.blue, red: dr.red, ai: dr.ai || '', aiRid: dr.aiRid || '' }; // 같은 팀으로 다음 판을 바로 기록할 수 있게 라인업은 유지(AI 기준·색감 효과도 그대로)
   keep(); window.scrollTo(0, 0); document.getElementById('main').scrollTop = 0;
 }
 act('tSave', saveMatch);

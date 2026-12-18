@@ -5,12 +5,11 @@ import { gname, S, act, go, isAdmin, esc, modal, closeModal, mh, toast, burst, r
 import { confirmPin, xevTake, xevGive } from './gacha.js';
 import { recruitIds } from './recruit.js'; // 오늘 내전 모집 참가자(라인 지원 참가자로 미리 골라 둠)
 import { setDraftTeams, placedIds, mtCue } from './today.js';
-import { aiBalance, splitMsg } from './stats.js';
 import { notify, softErr } from './hook.js';
 import { ntPush } from './mknote.js'; // 라인 추첨 결과 알림
 const soft = (w) => softErr(w, import.meta.url); // 고정권 돌려주기 실패는 오류 보고
 import { sysChat, nick, cid } from './social.js';
-// 강제 마감·취소·AI 추천은 게시자(연 사람의 브라우저)와 관리자만 할 수 있다.
+// 강제 마감·취소는 게시자(연 사람의 브라우저)와 관리자만 할 수 있다.
 // owner가 없는 예전 게시물은 연 사람 닉네임으로 비교한다(닉네임도 없으면 누구나).
 const isOwner = (d) => !d || isAdmin() || (d.owner ? d.owner === cid : !d.by || d.by === '익명' || d.by === nick());
 
@@ -252,9 +251,9 @@ function finalHTML(d) {
       ${LANES.map((l, i) => `<span class="lf-l" style="--lc:${COLOR[l]}">${LANE_ICON[l]}${LANE_NAME[l]}</span>${cell(d.result?.[l]?.[0], 'blue', i * 2)}${cell(d.result?.[l]?.[1], 'red', i * 2 + 1)}`).join('')}</div>
     ${d.left?.length ? `<p class="mut center">대기: ${d.left.map((x) => esc(nm(x))).join(', ')}</p>` : ''}
     ${(() => { const { win, lose } = luckDelta(d.steps), reset = win.filter((id) => (luckDoc().rid === d.rid ? (luckDoc().last || []).some((c) => c.id === id && c.to === 0) : missOf(id) > 0)); return lose.length || reset.length ? `<p class="lf-luck center">${ic('target')}1지망 보정 · ${lose.length ? `다음 1지망 확률 증가: ${lose.map((x) => { const L = luckDoc(), applied = L.rid === d.rid, c = applied ? (L.last || []).find((y) => y.id === x) : null, max = applied ? c && c.from >= LUCK_MAX : missOf(x) >= LUCK_MAX; return esc(nm(x)) + (max ? '(최대 유지)' : ''); }).join(', ')}` : ''}${lose.length && reset.length ? ' · ' : ''}${reset.length ? `초기화: ${reset.map((x) => esc(nm(x))).join(', ')}` : ''}</p>` : ''; })()}
-    <p class="hint center"><em class="lf-tag">N지망</em> 몇 지망으로 들어갔는지 (·추첨: 몰려서 뽑힘) · <em class="lf-tag">배치</em> 상관없음·지망 실패·미지원으로 빈 자리에 들어감 · <em class="lf-tag">${ic('lock', 'ie')}고정</em> 라인 고정으로 추첨 없이 배치 · 진영·자리 교체는 라인업에서 끌어다 놓으면 됩니다</p>
-    ${d.ai ? `<p class="lf-ai center">${ic('bolt')}AI 추천 배치 · 점수 <b class="blue">${(+d.ai.bs).toFixed(1)}</b> : <b class="red">${(+d.ai.rs).toFixed(1)}</b> (차이 ${(+d.ai.diff).toFixed(1)})${d.ai.sm ? `<br><small class="mut">${esc(d.ai.sm)}</small>` : ''}</p>` : ''}
-    <div class="lp-foot center"><button class="btn gold" data-a="bdAi" ${LANES.every((l) => d.result?.[l]?.[0] && d.result?.[l]?.[1]) ? '' : 'disabled title="빈 자리가 있으면 쓸 수 없어요"'}>${ic('bolt')}AI 추천</button><button class="btn pri" data-a="bdLineup" title="모든 접속자의 창이 같이 닫히고 팀 구성하기로 이동해요">${ic('today')}라인업 확인</button></div>`;
+    <p class="hint center"><em class="lf-tag">N지망</em> 몇 지망으로 들어갔는지 (·추첨: 몰려서 뽑힘) · <em class="lf-tag">배치</em> 상관없음·지망 실패·미지원으로 빈 자리에 들어감 · <em class="lf-tag">${ic('lock', 'ie')}고정</em> 라인 고정으로 추첨 없이 배치 · 진영·자리 교체는 팀 구성하기에서 끌어다 놓으면 됩니다</p>
+    <p class="lf-ai center">${ic('bolt')}블루·레드 나누기는 팀 구성하기의 <b>AI 추천</b>에서 함께 골라요</p>
+    <div class="lp-foot center"><button class="btn pri" data-a="bdLineup" title="모든 접속자의 창이 같이 닫히고 팀 구성하기로 이동해요">${ic('today')}라인업 확인</button></div>`;
 }
 // 다시 그리기: 바뀐 게 없으면 화면을 건드리지 않고, 누르고 있는 동안(손가락·마우스가 눌린 사이)에는 미뤘다가 뗀 뒤에 그린다
 // (여럿이 동시에 고를 때 누르는 사이에 카드가 새로 그려지면 클릭이 사라져 한 번에 안 눌리던 문제)
@@ -284,8 +283,8 @@ function morphKids(a, b, depth) {
   });
 }
 function morph(el, html) { const t = document.createElement('template'); t.innerHTML = html; morphKids(el, t.content, 3); }
-// 라인 지원 창이 떠 있는 동안 뒤 화면의 움직임(시즌 눈·장식·카드 효과)을 멈춰 고르는 동안 끊기지 않게(body.bd-open, 창을 닫으면 다시 움직임)
-{ const mEl = document.getElementById('modal'); if (mEl) new MutationObserver(() => document.body.classList.toggle('bd-open', mEl.classList.contains('on') && !!mEl.querySelector('.lp-sheet'))).observe(mEl, { attributes: true, attributeFilter: ['class'] }); }
+// 라인 지원 창·AI 추천 투표 창이 떠 있는 동안 뒤 화면의 움직임(시즌 눈·장식·카드 효과)을 멈춰 고르는 동안 끊기지 않게(body.bd-open, 창을 닫으면 다시 움직임)
+{ const mEl = document.getElementById('modal'); if (mEl) new MutationObserver(() => document.body.classList.toggle('bd-open', mEl.classList.contains('on') && !!mEl.querySelector('.lp-sheet, .av-sheet'))).observe(mEl, { attributes: true, attributeFilter: ['class'] }); }
 for (const [ev, on] of [['pointerdown', 1], ['pointerup', 0], ['pointercancel', 0]]) document.addEventListener(ev, (e) => {
   if (on) { if (e.target.closest?.('#modal.on .lp')) BD.hold = true; return; }
   if (!BD.hold) return;
@@ -559,7 +558,7 @@ act('bdShut', async () => {
   closeModal();
 });
 // 라인업 확인(누구나): 판에 goAt(지금 + GO_LEAD)을 적으면 모든 접속자가 그 서버 시각에 함께 창을 닫고 팀 구성하기로 간다(어느 화면에 있든).
-// 팀 구성하기에서는 창이 닫히는 순간 미뤄 둔 균형·접전·도전 연출이 진행된다(today.js mtAfter). 이미 누가 눌렀으면 다시 적지 않는다
+// 새 라인업은 AI 기준이 없어 색감 효과 없이 시작하고, 팀 구성하기의 AI 추천 투표가 확정될 때 연출된다(aivote.js, 2026-12-18). 이미 누가 눌렀으면 다시 적지 않는다
 const GO_LEAD = 700, GO_STALE = 20e3;
 act('bdLineup', async (_, btn) => {
   const d = cur();
@@ -753,24 +752,6 @@ async function play(d) {
   await wait(end - now());
   if (alive()) finish(el, d);
 }
-// AI 추천: 라인별 두 사람은 그대로 두고 블루/레드만 다시 나눈다(관리 화면 'AI 팀 나누기 기준' settings.aiSplit, stats.js aiBalance).
-// 결과는 meta/board에 적어 모든 화면에 같이 보이고, 라인업에 이미 반영됐으면 라인업도 바꾼다.
-act('bdAi', async () => { // 최종 결과 창의 AI 추천: 누구나(2026-12-14, 예전엔 연 사람만)
-  const d = cur(); if (!d?.result) return;
-  const r = aiBalance(LANES.map((l) => [d.result[l]?.[0], d.result[l]?.[1]]), S.st);
-  if (!r) return toast('빈 자리가 있으면 AI 추천을 쓸 수 없어요');
-  const result = Object.fromEntries(LANES.map((l, i) => [l, [r.blue[i], r.red[i]]]));
-  const sm = splitMsg(r.split), ai = { bs: r.bs, rs: r.rs, diff: r.diff, sm };
-  let next = null;
-  try { next = await S.store.tx('meta', 'board', (x) => (x && x.rid === d.rid && !x.goAt ? { ...x, result, ai } : null)); } catch (e) { return toast('AI 추천 실패: ' + (e.code || e.message)); }
-  if (!next) return;
-  if (S.store.mode === 'local') next = cur(); // 체험 모드의 tx는 true/false만 돌려준다
-  if (next.status === 'done') { setDraftTeams(r.blue, r.red); if (S.page === 'today') refresh(); }
-  const el = view(); if (el && BD.playing !== d.rid) { el.classList.remove('drawing'); el.innerHTML = finalHTML(next); }
-  sfx('lock'); burst(innerWidth / 2, innerHeight / 3, 80);
-  toast((r.swaps ? `AI 추천 배치 · 점수 차 ${r.diff.toFixed(1)}` : `이미 ${r.split && !r.split.fail ? '기준에 맞는' : '가장 균형 잡힌'} 배치예요 · 점수 차 ${r.diff.toFixed(1)}`) + (sm ? ' · ' + sm : ''));
-  sysChat(`AI 추천 배치 · 블루 ${r.blue.map(nm).join('/')} vs 레드 ${r.red.map(nm).join('/')} (점수 차 ${r.diff.toFixed(1)}${sm ? ' · ' + sm : ''})`);
-});
 act('bdSkip', () => { BD.skipped = true; finish(view(), BD.d || cur()); });
 act('bdClose', () => closeModal());
 // 1지망 결과로 보정 횟수를 고친다: 1지망 라인에 들어간 사람 → 0, 1지망 추첨에서 떨어진 사람 → +1(최대 3).

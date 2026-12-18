@@ -8,6 +8,7 @@ import { initSocial, renderChat, renderPresence, onMeta, chatStartsOpen, online 
 import { duoRank, dayKey, szCur, szList, szName, szShort, szNo, szMonths, normLog, SC_MAX, seasonCompute, ovrOf } from './stats.js';
 import { watchDice } from './dice.js';
 import { watchBoard, boardLive, boardNow } from './board.js';
+import { watchAiVote } from './aivote.js';
 import { orbHTML, orbMount, orbSweep, orbIdx, size as orbSize } from './home.js'; // 홈 가운데 스킨 구
 import './players.js';
 import './finder.js';
@@ -1030,6 +1031,7 @@ function onStore(c) {
     if (ch.settings) ntSync();
     if (ch.dice) watchDice();
     if (ch.board || ch.luck) watchBoard(); // 1지망 보정이 바뀌면 열려 있는 라인 지원 화면의 확률도 다시 그린다
+    if (ch.aivote) watchAiVote(); // AI 추천 투표 창(모두 같은 화면 · 확정되면 같이 팀 구성하기로)
     if (ch.board && S.page === 'home') refresh(); // 홈 '오늘의 내전' 칸·'지금 할 일' 버튼(바뀐 칸만)
     if ((ch.luck || ch.kicks) && S.page === 'admin') refresh(); // 강퇴 목록(관리 > 설정)도 다른 기기에서 바뀌면 다시 그림
     if (ch.settings || ch.kicks) onMeta();
@@ -1151,7 +1153,7 @@ window.NP_OK = 1; // index.html의 시작 확인(이 줄까지 왔다면 모든 
   await loginGate(); // 로그인(js/login.js): 등록된 선수 이름 + 본인 PIN. 어느 화면 주소로 들어와도 여기서 먼저 막는다
   maintWatch(); // 열어 둔 화면도 폐쇄(MAINT)가 켜지면 스스로 막힌다(옛 화면·저장된 옛 페이지로 들어온 경우 대비)
   await SEASON.ready; // 시즌이 아니면 바로 끝난다. 시즌이면 시작 화면 장식 전에 받아 둔다(DB 연결과 동시에 받으므로 보통 기다리지 않는다)
-  metaDiff(); up = true; watchDice(true); watchBoard(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
+  metaDiff(); up = true; watchDice(true); watchBoard(true); watchAiVote(true); watchPosts(true); initShell(); mountRecruit(); initSocial(); SEASON.x?.initXmas(); SEASON.n?.initNewYear(); loadChamps();
   offPause(); preloadCss(); // 선수 카드·팀 구성·가챠 전용 스타일은 첫 화면이 뜬 뒤 한가할 때 미리 받는다
   checkPause(); closedCheck(); if (MAINT) maintBar(); giftCheck(); votePop(); scorePop(); mePop();
   ntSync(); setInterval(ntSync, 15e3); // 로그인·로그아웃은 화면을 다시 그리지 않을 수 있어 15초마다 확인(같으면 아무것도 안 함)
