@@ -2045,8 +2045,12 @@ body.np-locked{overflow:hidden}
 .np-login.go{pointer-events:none}
 .np-login.go .lg-card{animation:lgSink .55s cubic-bezier(.55,0,.75,.2) both}
 @keyframes lgSink{to{opacity:0;transform:translateY(26px) scale(.97);filter:blur(2px)}}
-.np-login.go .lg-world{animation:lgRise 2.1s .3s cubic-bezier(.62,0,.22,1) both}
-.np-login.go .lg-far{animation:lgRiseFar 2.1s .3s cubic-bezier(.62,0,.22,1) both}
+.np-login.go .lg-world{animation:lgRise 1.95s 1.5s cubic-bezier(.62,0,.22,1) both}
+.np-login.go .lg-far{animation:lgRiseFar 1.95s 1.5s cubic-bezier(.62,0,.22,1) both}
+/* PIN이 맞으면 칸이 가라앉은 자리에 '입장합니다' 한 번(단정한 글씨, 천천히 떠올랐다 사라짐) → 그 뒤 하늘이 올라감 */
+.lg-enter{position:absolute;left:0;right:0;top:50%;z-index:2;margin:-6vh 0 0;transform:translateY(-50%);text-align:center;color:#f4efe4;font:300 clamp(22px,2.6vw,30px)/1 var(--sans);letter-spacing:.42em;text-indent:.42em;text-shadow:0 0 24px rgba(255,226,170,.25);opacity:0;pointer-events:none}
+.np-login.go .lg-enter{animation:lgEnter 1.25s .35s ease both}
+@keyframes lgEnter{0%{opacity:0;transform:translateY(calc(-50% + 8px));filter:blur(3px)}30%,62%{opacity:1;transform:translateY(-50%);filter:none}100%{opacity:0;transform:translateY(calc(-50% - 10px));filter:blur(2px)}}
 @keyframes lgRise{from{transform:translateY(-160vh)}to{transform:translateY(0)}}
 @keyframes lgRiseFar{from{transform:translateY(-160vh)}to{transform:translateY(-110vh)}}
 .np-login.go .lg-glow{animation:none}
