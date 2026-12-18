@@ -479,6 +479,7 @@ const RAIL = [{ id: 'home', t: '홈', ic: 'home' }, { id: 'play', t: '내전', i
 const RAIL_CAT = {};
 (() => { const g = navGroups(); RAIL.forEach((c, i) => { c.items = g[i]?.items || []; c.items.forEach(([p]) => (RAIL_CAT[p] = c.id)); }); Object.entries(PARENT).forEach(([p, r]) => (RAIL_CAT[p] = RAIL_CAT[r])); RAIL_CAT.recap = 'stat'; RAIL_CAT.recruit = 'play'; })();
 // 왼쪽 메뉴 연결선: 지금 메뉴에서 금빛 선이 나와 메뉴와 본문 사이 틈에서 위아래로 갈라져 본문 옆을 따라 흐른다(PC만).
+// 관리·제작자(한 줄에 나란한 .side-mini)는 버튼이 아니라 그 줄의 오른쪽 끝에서 시작(관리에서 나온 선이 옆 제작자 버튼을 가로지르지 않게, 2026-12-18).
 // 다른 메뉴로 가면 선이 메뉴에서 새로 그려진다. 같은 메뉴에서 다시 그릴 때·창 크기·메뉴 접기·사이드바 스크롤은 자리만 옮긴다
 let NL = { p: '', k: '' };
 function navLine() {
@@ -486,7 +487,7 @@ function navLine() {
   const a = document.querySelector('#nav a.on, #side .side-mini a.on'), m = document.getElementById('main');
   if (innerWidth <= 860 || document.body.classList.contains('bare') || !a || !a.offsetParent) { g.classList.remove('on'); NL.k = ''; return; }
   const r = a.getBoundingClientRect(), mr = m.getBoundingClientRect(), side = document.getElementById('side').getBoundingClientRect();
-  const y = Math.round(r.top + r.height / 2), x0 = Math.round(r.right + 2), cx = Math.round(Math.max(side.right + 6, mr.left + parseFloat(getComputedStyle(m).paddingLeft) - 13)), H = innerHeight;
+  const y = Math.round(r.top + r.height / 2), x0 = Math.round((a.closest('.side-mini')?.getBoundingClientRect().right ?? r.right) + 2), cx = Math.round(Math.max(side.right + 6, mr.left + parseFloat(getComputedStyle(m).paddingLeft) - 13)), H = innerHeight;
   if (y < 0 || y > H) { g.classList.remove('on'); NL.k = ''; return; }
   const k = [x0, y, cx, H].join(','), p = a.dataset.p; if (k === NL.k && p === NL.p) return;
   const fresh = p !== NL.p; NL = { p, k };

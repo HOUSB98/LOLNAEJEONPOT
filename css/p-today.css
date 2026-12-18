@@ -244,18 +244,7 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 .orc.run .orc-calc{display:flex;animation:orcOut .3s 2.05s both}.orc.run .orc-calc u{animation:orcLoad 2.1s cubic-bezier(.3,.1,.5,1) both}
 @keyframes orcOut{to{opacity:0;visibility:hidden}}@keyframes orcLoad{to{transform:scaleX(1)}}
 .orc-res{display:flex;flex-direction:column;gap:12px;min-width:0}
-/* 예상 승률: 위 숫자 + 얇은 막대(가운데 50% 눈금) */
-.orc-bar{display:flex;flex-direction:column;gap:7px}
-.orc-bl{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font:700 11px var(--mono);letter-spacing:.14em}
-.orc-bl span{display:flex;align-items:baseline;gap:7px}.orc-bl .bl{color:var(--bl2)}.orc-bl .rl{color:var(--rd2)}
-.orc-bl b{font-size:22px;line-height:1;letter-spacing:0;color:#fff}
-.orc-bl .orc-lb{align-self:center}
-.orc-tr{position:relative;display:flex;height:8px;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.05)}
-.orc-tr>i{display:block;height:100%}
-.orc-tr .b{width:var(--p);background:linear-gradient(90deg,color-mix(in srgb,var(--blue) 45%,transparent),var(--bl2));box-shadow:0 0 12px -2px var(--blue)}
-.orc-tr .r{flex:1;margin-left:2px;background:linear-gradient(90deg,var(--rd2),color-mix(in srgb,var(--red) 45%,transparent))}
-.orc-tr .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;margin:0;background:rgba(255,255,255,.55)}
-.orc-why{display:flex;flex-wrap:wrap;gap:5px;font-size:11px}
+.orc-why{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:11px}.orc-why em{font-style:normal;margin-right:4px}
 .orc-why span{padding:2px 8px;border-radius:5px;border:1px solid var(--ol);background:rgba(255,255,255,.02);color:#aab1bd}
 .orc-why .blue{border-color:color-mix(in srgb,var(--blue) 45%,transparent);color:var(--bl2)}.orc-why .red{border-color:color-mix(in srgb,var(--red) 45%,transparent);color:var(--rd2)}
 /* 팀별 승리 플랜: 팀색 윗줄 · 단계 표시는 위 칸 색조(주의는 붉게, 참고는 흐리게) */
@@ -263,8 +252,8 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 .orc-t{--tc:var(--bl2);position:relative;min-width:0;padding:11px 13px 10px;border-radius:10px;border:1px solid var(--ol);background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 7%,transparent),rgba(0,0,0,.2) 55%)}
 .orc-t::before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:2px;border-radius:10px 10px 0 0;background:linear-gradient(90deg,var(--tc),color-mix(in srgb,var(--tc) 20%,transparent))}
 .orc-t.red{--tc:var(--rd2)}
-.orc-th{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 10px;padding-bottom:9px;margin-bottom:8px;border-bottom:1px solid var(--ol)}
-.orc-th small{font:700 10px var(--mono);letter-spacing:.18em;color:var(--tc)}.orc-th b{grid-row:1/3;grid-column:2;align-self:center;font-size:22px;line-height:1;color:#fff}
+.orc-th{display:flex;flex-direction:column;gap:4px;padding-bottom:9px;margin-bottom:8px;border-bottom:1px solid var(--ol)}
+.orc-th small{font:700 10px var(--mono);letter-spacing:.18em;color:var(--tc)}
 .orc-th em{font-style:normal;font-size:13.5px;font-weight:700;color:var(--oa2);min-width:0}
 .orc-t ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
 .orc-t li{--kc:var(--oa);display:grid;grid-template-columns:38px minmax(0,1fr);gap:8px;padding:6px 0;font-size:12.5px;line-height:1.5;color:var(--otx)}
@@ -283,7 +272,7 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 /* 대기(색감 효과 끝나기 전): 로그·결과 숨김 */
 .orc.idle .orc-res,.orc.idle .orc-log li{visibility:hidden}
 .orc.idle .orc-log::before{content:"분석 대기 중";color:var(--oa2)}
-/* 연출: 스캔 빛 → 로그 한 줄씩(0.36초 간격) → 승률 막대 출렁이다 멈춤 → 플랜 한 줄씩 */
+/* 연출: 스캔 빛 → 로그 한 줄씩(0.36초 간격) → 플랜 한 줄씩 (예상 승률은 위 원형 그래프에만) */
 .orc.run .orc-scan{animation:orcScan 2.3s cubic-bezier(.4,0,.6,1) 1}
 @keyframes orcScan{0%{opacity:0;transform:translateY(-100%)}15%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translateY(240%)}}
 .orc.run .orc-log li{animation:orcLn .32s calc(var(--i) * .36s) both}
@@ -292,18 +281,12 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 @keyframes orcOk{from{opacity:0}}
 .orc.run .orc-res{animation:orcIn .4s 2.2s both}
 @keyframes orcIn{from{opacity:0;transform:translateY(8px)}}
-.orc.run .orc-tr .b{animation:orcSwing 1.3s 2.3s cubic-bezier(.3,.7,.3,1) both}
-@keyframes orcSwing{0%{width:50%}25%{width:calc(var(--p) + 14%)}45%{width:calc(var(--p) - 9%)}65%{width:calc(var(--p) + 4%)}82%{width:calc(var(--p) - 1.5%)}100%{width:var(--p)}}
-.orc.run .orc-bl b{animation:orcOk .3s 3.4s both}
 .orc.run .orc-t li{animation:orcType .45s calc(3.1s + var(--j) * .12s) both}
 @keyframes orcType{0%{opacity:0;clip-path:inset(0 100% 0 0)}30%{opacity:1}100%{opacity:1;clip-path:inset(0 0 0 0)}}
 .orc.run .orc-th,.orc.run .orc-why,.orc.run .orc-foot{animation:orcIn .35s 2.9s both}
-/* 진영 교체(같은 열 명): 연출을 처음부터 다시 하지 않고 막대가 반대쪽으로 넘어가고 두 플랜이 자리를 바꿔 들어옴 */
+/* 진영 교체(같은 열 명): 연출을 처음부터 다시 하지 않고 두 플랜이 자리를 바꿔 들어옴 */
 .orc.swp .orc-sw{display:inline-block;animation:orcSwTag 1.6s both}
 @keyframes orcSwTag{0%{opacity:0;transform:translateY(-4px)}15%,75%{opacity:1;transform:none}100%{opacity:0}}
-.orc.swp .orc-tr .b{animation:orcSwp .75s cubic-bezier(.3,.7,.3,1) both}
-@keyframes orcSwp{from{width:var(--p0,50%)}}
-.orc.swp .orc-bl b{animation:orcOk .4s .3s both}
 .orc.swp .orc-t.blue{animation:orcFromR .55s cubic-bezier(.25,.8,.3,1) both}.orc.swp .orc-t.red{animation:orcFromL .55s cubic-bezier(.25,.8,.3,1) both}
 @keyframes orcFromR{from{opacity:0;transform:translateX(40%)}}@keyframes orcFromL{from{opacity:0;transform:translateX(-40%)}}
 .orc.swp .orc-why{animation:orcIn .4s .25s both}
@@ -312,7 +295,7 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 body.lite .orc *,body.lite .orc,body.lite .orc::after{animation:none!important}
 @media (prefers-reduced-motion:reduce){.orc *,.orc::after{animation:none!important}}
 @media (max-width:900px){.orc-body{grid-template-columns:minmax(0,1fr)}.orc-body>.orc-res,.orc-body>.orc-calc{grid-column:1;grid-row:2}.orc-calc{margin-top:6px}.orc-log{font-size:11px;padding:9px 10px;gap:2px}}
-@media (max-width:600px){.orc{padding:12px 11px 11px}.orc-ts{grid-template-columns:minmax(0,1fr)}.orc-logo small{display:none}.orc-t li{font-size:12px;grid-template-columns:34px minmax(0,1fr)}.orc-bl b{font-size:19px}.orc-bl .orc-lb{display:none}.orc-foot small{margin-left:0;flex-basis:100%}.orc-acc b{font-size:16px}}
+@media (max-width:600px){.orc{padding:12px 11px 11px}.orc-ts{grid-template-columns:minmax(0,1fr)}.orc-logo small{display:none}.orc-t li{font-size:12px;grid-template-columns:34px minmax(0,1fr)}.orc-foot small{margin-left:0;flex-basis:100%}.orc-acc b{font-size:16px}}
 
 /* ===== 시리즈 점수판(VS 자리): 같은 열 명이 이어서 한 판들의 승수 ===== */
 .sb-vs.ser{display:inline-flex;align-items:center;gap:7px;bottom:-12px;padding:2px 13px;font:800 15px/1.15 var(--mono);letter-spacing:0;text-indent:0}
