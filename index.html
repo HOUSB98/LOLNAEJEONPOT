@@ -46,7 +46,7 @@
 </script>
 <script>
 (function () {
-  var V = '20261218h'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
+  var V = '20261218j'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
   var JS = ['app', 'core', 'stats', 'store', 'config', 'social', 'season', 'today', 'board', 'aivote', 'oracle', 'dice', 'talk', 'vote', 'players', 'hook', 'gacha', 'login', 'finder', 'kakao', 'recruit', 'me', 'admin', 'auction', 'replay', 'maker', 'scores', 'lrank', 'xmas', 'newyear', 'recap', 'xevent', 'mknote', 'home', 'scout', 'ddata', 'chinfo'];
   var ok = !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'));
   var q = ok ? '?v=' + V : '', map = {};
@@ -135,6 +135,10 @@ window.NP_SNOW = function () { try {
   var n = localStorage.getItem('naejeon:nick'), qs = location.search;
   if ((sessionStorage.getItem('naejeon:welcomed') && n) || !(/[?&](k|demo)\b/.test(qs))) return;
   var e = document.getElementById('splash');
+  // 2026-12-18: 이 기기가 로그인돼 있지 않으면(곧 로그인 창) 먹물 연출 대신 로그인 창과 같은 노을 하늘만(js/login.js가 그 위에 별·칸을 띄움)
+  var k = new URLSearchParams(qs).get('k'), lg = null; try { lg = JSON.parse(localStorage.getItem('naejeon:login:' + (k || 'local')) || 'null'); } catch (x) {}
+  var skip = location.origin === 'https://site.test' && localStorage.getItem('naejeon:loginskip') === '1'; // 시험용(가짜 주소)
+  if (!skip && !(lg && lg.exp > Date.now())) { e.className = 'on boot dusk'; e.innerHTML = '<div class="sp-boot"></div>'; return; }
   e.className = 'on boot ink'; window.NP_BOOT = Date.now(); // NP_BOOT: 먹물 연출 시작 시각(js/login.js가 연출이 끝날 때까지 로그인 창을 조금 기다림)
   e.innerHTML = window.NP_INK(); e.querySelector('.ik-rest').innerHTML = '<span class="ik-load"></span>';
 } catch (x) {} })();

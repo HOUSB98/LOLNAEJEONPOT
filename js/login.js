@@ -5,7 +5,7 @@
 // - 접속 유지: 화면을 보고 있는 동안은 계속 유지하고, 떠난(탭을 닫거나 숨긴) 뒤 30분이 지나면 다시 묻는다
 // - 관리자 PIN으로도 들어올 수 있다(선수가 아닌 관리자가 선수를 추가할 수 있게)
 // 이 확인은 화면 단계의 잠금이다(데이터 자체의 보안은 초대 링크 코드와 Firestore 규칙이 맡는다)
-import { S, esc, toast, settings, col, sha, act, moreHooks, modal, mh, closeModal, LANE_ICON, champImgMap } from './core.js';
+import { S, esc, toast, settings, col, sha, act, moreHooks, modal, mh, closeModal, LANE_ICON, LANE_COLOR } from './core.js';
 import { LANES, LANE_NAME } from './stats.js';
 import { pinHash, gmeSet } from './gacha.js';
 
@@ -74,105 +74,154 @@ export function logout() { write(null); try { sessionStorage.removeItem('naejeon
 act('logout', () => { if (confirm('로그아웃할까요?')) logout(); });
 moreHooks.push(() => (read() ? '<button class="btn" data-a="logout">로그아웃</button>' : '')); // 휴대폰: 더보기 창 아래(왼쪽 메뉴가 없어서)
 
-// ---------- 로그인 창 ----------
-const L = { pre: null, doc: null, pid: '', has: false, wrong: 0, until: 0, busy: false };
+// ---------- 로그인 창(2026-12-18 '노을 → 밤하늘'): 로고 없이 '로그인 하시겠어요?' 한 줄 + 작은 유리 칸 ----------
+// 뒤는 해가 막 진 지평선(아래 금빛 노을 · 위로 짙은 남색 · 희미한 별). 이름은 칸 안에 모두 버튼으로 나와 한 번 누르면 골라짐.
+// 이 기기에서 지난번에 들어온 선수는 미리 골라져 있어 PIN만 넣으면 됨. PIN이 맞으면 칸이 가라앉고 카메라가 위로 올라가
+// 노을이 아래로 빠지며 별이 가득한 밤하늘 → 그 밤하늘이 홈 화면으로 바뀜(약 2.8초). 가벼운 모드·동작 줄이기는 바로 들어감
+const L = { pre: null, doc: null, pid: '', has: false, wrong: 0, until: 0, busy: false, adm: false };
+const quiet = () => document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 별: 세 묶음(서로 다른 박자로 반짝임) × 위로 갈수록 촘촘하게. box-shadow 한 줄로 그려 요소 수를 늘리지 않는다(휴대폰도 가볍게)
+function stars(W, H, n, top, seed) {
+  let r = seed; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const y = Math.pow(rnd(), 1.6) * H * top, x = rnd() * W, big = rnd() < 0.07, a = (0.4 + rnd() * 0.6).toFixed(2), c = `rgba(255,${(236 + rnd() * 19) | 0},${(214 + rnd() * 41) | 0},${a})`;
+    out.push(`${x.toFixed(0)}px ${y.toFixed(0)}px 0 ${big ? '1px' : '0'} ${c}`); if (big) out.push(`${x.toFixed(0)}px ${y.toFixed(0)}px 4px 1px rgba(255,236,200,.18)`); // 밝은 별은 옅은 번짐
+  }
+  return out.join(',');
+}
+function skyHTML() {
+  const W = innerWidth, H = innerHeight, k = W * H > 900 * 700 ? 1 : 0.65; // 작은 화면은 별 수를 줄인다
+  const lay = (cls, n, top, seed) => `<i class="lg-sx ${cls}" style="box-shadow:${stars(W, H * 2.6, Math.round(n * k), top, seed)}"></i>`;
+  return `<div class="lg-sky" aria-hidden="true"><div class="lg-far">${lay('s1', 260, 1, 7)}</div>
+    <div class="lg-world"><i class="lg-mw"></i>${lay('s2', 320, 0.93, 11)}${lay('s3', 240, 0.9, 23)}<i class="lg-glow"></i><svg class="lg-hill" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 120V78C120 64 210 52 330 60S560 86 690 70 930 40 1050 52 1170 70 1200 66V120Z"/></svg></div></div>`;
+}
 async function show() {
   document.getElementById('np-login')?.remove();
   const sp = document.getElementById('splash'), boot = sp?.classList.contains('on') && sp.querySelector('.ik-logo') && globalThis.NP_BOOT;
-  if (boot) { const w = 2600 - (Date.now() - boot); if (w > 0) await new Promise((r) => setTimeout(r, w)); } // 첫 화면 먹물 연출이 끝날 때까지 잠깐 기다렸다가 로그인 창으로 넘어간다(이어지는 흑백 화면)
+  if (boot) { const w = 2600 - (Date.now() - boot); if (w > 0) await new Promise((r) => setTimeout(r, w)); } // (로그인된 기기가 다시 잠긴 경우만) 먹물 연출이 끝날 때까지
   document.getElementById('np-login')?.remove();
+  const dusk = sp?.classList.contains('dusk'); // 첫 화면이 이미 노을(index.html): 같은 하늘에서 칸만 떠오름
   sp?.classList.remove('on');
   document.body.classList.add('np-locked');
-  document.body.insertAdjacentHTML('beforeend', `<div id="np-login" class="np-closed np-login${boot ? ' from-ink' : ''}" role="dialog" aria-modal="true" aria-labelledby="lg-h"><div class="panel"><img class="lg-logo" src="img/logo-ink.webp" alt="NAEJEONPOT" width="1100" height="241" decoding="async"><div class="lg-in"></div></div></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="np-login" class="np-closed np-login dusk${dusk ? ' from-dusk' : ''}" role="dialog" aria-modal="true" aria-labelledby="lg-h">${skyHTML()}<div class="panel lg-card"><div class="lg-in"></div></div></div>`);
   try { sessionStorage.setItem('naejeon:welcomed', '1'); } catch {} // 로그인 창이 인사 화면을 대신한다(들어온 뒤 인사 화면을 또 띄우지 않음)
   const box = document.getElementById('np-login');
   return new Promise((res) => {
-    box.done = (s) => { begin(s); box.classList.add('out'); document.body.classList.remove('np-locked'); setTimeout(() => box.remove(), 260); res(); };
-    names();
+    box.done = (s) => {
+      begin(s);
+      if (quiet()) { box.classList.add('out'); document.body.classList.remove('np-locked'); setTimeout(() => box.remove(), 260); return res(); }
+      // 칸이 가라앉음(0~0.5초) → 카메라가 위로(0.3~2.2초, 노을이 아래로 빠지고 별이 가득) → 밤하늘이 걷히며 홈(2.1~2.9초). 홈은 그 사이 뒤에서 그려 둔다
+      box.classList.add('go'); res();
+      setTimeout(() => { document.body.classList.remove('np-locked'); document.body.classList.add('np-arrive'); box.classList.add('reveal'); }, 2100);
+      setTimeout(() => { box.remove(); document.body.classList.remove('np-arrive'); }, 3000);
+    };
+    form();
   });
 }
 const inner = () => document.querySelector('#np-login .lg-in');
-// 이름 고르기는 게임 로비처럼: 주 라인(stats.js와 같은 규칙: 정한 주 라인, 없으면 라인 점수가 가장 높은 라인)별 다섯 칸, 동그라미 초상은 내전에서 가장 많이 한 챔피언
-// (판이 없으면 라인 아이콘). 챔피언 그림 주소는 기기에 저장된 챔피언 목록에서, 없으면 받는 대로 채운다
-const mainLane = (p) => p.mainLane || LANES.reduce((a, l) => ((p.scores?.[l] || 0) > (p.scores?.[a] || 0) ? l : a), 'top');
-let IMG = null, imgWait = null;
-function prof() {
-  const by = {};
-  for (const m of col('matches')) {
-    if (m.deleted) continue;
-    for (const side of ['blue', 'red']) (m[side] || []).forEach((id, i) => { const o = (by[id] ||= { g: 0, c: {} }); o.g++; const ch = m.champs?.[side]?.[i]; if (ch) o.c[ch] = (o.c[ch] || 0) + 1; });
-  }
-  for (const o of Object.values(by)) o.ch = Object.entries(o.c).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
-  return by;
+const nameOf = (pid) => S.store.data.players?.[pid]?.name || '';
+function prefetch(pid) { if (pid && L.pre?.pid !== pid) { L.pre = { pid, p: S.store.getFast('gacha', pid) }; L.pre.p.catch(() => {}); } } // 이름을 고르자마자 PIN 정보를 받아 둔다
+// 주라인(stats.js compute와 같은 규칙: 정해 둔 주라인, 없으면 점수가 가장 높은 라인)
+const laneOf = (p) => (LANES.includes(p.mainLane) ? p.mainLane : LANES.reduce((a, l) => ((p.scores?.[l] || 0) > (p.scores?.[a] || 0) ? l : a), 'top'));
+// 이름 칸: 라인별 세로 줄 5개. 칸마다 사람 아이콘(라인 색) + 이름
+const MAN = '<i class="lg-man" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.6c.7-4.2 4-6.9 8.2-6.9s7.5 2.7 8.2 6.9c.1.5-.3.9-.8.9H4.6c-.5 0-.9-.4-.8-.9z"/></svg></i>';
+function lanes(list) {
+  return LANES.map((l) => { const g = list.filter((p) => laneOf(p) === l); return `<div class="lg-ln" style="--lc:${LANE_COLOR[l]}"><div class="lg-lh">${LANE_ICON[l]}<span>${LANE_NAME[l]}</span><small class="mono">${g.length}</small></div>${g.map((p) => {
+    return `<button type="button" role="radio" aria-checked="${p.id === L.pid}" data-lg="${esc(p.id)}"${p.id === L.pid ? ' class="on"' : ''}>${MAN}<b>${esc(p.name)}</b></button>`; }).join('') || '<span class="lg-emp">—</span>'}</div>`; }).join('');
 }
-const av = (ch, lane, cls = '') => `<span class="lg-av ${cls}" data-ch="${esc(ch || '')}">${ch && IMG?.[ch] ? `<img src="${esc(IMG[ch])}" alt="" decoding="async">` : LANE_ICON[lane]}</span>`;
-function fillImgs() {
-  if (IMG) return;
-  imgWait ||= champImgMap().then((m) => { IMG = m; document.querySelectorAll('#np-login .lg-av[data-ch]').forEach((e) => { const u = IMG[e.dataset.ch]; if (u) e.innerHTML = `<img src="${esc(u)}" alt="" decoding="async">`; }); }).catch(() => {});
-}
-function names() {
-  L.pid = ''; const list = players(), adm = !!settings().pinHash, pf = prof();
+function form() {
+  L.adm = false; L.has = true; L.doc = null; L.pre = null; // 창을 새로 띄울 때마다 PIN 정보도 새로(예전 값이 남아 '처음이에요'로 잘못 나오던 문제)
+  const list = players();
   let last = ''; try { last = localStorage.getItem(LAST()) || ''; } catch {}
-  const lp = list.find((p) => p.id === last);
-  if (lp && L.pre?.pid !== lp.id) { L.pre = { pid: lp.id, p: S.store.getFast('gacha', lp.id) }; L.pre.p.catch(() => {}); } // 지난번 선수의 PIN 정보는 창이 뜨자마자 미리 받아 둔다(누르면 바로 PIN 칸)
-  const by = Object.fromEntries(LANES.map((l) => [l, []])); list.forEach((p) => by[mainLane(p)].push(p));
-  const btn = (p) => `<button type="button" class="lg-pp${p === lp ? ' me' : ''}" data-lg="${esc(p.id)}">${av(pf[p.id]?.ch, mainLane(p))}<span>${esc(p.name)}</span></button>`;
-  document.getElementById('np-login').classList.add('lobby');
-  inner().innerHTML = `<div class="lg-k">SELECT SUMMONER</div><h1 id="lg-h">누구세요?</h1><p class="mut">본인 이름을 누르고 PIN을 넣으면 들어와요</p>
-    ${lp ? `<button type="button" class="lg-last" data-lg="${esc(lp.id)}">${av(pf[lp.id]?.ch, mainLane(lp))}<b>${esc(lp.name)}</b><small>(으)로 바로 들어가기 →</small></button>` : ''}
-    ${list.length ? `<div class="lg-names">${LANES.map((l) => `<section class="lg-col"><div class="lg-ch">${LANE_ICON[l]}${LANE_NAME[l]}<em>${by[l].length}</em></div><div class="lg-g">${by[l].map(btn).join('')}</div></section>`).join('')}</div>` : '<p class="hint">등록된 선수가 없어요. 관리자에게 문의해 주세요.</p>'}
-    <p class="hint">이름이 없으면 관리자에게 선수 추가를 부탁해 주세요.</p>
-    ${adm ? `<details class="lg-adm"><summary>관리자 입장</summary><form id="lg-af" class="row"><input class="inp grow" id="lg-ap" type="password" inputmode="numeric" autocomplete="off" placeholder="관리자 PIN" aria-label="관리자 PIN"><button class="btn">입장</button></form></details>` : ''}`;
-  fillImgs();
-  inner().querySelectorAll('[data-lg]').forEach((b) => (b.onclick = () => pick(b.dataset.lg)));
-  inner().querySelector('#lg-af')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (blocked()) return;
-    const h = await sha(document.getElementById('lg-ap').value.trim());
-    if (!h || h !== settings().pinHash) return miss('관리자 PIN이 맞지 않아요');
-    document.getElementById('np-login').done({ adm: 1, pid: '', h });
-  });
-}
-async function pick(pid) {
-  if (L.busy) return; L.busy = true;
-  const p = S.store.data.players?.[pid];
-  inner().innerHTML = '<p class="mut lg-wait">확인 중…</p>';
-  let doc = null;
-  const slow = setTimeout(() => { const w = inner()?.querySelector('.lg-wait'); if (w) w.textContent = '연결이 느려요. 잠시만 기다려 주세요…'; }, 3000);
-  // 서버 답이 늦으면(아침 휴대폰 연결 등) 이 기기에 저장된 PIN 정보로 먼저 진행하고, 서버 확인은 들어온 뒤 뒤에서 한다(recheck)
-  try { doc = await (L.pre?.pid === pid ? L.pre.p : S.store.getFast('gacha', pid)); L.pre = null; } catch (e) { clearTimeout(slow); L.busy = false; toast('불러오지 못했어요: ' + (e.code || e.message)); return names(); }
-  clearTimeout(slow);
-  if (doc?.cached && !doc.pinHash) { try { doc = await S.store.get('gacha', pid); } catch {} } // 저장된 값에 PIN이 없으면 새로 정하기 전에 서버로 꼭 확인
-  L.busy = false; L.pid = pid; L.doc = doc; L.has = !!doc?.pinHash;
-  const pf = prof()[pid] || {};
-  inner().innerHTML = `${p ? av(pf.ch, mainLane(p), 'big') : ''}<h1 id="lg-h">${esc(p?.name || '?')}</h1>${p ? `<p class="lg-ln">${LANE_ICON[mainLane(p)]}${LANE_NAME[mainLane(p)]} · ${pf.g || 0}판</p>` : ''}
-    <p class="mut">${L.has ? '본인 PIN을 넣어 주세요.' : '처음이네요! 앞으로 쓸 PIN(숫자 4~8자리)을 정해 주세요.'}<br><small>가챠·크리스마스 이벤트와 같은 PIN이에요.</small></p>
-    <form id="lg-f" class="lg-f"><input class="inp" id="lg-p" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="${L.has ? 'PIN' : '새 PIN (4~8자리)'}" aria-label="PIN">
-      ${L.has ? '' : '<input class="inp" id="lg-p2" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN 한 번 더" aria-label="PIN 한 번 더">'}
-      <button class="btn pri">${L.has ? '들어가기' : 'PIN 정하고 들어가기'}</button></form>
-    ${L.has ? '<p class="hint">PIN을 잊었으면 관리자에게 초기화를 부탁해 주세요.</p>' : '<p class="hint">본인 이름이 맞는지 꼭 확인해 주세요. 한 번 정하면 관리자만 초기화할 수 있어요.</p>'}
-    <button type="button" class="btn ghost xs lg-back">← 다른 이름</button>`;
-  inner().querySelector('.lg-back').onclick = names;
-  setTimeout(() => document.getElementById('lg-p')?.focus(), 30);
+  L.pid = list.some((p) => p.id === last) ? last : '';
+  const adm = !!settings().pinHash;
+  inner().innerHTML = `<h1 id="lg-h">로그인 하시겠어요?</h1>
+    <form id="lg-f" class="lg-f" autocomplete="off">
+      <div class="lg-fd lg-nm"><span class="lg-lb" id="lg-nl">본인 이름을 눌러 주세요</span>
+        <div class="lg-names" role="radiogroup" aria-labelledby="lg-nl">${list.length ? lanes(list) : '<p class="lg-none">등록된 선수가 없어요. 관리자에게 문의해 주세요.</p>'}</div></div>
+      <div class="lg-pin">
+        <div class="lg-fd lg-pw"><label for="lg-p" id="lg-pl">PIN</label><input class="lg-inp" id="lg-p" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="숫자 4~8자리" aria-labelledby="lg-pl"></div>
+        <div class="lg-fd lg-p2w" hidden><label for="lg-p2">PIN 확인</label><input class="lg-inp" id="lg-p2" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="한 번 더" aria-label="PIN 한 번 더"></div>
+        <button class="lg-go" id="lg-go">들어가기</button>
+      </div>
+      <p class="lg-note" hidden></p>
+      <p class="lg-msg" role="alert"></p>
+    </form>
+    <div class="lg-foot"><span>PIN을 잊었으면 관리자에게 초기화를 부탁해 주세요</span>${adm ? '<button type="button" class="lg-link" id="lg-adm">관리자 입장</button>' : ''}</div>`;
+  inner().querySelectorAll('.lg-names [data-lg]').forEach((b) => (b.onclick = () => pick(b.dataset.lg)));
+  inner().querySelector('#lg-adm')?.addEventListener('click', () => admin(!L.adm));
   inner().querySelector('#lg-f').addEventListener('submit', submit);
+  if (L.pid) { pick(L.pid, true); setTimeout(() => document.getElementById('lg-p')?.focus({ preventScroll: true }), 60); }
+  else ready(false);
 }
-const blocked = () => { const w = L.until - Date.now(); if (w > 0) { toast(`잠시 후 다시 해 주세요 (${Math.ceil(w / 1000)}초)`); return true; } return false; };
-function miss(msg) { L.wrong++; if (L.wrong >= 5) { L.wrong = 0; L.until = Date.now() + 30e3; } toast(msg); }
+// 이름을 고르기 전에는 PIN 칸·버튼을 흐리게(무엇을 먼저 할지 보이게)
+function ready(on) { const box = inner(); if (!box) return; box.querySelector('.lg-pin').classList.toggle('off', !on); box.querySelector('#lg-go').disabled = !on; box.querySelector('#lg-p').placeholder = on ? (box.querySelector('.lg-p2w').hidden ? '숫자 4~8자리' : '새 PIN (4~8자리)') : '이름을 먼저 눌러 주세요'; }
+const msg = (t) => { const m = inner()?.querySelector('.lg-msg'); if (m) { m.textContent = t || ''; m.classList.toggle('on', !!t); } };
+function shake() { const c = document.querySelector('#np-login .lg-card'); if (!c) return; c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
+// 이름 고르기(한 번 누르기): PIN 칸으로. PIN이 아직 없는 선수면 'PIN 확인' 칸과 안내가 나온다(서버 확인이 끝나는 대로)
+async function pick(pid, silent) {
+  L.pid = pid; L.doc = null; L.has = true; msg('');
+  const box = inner(); if (!box) return;
+  box.querySelectorAll('.lg-names [data-lg]').forEach((b) => { const on = b.dataset.lg === pid; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  setNew(false); ready(true);
+  if (!silent) setTimeout(() => document.getElementById('lg-p')?.focus({ preventScroll: true }), 30);
+  prefetch(pid);
+  const doc = await docOf(pid).catch(() => null);
+  if (L.pid !== pid || L.adm) return;
+  L.doc = doc; L.has = !!doc?.pinHash; setNew(!L.has);
+}
+// PIN 정보: 미리 받아 둔 값(서버가 늦으면 이 기기에 저장된 값으로 먼저), 저장된 값에 PIN이 없으면 새로 정하기 전에 서버로 꼭 확인
+async function docOf(pid) {
+  prefetch(pid);
+  let d = await L.pre.p;
+  if (d?.cached && !d.pinHash) { try { d = await S.store.get('gacha', pid); } catch {} }
+  return d;
+}
+function setNew(on) {
+  const box = inner(); if (!box) return;
+  box.querySelector('.lg-p2w').hidden = !on;
+  const n = box.querySelector('.lg-note'); n.hidden = !on; n.textContent = on ? '처음이네요. 앞으로 쓸 PIN(숫자 4~8자리)을 정해 주세요 · 가챠·이벤트와 같은 PIN이에요' : '';
+  if (!box.querySelector('.lg-pin').classList.contains('off')) box.querySelector('#lg-p').placeholder = on ? '새 PIN (4~8자리)' : '숫자 4~8자리';
+  box.querySelector('#lg-go').textContent = on ? 'PIN 정하고 들어가기' : '들어가기';
+}
+function admin(on) {
+  L.adm = on; msg('');
+  const box = inner(); if (!box) return;
+  box.querySelector('.lg-nm').hidden = on;
+  if (on) setNew(false); else if (L.pid) setNew(!L.has);
+  box.querySelector('#lg-pl').textContent = on ? '관리자 PIN' : 'PIN';
+  box.querySelector('#lg-go').textContent = on ? '관리자로 입장' : (box.querySelector('.lg-p2w').hidden ? '들어가기' : 'PIN 정하고 들어가기');
+  if (on) { box.querySelector('.lg-pin').classList.remove('off'); box.querySelector('#lg-go').disabled = false; box.querySelector('#lg-p').placeholder = '관리자 PIN'; } else ready(!!L.pid);
+  box.querySelector('#lg-adm').textContent = on ? '← 선수로 로그인' : '관리자 입장';
+  const p = box.querySelector('#lg-p'); p.value = ''; p.focus({ preventScroll: true });
+}
+const blocked = () => { const w = L.until - Date.now(); if (w > 0) { const t = `잠시 후 다시 해 주세요 (${Math.ceil(w / 1000)}초)`; if (document.getElementById('np-login')) msg(t); else toast(t); return true; } return false; };
+function miss(t) { L.wrong++; if (L.wrong >= 5) { L.wrong = 0; L.until = Date.now() + 30e3; } if (document.getElementById('np-login')) { msg(t); shake(); const p = document.getElementById('lg-p'); if (p) { p.value = ''; p.focus({ preventScroll: true }); } } else toast(t); }
 async function submit(e) {
   e.preventDefault();
   if (L.busy || blocked()) return;
-  const pid = L.pid, pin = document.getElementById('lg-p').value.trim(), p2 = document.getElementById('lg-p2');
-  if (!/^\d{4,8}$/.test(pin)) return toast('PIN은 숫자 4~8자리예요');
-  if (p2 && p2.value.trim() !== pin) return toast('두 번 넣은 PIN이 달라요. 다시 확인해 주세요');
+  const pin = document.getElementById('lg-p').value.trim(), p2el = document.getElementById('lg-p2');
+  if (L.adm) {
+    const h = await sha(pin);
+    if (!pin || !h || h !== settings().pinHash) return miss('관리자 PIN이 맞지 않아요');
+    return document.getElementById('np-login').done({ adm: 1, pid: '', h });
+  }
+  const pid = L.pid;
+  if (!pid) { msg('본인 이름을 먼저 눌러 주세요'); return shake(); }
+  if (!/^\d{4,8}$/.test(pin)) { msg('PIN은 숫자 4~8자리예요'); return shake(); }
   L.busy = true;
-  const btn = document.querySelector('#lg-f .btn'), txt = btn?.textContent;
-  if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
-  const undo = () => { if (btn?.isConnected) { btn.disabled = false; btn.textContent = txt; } };
+  const btn = document.getElementById('lg-go'), txt = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.classList.add('wait'); }
+  const undo = () => { if (btn?.isConnected) { btn.disabled = false; btn.classList.remove('wait'); btn.textContent = txt; } };
   try {
+    let d = L.doc || await docOf(pid).catch(() => null);
+    if (L.pid !== pid) { L.busy = false; return undo(); }
+    L.doc = d; L.has = !!d?.pinHash;
+    if (!L.has && p2el.closest('.lg-p2w').hidden) { L.busy = false; undo(); setNew(true); msg('처음 쓰는 PIN이에요. 확인 칸에 한 번 더 넣어 주세요'); document.getElementById('lg-p2').focus(); return; }
     const h = await pinHash(pid, pin);
-    if (!p2) { // 이미 PIN이 있는 선수: 받아 둔 PIN 정보와 바로 비교(서버를 다시 기다리지 않음). 저장된 옛값이라 안 맞으면 서버로 한 번 더 확인
-      let d = L.doc;
-      if (d?.pinHash !== h && d?.cached) { try { d = await S.store.get('gacha', pid); L.doc = d; } catch {} }
+    if (L.has) { // 이미 PIN이 있는 선수: 받아 둔 PIN 정보와 바로 비교. 저장된 옛값이라 안 맞으면 서버로 한 번 더 확인
+      if (d.pinHash !== h && d.cached) { try { d = await S.store.get('gacha', pid); L.doc = d; } catch {} }
       L.busy = false; undo();
       if (d?.pinHash !== h) return miss('PIN이 맞지 않아요');
       L.wrong = 0;
@@ -180,7 +229,8 @@ async function submit(e) {
       if (d.cached) recheck({ pid, h }); // 저장된 값으로 들어왔으면 서버와 맞는지 뒤에서 확인(다르면 다시 로그인 창)
       return;
     }
-    // 새 PIN: 그사이 다른 기기에서 먼저 정했으면 바꾸지 않는다(가챠 화면과 같은 방식). 저장 결과는 거래 안에서 바로 알 수 있어 다시 읽지 않는다
+    if (p2el.value.trim() !== pin) { L.busy = false; undo(); msg('두 번 넣은 PIN이 달라요. 다시 확인해 주세요'); shake(); return; }
+    // 새 PIN: 그사이 다른 기기에서 먼저 정했으면 바꾸지 않는다(가챠 화면과 같은 방식)
     let seen = '';
     await S.store.tx('gacha', pid, (doc) => {
       const cur = doc || { pid, pinHash: '', used: { champ: 0, skin: 0 }, bought: { champ: 0, skin: 0 }, shards: 0, champs: {}, skins: {}, log: [] };
@@ -188,11 +238,10 @@ async function submit(e) {
       return cur.pinHash ? null : { ...cur, pinHash: h, at: Date.now() };
     });
     L.busy = false; undo();
-    if (seen !== h) return miss('이미 다른 PIN이 정해져 있어요. 다시 골라 주세요');
+    if (seen !== h) { L.doc = null; L.pre = null; setNew(false); return miss('이미 다른 PIN이 정해져 있어요. 그 PIN으로 들어와 주세요'); }
     L.wrong = 0;
-    if (p2) toast('PIN을 정했어요');
     document.getElementById('np-login').done({ pid, h });
-  } catch (err) { L.busy = false; undo(); toast('실패: ' + (err.code || err.message)); }
+  } catch (err) { L.busy = false; undo(); msg('실패: ' + (err.code || err.message)); }
 }
 
 // ---------- 내 PIN 바꾸기(내 페이지) ----------
