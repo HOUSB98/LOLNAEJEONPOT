@@ -452,3 +452,16 @@ body.lite .sp-link *{animation:none!important}
 @media (max-width:860px){.sp-mv{width:5px;height:5px}}
 body.lite .sp-mvw{display:none!important}
 @media (prefers-reduced-motion:reduce){.sp-mvw{display:none!important}}
+/* AI 추천 버튼(2026-12-18): 10명이 찼는데 아직 기준을 안 골랐으면 은은히 빛나며 안내 말풍선(PC, 6초 뒤 사라짐) · 휴대폰은 ⋯ 버튼이 빛남 */
+.btn.ai-nudge{animation:aiNudge 2.2s ease-in-out infinite}
+@keyframes aiNudge{0%,100%{box-shadow:0 0 0 0 rgba(217,164,65,0)}50%{box-shadow:0 0 0 4px rgba(217,164,65,.22),0 0 22px -2px rgba(246,227,168,.55)}}
+/* 안내 말풍선: AI 버튼 바로 아래(버튼은 overflow:hidden이라 형제 요소로) */
+.ai-tip{display:none}
+@media (min-width:861px){
+  .td-acts{position:relative}
+  .ai-tip{display:block;position:absolute;left:0;top:calc(100% + 10px);white-space:nowrap;padding:6px 11px;border-radius:9px;font:600 12px var(--sans);color:#1a1204;background:var(--gold2);box-shadow:0 10px 24px -8px #000;pointer-events:none;z-index:6;animation:aiTip 6s ease both}
+  .ai-tip::before{content:"";position:absolute;left:22px;top:-5px;border:5px solid transparent;border-top:0;border-bottom-color:var(--gold2)}
+}
+@keyframes aiTip{0%{opacity:0;transform:translateY(4px)}8%,85%{opacity:1;transform:none}100%{opacity:0;visibility:hidden}}
+body.lite .btn.ai-nudge{animation:none;box-shadow:0 0 0 2px rgba(217,164,65,.35)}
+@media (prefers-reduced-motion:reduce){.btn.ai-nudge{animation:none;box-shadow:0 0 0 2px rgba(217,164,65,.35)}.ai-tip{display:none!important}}

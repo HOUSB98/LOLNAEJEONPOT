@@ -1,7 +1,7 @@
 // 관리: 내보내기/백업, 선수 관리, 시트 데이터 가져오기, 설정, 삭제 복구, 칭호 도감
 import { S, page, act, esc, uid, col, settings, pname, refresh, fmtDT, toast, download, csv, modal, closeModal, mh, sha, needAdmin, isAdmin, history, ic, LANES, LANE_NAME, LANE_ICON } from './core.js';
 import { xevOn, xevOpen } from './core.js';
-import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, sk, mtLimits, AI_SPLIT_OPTS, MASTER_G, MASTER_WR, SC_MAX, setScMax, normP, normScores, normLog } from './stats.js';
+import { TITLES, DEFAULTS, initMmr, calibrate, CAL_MIN, winProb, sk, mtLimits, MASTER_G, MASTER_WR, SC_MAX, setScMax, normP, normScores, normLog } from './stats.js';
 import { exportMatches } from './app.js';
 import { callWorker, hookOn, USAGE, loadUsage, won, WORKER_VER, workerVer } from './hook.js';
 import { WORKER_URL } from './config.js';
@@ -153,7 +153,7 @@ page('admin', {
         <div class="ad-fs"><h4>팀 구성 단계 <small>팀 점수 차 기준</small></h4>
           <div class="ad-f2"><label class="fld"><span>접전 <small>○점 이하</small></span><input class="inp mono" name="mtClose" type="number" min="0.5" step="0.5" value="${mtLimits(settings()).close}"></label>
           <label class="fld"><span>도전 <small>○점 이상 · 사이는 우세</small></span><input class="inp mono" name="mtChal" type="number" min="1" step="0.5" value="${mtLimits(settings()).chal}"></label></div>
-          <label class="fld"><span>AI 팀 나누기 기준 <small>한 팀은 앞 묶음, 다른 팀은 뒤 묶음이 강하게</small></span><select class="inp" name="aiSplit">${AI_SPLIT_OPTS.map(([v, t]) => `<option value="${v}" ${(settings().aiSplit || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+          <p class="mut sm" style="margin:8px 0 0;font-size:12px">AI 팀 나누기 기준은 팀 구성하기의 AI 추천 창에서 판마다 함께 골라요</p></div>
         <div class="ad-fs"><h4>예상승률 · MMR</h4>
           <div class="ad-f2"><label class="fld"><span>예상승률 스케일 <small>작을수록 민감</small></span><input class="inp mono" name="scale" type="number" step="0.5" value="${cfg.scale}"></label>
           <label class="fld"><span>MMR 변동폭 K</span><input class="inp mono" name="k" type="number" value="${cfg.k}"></label></div>
@@ -198,7 +198,7 @@ page('admin', {
     const f = document.getElementById('cfgf'); // 내전 규칙
     if (f) f.onsubmit = (e) => { e.preventDefault(); const d = new FormData(f), mc = Math.round(+d.get('mtClose') * 2) / 2, mh2 = Math.round(+d.get('mtChal') * 2) / 2;
       if (!(mc > 0 && mh2 > mc)) return toast('팀 구성 단계: 도전 점수가 접전 점수보다 커야 해요');
-      needAdmin(async () => { await S.store.patch('meta', 'settings', { mtClose: mc, mtChal: mh2, mtSm: SC_MAX, aiSplit: AI_SPLIT_OPTS.some(([v]) => v === d.get('aiSplit')) ? d.get('aiSplit') : '', scale: Math.max(1, +d.get('scale') || cfg.scale), scaleSm: SC_MAX, k: Math.max(0, +d.get('k') || DEFAULTS.k) }); toast('내전 규칙을 저장했어요'); }); };
+      needAdmin(async () => { await S.store.patch('meta', 'settings', { mtClose: mc, mtChal: mh2, mtSm: SC_MAX, scale: Math.max(1, +d.get('scale') || cfg.scale), scaleSm: SC_MAX, k: Math.max(0, +d.get('k') || DEFAULTS.k) }); toast('내전 규칙을 저장했어요'); }); };
     const g = document.getElementById('cfgg'); // 리그 기본
     if (g) g.onsubmit = (e) => { e.preventDefault(); const d = new FormData(g);
       needAdmin(async () => { await S.store.patch('meta', 'settings', { leagueName: d.get('leagueName').trim() || DEFAULTS.leagueName, notice: String(d.get('notice') || '').trim().slice(0, 300) }); toast('리그 기본 설정을 저장했어요'); }); };
