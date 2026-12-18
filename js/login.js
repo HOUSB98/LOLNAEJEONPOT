@@ -104,17 +104,17 @@ async function show() {
   const dusk = sp?.classList.contains('dusk'); // 첫 화면이 이미 노을(index.html): 같은 하늘에서 칸만 떠오름
   sp?.classList.remove('on');
   document.body.classList.add('np-locked');
-  document.body.insertAdjacentHTML('beforeend', `<div id="np-login" class="np-closed np-login dusk${dusk ? ' from-dusk' : ''}" role="dialog" aria-modal="true" aria-labelledby="lg-h">${skyHTML()}<div class="panel lg-card"><div class="lg-in"></div></div></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="np-login" class="np-closed np-login dusk${dusk ? ' from-dusk' : ''}" role="dialog" aria-modal="true" aria-labelledby="lg-h">${skyHTML()}<p class="lg-enter" aria-hidden="true">입장합니다</p><div class="panel lg-card"><div class="lg-in"></div></div></div>`);
   try { sessionStorage.setItem('naejeon:welcomed', '1'); } catch {} // 로그인 창이 인사 화면을 대신한다(들어온 뒤 인사 화면을 또 띄우지 않음)
   const box = document.getElementById('np-login');
   return new Promise((res) => {
     box.done = (s) => {
       begin(s);
       if (quiet()) { box.classList.add('out'); document.body.classList.remove('np-locked'); setTimeout(() => box.remove(), 260); return res(); }
-      // 칸이 가라앉음(0~0.5초) → 카메라가 위로(0.3~2.2초, 노을이 아래로 빠지고 별이 가득) → 밤하늘이 걷히며 홈(2.1~2.9초). 홈은 그 사이 뒤에서 그려 둔다
+      // 칸이 가라앉음(0~0.5초) → '입장합니다' 한 번(0.35~1.6초) → 카메라가 위로(1.5~3.4초, 노을이 아래로 빠지고 별이 가득) → 밤하늘이 걷히며 홈(3.1~3.95초). 홈은 그 사이 뒤에서 그려 둔다
       box.classList.add('go'); res();
-      setTimeout(() => { document.body.classList.remove('np-locked'); document.body.classList.add('np-arrive'); box.classList.add('reveal'); }, 2100);
-      setTimeout(() => { box.remove(); document.body.classList.remove('np-arrive'); }, 3000);
+      setTimeout(() => { document.body.classList.remove('np-locked'); document.body.classList.add('np-arrive'); box.classList.add('reveal'); }, 3100);
+      setTimeout(() => { box.remove(); document.body.classList.remove('np-arrive'); }, 3950);
     };
     form();
   });

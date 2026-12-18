@@ -118,9 +118,11 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(await N.evaluate((id) => document.querySelector('.lg-names .on')?.dataset.lg === id && !document.querySelector('.lg-pin').classList.contains('off') && document.activeElement?.id === 'lg-p', P2.id), '이름 한 번 누르기 → 골라지고 PIN 칸으로');
   await N.fill('#lg-p', '2468'); await N.click('#lg-go'); await N.waitForTimeout(400);
   const g1 = await N.evaluate(() => ({ go: document.getElementById('np-login')?.classList.contains('go'), y: getComputedStyle(document.querySelector('.lg-world')).transform }));
-  await N.waitForTimeout(1300); const y2 = await N.evaluate(() => getComputedStyle(document.querySelector('.lg-world')).transform);
+  await N.waitForTimeout(400); const ent = await N.evaluate(() => { const e = document.querySelector('#np-login .lg-enter'); return e && e.textContent === '입장합니다' && +getComputedStyle(e).opacity > 0.5; });
+  ok(ent, "맞는 PIN → '입장합니다' 문구가 먼저 나옴");
+  await N.waitForTimeout(1600); const y2 = await N.evaluate(() => getComputedStyle(document.querySelector('.lg-world')).transform);
   ok(g1.go && g1.y !== y2, '맞는 PIN → 카메라가 위로 올라가는 중(하늘이 내려감) ' + g1.y.slice(-12) + ' → ' + y2.slice(-12));
-  await N.waitForFunction(() => !document.getElementById('np-login'), null, { timeout: 5000 });
+  await N.waitForFunction(() => !document.getElementById('np-login'), null, { timeout: 7000 });
   ok(await N.evaluate(() => !!document.querySelector('#main .hm')), '밤하늘이 걷히고 홈');
   ok(!N.errs.length, 'N 오류 없음 ' + N.errs.join(' | '));
   await b.close();
