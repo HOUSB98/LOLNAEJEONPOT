@@ -124,11 +124,18 @@ const nameOf = (pid) => S.store.data.players?.[pid]?.name || '';
 function prefetch(pid) { if (pid && L.pre?.pid !== pid) { L.pre = { pid, p: S.store.getFast('gacha', pid) }; L.pre.p.catch(() => {}); } } // 이름을 고르자마자 PIN 정보를 받아 둔다
 // 주라인(stats.js compute와 같은 규칙: 정해 둔 주라인, 없으면 점수가 가장 높은 라인)
 const laneOf = (p) => (LANES.includes(p.mainLane) ? p.mainLane : LANES.reduce((a, l) => ((p.scores?.[l] || 0) > (p.scores?.[a] || 0) ? l : a), 'top'));
-// 이름 칸: 라인별 세로 줄 5개. 칸마다 사람 아이콘(라인 색) + 이름
-const MAN = '<i class="lg-man" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.6c.7-4.2 4-6.9 8.2-6.9s7.5 2.7 8.2 6.9c.1.5-.3.9-.8.9H4.6c-.5 0-.9-.4-.8-.9z"/></svg></i>';
+// 이름 칸: 라인별 세로 줄 5개. 칸마다 라인 아이콘(라인 색: 탑 칼·정글 풀·미드 지팡이·원딜 활·서폿 힐) + 이름
+const SV = (b, s) => `<i class="lg-man" aria-hidden="true"><svg viewBox="0 0 24 24" ${s ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"'}>${b}</svg></i>`;
+const ICO = {
+  top: SV('<path d="M20.6 3.4l-.7 3.7-9.1 9.1-3-3 9.1-9.1z"/><path d="M5.3 12.3l6.4 6.4-1.4 1.4-1.7-1.7-2.9 2.9-1.4-1.4 2.9-2.9-1.7-1.7z"/>'),
+  jg: SV('<path d="M11.4 21c-.6-6.4.3-11.8 2.9-17.6.8 5.5-.1 11.6-1.2 17.6z"/><path d="M10 21c-1.2-4.3-3.4-7.4-6.7-9.9 4.1 1.1 6.8 4.3 8.2 9.9z"/><path d="M14.2 21c1.3-4.8 3.6-8 6.8-10-2.3 3.1-3.8 6.3-4.8 10z"/>'),
+  mid: SV('<path d="M3.5 20.5l10-10"/><circle cx="16" cy="8" r="3.2" fill="currentColor" stroke="none"/><path d="M20.5 2.2v3M19 3.7h3" stroke-width="1.6"/>', 1),
+  adc: SV('<path d="M5 4c8.5 0 15 6.5 15 15"/><path d="M5 4l15 15" stroke-width="1"/><path d="M3.5 20.5L17 7"/><path d="M17 7h-4M17 7v4"/>', 1),
+  sup: SV('<path d="M9.6 3h4.8v6.6H21v4.8h-6.6V21H9.6v-6.6H3V9.6h6.6z"/>'),
+};
 function lanes(list) {
   return LANES.map((l) => { const g = list.filter((p) => laneOf(p) === l); return `<div class="lg-ln" style="--lc:${LANE_COLOR[l]}"><div class="lg-lh">${LANE_ICON[l]}<span>${LANE_NAME[l]}</span><small class="mono">${g.length}</small></div>${g.map((p) => {
-    return `<button type="button" role="radio" aria-checked="${p.id === L.pid}" data-lg="${esc(p.id)}"${p.id === L.pid ? ' class="on"' : ''}>${MAN}<b>${esc(p.name)}</b></button>`; }).join('') || '<span class="lg-emp">—</span>'}</div>`; }).join('');
+    return `<button type="button" role="radio" aria-checked="${p.id === L.pid}" data-lg="${esc(p.id)}"${p.id === L.pid ? ' class="on"' : ''}>${ICO[l]}<b>${esc(p.name)}</b></button>`; }).join('') || '<span class="lg-emp">—</span>'}</div>`; }).join('');
 }
 function form() {
   L.adm = false; L.has = true; L.doc = null; L.pre = null; // 창을 새로 띄울 때마다 PIN 정보도 새로(예전 값이 남아 '처음이에요'로 잘못 나오던 문제)
