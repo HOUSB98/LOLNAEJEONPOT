@@ -671,7 +671,7 @@ function finish(el, d) {
   el.classList.add('fin-in'); setTimeout(() => el.classList.remove('fin-in'), 1600);
   sfx('win'); burst(innerWidth / 2, innerHeight / 3, 150, ['#ffd56b', '#fff4c2', '#e9bb5c', '#ffffff']);
 }
-const lite = () => document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lite = () => document.body.classList.contains('lite') || NP_RM();
 function confirmPick(row, id, fresh) {
   const c = row?.querySelector(`.ld-c[data-id="${id}"]`);
   if (!c || c.classList.contains('won')) return;

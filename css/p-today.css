@@ -116,7 +116,9 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
 .sb>small,.sb>b,.sb>span{position:relative}
 body.lite .wring .wr-arc.hi,body.lite .wring::before,body.lite .wr-glow,body.lite .wr-c::after,body.lite .sb.fav::before,body.lite .sb-ring i{animation:none}
 body.lite .wr-sp,body.lite .sb-ring{display:none}
-@media (prefers-reduced-motion:reduce){.wring .wr-arc.hi,.wring::before,.wr-glow,.wr-c::after,.sb.fav::before,.sb-ring i{animation:none}.wr-sp,.sb-ring{display:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .wring .wr-arc.hi,html.rm .wring::before,html.rm .wr-glow,html.rm .wr-c::after,html.rm .sb.fav::before,html.rm .sb-ring i{animation:none}html.rm .wr-sp,html.rm .sb-ring{display:none}
+
 @media (max-width:860px){.sb{padding:8px 10px}.wr-sp.s1{left:80%}.wring{width:108px;height:108px}.wr-c b{font-size:27px}.wr-c b i{font-size:12px}.wr-c small{font-size:9px}.wr-c span{display:none}.wr-c small{position:absolute;left:0;right:0;bottom:calc(50% + 11px);font-size:8px;letter-spacing:-.02em}}
 @media (max-width:860px){#main .wr-c small{font-size:10px}}
 .sl-body{align-self:stretch;justify-content:center}
@@ -295,7 +297,9 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 .orc.swp::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--oa2) 14%,transparent),transparent);animation:orcSwFl .7s ease-out both}
 @keyframes orcSwFl{from{transform:translateX(-100%)}to{transform:translateX(100%);opacity:0}}
 body.lite .orc *,body.lite .orc,body.lite .orc::after{animation:none!important}
-@media (prefers-reduced-motion:reduce){.orc *,.orc::after{animation:none!important}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .orc *,html.rm .orc::after{animation:none!important}
+
 @media (max-width:900px){.orc-body{grid-template-columns:minmax(0,1fr)}.orc-body>.orc-res,.orc-body>.orc-calc{grid-column:1;grid-row:2}.orc-calc{margin-top:6px}.orc-log{font-size:11px;padding:9px 10px;gap:2px}}
 @media (max-width:600px){.orc{padding:12px 11px 11px}.orc-ts{grid-template-columns:minmax(0,1fr)}.orc-logo small{display:none}.orc-t li{font-size:12px;grid-template-columns:34px minmax(0,1fr)}.orc-foot small{margin-left:0;flex-basis:100%}.orc-acc b{font-size:16px}}
 
@@ -428,7 +432,9 @@ body.lite .orc *,body.lite .orc,body.lite .orc::after{animation:none!important}
 @media (max-width:860px){.mti-a,.mti-b{font-size:60px;width:72px;height:72px;margin:-36px 0 0 -36px}.mti-t b{font-size:50px}.mti-t small{font-size:11px}.mti-flash{width:180px;height:180px;margin:-90px 0 0 -90px}.mti-ring{width:120px;height:120px;margin:-60px 0 0 -60px}.mt-tag{font-size:11px;padding:2px 9px 2px 7px}.mt-tag em{font-size:15px}.mt-rip{width:130px;height:130px;margin:-65px 0 0 -65px}}
 @media (max-width:600px){.mt-petal:nth-child(n+9),.mt-spark:nth-child(n+8),.mt-mist:nth-of-type(3),.mt-ember:nth-child(n+10),.mt-sun:nth-child(n+16),.mt-ray:nth-child(n+5),.mt-mote:nth-child(n+12){display:none}}
 body.lite .mtfx>*:not(.mt-axis){display:none}body.lite #main[data-pg="today"]{transition:none}
-@media (prefers-reduced-motion:reduce){.mtfx>*:not(.mt-axis),.mtin,.mt-wash{display:none}#main[data-pg="today"]{transition:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .mtfx>*:not(.mt-axis),html.rm .mtin,html.rm .mt-wash{display:none}html.rm #main[data-pg="today"]{transition:none}
+
 /* 바텀 묶음(2026-12-15): 원딜·서폿 두 줄을 하나로 비교. 가운데 칸에 아이콘 둘을 세로 선으로 잇고, 사이에 바텀 점수 차 */
 .lb-box{display:flex;flex-direction:column;gap:5px;padding:5px;border-radius:14px;border:1px solid color-mix(in srgb,var(--lc) 45%,var(--line2));background:linear-gradient(180deg,color-mix(in srgb,var(--lc) 9%,transparent),color-mix(in srgb,var(--lc2) 9%,transparent));min-width:0}
 .lb-box .slot{min-height:48px}
@@ -490,7 +496,9 @@ body.lite .mtfx>*:not(.mt-axis){display:none}body.lite #main[data-pg="today"]{tr
 @media (max-width:860px){.sp-link .sp-halo{stroke-width:4}.sp-link .sp-line{stroke-width:1.6}.sp-link .sp-dot{stroke-width:2.8}}
 body.lite .sp-link .sp-dot{display:none}
 body.lite .sp-link *{animation:none!important}
-@media (prefers-reduced-motion:reduce){.sp-link .sp-dot{display:none}.sp-link *{animation:none!important}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .sp-link .sp-dot{display:none}html.rm .sp-link *{animation:none!important}
+
 /* 아주 좁은 휴대폰(아이폰 SE 1세대 등 375px 미만): 예상 승률 원이 양 팀 점수 칸·승리 버튼을 덮지 않게 줄이고, ⋯ 버튼은 누르기 쉽게(2026-12-17 점검) */
 @media (max-width:374px){.wring{width:90px;height:90px}.wr-c b{font-size:22px}#main .wr-c small{font-size:9px;bottom:calc(50% + 9px)}}
 @media (max-width:860px){.btn.td-more{min-width:38px;justify-content:center}}
@@ -515,7 +523,9 @@ body.lite .sp-link *{animation:none!important}
 @supports (offset-path:path('M0 0H1')){.arena>.sp-mvw{display:block}.sp-link .sp-dot{display:none!important}}
 @media (max-width:860px){.sp-mv{width:5px;height:5px}}
 body.lite .sp-mvw{display:none!important}
-@media (prefers-reduced-motion:reduce){.sp-mvw{display:none!important}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .sp-mvw{display:none!important}
+
 /* AI 추천 버튼(2026-12-18): 10명이 찼는데 아직 기준을 안 골랐으면 은은히 빛나며 안내 말풍선(PC, 6초 뒤 사라짐) · 휴대폰은 ⋯ 버튼이 빛남 */
 .btn.ai-nudge{animation:aiNudge 2.2s ease-in-out infinite}
 @keyframes aiNudge{0%,100%{box-shadow:0 0 0 0 rgba(217,164,65,0)}50%{box-shadow:0 0 0 4px rgba(217,164,65,.22),0 0 22px -2px rgba(246,227,168,.55)}}
@@ -528,4 +538,6 @@ body.lite .sp-mvw{display:none!important}
 }
 @keyframes aiTip{0%{opacity:0;transform:translateY(4px)}8%,85%{opacity:1;transform:none}100%{opacity:0;visibility:hidden}}
 body.lite .btn.ai-nudge{animation:none;box-shadow:0 0 0 2px rgba(217,164,65,.35)}
-@media (prefers-reduced-motion:reduce){.btn.ai-nudge{animation:none;box-shadow:0 0 0 2px rgba(217,164,65,.35)}.ai-tip{display:none!important}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .btn.ai-nudge{animation:none;box-shadow:0 0 0 2px rgba(217,164,65,.35)}html.rm .ai-tip{display:none!important}
+

@@ -99,7 +99,9 @@
 .lbr .tbl .art i{opacity:.6}
 .lbr .tbl.lb tbody tr:hover .art i{opacity:.95}
 .lbr .lb-hint{margin:0;font-size:11.5px;color:var(--lb-mu);line-height:1.6}
-@media (prefers-reduced-motion:reduce){.lbr .sp-rays,.lbr .spot.s1::after{animation:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .lbr .sp-rays,html.rm .lbr .spot.s1::after{animation:none}
+
 body.lite .lbr .sp-rays,body.lite .lbr .spot.s1::after{animation:none}
 
 /* 좁은 PC·태블릿 */

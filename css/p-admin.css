@@ -288,7 +288,9 @@
 #main[data-pg="admin"] .gcf-d{margin:8px 0 0}
 @media (max-width:1100px){#main[data-pg="admin"] .gcf-g{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#main[data-pg="admin"] .gcf-g>section:last-child{grid-column:1/-1}}
 @media (max-width:700px){#main[data-pg="admin"] .gcf-g{grid-template-columns:1fr}#main[data-pg="admin"] .gcf-g>section:last-child{grid-column:auto}}
-@media (prefers-reduced-motion:reduce){.adm-tabs button,.ad-tile{transition:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .adm-tabs button,html.rm .ad-tile{transition:none}
+
 #main[data-pg="admin"] .cal-msg{font-size:13.5px;color:#cfc8b8}
 #main[data-pg="admin"] .gcs{border-color:var(--ad-ln2);border-radius:12px;background:radial-gradient(300px 120px at 100% 0,rgba(239,226,191,.07),transparent 70%),rgba(255,255,255,.02)}
 #main[data-pg="admin"] .gcs h4{font-size:13px;color:var(--ad-c1)}

@@ -519,7 +519,9 @@ i.live::after,.pcount i::after{content:"";position:absolute;inset:0;border-radiu
 @keyframes grow{from{width:0}}
 /* 움직임 줄이기(윈도 "애니메이션 효과" 끔·PC방 "최적 성능" 등): 반복 횟수를 1로 꼭 함께 줄인다. 길이만 0.01ms로 줄이고 무한 반복을 두면
    한 프레임마다 애니메이션의 아무 지점이 찍혀 초상화·장식이 아주 빠르게 덜덜 떨리는 것처럼 보인다(CPU도 계속 씀) */
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm *,html.rm *::before,html.rm *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+
 /* 화면 밖 구역의 반복 장식은 멈춘다(core.js offscreen). 들어오면 이어서 돈다 */
 .oos::before,.oos::after,.oos *::before,.oos *::after,.oos .xf-glow,.oos .xhero-sp i{animation-play-state:paused!important}
 
@@ -1535,7 +1537,9 @@ button.sticker.xmas:hover{background:linear-gradient(rgba(200,48,58,.22),rgba(31
 @keyframes mshine{to{transform:translateX(260%) skewX(-12deg)}}
 @keyframes mfresh{0%{box-shadow:0 0 0 1px rgba(246,227,168,.75),0 0 26px -6px rgba(217,164,65,.7)}100%{box-shadow:0 0 0 1px transparent,0 0 0 0 transparent}}
 body.lite .mcard.fresh,body.lite .mcard.fresh .vs::after{animation:none}body.lite .mcard.fresh .vs::after{display:none}
-@media (prefers-reduced-motion:reduce){.mcard.fresh{animation:none}.mcard.fresh .vs::after{display:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .mcard.fresh{animation:none}html.rm .mcard.fresh .vs::after{display:none}
+
 /* 경매: 최고 입찰(움직이지 않는 금빛 테두리) · 금액이 오르면 한 번 반짝 · 마감 5초 전 타이머와 경매판이 빨갛게 맥동 */
 @keyframes bflash{0%{opacity:1}100%{opacity:0}}
 @keyframes bbump{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
@@ -1545,7 +1549,9 @@ body.lite .mcard.fresh,body.lite .mcard.fresh .vs::after{animation:none}body.lit
 .stage.hot::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;box-shadow:0 0 0 1px rgba(240,80,110,.55),inset 0 0 26px -10px rgba(240,80,110,.7),0 0 24px -10px rgba(240,80,110,.6);animation:shot 1s ease-in-out infinite;will-change:opacity}
 @keyframes shot{0%,100%{opacity:.35}50%{opacity:1}}
 body.lite .timer.hot,body.lite .stage.hot::after{animation:none}
-@media (prefers-reduced-motion:reduce){.timer.hot,.stage.hot::after{animation:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .timer.hot,html.rm .stage.hot::after{animation:none}
+
 /* 실시간 숫자가 바뀌는 순간 한 번 반짝(core.js liveMarks): 크기·밝기만 잠깐 → 원래대로 */
 .lv-tick{display:inline-block;animation:lvtick .8s cubic-bezier(.2,.9,.3,1)}
 @keyframes lvtick{0%{transform:scale(1.22);filter:brightness(1.9) drop-shadow(0 0 8px rgba(246,227,168,.8))}100%{transform:none}}
@@ -1922,7 +1928,9 @@ body.bd-open>:not(#modal):not(#toast),body.bd-open>:not(#modal):not(#toast) *,bo
 .xsnowfx{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden}
 .xsnowfx i{position:absolute;top:-40px;color:#fff;font-style:normal;text-shadow:0 0 8px rgba(190,225,255,.9);opacity:0;animation:xsnowfall var(--d) linear var(--w) forwards}
 @keyframes xsnowfall{0%{transform:translate3d(0,0,0) rotate(0);opacity:0}8%{opacity:1}85%{opacity:1}100%{transform:translate3d(var(--x),105vh,0) rotate(220deg);opacity:0}}
-@media (prefers-reduced-motion:reduce){.xsnowfx i{animation-duration:2.4s}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .xsnowfx i{animation-duration:2.4s}
+
 .lp-xpri{border-color:#2f7d4a;background:linear-gradient(180deg,rgba(60,170,95,.22),rgba(30,90,50,.25));color:#d9ffe6}.lp-xpri b{font-family:var(--mono);margin-left:2px;color:#ffe58f}
 .lp-fxq.xpri{color:#9ff0b8}
 .lp-bump{margin:0 0 8px;padding:7px 11px;border-radius:9px;border:1px solid #6b5320;background:rgba(217,164,65,.08);font-size:12.5px;color:var(--gold2)}
@@ -2061,7 +2069,9 @@ body.np-arrive #main,body.np-arrive #side,body.np-arrive #tabbar{animation:lgArr
 #splash.dusk{background:linear-gradient(180deg,#0a1129 0%,#121834 15%,#1d1c38 35%,#30233c 52%,#4d2d3a 68%,#7a4232 84%,#a8603a 94%,#b9733f 100%)}
 #splash.dusk::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16vh;background:#06070c;clip-path:polygon(0 52%,27% 50%,57% 28%,87% 57%,100% 45%,100% 100%,0 100%)}
 body.lite .lg-sx,body.lite .lg-glow,body.lite .lg-card{animation:none!important}
-@media (prefers-reduced-motion:reduce){.lg-sx,.lg-glow,.lg-card,.lg-world,.lg-far{animation:none!important}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .lg-sx,html.rm .lg-glow,html.rm .lg-card,html.rm .lg-world,html.rm .lg-far{animation:none!important}
+
 @media (max-width:980px) and (min-width:601px){.lg-card .lg-names{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:600px){.lg-mw{left:-110%;right:-110%;height:50vh}.np-login>.panel.lg-card{margin-top:-4vh;padding:26px 18px 18px}.lg-card h1{font-size:20px;margin-bottom:18px}.lg-card .lg-names{grid-template-columns:1fr;gap:12px}.lg-card .lg-names{gap:10px}.lg-ln{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.lg-lh{grid-column:1/-1;padding-bottom:5px}.lg-card .lg-names button{min-height:42px;gap:7px;padding:6px 8px 6px 9px;border-radius:10px}.lg-card .lg-names button b{font-size:13.5px}.lg-man{width:24px;height:24px;border-radius:7px}.lg-man svg{width:15px;height:15px}.lg-card .lg-names button.on::after{display:none}.lg-pin{flex-direction:column;align-items:stretch}.lg-pin .lg-go{width:auto}.lg-inp,.lg-go{height:50px}}
 /* ---------- 메뉴 '새 글' 점(js/core.js navDots) ---------- */
@@ -2134,7 +2144,9 @@ button.vt-o{cursor:pointer;transition:border-color .15s,background .15s,transfor
 .vsc-h{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;line-height:16px;color:var(--gold);letter-spacing:.02em}.vsc-h b{font-weight:700;white-space:nowrap}
 .vsc-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(79,208,139,.5);animation:vsdot 2.2s ease-out infinite}
 @keyframes vsdot{0%{box-shadow:0 0 0 0 rgba(79,208,139,.55)}70%,100%{box-shadow:0 0 0 6px rgba(79,208,139,0)}}
-body.lite .vsc-dot{animation:none}@media (prefers-reduced-motion:reduce){.vsc-dot{animation:none}}
+body.lite .vsc-dot{animation:none}/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .vsc-dot{animation:none}
+
 .vsc-h em{flex:none;font:700 11px/16px var(--mono);font-style:normal;min-width:16px;padding:0 5px;text-align:center;border-radius:99px;background:rgba(217,164,65,.2);color:var(--gold2)}
 .vsc-left{margin-left:auto;display:inline-flex;align-items:center;gap:3px;min-width:0;color:#97a3b8;font-weight:600;white-space:nowrap}.vsc-left .ic{flex:none;width:12px;height:12px}.vsc-left.soon{color:#ff8a9c}
 .vsc-r{display:flex;align-items:center;gap:7px;min-width:0}
@@ -2252,11 +2264,12 @@ body.lite .lp-card.mine .lp-ch em,body.lite .lp-my.sealed::after{animation:none!
 @keyframes ikout{60%{opacity:1}to{opacity:0;visibility:hidden}}
 @keyframes ikboxout{to{opacity:0;transform:translateY(-10px) scale(1.02)}}
 @media (max-width:600px){.ik-logo{width:92vw}.ik-b.b1{width:70%}.ik-rim{width:180%}}
-@media (prefers-reduced-motion:reduce){
-  .ik-drop,.ik-wave,.ik-sp{display:none}
-  .ik-b,.ik-rim,.ik-txt{animation:none;opacity:1;transform:none}
-  .ik-wipe{animation:none;transform:translateX(300px)}.ik-sh{display:none}
-  #splash.ink .sp-sub,#splash.ink .sp-league,#splash.ink .sp-bar,#splash.ink #spf,.ik-load{animation:none;opacity:1}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .ik-drop,html.rm .ik-wave,html.rm .ik-sp{display:none}
+  html.rm .ik-b,html.rm .ik-rim,html.rm .ik-txt{animation:none;opacity:1;transform:none}
+  html.rm .ik-wipe{animation:none;transform:translateX(300px)}html.rm .ik-sh{display:none}
+  html.rm #splash.ink .sp-sub,html.rm #splash.ink .sp-league,html.rm #splash.ink .sp-bar,html.rm #splash.ink #spf,html.rm .ik-load{animation:none;opacity:1}
+
 /* ---------- 먹물 로딩창 · 크리스마스(11/16~12/26, index.html NP_INK·NP_SNOW) ----------
    흑백 먹물 연출은 그대로 두고 그 위에: 차가운 달빛 바탕 + 아래 눈안개, 먹이 번진 뒤 눈이 두 겹으로 내림(캔버스, 앞에는 크게 흐린 눈 몇 송이),
    글자가 다 스며 나오면 글자 윗면에 눈이 내려앉고(img/xmas/logo-snow.webp: 로고의 위로 향한 면에만 쌓이게 미리 만든 그림),
@@ -2288,7 +2301,9 @@ body.lite .lp-card.mine .lp-ch em,body.lite .lp-my.sealed::after{animation:none!
 @keyframes ikthump{30%{transform:translateY(1.5px) scale(.997)}}
 #splash.ink.out .ik-snowf{transition:opacity .7s;opacity:0}
 @media (max-width:600px){.ik-stamp{left:77%;top:56%;width:24%}.ik-haze{height:18vh}}
-@media (prefers-reduced-motion:reduce){.ik-snowf,.ik-bleed,.ik-puff{display:none}.ik-cap,.ik-stamp img,.ik-haze{animation:none;opacity:1;transform:none;filter:none}.sp-box.xm .ik-logo{animation:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .ik-snowf,html.rm .ik-bleed,html.rm .ik-puff{display:none}html.rm .ik-cap,html.rm .ik-stamp img,html.rm .ik-haze{animation:none;opacity:1;transform:none;filter:none}html.rm .sp-box.xm .ik-logo{animation:none}
+
 /* 라인 지원 카드 라인 문장(img/draw) — 추첨 창에는 그림을 쓰지 않음 */
 .lp-card[data-o=top]{--emb:url(../img/draw/top.webp)}
 .lp-card[data-o=jg]{--emb:url(../img/draw/jg.webp)}
@@ -2388,7 +2403,9 @@ body.lite .lp-card.mine .lp-ch em,body.lite .lp-my.sealed::after{animation:none!
   .ld-row.on{transform:none}
 }
 body.lite .sheet.lp-sheet:has(.lp.drawing)::before,body.lite .ld-row,body.lite .ld-row.on::after,body.lite .ld-c.won,body.lite .ld-c.lock::after,body.lite .lp.fin-in .lf{animation:none!important}
-@media (prefers-reduced-motion:reduce){.sheet.lp-sheet:has(.lp.drawing)::before,.ld-row,.ld-row.on::after,.ld-row.flash::after,.ld-c.won,.ld-c.lock::after,.lp.drawing .lp-cap.hit,.lp.drawing .lp-cap.hit::after,.lp.fin-in .lf{animation:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .sheet.lp-sheet:has(.lp.drawing)::before,html.rm .ld-row,html.rm .ld-row.on::after,html.rm .ld-row.flash::after,html.rm .ld-c.won,html.rm .ld-c.lock::after,html.rm .lp.drawing .lp-cap.hit,html.rm .lp.drawing .lp-cap.hit::after,html.rm .lp.fin-in .lf{animation:none}
+
 /* ===== 홈(2026-12-14 '소환의 제단' 개편): 첫 화면(.hm-hero)이 창을 꽉 채우는 한 장면 — 화면 가득 스킨 일러스트 · 구 뒤 큰 제목 · 유리 구슬과 룬 고리 · 마법진 받침 · 양옆 계기판(넓은 PC)
    아래로 내리면(.hm-deck) 오늘의 내전 · 지난 경기 · 시즌 순위 · 연승 중. 마우스를 따라 배경·제목·양옆이 층마다 다르게 움직인다(--mx·--my, js/home.js) ===== */
 #main:has(>.hm){padding-top:14px;padding-bottom:0;min-height:0}
@@ -2683,7 +2700,9 @@ body.lite .hm-bg i,body.lite .hm-glow,body.lite .hm-go::after,body.lite .hm-on i
 body.lite .hm-bg i{transition:opacity .6s}
 body.lite .hm-ol{display:none}
 body.lite .hm-bg,body.lite .hm-nt,body.lite .hm-sz,body.lite .hm-on{-webkit-backdrop-filter:none;backdrop-filter:none}
-@media (prefers-reduced-motion:reduce){.hm-bg i,.hm-glow,.hm-go::after,.hm-on i,.hm-steps li.on::before,.hm-spin i,.hm-r1,.hm-r2,.hm-r3,.hm-pr,.hm-ol,.hm-beam,.hm-cue i,.hm-stage::after{animation:none}.hm-ol{display:none}.hm.intro *,.hm.intro *::after{animation:none!important}.hm-deck.wait .hm-card{opacity:1;transform:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .hm-bg i,html.rm .hm-glow,html.rm .hm-go::after,html.rm .hm-on i,html.rm .hm-steps li.on::before,html.rm .hm-spin i,html.rm .hm-r1,html.rm .hm-r2,html.rm .hm-r3,html.rm .hm-pr,html.rm .hm-ol,html.rm .hm-beam,html.rm .hm-cue i,html.rm .hm-stage::after{animation:none}html.rm .hm-ol{display:none}html.rm .hm.intro *,html.rm .hm.intro *::after{animation:none!important}html.rm .hm-deck.wait .hm-card{opacity:1;transform:none}
+
 body.idle .hm *,body.idle .hm *::before,body.idle .hm *::after{animation-play-state:paused}
 /* 우주 배경 위 층(그림 파일 없이 CSS만): 별 3겹이 천천히 흐르고, 별 층이 구 쪽으로 빨려 들어가며 사라짐 — 첫 화면에만 */
 /* 2026-12-17 버벅임 줄이기: 별 흐름은 배경 위치(매 프레임 다시 그림) 대신 한 칸(420px) 더 넓힌 층을 transform으로 옮김 · 빨려 드는 별 층은 크기 240→130vmax(보이는 모습 같음) */
@@ -2705,7 +2724,9 @@ body.idle .hm *,body.idle .hm *::before,body.idle .hm *::after{animation-play-st
 @keyframes hmSuck{0%{transform:scale(1.25) rotate(0);opacity:0}15%{opacity:.7}85%{opacity:.5}100%{transform:scale(.18) rotate(70deg);opacity:0}}
 body.lite .hm-sky>i,body.idle .hm-sky>i{animation:none}
 body.lite .hm-hero::before,body.idle .hm-hero::before{animation:none;opacity:.3}
-@media (prefers-reduced-motion:reduce){.hm-sky>i{animation:none}.hm-hero::before{animation:none;opacity:.3}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .hm-sky>i{animation:none}html.rm .hm-hero::before{animation:none;opacity:.3}
+
 #main:has(>.hm){overflow:clip}
 /* 익명 게시판 목록 촘촘하게(2026-12-14): 여백·글자 정리, 왼쪽 금빛 선, 수정·삭제는 내 글만 바로(나머지는 ⋯) */
 .tk-list{gap:8px}
@@ -2770,7 +2791,9 @@ details.tk-tools[open]>summary{color:var(--gold2)}
 @media (max-width:860px){.hm-top:has(.hm-sc) .hm-brand{display:none}.hm-top:has(.hm-sc){justify-content:flex-end}.hm-sc .ic{display:none}} /* 휴대폰: 아래 큰 제목에 리그 이름이 있으니 칩이 있을 때는 작은 이름을 빼서 칩 글자가 다 보이게 */
 @media (max-width:400px){.hm-top:has(.hm-sc) .hm-sz{padding:0 9px;gap:5px}.hm-top:has(.hm-sc) .sz-home em{display:none}}
 body.lite .hm-sc.new,body.lite .hm-scd{animation:none}
-@media (prefers-reduced-motion:reduce){.hm-sc.new,.hm-scd{animation:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .hm-sc.new,html.rm .hm-scd{animation:none}
+
 /* 점수 변동 안내 창(2026-12-15): 들어왔을 때 최근 3일 변경을 짧게. X·바깥·Esc로 닫힘 */
 #modal:has(.scpop-w){align-items:center;padding:14px}
 #modal .sheet.scpop-w{width:min(380px,100%)}
@@ -2803,7 +2826,9 @@ body.lite .hm-sc.new,body.lite .hm-scd{animation:none}
 .mep li b{font-size:13.5px;color:#fff}.mep li p{margin:2px 0 0;font-size:12.5px;line-height:1.55;color:#a9a396}
 .mep-no{position:relative;display:flex;align-items:center;gap:6px;margin:14px 0 0;font-size:13px;color:#a9a396;cursor:pointer}
 .mep-b{position:relative;justify-content:flex-end;margin-top:10px}
-@media (prefers-reduced-motion:reduce){.mep-glow{animation:none}.mep li{animation:none;opacity:1;transform:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .mep-glow{animation:none}html.rm .mep li{animation:none;opacity:1;transform:none}
+
 @media (max-width:560px){.mep{padding:18px 16px 14px}.mep h2{font-size:20px}.mep ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.mep li{align-items:center;gap:8px;padding:8px}.mep li>span{width:26px;height:26px}.mep li b{font-size:12.5px;line-height:1.3;display:block}.mep li p{display:none}.mep-lead{font-size:13px}}
 /* 챔피언 상단 정리(2026-12-16): 최다 선택·최다 밴·챔피언 폭·시그니처 칸을 지우고 TOP 7 + 최고/최저 승률 3칸 */
 .chtop.lean{grid-template-columns:minmax(270px,1.4fr) repeat(2,minmax(0,1fr))}
@@ -3112,4 +3137,6 @@ body.lite #navln path,body.lite #navln circle{filter:none}
   .av-foot{margin:0 -12px;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
   .av-foot .grow{display:none}.av-go{flex:1;min-width:0}
 }
-@media (prefers-reduced-motion:reduce){.av-c,.av-pips i,.av-cnt b.bump,.av-clock.hot b{animation:none}.av.done .av-c.win .av-win{animation:none;opacity:1;transform:translate(-50%,-50%) rotate(-8deg)}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .av-c,html.rm .av-pips i,html.rm .av-cnt b.bump,html.rm .av-clock.hot b{animation:none}html.rm .av.done .av-c.win .av-win{animation:none;opacity:1;transform:translate(-50%,-50%) rotate(-8deg)}
+

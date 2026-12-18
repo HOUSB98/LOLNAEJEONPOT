@@ -14,11 +14,19 @@ const infinite = () => document.getAnimations().filter((a) => a.effect?.getCompu
     return P;
   };
   // ① 움직임 줄이기
-  const R = await mk('R', { reducedMotion: 'reduce' }); await open(R, 'home', 1200);
+  // 2026-12-18: 기기의 움직임 줄이기는 '가벼운 모드를 직접 끈(lite = 0)' 기기에선 무시 → 여기선 직접 고른 적 없는 기기로
+  const R = await mk('R', { reducedMotion: 'reduce' }, () => localStorage.removeItem('naejeon:lite')); await open(R, 'home', 1200);
+  ok(await R.evaluate(() => document.documentElement.classList.contains('rm') && NP_RM()), '움직임 줄이기 기기(가벼운 모드 직접 선택 없음): html.rm 켜짐');
   ok(await R.evaluate(infinite) === 0, '움직임 줄이기: 계속 도는 반복 애니메이션 0개(예전: 약 40개가 0.01ms로 반복)');
   const tf = await R.evaluate(() => new Promise((res) => { const el = document.querySelector('#main .hm-face i'), v = []; (function f() { v.push(getComputedStyle(el).transform + ' ' + el.style.backgroundPositionX); if (v.length < 8) setTimeout(f, 30 + Math.random() * 40); else res(v); })(); }));
   ok(new Set(tf).size === 1, '움직임 줄이기: 홈 스킨 구가 돌지 않고 한 자리에 고정: ' + tf[0]);
   await R.context().close();
+  // ①-2 PC방: 윈도 애니메이션은 꺼져 있지만 사이트에서 가벼운 모드를 직접 끈 기기 → 효과를 그대로 보여 줌
+  const R2 = await mk('R2', { reducedMotion: 'reduce' }); await open(R2, 'home', 1200);
+  ok(await R2.evaluate(() => !document.documentElement.classList.contains('rm') && !NP_RM()) && await R2.evaluate(infinite) > 0, '움직임 줄이기 + 가벼운 모드 직접 끔: 사이트는 무시하고 효과 켜짐(반복 애니메이션 ' + await R2.evaluate(infinite) + '개)');
+  await R2.evaluate(async () => (await import('/js/core.js')).setLite(true)); await R2.evaluate(async () => (await import('/js/core.js')).setLite(false));
+  ok(await R2.evaluate(() => !document.documentElement.classList.contains('rm')), '가벼운 모드를 켰다 다시 끄면 그대로 효과 켜짐');
+  await R2.context().close();
   // ② 화면 밖 장식 멈춤(2026-12-11 홈은 스크롤 없는 한 화면이라 긴 경기 기록 화면으로 확인)
   const A = await mk('A'); await open(A, 'matches', 1500);
   const st = await A.evaluate(() => { const list = [...new Set([...document.getElementById('main').children, ...document.querySelectorAll('#main .panel')])]; return list.map((e) => { const r = e.getBoundingClientRect(); return { far: r.top > innerHeight + 300 || r.bottom < -300, oos: e.classList.contains('oos') }; }); });

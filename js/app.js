@@ -679,7 +679,7 @@ function szBar(k, ss) {
 }
 act('szMore', (d, el) => { LB.more = !LB.more; el.closest('.sz-bar')?.classList.toggle('more', LB.more); el.setAttribute('aria-expanded', LB.more); }); // 다시 그리지 않고 칸만 펼침/접기
 act('lbSort', (d) => { if (LB.sort === d.k) LB.dir *= -1; else { LB.sort = d.k; LB.dir = -1; } refresh(); });
-act('lbMe', () => { const r = document.querySelector('#main .tbl.lb tr.me'); if (!r) return; r.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); r.classList.remove('ping'); void r.offsetWidth; r.classList.add('ping'); });
+act('lbMe', () => { const r = document.querySelector('#main .tbl.lb tr.me'); if (!r) return; r.scrollIntoView({ block: 'center', behavior: NP_RM() ? 'auto' : 'smooth' }); r.classList.remove('ping'); void r.offsetWidth; r.classList.add('ping'); });
 act('goPlayer', (d) => go('#/me/' + d.id));
 act('copyLink', async () => {
   const url = location.origin + location.pathname + location.search;
@@ -988,7 +988,7 @@ act('chGo', (d) => {
   const box = document.getElementById('chq-r'); if (box) box.hidden = true;
   const tr = document.querySelector(`#chtb tr[data-n="${CSS.escape(d.n)}"]`); if (!tr) return;
   tr.hidden = false;
-  tr.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  tr.scrollIntoView({ block: 'center', behavior: NP_RM() ? 'auto' : 'smooth' });
   tr.classList.remove('ch-hit'); void tr.offsetWidth; tr.classList.add('ch-hit');
 });
 // 검색창을 다시 누르면 결과 다시 보이기, 바깥을 누르거나 Esc면 닫기(검색어·표 거르기는 그대로)

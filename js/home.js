@@ -12,7 +12,7 @@
 const TAU = Math.PI * 2, SPIN = TAU / 70; // 한 바퀴 70초
 const O = { root: null, raf: 0, items: [], rotY: 0.4, rotX: -0.2, vel: SPIN, tx: 0, ty: 0, tiltX: 0, tiltY: 0, R: 100,
   drag: null, feat: -1, featT: 0, flip: 0, last: 0, parts: [], cv: null, ctx: null, dpr: 1, onPick: null, kick: 0, frame: 0, faces: [], orbits: [], hero: null, vis: true, io: null, px: 9, py: 9 };
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const still = () => NP_RM();
 const lite = () => document.body.classList.contains('lite');
 const paused = () => document.hidden || document.body.classList.contains('idle') || !O.vis;
 

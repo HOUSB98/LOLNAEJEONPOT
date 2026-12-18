@@ -142,5 +142,7 @@
 #main[data-pg="scores"] .sv-ev i{color:#c9cfdb}
 #main[data-pg="scores"] .sv-ev i svg{color:var(--lc)}
 #main[data-pg="scores"] .sv-bh>div:first-child b{color:#f6e3a8}
-@media (prefers-reduced-motion:reduce){#main[data-pg="scores"] .sv-c.new24::after{display:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm #main[data-pg="scores"] .sv-c.new24::after{display:none}
+
 body.lite #main[data-pg="scores"] .sv-c.new24::after{display:none}

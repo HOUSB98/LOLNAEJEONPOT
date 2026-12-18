@@ -11,7 +11,7 @@ export { inSeason, xmasOn };
 
 // 기간 판단은 season.js(크리스마스 11/16 ~ 12/26, 채팅창 배경·말풍선은 12/25까지)
 const KEY = 'naejeon:xmas';
-const calm = () => document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = () => document.body.classList.contains('lite') || NP_RM();
 
 // 성능: 움직이지 않는 그림은 <img>(data URL SVG)로 넣어 브라우저가 한 번만 그려 두게 한다.
 // SVG 안에서 무언가 움직이면 매 프레임 SVG 전체(필터 포함)를 다시 그려야 해서 저사양 PC에서 버벅인다.

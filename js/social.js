@@ -256,7 +256,7 @@ function snowCheck(list) {
 }
 export function snowFx() {
   if (document.querySelector('.xsnowfx')) return;
-  const n = matchMedia('(prefers-reduced-motion: reduce)').matches ? 14 : innerWidth < 700 ? 36 : 60, el = document.createElement('div');
+  const n = NP_RM() ? 14 : innerWidth < 700 ? 36 : 60, el = document.createElement('div');
   el.className = 'xsnowfx'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = Array.from({ length: n }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;--d:${(2.6 + Math.random() * 2).toFixed(2)}s;--w:${(Math.random() * 0.8).toFixed(2)}s;--x:${Math.round(Math.random() * 80 - 40)}px;font-size:${Math.round(12 + Math.random() * 18)}px">${Math.random() < 0.7 ? '❄' : '✦'}</i>`).join('');
   document.body.appendChild(el); setTimeout(() => el.remove(), 5200);
@@ -264,7 +264,7 @@ export function snowFx() {
 // 크리스마스 '채팅 폭죽'(fx:'fire'): 화면 곳곳에서 폭죽이 몇 번 터진다(캔버스 없이 작은 점 + CSS 이동)
 export function fireFx() {
   if (document.querySelector('.xfirefx')) return;
-  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, shots = rm ? 2 : innerWidth < 700 ? 4 : 6, cols = ['#ffd76a', '#ff6b8a', '#7fd3ff', '#9fffb5', '#d6a3ff', '#fff'];
+  const rm = NP_RM(), shots = rm ? 2 : innerWidth < 700 ? 4 : 6, cols = ['#ffd76a', '#ff6b8a', '#7fd3ff', '#9fffb5', '#d6a3ff', '#fff'];
   const el = document.createElement('div'); el.className = 'xfirefx'; el.setAttribute('aria-hidden', 'true');
   let h = '';
   for (let s = 0; s < shots; s++) {
@@ -305,7 +305,7 @@ export function renderChat(force) {
 let chatAnim = 0;
 act('chatToggle', () => {
   const b = document.body, chat = document.getElementById('chat'), lz = document.getElementById('chatlaser');
-  const closing = isOpen(), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, T = reduce ? 0 : closing ? 560 : 760;
+  const closing = isOpen(), reduce = NP_RM(), T = reduce ? 0 : closing ? 560 : 760;
   clearTimeout(chatAnim); chat.classList.remove('opening', 'closing'); lz.classList.remove('opening', 'closing');
   const done = () => { chat.classList.remove('opening', 'closing'); lz.classList.remove('opening', 'closing'); b.classList.remove('chat-closing'); if (closing) b.classList.add('chat-closed'); };
   if (closing) chatRest(); else chatWant();

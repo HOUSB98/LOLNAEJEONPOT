@@ -495,7 +495,9 @@
 }
 /* 움직임 끄기 */
 .rp.still *,.rp.still *::before,.rp.still *::after{animation:none!important}
-@media (prefers-reduced-motion:reduce){.rp *,.rp *::before,.rp *::after{animation:none!important;transition:none!important}.rp .rv{opacity:1;transform:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .rp *,html.rm .rp *::before,html.rm .rp *::after{animation:none!important;transition:none!important}html.rm .rp .rv{opacity:1;transform:none}
+
 body.lite .rp-dust,body.lite .rp-scan,body.lite .rp-rays,body.lite .rp-motes{display:none}
 /* 가벼운 모드: 계속 도는 빛 효과는 한 번만(오라·맥동·광택·탐지 빛) */
 body.lite .rp *,body.lite .rp *::before,body.lite .rp *::after{animation-iteration-count:1!important}

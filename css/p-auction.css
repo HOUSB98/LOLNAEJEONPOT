@@ -78,7 +78,9 @@
 .bidnow.bump::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;box-shadow:0 0 0 2px var(--gold2),0 0 30px -4px var(--gold);opacity:0;animation:bflash .9s ease-out;will-change:opacity}
 .bidnow.bump b{animation:bbump .55s cubic-bezier(.2,1.5,.4,1)}
 body.lite .bidnow.bump::after,body.lite .bidnow.bump b{animation:none}
-@media (prefers-reduced-motion:reduce){.bidnow.bump::after,.bidnow.bump b{animation:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .bidnow.bump::after,html.rm .bidnow.bump b{animation:none}
+
 .ateam.au-win{animation:auwin 1.6s var(--t,0ms) ease-out both}
 .ateam .kv.au-sold{position:relative;animation:ausold .7s var(--t,0ms) cubic-bezier(.2,.9,.2,1) both}
 .ateam .kv.au-sold::after{content:"";position:absolute;inset:0;border-radius:6px;background:linear-gradient(90deg,transparent,rgba(246,227,168,.28),transparent);transform:translateX(-100%);animation:ausweep 1.2s calc(var(--t,0ms) + .35s) ease-out both;pointer-events:none}
@@ -86,7 +88,9 @@ body.lite .ateam.au-win,body.lite .ateam .kv.au-sold,body.lite .ateam .kv.au-sol
 .au-hostbar{flex-wrap:wrap;gap:6px}
 .au-dl{gap:10px}
 .au-dl .fld{flex:1}
-@media (prefers-reduced-motion:reduce){.ateam.au-win,.ateam .kv.au-sold,.ateam .kv.au-sold::after{animation:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .ateam.au-win,html.rm .ateam .kv.au-sold,html.rm .ateam .kv.au-sold::after{animation:none}
+
 .bidbar.wait .bids,.bidbar.wait .row{opacity:.45;transition:opacity .25s}
 .bidbar .bids,.bidbar .row{transition:opacity .25s}
 .au-online{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
@@ -170,8 +174,12 @@ body.lite .ateam.au-win,body.lite .ateam .kv.au-sold,body.lite .ateam .kv.au-sol
 .au-banner.unsold b{color:#c9d2e0}
 body.lite .au-banner{animation:aubfade 1.9s linear both}
 body.lite .au-tbar i{transition:none}
-@media (prefers-reduced-motion:reduce){.au-banner{animation:aubfade 1.9s linear both}}
-@media (prefers-reduced-motion:reduce){.au-tbar i{transition:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .au-banner{animation:aubfade 1.9s linear both}
+
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .au-tbar i{transition:none}
+
 @media (max-width:420px){.au-banner{padding:13px 18px 12px}}
 @media (max-width:420px){.au-banner b{font-size:25px}}
 .au-dot{display:inline-block;flex:none;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--tc,var(--mut));box-shadow:0 0 6px color-mix(in srgb,var(--tc,#888) 60%,transparent);vertical-align:middle}
@@ -220,7 +228,9 @@ body.lite .au-tbar i{transition:none}
 .au-rvc span{font-size:11.5px;color:var(--mut)}
 .au-reveal.anim .au-rvc{animation:aurv .7s cubic-bezier(.2,.9,.2,1) both}
 body.lite .au-reveal.anim .au-rvc{animation:none}
-@media (prefers-reduced-motion:reduce){.au-reveal.anim .au-rvc{animation:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .au-reveal.anim .au-rvc{animation:none}
+
 .au-hg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .au-ht{display:grid;align-content:start;gap:4px;padding:7px 9px;border:1px solid var(--line2);border-radius:9px;background:rgba(255,255,255,.02);min-width:0}
 .au-ht.wide{grid-column:1/-1}
@@ -428,4 +438,6 @@ body.au-page .au-stats>div:nth-child(2){animation-delay:.08s}body.au-page .au-st
 /* 움직임 끔 */
 body.lite .au-amb i,body.lite .au-amb b,body.lite .au-hx i,body.lite .au-hero .au-h1,body.lite .au-live::after,body.lite .au-go>i,body.lite .ateam.lead::after,body.lite .au-core.hot .au-glow,body.lite .au-wait i::after,body.lite .au-lotc .item,body.lite .au-stats>div{animation:none}
 body.lite .au-bray,body.lite .au-bring,body.lite .au-spk{display:none}
-@media (prefers-reduced-motion:reduce){.au-amb i,.au-amb b,.au-hx i,.au-hero .au-h1,.au-live::after,.au-go>i,.ateam.lead::after,.au-core.hot .au-glow,.au-wait i::after,.au-lotc .item,.au-stats>div,.au-dhi{animation:none}.au-bray,.au-bring,.au-spk{display:none}}
+/* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+html.rm .au-amb i,html.rm .au-amb b,html.rm .au-hx i,html.rm .au-hero .au-h1,html.rm .au-live::after,html.rm .au-go>i,html.rm .ateam.lead::after,html.rm .au-core.hot .au-glow,html.rm .au-wait i::after,html.rm .au-lotc .item,html.rm .au-stats>div,html.rm .au-dhi{animation:none}html.rm .au-bray,html.rm .au-bring,html.rm .au-spk{display:none}
+

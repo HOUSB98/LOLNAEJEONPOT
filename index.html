@@ -35,6 +35,12 @@
      모든 JS 주소에 같은 V를 붙여(import map) 같은 버전끼리만 쓰이게 한다. 새 JS 파일을 만들면 JS 목록에도 추가한다.
      import map을 모르는 아주 오래된 브라우저는 예전처럼 버전 없이 받는다. -->
 <script>
+// 움직임 줄이기(html.rm): 기기(윈도우 '애니메이션 효과' 끔 등)가 움직임을 줄여 달라고 해도, 이 사이트에서 가벼운 모드를 직접 끈(naejeon:lite = '0') 기기는 무시하고 효과를 켠다.
+// PC방은 PC 최적화로 윈도우 애니메이션을 꺼 두는 경우가 많아서(2026-12-18). CSS는 @media 대신 html.rm, JS는 NP_RM()으로 확인하고, 가벼운 모드를 바꾸면 core.js setLite가 NP_RMU()로 다시 계산
+(function () { var m = matchMedia('(prefers-reduced-motion: reduce)'), f = function () { var off = false; try { off = localStorage.getItem('naejeon:lite') === '0'; } catch (x) {} document.documentElement.classList.toggle('rm', m.matches && !off); };
+  window.NP_RM = function () { return document.documentElement.classList.contains('rm'); }; window.NP_RMU = f; f(); if (m.addEventListener) m.addEventListener('change', f); })();
+</script>
+<script>
 // DB 연결 프로그램(Firebase SDK)을 사이트 코드와 동시에 받기 시작한다. 예전에는 사이트 코드를 다 읽은 뒤(휴대폰 약 1.4초)에야 받기 시작했다.
 // 주소·버전은 js/store.js 의 FB 와 같아야 한다(다르면 미리 받은 파일을 못 쓰고 한 번 더 받을 뿐 동작은 같다). 체험 모드(?demo)·리그 코드 없이 열면 받지 않는다
 (function () { try { var q = new URLSearchParams(location.search); if (!q.get('k') || q.has('demo')) return;
@@ -46,7 +52,7 @@
 </script>
 <script>
 (function () {
-  var V = '20261218l'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
+  var V = '20261218m'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
   var JS = ['app', 'core', 'stats', 'store', 'config', 'social', 'season', 'today', 'board', 'aivote', 'oracle', 'dice', 'talk', 'vote', 'players', 'hook', 'gacha', 'login', 'finder', 'kakao', 'recruit', 'me', 'admin', 'auction', 'replay', 'maker', 'scores', 'lrank', 'xmas', 'newyear', 'recap', 'xevent', 'mknote', 'home', 'scout', 'ddata', 'chinfo'];
   var ok = !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'));
   var q = ok ? '?v=' + V : '', map = {};
@@ -103,7 +109,7 @@ window.NP_XM = function () { try { var d = new Date(), md = (d.getMonth() + 1) *
 // 로딩창이 사라지면 스스로 멈춘다. 움직임 줄이기면 그리지 않고, 가벼운 모드면 눈을 줄이고 앞 눈은 뺀다
 window.NP_SNOW = function () { try {
   var box = document.querySelector('#splash .ik-snowf'); if (!box || box.dataset.on) return; box.dataset.on = '1';
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (NP_RM()) return;
   var lite = localStorage.getItem('naejeon:lite') === '1', cb = box.querySelector('.ik-sb'), cf = box.querySelector('.ik-sf'), xb = cb.getContext('2d'), xf = cf.getContext('2d');
   var dpr = Math.min(2, window.devicePixelRatio || 1), W = 0, H = 0, F = [], B = [];
   function sprite(r, soft) { var c = document.createElement('canvas'), n = Math.ceil(r * 2 * dpr) + 2, g; c.width = c.height = n; g = c.getContext('2d').createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
