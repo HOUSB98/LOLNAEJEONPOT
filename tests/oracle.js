@@ -54,10 +54,10 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.evaluate(async () => { (await import('/js/core.js')).refresh(); }); await A.waitForTimeout(400);
   ok(/done/.test(await A.$eval('.orc', (e) => e.className)), '같은 라인업 다시 그리기: 결과 그대로');
   // 진영 교체(같은 열 명): 터미널을 다시 돌리지 않고 짧은 교체 전환(swp) → 승률·플랜이 진영을 따라 뒤집힘
-  { const g = () => A.evaluate(() => { const o = document.querySelector('.orc'); return { c: o.className, b: o.querySelector('.orc-bl .bl b').innerText, r: o.querySelector('.orc-bl .rl b').innerText, tb: o.querySelector('.orc-t.blue ul').innerText, tr: o.querySelector('.orc-t.red ul').innerText }; });
+  { const g = () => A.evaluate(() => { const o = document.querySelector('.orc'); return { c: o.className, bar: !!o.querySelector('.orc-bar'), why: o.querySelector('.orc-why')?.innerText || '', tb: o.querySelector('.orc-t.blue ul').innerText, tr: o.querySelector('.orc-t.red ul').innerText }; });
     const s0 = await g(); await A.click('[data-a=tSwap]'); await A.waitForTimeout(150); const s1 = await g(); await A.waitForTimeout(2000); const s2 = await g();
     ok(/swp/.test(s1.c) && /done/.test(s1.c) && !/run|idle/.test(s1.c) && !/swp/.test(s2.c) && /done/.test(s2.c), `진영 교체: 연출 다시 안 하고 교체 전환만 (${s1.c} → ${s2.c})`);
-    ok(s1.b === s0.r && s1.r === s0.b && s1.tb === s0.tr && s1.tr === s0.tb, `진영 교체: 승률 ${s0.b}→${s1.b} · 플랜이 진영을 따라 바뀜`);
+    ok(!s0.bar && s1.tb === s0.tr && s1.tr === s0.tb, `진영 교체: 플랜이 진영을 따라 바뀜 · 예상 승률 막대 없음(위 원형 그래프에만) · 보정 ${s0.why.replace(/\s+/g, ' ')} → ${s1.why.replace(/\s+/g, ' ')}`);
     await A.click('[data-a=tSwap]'); await A.waitForTimeout(1900); }
   // 색: 위 칸 색감 효과(--mtc)를 따라감
   { const c = await A.evaluate(() => { const a = document.querySelector('.arena'), o = document.querySelector('.orc'); return { mt: getComputedStyle(a).getPropertyValue('--mtc').trim(), oa: getComputedStyle(o).getPropertyValue('--oa').trim(), k: [...a.classList].find((x) => /^mt-(even|close|lead|chal)$/.test(x)) }; });
@@ -79,11 +79,11 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
 
   // 5) 가벼운 모드: 연출 없이 결과 · 두 기기 같은 결과
   const C = await client(b, be, 'WORK', 'C'); await open(C, 'today', 1500); await C.waitForTimeout(500);
-  const x = await C.evaluate(() => ({ c: document.querySelector('.orc')?.className, bar: document.querySelector('.orc-bar')?.innerText, plan: document.querySelector('.orc-ts')?.innerText }));
+  const x = await C.evaluate(() => ({ c: document.querySelector('.orc')?.className, bar: document.querySelector('.orc-why')?.innerText, plan: document.querySelector('.orc-ts')?.innerText }));
   await A.waitForTimeout(5000);
-  const y = await A.evaluate(() => ({ bar: document.querySelector('.orc-bar')?.innerText, plan: document.querySelector('.orc-ts')?.innerText }));
+  const y = await A.evaluate(() => ({ bar: document.querySelector('.orc-why')?.innerText, plan: document.querySelector('.orc-ts')?.innerText }));
   ok(/done/.test(x.c) && !/run|idle/.test(x.c), '가벼운 모드: 바로 결과');
-  ok(x.bar === y.bar && x.plan === y.plan, `두 기기 같은 승률·플랜 (${(x.bar || '').replace(/\s+/g, ' ')})`);
+  ok(x.bar === y.bar && x.plan === y.plan, `두 기기 같은 보정·플랜 (${(x.bar || '').replace(/\s+/g, ' ')})`);
   const errs = [...A.errs, ...C.errs]; ok(!errs.length, '페이지 오류 없음 ' + errs.join(' | '));
   await b.close();
 })();
