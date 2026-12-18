@@ -580,7 +580,8 @@ const COLS = {
     ['mmr', 'MMR 추이', (s) => s.mmr, mmrCell],
     ['ovr', 'OVR', (s) => s.ovr, (s) => `<b class="ovr mono" data-live="ovr:${s.id}">${s.ovr}</b>`, 'key'],
   ],
-  score: [...LANES.map((l) => [l, `${LANE_ICON[l]}${LANE_NAME[l]}`, (s) => +s.p.scores?.[l] || 0, (s) => `<span class="sc mono" style="--v:${Math.min(100, ((s.p.scores?.[l] || 0) / SC_MAX) * 100)}%">${s.p.scores?.[l] ?? 0}</span>`]),
+  // 라인 점수(2026-12-18): 관리 화면 선수 점수표와 같은 흑금 칸 — 어두운 칸 + 숫자 아래 금빛 밑줄(점수/최대), 주라인은 금빛 테두리, 머리는 라인 색 밑줄
+  score: [...LANES.map((l) => [l, `${LANE_ICON[l]}${LANE_NAME[l]}`, (s) => +s.p.scores?.[l] || 0, (s) => `<span class="lb-scd mono${s.mainLane === l ? ' main' : ''}" style="--vf:${Math.min(1, (+s.p.scores?.[l] || 0) / SC_MAX).toFixed(3)}"${s.mainLane === l ? ' title="주라인"' : ''}>${s.p.scores?.[l] ?? 0}</span>`, `lh l-${l}`]),
     ['avg', '평균', (s) => s.avg, (s) => `<b class="mono">${s.avg.toFixed(1)}</b>`, 'key']],
   lane: LANES.map((l) => [l, `${LANE_ICON[l]}${LANE_NAME[l]}`, (s) => (s.lanes[l].g ? s.lanes[l].w / s.lanes[l].g : -1), (s) => `<span class="mono ${wrClass(pct(s.lanes[l].w, s.lanes[l].g))}">${wr(s.lanes[l])}</span>`]),
 };

@@ -41,12 +41,14 @@ const kickedUntil = (id = cid) => +(S.store.data.meta?.kicks?.[id] || 0);
 const isKicked = (id = cid) => kickedUntil(id) > Date.now();
 // 신호를 보낼 때마다 모든 접속자가 그 문서를 다시 읽는다. 롤과 창을 오갈 때(화면이 다시 보일 때)는 5분에 한 번까지만 보낸다.
 // 표시 기준은 17분이고 15분마다 정기 신호가 가므로 접속 중 표시는 그대로다. 나감 표시(at:0)를 보낸 뒤에는 바로 다시 보낸다.
-let lastBeat = 0, byeSent = false;
-const VISIBLE_BEAT_MS = 5 * 60e3;
+// 2026-12-18: 창을 가리기만(최소화·다른 창) 해서는 나감 표시를 보내지 않는다(그때마다 쓰기 2번 + 접속자 수×2 읽기). 탭·브라우저를 닫을 때(pagehide)만 바로 빠지고,
+// 가린 채로도 정기 신호는 1시간까지 보낸다(롤 한 판 동안 접속 중 유지). 그 뒤나 신호가 끊기면 17분 뒤 목록에서 빠진다. 한 번도 보지 않은 뒤 탭은 보내지 않는다
+let lastBeat = 0, byeSent = false, seen = document.visibilityState === 'visible', hiddenAt = seen ? 0 : Date.now();
+const VISIBLE_BEAT_MS = 5 * 60e3, HIDDEN_KEEP_MS = 60 * 60e3;
 function beat(off) {
   if (!nick()) return;
   if (off) { if (byeSent) return; byeSent = true; return S.store.bye('presence', cid, 'at', 0); } // 이미 보냈으면(가린 뒤 탭 닫기) 또 보내지 않음 // 탭 닫기·숨김 직전에도 끝까지 전송되는 방식
-  if (document.visibilityState === 'hidden') return; // 안 보는 동안엔 정기 신호도 안 보냄(뒤 탭으로 열린 화면 포함, 보이면 바로 보냄)
+  if (document.visibilityState === 'hidden' && (!seen || Date.now() - hiddenAt > HIDDEN_KEEP_MS)) return; // 뒤 탭으로 열려 아직 안 본 화면·1시간 넘게 가린 화면은 안 보냄(보이면 바로 보냄)
   if (isKicked() || S.store.isPaused?.()) return; // 사용량 자동 쉬기 중에는 접속 신호도 보내지 않는다
   const at = Date.now();
   byeSent = false; lastBeat = at;
@@ -55,7 +57,7 @@ function beat(off) {
 const beatIfStale = () => { if (byeSent || Date.now() - lastBeat >= VISIBLE_BEAT_MS) beat(); };
 export const online = () => col('presence').filter((p) => p.nick && Date.now() - p.at < ONLINE_MS && !isKicked(p.id)).sort((a, b) => (a.id === cid ? -1 : b.id === cid ? 1 : a.nick.localeCompare(b.nick, 'ko')));
 // 입장·퇴장 알림(왼쪽 아래). 처음 화면을 그릴 때 이미 있던 사람은 알리지 않는다.
-// 화면을 가리기만 해도 목록에서 빠지므로, 퇴장 알림은 1분 기다렸다가 띄우고 그 안에 돌아오면 퇴장·입장 알림 둘 다 띄우지 않는다(목록은 바로 바뀜)
+// 새로고침·페이지 이동처럼 잠깐 나갔다 들어오는 경우가 있어, 퇴장 알림은 1분 기다렸다가 띄우고 그 안에 돌아오면 퇴장·입장 알림 둘 다 띄우지 않는다(목록은 바로 바뀜)
 const LEAVE_WAIT = 60e3, gone = new Map(); // 접속기기id → 퇴장 알림 타이머
 let prevOn = null, prSig = '';
 function feed(name, kind) {
@@ -387,7 +389,7 @@ export function initSocial() {
   setInterval(beat, BEAT_MS);
   addEventListener('xmaschange', renderPresence);
   setInterval(renderPresence, 10e3); // 신호가 끊긴 사람을 목록에서 내린다
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') beatIfStale(); else beat(true); }); // 가리면 바로 나감, 다시 보면 바로 접속
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { seen = true; hiddenAt = 0; beatIfStale(); } else hiddenAt = Date.now(); }); // 가려도 접속 중 유지(나감은 탭 닫기·시간 초과), 다시 보면 오래됐을 때만 신호
   // 글을 쓰기 시작하면(채팅·게시판·경매 채팅 입력칸) 미리 서버 시각을 맞춰 둔다. 보낼 때 기다리지 않게
   document.addEventListener('focusin', (e) => { if (e.target.matches?.('#chatinp, #tkb, [data-i="cmT"]')) S.store.clockSoon?.(); });
   addEventListener('pagehide', () => beat(true));

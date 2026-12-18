@@ -72,7 +72,7 @@ const S_ = (p, f, a) => p.evaluate(async ([f, a]) => { const { S } = await impor
   if (await B.$('#tkb')) { await B.fill('#tkb', '시계 시험 글'); await B.fill('#tkp', '1234'); const t1 = Date.now(); await B.evaluate(() => document.querySelector('[data-a=tkPost]').click()); await B.waitForTimeout(1500); const post = Object.values(be.db.posts).find((x) => x.body === '시계 시험 글'); ok(post && Math.abs(post.at - t1) < 3000, `익명 글 시각 오차 ${post ? Math.round((post.at - t1) / 1000) : '?'}초`); }
   else ok(false, '글쓰기 칸을 찾지 못함');
 
-  // 5) 접속 표시(2026-12-16): 화면을 가리면 바로 나감 표시(at:0), 다시 보면 바로 접속 신호. 다른 사람 목록에서 바로 빠졌다 돌아옴, 1분 안에 돌아오면 입장·퇴장 알림 없음
+  // 5) 접속 표시(2026-12-18): 창을 가리기만 해서는 나가지 않음(쓰기 없음, 다른 사람 목록 그대로·퇴장 알림 없음). 가린 채로도 정기 신호는 1시간까지, 그 뒤엔 안 보냄
   const pw = () => be.byCol['writes:presence'] || 0;
   const setVis = (p, v) => p.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { get: () => window.__vis || 'visible', configurable: true }); window.__vis = v; document.dispatchEvent(new Event('visibilitychange')); }, v);
   const cidA = await A.evaluate(() => localStorage.getItem('naejeon:cid'));
@@ -81,21 +81,22 @@ const S_ = (p, f, a) => p.evaluate(async ([f, a]) => { const { S } = await impor
   await A2.clock.fastForward(10e3); await A2.waitForTimeout(400);
   const on0 = await cnt(A2); await A2.evaluate(() => document.getElementById('joinfeed')?.remove());
   let w0 = pw(); await setVis(A, 'hidden'); await A.waitForTimeout(400); await A2.clock.fastForward(11e3); await A2.waitForTimeout(400);
-  ok(pw() - w0 === 1 && be.db.presence[cidA]?.at === 0, `화면을 가리면 바로 나감 표시(at:0, 쓰기 ${pw() - w0}번)`);
-  ok((await cnt(A2)) === on0 - 1, `다른 기기 접속 중 ${on0}명 → A가 화면을 가리면 ${await cnt(A2)}명`);
-  await setVis(A, 'hidden'); await A.waitForTimeout(200);
-  ok(pw() - w0 === 1, '가린 채로 또 가림 신호가 와도 나감 표시는 한 번');
-  w0 = pw(); await setVis(A, 'visible'); await A.waitForTimeout(400); await A2.clock.fastForward(11e3); await A2.waitForTimeout(400);
-  ok(pw() - w0 === 1 && be.db.presence[cidA]?.at > 0 && (await cnt(A2)) === on0, `다시 보면 바로 접속 신호(쓰기 ${pw() - w0}번)·다른 기기 ${await cnt(A2)}명`);
+  ok(pw() - w0 === 0 && be.db.presence[cidA]?.at > 0, `창을 가려도 나감 표시 안 보냄(쓰기 ${pw() - w0}번)`);
+  ok((await cnt(A2)) === on0, `다른 기기 접속 중 ${on0}명 → A가 창을 가려도 ${await cnt(A2)}명`);
   await A2.clock.fastForward(61e3); await A2.waitForTimeout(300);
-  ok(!(await feeds(A2)).length, `1분 안에 돌아오면 입장·퇴장 알림 없음 (${(await feeds(A2)).join(' / ')})`);
-  await setVis(A, 'hidden'); await A.waitForTimeout(400); await A2.clock.fastForward(11e3); await A2.waitForTimeout(300);
-  ok(!(await feeds(A2)).length, '가린 직후엔 퇴장 알림 아직 없음(목록에선 빠짐)');
-  await A2.clock.fastForward(55e3); await A2.waitForTimeout(300);
-  { const f = await feeds(A2); ok(f.some((x) => /leave/.test(x) && /나갔습니다/.test(x)), `1분 넘게 안 돌아오면 퇴장 알림 (${f.join(' / ')})`); }
-  // 가린 동안은 15분 정기 신호도 안 보냄 → 다시 보이면 바로
+  ok(!(await feeds(A2)).length, `가린 채 1분 넘어도 퇴장 알림 없음 (${(await feeds(A2)).join(' / ')})`);
+  await setVis(A, 'visible'); await A.waitForTimeout(300);
+  let w1 = pw();
+  for (let i = 0; i < 3; i++) { await setVis(A, 'hidden'); await A.waitForTimeout(150); await setVis(A, 'visible'); await A.waitForTimeout(150); }
+  ok(pw() - w1 === 0, `롤과 창을 3번 오가도 접속 신호 쓰기 ${pw() - w1}번`);
+  // 가린 채로 16분: 15분 정기 신호는 감(롤 한 판 동안 접속 중 유지)
+  await setVis(A, 'hidden'); await A.waitForTimeout(200);
   w0 = pw(); await A.clock.fastForward(16 * 60e3); await A.waitForTimeout(300);
-  ok(pw() - w0 === 0, `가린 동안 16분: 정기 신호 ${pw() - w0}번`);
+  ok(pw() - w0 >= 1 && be.db.presence[cidA]?.at > 0, `가린 동안 16분: 정기 신호 ${pw() - w0}번`);
+  // 1시간 넘게 가려 두면 정기 신호를 멈춤(17분 뒤 목록에서 빠짐) → 다시 보이면 바로 신호
+  await A.clock.fastForward(46 * 60e3); await A.waitForTimeout(300);
+  w0 = pw(); await A.clock.fastForward(31 * 60e3); await A.waitForTimeout(300);
+  ok(pw() - w0 === 0, `1시간 넘게 가린 뒤 31분: 정기 신호 ${pw() - w0}번`);
   await setVis(A, 'visible'); await A.waitForTimeout(400);
   ok(pw() - w0 === 1 && be.db.presence[cidA]?.at > 0, '다시 보이면 바로 접속 신호');
   // 보이는 채로 탭을 닫는 경우(pagehide): 나감 표시 → 다시 보이면 복귀
