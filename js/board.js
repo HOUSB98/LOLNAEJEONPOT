@@ -4,7 +4,7 @@
 import { gname, S, act, go, isAdmin, esc, modal, closeModal, mh, toast, burst, refresh, ic, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, xevOpen } from './core.js';
 import { confirmPin, xevTake, xevGive } from './gacha.js';
 import { recruitIds } from './recruit.js'; // 오늘 내전 모집 참가자(라인 지원 참가자로 미리 골라 둠)
-import { setDraftTeams, placedIds, mtCue } from './today.js';
+import { setDraftTeams, placedIds, mtCue, sharedBusy } from './today.js';
 import { notify, softErr } from './hook.js';
 import { ntPush } from './mknote.js'; // 라인 추첨 결과 알림
 const soft = (w) => softErr(w, import.meta.url); // 고정권 돌려주기 실패는 오류 보고
@@ -319,13 +319,14 @@ function setup(fresh) {
   const open = document.querySelector('#modal.on .sheet.lp-setup');
   if (open) { const y = open.querySelector('.chipsel')?.scrollTop || 0; open.innerHTML = html; open.querySelector('.chipsel').scrollTop = y; } else modal(html, 'tall lp-setup');
 }
-act('tBoard', () => (live(cur()) ? openBoard() : setup(true)));
+act('tBoard', () => { if (live(cur())) return openBoard(); const busy = sharedBusy('board'); if (busy) return toast(busy); setup(true); }); // AI 투표·주사위 중에는 새로 열지 않음
 act('bdSel', (x) => { BD.sel = BD.sel.includes(x.id) ? BD.sel.filter((i) => i !== x.id) : [...BD.sel, x.id]; setup(); });
 act('bdRecent', () => { const l = S.st.matches[S.st.matches.length - 1]; if (l) BD.sel = [...l.blue, ...l.red]; setup(); });
 act('bdNone', () => { BD.sel = []; setup(); });
 act('bdRecruit', () => { const rc = recruitIds(); if (rc.length) BD.sel = [...rc]; setup(); });
 act('bdOpen', async () => {
   if (BD.sel.length < 2) return;
+  { const busy = sharedBusy('board'); if (busy) return toast(busy); }
   await S.store.syncServerClock?.();
   const d = { rid: Date.now().toString(36) + rnd(1e6).toString(36), status: 'open', at: S.store.serverNow(), ids: [...BD.sel], picks: {}, by: nick() || '익명', owner: cid };
   BD.prev = {};

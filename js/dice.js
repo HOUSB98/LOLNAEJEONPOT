@@ -1,7 +1,7 @@
 // 라인 주사위: 지원자 이름이 면마다 적힌 주사위 두 개를 굴려 블루/레드 한 명씩 뽑고 라인에 배치한다.
 // 결과를 meta/dice 문서에 쓰면 접속한 모든 사람의 화면에서 같은 주사위가 같은 결과로 굴러간다(실시간 중계).
 import { S, act, esc, modal, mh, toast, ic, burst, calm, LANES, LANE_NAME, LANE_ICON } from './core.js';
-import { assignLane, placedIds } from './today.js';
+import { assignLane, placedIds, sharedBusy } from './today.js';
 import { sysChat, nick } from './social.js';
 
 const DC = { lane: 0, sel: [], rolling: false };
@@ -22,7 +22,7 @@ function setup() {
   if (open) { const y = open.querySelector('.chipsel')?.scrollTop || 0; open.innerHTML = html; open.querySelector('.chipsel').scrollTop = y; } // 다시 그려도 창이 튀지 않게 내용만 바꾼다
   else modal(html, 'tall dice-setup');
 }
-act('tDice', () => { if (DC.rolling) return; DC.sel = []; setup(); });
+act('tDice', () => { if (DC.rolling) return; const busy = sharedBusy('dice'); if (busy) return toast(busy); DC.sel = []; setup(); }); // 라인 지원·AI 투표 중에는 막음(모두의 창이 주사위로 바뀌지 않게)
 act('dcLane', (d) => { DC.lane = +d.i; setup(); });
 act('dcPick', (d) => { DC.sel = DC.sel.includes(d.id) ? DC.sel.filter((x) => x !== d.id) : [...DC.sel, d.id]; setup(); });
 
@@ -34,6 +34,7 @@ function drum(names, cls) {
 
 act('dcRoll', async () => {
   if (DC.rolling || DC.sel.length < 2) return;
+  { const busy = sharedBusy('dice'); if (busy) return toast(busy); } // 고르는 사이에 다른 사람이 라인 지원·AI 투표를 열었으면
   const ids = [...DC.sel], a = ids[rnd(ids.length)], rest = ids.filter((x) => x !== a), b = rest[rnd(rest.length)];
   DC.rolling = true;
   await S.store.syncServerClock?.(); // 각자 PC 시계가 달라도 같은 순간에 구르도록 서버 시각으로 시작 시점을 정한다

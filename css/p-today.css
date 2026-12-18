@@ -65,6 +65,8 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
 .slot.dg-over{border-color:var(--gold)!important;box-shadow:0 0 0 2px var(--gold),0 0 26px -4px var(--gold);transform:scale(1.02)}
 .dg-ghost{position:fixed!important;left:0;top:0;z-index:40;pointer-events:none;margin:0;opacity:.95;box-shadow:0 24px 40px -12px #000,0 0 0 2px var(--gold2),0 0 30px -6px var(--gold);transition:none!important;background-color:#0b111c}
 .gbtn{flex:none;white-space:nowrap}
+/* 함께 보는 창(라인 지원·AI 투표·주사위)이 진행 중이라 지금은 못 쓰는 버튼: 흐리게 · 반짝임 끔(누르면 이유 안내) */
+.td-acts .td-busy{opacity:.42;filter:grayscale(.7);cursor:not-allowed;animation:none!important;box-shadow:none!important}.td-acts .td-busy~.ai-tip{display:none}
 .gbtn.bd-on{animation:gbpulse 1.6s ease-in-out infinite}
 @media (max-width:860px){.slot.emp .sl-champ{display:none}.slot.emp .sl-body{font-size:13px;white-space:nowrap}.slot .sl-top i:not(.gem),.slot .sl-meta{display:none}.sl-champ .ci{width:30px;height:30px}.sl-top b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.sl-body{min-width:0}.sl-score{font-size:15px;flex:none}}
 .wring{--wc:var(--gold);position:relative;width:156px;height:156px;flex:none}
