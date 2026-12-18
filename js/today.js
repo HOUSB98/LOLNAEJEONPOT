@@ -191,7 +191,7 @@ function seriesFor(d) {
 page('today', {
   css: ['today'], // 화면 전용 스타일(css/p-today.css)
   keyed: true, // 라인업·점수판·결과 칸마다 바뀐 구역만 다시 그림(core.js keyedRender). 라인 지원 중 누가 누를 때마다 화면 전체를 다시 그리지 않음
-  after(entering) { mtAfter(entering); splitLink(); orcAfter(entering); },
+  after(entering) { mtAfter(entering); splitLink(); orcAfter(entering); busyBtns(); },
   render() {
     const d = D(), st = S.st, ev = evalLineup(d.blue, d.red, st);
     const sid = seriesFor(d), sr = sid && st.series.find((s) => s.id === sid);
@@ -565,9 +565,19 @@ export function sharedBusy(me = '') {
   const m = S.store?.data?.meta || {}, now = S.store?.serverNow?.() || Date.now();
   if (me !== 'board' && boardLive()) return '라인 지원이 진행 중이에요. 끝난 뒤에 해 주세요';
   if (me !== 'ai' && aiVoteLive()) return 'AI 추천 투표 중이에요. 끝난 뒤에 해 주세요';
-  if (me !== 'dice' && now < (+m.dice?.startAt || 0) + 6500) return '주사위가 굴러가는 중이에요. 잠시 뒤에 해 주세요';
+  if (me !== 'dice' && now < (+m.dice?.startAt || 0) + 5800) return '주사위가 굴러가는 중이에요. 잠시 뒤에 해 주세요';
   return '';
 }
+// 막힌 버튼은 겉으로 표시(2026-12-18): 흐리게 + 이유(마우스를 올리면·휴대폰은 누르면 안내). 누를 수는 있어 이유를 알려 줌.
+// 끝나는 순간(주사위 6.5초 · 투표 마감 · 라인 지원 종료)을 놓치지 않게 팀 구성하기에 있는 동안 1초마다 화면 값만 확인(읽기 없음)
+function busyBtns() {
+  if (S.page !== 'today') return;
+  const set = (sel, why) => { const b = document.querySelector('#main .td-acts ' + sel); if (!b) return;
+    if (b.dataset.tip === undefined) b.dataset.tip = b.title || '';
+    b.classList.toggle('td-busy', !!why); if (why) { b.title = why; b.setAttribute('aria-disabled', 'true'); } else { b.title = b.dataset.tip; b.removeAttribute('aria-disabled'); } };
+  set('[data-a=tAi]', sharedBusy('ai')); set('[data-a=tDice]', sharedBusy('dice')); set('[data-a=tBoard]', boardLive() ? '' : sharedBusy('board'));
+}
+setInterval(busyBtns, 1000);
 act('tAi', () => {
   const dr = D(); if (!isFull(dr)) return toast('양 팀 10명을 모두 배치해 주세요');
   const busy = sharedBusy('ai'); if (busy) return toast(busy);

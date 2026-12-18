@@ -1,5 +1,5 @@
 // 팀 구성하기 여러 기기·함께 보는 창(2026-12-18): 라인 주사위 중계(세 기기 같은 결과·라인업) · 챔피언 창을 연 사람에게도 AI 추천 투표 창 · 확정 시 세 기기 동시에 닫힘(홈에 있던 사람도 팀 구성으로) ·
-// 진영 교체 동기화·분석 칸 · 라인 지원 열기·숨기기·다시 열기·취소 시 모두 닫힘 · 창 겹침 막기(라인 지원 중 주사위·AI 추천, 주사위 중 라인 지원) · 결과 저장
+// 진영 교체 동기화·분석 칸 · 라인 지원 열기·숨기기·다시 열기·취소 시 모두 닫힘 · 창 겹침 막기(라인 지원 중 주사위·AI 추천, 주사위 중 라인 지원)·막힌 버튼 흐림 · 결과 저장
 const { chromium } = require('playwright'); const { makeSeed, client, open, Backend } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -83,12 +83,15 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.click('#modal.on [data-a=bdOpen]'); await A.waitForTimeout(1500);
   const h2 = await B.$('#modal.on [data-a=bdHide]'); if (h2) { await h2.click(); await B.waitForTimeout(300); }
   const toastOf = (P) => P.evaluate(() => [...document.querySelectorAll('.toast,#toast,[class*=toast]')].map((e) => e.innerText).join(' ').trim());
-  await B.click('[data-a=tDice]'); await B.waitForTimeout(400);
+  const busy = (P) => P.evaluate(() => ['tAi', 'tBoard', 'tDice'].filter((a) => document.querySelector(`#main .td-acts [data-a=${a}]`)?.classList.contains('td-busy')).join(','));
+  await B.waitForTimeout(1100); { const bb = await busy(B), tip = await B.$eval('[data-a=tDice]', (e) => e.title); ok(bb === 'tAi,tDice' && /라인 지원이 진행 중/.test(tip), `라인 지원 중: 주사위·AI 추천 버튼 흐림·이유 (${bb} · ${tip}) · 지원 중 버튼은 그대로`); }
+  await B.click('[data-a=tDice]', { force: true }); await B.waitForTimeout(400);
   ok(!(await mod(B)) && /라인 지원이 진행 중/.test(await toastOf(B)) && /lp-sheet/.test(await mod(A)), '라인 지원 중 주사위: 막힘(안내) · A의 지원 창 그대로 ' + await toastOf(B));
   await A.evaluate(async (ids) => { const { refresh } = await import('/js/core.js'); const { setDraftTeams } = await import('/js/today.js'); setDraftTeams(ids.slice(0, 5), ids.slice(5, 10)); refresh(); }, ids); await B.waitForTimeout(1200);
-  await B.click('[data-a=tAi]'); await B.waitForTimeout(500);
+  await B.click('[data-a=tAi]', { force: true }); await B.waitForTimeout(500);
   ok(!/av-sheet/.test(await mod(A)) && /lp-sheet/.test(await mod(A)), 'AI 추천도 막힘 · A의 지원 창 그대로 ' + await toastOf(B));
   await A.evaluate(async () => { const { S } = await import('/js/core.js'); const d = S.store.data.meta.board; await S.store.put('meta', 'board', { ...d, status: 'closed' }); }); await A.waitForTimeout(1200);
+  ok((await busy(B)) === '', '라인 지원 끝나면 흐림 풀림: ' + (await busy(B)));
   for (const P of [A, B, C]) await P.evaluate(async () => (await import('/js/core.js')).closeModal());
   // 주사위 굴러가는 중에 AI 추천·라인 지원 시작 → 막힘
   await A.click('[data-a=tDice]'); await A.waitForTimeout(300); await A.click('#modal.on [data-a=dcLane][data-i="2"]'); for (const id of ids.slice(0, 2)) await A.click(`#modal.on [data-a=dcPick][data-id="${id}"]`); await A.click('#modal.on [data-a=dcRoll]'); await A.waitForTimeout(600);
@@ -96,7 +99,9 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await B.evaluate(() => document.querySelector('[data-a=tBoard]').click()); await B.waitForTimeout(300);
   const bt = await toastOf(B), bm = await mod(B);
   ok(/주사위가 굴러가는/.test(bt) && !/lp-setup/.test(bm), '주사위 중 라인 지원: 막힘 ' + bt);
+  { const bb = await busy(B); ok(/tBoard/.test(bb) && /tAi/.test(bb), '주사위 중: 라인 지원·AI 추천 버튼 흐림 ' + bb); }
   await A.waitForTimeout(7000);
+  await B.waitForTimeout(1200); ok((await busy(B)) === '', '주사위 끝나면 흐림 풀림 ' + (await busy(B)));
   await B.evaluate(() => document.querySelector('[data-a=tBoard]').click()); await B.waitForTimeout(300);
   ok(/lp-setup/.test(await mod(B)), '주사위 끝난 뒤 라인 지원: 열림');
   for (const P of [A, B, C]) await P.evaluate(async () => (await import('/js/core.js')).closeModal());
