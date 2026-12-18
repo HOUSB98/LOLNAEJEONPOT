@@ -1,0 +1,80 @@
+// ORACLE 예측 엔진(js/oracle.js, 2026-12-18): 기록으로 배우기 · 운으로 생긴 기록은 꺼 둠 · 분석 터미널 연출 순서(색감 효과 뒤) · 창 떠 있으면 대기 · 가벼운 모드 · 두 기기 같은 결과 · 프레임
+const { chromium } = require('playwright'); const { makeSeed, client, open, Backend } = require('./harness');
+const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
+(async () => {
+  const b = await chromium.launch(); const seed = await makeSeed(b);
+  // 같은 점수 선수 12명(q0~q11). q0이 있는 팀이 85% 이기는 경기 80판 → '선수 실력' 보정이 켜지고 q0 팀 승률이 라인 점수보다 높아야 함
+  const Q = Array.from({ length: 12 }, (_, i) => 'q' + i);
+  seed.players = Q.map((id, i) => ({ id, name: '선수' + 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌ'[i], scores: { top: 20, jg: 20, mid: 20, adc: 20, sup: 20 }, mainLane: ['top', 'jg', 'mid', 'adc', 'sup'][i % 5] }));
+  let r = 7; const rnd = () => ((r = (r * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const t0 = Date.now() - 90 * 864e5;
+  seed.matches = Array.from({ length: 80 }, (_, k) => {
+    const ids = [...Q].sort(() => rnd() - 0.5).slice(0, 10); if (!ids.includes('q0')) ids[k % 10] = 'q0';
+    const blue = ids.slice(0, 5), red = ids.slice(5), x0 = blue.includes('q0') ? 'blue' : 'red', win = rnd() < 0.85 ? x0 : x0 === 'blue' ? 'red' : 'blue';
+    const st = {}; ids.forEach((id, i) => { st[id] = { gold: 9000 + (id === 'q0' ? 4000 : 0) + i * 50, dmg: 15000 + (id === 'q0' ? 12000 : 0), vis: 20 + (id === 'q3' ? 40 : 0), v: 2, items: [] }; });
+    const kda = Object.fromEntries(ids.map((id) => [id, [3, id === 'q5' ? 9 : 3, 5]]));
+    return { id: 'om' + k, at: t0 + k * 3600e3, blue, red, winner: win, champs: { blue: ['', '', '', '', ''], red: ['', '', '', '', ''] }, bans: { blue: [], red: [] }, kda, stats: st, dur: (22 + (k % 15)) * 60e3, snap: { bs: 100, rs: 100, pBlue: 0.5 }, upd: { __ts: t0 + k * 3600e3 } };
+  });
+  const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
+  const A = await client(b, be, 'WORK', 'A'); await A.addInitScript(() => localStorage.setItem('naejeon:lite', '0'));
+  await open(A, 'today', 1500);
+  // 1) 엔진
+  const m1 = await A.evaluate(async () => { const { S } = await import('/js/core.js'); const { oracleModel, oracleRead } = await import('/js/oracle.js'); const { evalLineup } = await import('/js/stats.js');
+    const M = oracleModel(S.st), B = ['q0', 'q1', 'q2', 'q3', 'q4'], R = ['q5', 'q6', 'q7', 'q8', 'q9'];
+    const r1 = oracleRead(S.st, { blue: B, red: R, ai: '' }, evalLineup(B, R, S.st)), r2 = oracleRead(S.st, { blue: R, red: B, ai: '' }, evalLineup(R, B, S.st));
+    return { n: M.n, c: M.c, hit: M.hit, hn: M.hn, bh: M.base.hit, p1: r1.pB, p2: r2.pB, why: r1.why, plan: r1.blue.list.map((x) => x.k + ' ' + x.t), red: r1.red.list.map((x) => x.k + ' ' + x.t), same: oracleModel(S.st) === M }; });
+  ok(m1.n === 80 && m1.same, `경기 ${m1.n}판 학습 · 같은 통계면 다시 계산 안 함`);
+  ok(m1.c.p > 0, `q0 팀이 85% 이기는 기록 → '선수 실력' 보정 켜짐 (${JSON.stringify(m1.c)})`);
+  ok(m1.p1 > 0.6 && m1.p2 < 0.4, `점수는 같아도 q0 팀 예상 승률이 높음: 블루 ${Math.round(m1.p1 * 100)}% · 진영 바꾸면 블루 ${Math.round(m1.p2 * 100)}%`);
+  ok(m1.hit > m1.bh, `앞 경기만 보고 맞히기: 엔진 ${m1.hit}/${m1.hn} > 라인 점수만 ${m1.bh}`);
+  ok(m1.why.some((w) => w.t === '선수 실력' && w.v > 5), '승률 근거에 선수 실력 +%p ' + JSON.stringify(m1.why));
+  ok(m1.plan.some((t) => /후반 캐리는 선수ㄱ/.test(t)), '블루 플랜: 피해 비중 큰 선수ㄱ(q0)이 캐리 ' + m1.plan.join(' / '));
+  ok(m1.plan.some((t) => /^중반 시야 싸움 우위/.test(t)), '블루 플랜: 시야 높은 선수ㄹ(q3) 덕에 시야 우위');
+  ok(m1.red.some((t) => /^주의 선수ㅂ/.test(t)), '레드 플랜: 데스 많은 선수ㅂ(q5) 주의 ' + m1.red.join(' / '));
+  // 기록이 운뿐이면(무작위 결과) 보정은 꺼진 채
+  const m2 = await A.evaluate(async () => { const { S } = await import('/js/core.js'); const { oracleModel } = await import('/js/oracle.js');
+    let r = 3; const rnd = () => ((r = (r * 1103515245 + 12345) % 2147483648) / 2147483648);
+    const ms = S.st.matches.map((m) => ({ ...m, winner: rnd() < 0.5 ? 'blue' : 'red' })); return oracleModel({ ...S.st, matches: ms }).c; });
+  ok(!m2.p && !m2.l && !m2.d, `결과가 무작위인 기록 → 선수·라인·듀오 보정 꺼짐 (${JSON.stringify(m2)})`);
+
+  // 2) 연출 순서: 10명 + AI 기준 → 색감 효과(mt-in) 끝난 뒤 터미널(run) → 결과(done)
+  await A.evaluate(() => { window.__ev = []; const t0 = performance.now(), log = (k) => window.__ev.push([k, Math.round(performance.now() - t0)]);
+    new MutationObserver(() => { const a = document.querySelector('.arena'), o = document.querySelector('.orc'); const s = (a?.classList.contains('mt-in') ? 'mt ' : '') + (o?.classList.contains('run') ? 'run ' : '') + (o?.classList.contains('done') ? 'done' : ''); if (s !== window.__last) { window.__last = s; log(s); } }).observe(document.getElementById('main'), { subtree: true, attributes: true, attributeFilter: ['class'], childList: true }); });
+  const setT = (p, bl, rd, ai = 'min') => p.evaluate(async ([bl, rd, ai]) => { const { refresh } = await import('/js/core.js'); const { setDraftTeams } = await import('/js/today.js'); setDraftTeams(bl, rd, ai); refresh(); }, [bl, rd, ai]);
+  await setT(A, ['q0', 'q1', 'q2', 'q3', 'q4'], ['q5', 'q6', 'q7', 'q8', 'q9']);
+  await A.waitForTimeout(800);
+  ok(/idle/.test(await A.$eval('.orc', (e) => e.className)), '색감 효과 중에는 분석 대기(idle)');
+  await A.waitForTimeout(8000);
+  const ev = await A.evaluate(() => window.__ev);
+  const mtEnd = (() => { let s = -1; for (const [k, t] of ev) { if (k.includes('mt')) s = 0; else if (s === 0) return t; } return null; })(), runAt = ev.find(([k]) => k.includes('run'))?.[1], doneAt = ev.find(([k]) => k.includes('done'))?.[1];
+  ok(mtEnd !== null && runAt >= mtEnd && runAt - mtEnd < 1200 && doneAt > runAt, `색감 효과 끝(${mtEnd}ms) → 터미널 시작(${runAt}ms) → 결과(${doneAt}ms) ${JSON.stringify(ev)}`);
+  const res = await A.evaluate(() => { const o = document.querySelector('.orc'); return { log: o.querySelectorAll('.orc-log li').length, t: o.querySelectorAll('.orc-t').length, vis: getComputedStyle(o.querySelector('.orc-res')).opacity }; });
+  ok(res.log === 6 && res.t === 2 && +res.vis === 1, `결과: 로그 6줄 · 블루·레드 플랜 · 보임 ${JSON.stringify(res)}`);
+  // 같은 라인업으로 다시 그려도 연출은 다시 안 함
+  await A.evaluate(async () => { (await import('/js/core.js')).refresh(); }); await A.waitForTimeout(400);
+  ok(/done/.test(await A.$eval('.orc', (e) => e.className)), '같은 라인업 다시 그리기: 결과 그대로');
+
+  // 3) 창(라인 지원·AI 투표)이 떠 있으면 대기 → 닫히면 시작
+  await A.evaluate(async () => { const { modal } = await import('/js/core.js'); modal('<div class="lp">시험</div>', 'lp-sheet'); });
+  await setT(A, ['q0', 'q1', 'q2', 'q3', 'q5'], ['q4', 'q6', 'q7', 'q8', 'q9'], 'tj'); await A.waitForTimeout(4000);
+  ok(/idle/.test(await A.$eval('.orc', (e) => e.className)), '창이 떠 있는 동안: 분석 대기');
+  await A.evaluate(async () => (await import('/js/core.js')).closeModal()); await A.waitForTimeout(3600);
+  ok(/run|done/.test(await A.$eval('.orc', (e) => e.className)), '창이 닫히고 색감 효과 뒤 분석 시작');
+  await A.waitForTimeout(4500);
+
+  // 4) 프레임(연출 중)
+  await setT(A, ['q0', 'q1', 'q2', 'q3', 'q4'], ['q5', 'q6', 'q7', 'q8', 'q9'], 'tm');
+  await A.waitForFunction(() => document.querySelector('.orc.run'), null, { timeout: 8000 });
+  const fps = await A.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else res(Math.round((n * 1000) / (performance.now() - t0))); }; requestAnimationFrame(f); }));
+  ok(fps >= 30, `분석 연출 중 ${fps}fps`);
+
+  // 5) 가벼운 모드: 연출 없이 결과 · 두 기기 같은 결과
+  const C = await client(b, be, 'WORK', 'C'); await open(C, 'today', 1500); await C.waitForTimeout(500);
+  const x = await C.evaluate(() => ({ c: document.querySelector('.orc')?.className, bar: document.querySelector('.orc-bar')?.innerText, plan: document.querySelector('.orc-ts')?.innerText }));
+  await A.waitForTimeout(5000);
+  const y = await A.evaluate(() => ({ bar: document.querySelector('.orc-bar')?.innerText, plan: document.querySelector('.orc-ts')?.innerText }));
+  ok(/done/.test(x.c) && !/run|idle/.test(x.c), '가벼운 모드: 바로 결과');
+  ok(x.bar === y.bar && x.plan === y.plan, `두 기기 같은 승률·플랜 (${(x.bar || '').replace(/\s+/g, ' ')})`);
+  const errs = [...A.errs, ...C.errs]; ok(!errs.length, '페이지 오류 없음 ' + errs.join(' | '));
+  await b.close();
+})();

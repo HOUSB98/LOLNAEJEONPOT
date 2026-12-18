@@ -208,32 +208,79 @@ body.lite .wr-sp,body.lite .sb-ring{display:none}
 .slot.emp .sl-body{position:relative;z-index:1}
 @media (max-width:860px){.sl-ghost{width:46px;height:46px}}
 
-/* ===== 팀 분석(2026-12-17, today.js teamCard): 블루·레드 두 칸 — 컨셉 · 컬러 · 방향성 ===== */
-.ana.tqs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
-.tq{--tq:var(--bl2);--tqd:rgba(59,130,246,.16);position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:8px 14px 9px;border-radius:12px;border:1px solid color-mix(in srgb,var(--tq) 38%,transparent);background:linear-gradient(135deg,var(--tqd),rgba(10,13,20,.5) 70%);box-shadow:0 0 18px -8px var(--tq),inset 0 1px 0 rgba(255,255,255,.04);animation:tqInL .45s cubic-bezier(.2,.8,.2,1)}
-.tq.red{--tq:var(--rd2);--tqd:rgba(239,68,68,.15);background:linear-gradient(225deg,var(--tqd),rgba(10,13,20,.5) 70%);animation-name:tqInR}
-.tq::before{content:"";position:absolute;top:0;bottom:0;width:3px;left:0;border-radius:12px 0 0 12px;background:var(--tq);box-shadow:0 0 10px var(--tq)}
-.tq.red::before{left:auto;right:0;border-radius:0 12px 12px 0}
-@keyframes tqInL{from{opacity:0;transform:translateX(-14px)}}@keyframes tqInR{from{opacity:0;transform:translateX(14px)}}
-body.lite .tq{animation:none}
-.tq-h{display:flex;align-items:center;gap:8px;min-width:0}
-.tq-h small{font:800 11px var(--mono);letter-spacing:.2em;color:var(--tq)}
-.tq em{font-style:normal}
-.tq-row{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;min-width:0}
-.tq-con,.tq-col,.tq-dir{display:flex;align-items:baseline;gap:8px;min-width:0;margin:0}
-.tq-con>em,.tq-col>em,.tq-dir>em{flex:none;font-size:10.5px;font-weight:700;color:var(--gold);letter-spacing:.04em}
-.tq-con b{font-size:18px;font-weight:800;color:#fff;text-shadow:0 0 14px color-mix(in srgb,var(--tq) 70%,transparent);white-space:nowrap}
-.tq-col{flex-wrap:wrap;align-items:center;gap:5px}.tq-col>em{margin-right:3px}
-.tq-col span{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;color:#dfe6f2;border:1px solid color-mix(in srgb,var(--tq) 45%,transparent);background:color-mix(in srgb,var(--tq) 12%,transparent);white-space:nowrap}
-.tq-col span.good{color:#9ff0c0;border-color:rgba(74,222,128,.45);background:rgba(74,222,128,.1)}
-.tq-col span.hot{color:#ffd28a;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.1)}
-.tq-dir{font-size:12.5px;line-height:1.45;color:#c9d1de}
-.tq.wait{justify-content:center;min-height:56px;opacity:.75;box-shadow:none}
-.tq-wait{margin:0;font-size:13px;color:var(--mut)}.tq-wait b{color:var(--tq);margin-left:4px}
-@media (max-width:600px){.ana.tqs{gap:8px}.tq{padding:9px 10px 10px;gap:6px}
-  .tq-row{gap:5px}.tq-con b{font-size:15.5px}
-  .tq-con>em,.tq-col>em,.tq-dir>em{display:none}.tq-col span{font-size:11px;padding:1px 7px}.tq-dir{font-size:11.5px;line-height:1.4}
-  .tq-h small{font-size:10px;letter-spacing:.12em}}
+/* ===== 분석 칸: ORACLE 예측 엔진(2026-12-18, js/oracle.js) — 터미널 로그 → 승률 바 → 팀별 승리 플랜 =====
+   PC: 왼쪽 좁은 로그 + 오른쪽 결과(블루·레드 플랜 나란히). 900px 이하 한 줄. 연출은 .run(약 4초, 투명도·이동만), .done = 결과 그대로 */
+.orc{--og:#e9c46a;--ot:#7ee7c8;position:relative;isolation:isolate;overflow:hidden;margin-top:14px;padding:12px 14px 12px;border-radius:14px;border:1px solid rgba(233,196,106,.22);background:radial-gradient(600px 160px at 50% -40px,rgba(126,231,200,.07),transparent 70%),linear-gradient(180deg,rgba(9,13,20,.92),rgba(6,9,14,.96));box-shadow:inset 0 1px 0 rgba(255,244,214,.05),0 10px 30px -18px #000}
+.orc::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(126,231,200,.025) 0 1px,transparent 1px 3px);opacity:.7}
+.orc-hd{display:flex;align-items:center;gap:10px;min-width:0}
+.orc-logo{display:inline-flex;align-items:center;gap:6px;color:var(--og)}.orc-logo .ic{width:16px;height:16px}
+.orc-logo b{font:800 13px var(--mono);letter-spacing:.32em;text-shadow:0 0 12px rgba(233,196,106,.5)}
+.orc-hd small{font-size:11px;color:var(--mut);letter-spacing:.06em}
+.orc-acc{display:inline-flex;align-items:baseline;gap:6px;padding:2px 10px;border-radius:99px;border:1px solid rgba(126,231,200,.3);background:rgba(126,231,200,.06);cursor:help}
+.orc-acc em{font-style:normal;font-size:11px;color:#9fb3c8}.orc-acc b{font-size:14px;color:var(--ot)}.orc-acc small{font-size:10.5px;color:#7f90a5}
+.orc-wait{display:flex;align-items:center;gap:8px;margin:10px 2px 2px;font:600 13px var(--mono);color:#9fb3c8}.orc-wait b{color:var(--og)}
+.orc-cur{width:8px;height:15px;background:var(--ot);animation:orcBlink 1s steps(1) infinite}
+@keyframes orcBlink{50%{opacity:0}}
+.orc-body{display:grid;grid-template-columns:minmax(240px,290px) minmax(0,1fr);gap:14px;margin-top:10px}
+.orc-body>.orc-log{grid-column:1;grid-row:1}.orc-body>.orc-res,.orc-body>.orc-calc{grid-column:2;grid-row:1}
+.orc-calc{display:none;align-self:center;flex-direction:column;align-items:center;gap:8px;color:#9fb3c8;font-size:12px}
+.orc-calc b{font-size:13px;letter-spacing:.4em;color:var(--ot);text-shadow:0 0 14px rgba(126,231,200,.6)}
+.orc-calc i{display:block;width:min(320px,80%);height:3px;border-radius:3px;background:rgba(126,231,200,.12);overflow:hidden}.orc-calc u{display:block;height:100%;width:100%;background:linear-gradient(90deg,transparent,var(--ot));transform-origin:left;transform:scaleX(0)}
+.orc.run .orc-calc{display:flex;animation:orcOut .3s 2.05s both}.orc.run .orc-calc u{animation:orcLoad 2.1s cubic-bezier(.3,.1,.5,1) both}
+@keyframes orcOut{to{opacity:0;visibility:hidden}}@keyframes orcLoad{to{transform:scaleX(1)}}
+.orc-log{margin:0;padding:10px 12px;list-style:none;border-radius:10px;border:1px solid rgba(126,231,200,.14);background:rgba(3,6,10,.7);font:12px/1.55 var(--mono);color:#a8bccd;display:flex;flex-direction:column;gap:4px;align-self:start}
+.orc-log li{display:flex;gap:6px;align-items:baseline;min-width:0}
+.orc-log li>span{color:var(--ot)}.orc-log li i{margin-left:auto;padding-left:6px;font-style:normal;font-weight:800;color:var(--ot);font-size:10.5px}
+.orc-res{display:flex;flex-direction:column;gap:9px;min-width:0}
+.orc-bar{position:relative;display:flex;height:30px;border-radius:9px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:#0b0f17}
+.orc-bar>i{display:block;height:100%}
+.orc-bar .b{width:var(--p);background:linear-gradient(90deg,rgba(59,130,246,.35),rgba(96,165,250,.85));box-shadow:0 0 18px -4px rgba(96,165,250,.8)}
+.orc-bar .r{flex:1;background:linear-gradient(90deg,rgba(248,113,113,.85),rgba(239,68,68,.35))}
+.orc-bar span{position:absolute;top:50%;transform:translateY(-50%);font-size:13px;font-weight:800;color:#fff;text-shadow:0 1px 4px #000}
+.orc-bar .bl{left:10px}.orc-bar .rl{right:10px}
+.orc-why{display:flex;flex-wrap:wrap;gap:5px;font-size:11.5px}
+.orc-why span{padding:1px 8px;border-radius:99px;border:1px solid rgba(255,255,255,.1);color:#b9c6d6}
+.orc-why .blue{border-color:rgba(96,165,250,.4);color:#a9cbff}.orc-why .red{border-color:rgba(248,113,113,.4);color:#ffb3b3}
+.orc-ts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.orc-t{--tc:var(--bl2);min-width:0;padding:9px 11px;border-radius:11px;border:1px solid color-mix(in srgb,var(--tc) 32%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 10%,transparent),rgba(8,11,17,.6) 60%)}
+.orc-t.red{--tc:var(--rd2)}
+.orc-th{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.orc-th small{font:800 10.5px var(--mono);letter-spacing:.16em;color:var(--tc)}.orc-th b{font-size:16px;color:#fff}
+.orc-th em{flex-basis:100%;font-style:normal;font-size:13px;font-weight:800;color:var(--og)}
+.orc-t ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.orc-t li{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:#dbe3ee}
+.orc-t li>i{flex:none;min-width:30px;margin-top:1px;padding:0 5px;border-radius:5px;font:800 10px/17px var(--mono);font-style:normal;text-align:center;color:#0b0f17;background:#8fa3ba}
+.orc-t li.k-e>i{background:#7ee7c8}.orc-t li.k-m>i{background:#e9c46a}.orc-t li.k-l>i{background:#f4a261}.orc-t li.k-w>i{background:#f87171}.orc-t li.k-r>i{background:#64748b;color:#e2e8f0}
+.orc-t li small{display:block;font-size:10.5px;color:#7f90a5;margin-top:1px}
+.orc-foot{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0;font-size:11px;color:var(--mut)}
+.orc-foot em{font-style:normal;font-weight:700;color:var(--og);margin-right:2px}
+.orc-foot span{padding:0 7px;border-radius:99px;border:1px dashed rgba(255,255,255,.15);color:#7f90a5}
+.orc-foot span.on{border-style:solid;border-color:rgba(126,231,200,.45);color:var(--ot)}
+.orc-foot small{flex-basis:100%;font-size:10.5px}
+.orc-scan{position:absolute;left:0;right:0;top:0;height:42%;z-index:1;pointer-events:none;opacity:0;background:linear-gradient(180deg,transparent,rgba(126,231,200,.10) 70%,rgba(126,231,200,.45) 99%,transparent);transform:translateY(-100%)}
+/* 대기(색감 효과 끝나기 전): 로그·결과 숨김, 커서만 */
+.orc.idle .orc-res,.orc.idle .orc-log li{visibility:hidden}
+.orc.idle .orc-log::before{content:"분석 대기 중";color:var(--og);font-weight:700}
+.orc.idle .orc-log{position:relative}
+/* 연출: 스캔 빛 → 로그 한 줄씩(0.36초 간격) → 승률 바 출렁이다 멈춤 → 플랜 한 줄씩 */
+.orc.run .orc-scan{animation:orcScan 2.3s cubic-bezier(.4,0,.6,1) 1}
+@keyframes orcScan{0%{opacity:0;transform:translateY(-100%)}15%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translateY(240%)}}
+.orc.run .orc-log li{animation:orcLn .32s calc(var(--i) * .36s) both}
+@keyframes orcLn{0%{opacity:0;transform:translateX(-8px)}100%{opacity:1;transform:none}}
+.orc.run .orc-log li i{animation:orcOk .2s calc(var(--i) * .36s + .24s) both}
+@keyframes orcOk{from{opacity:0}}
+.orc.run .orc-res{animation:orcIn .4s 2.2s both}
+@keyframes orcIn{from{opacity:0;transform:translateY(8px)}}
+.orc.run .orc-bar .b{animation:orcSwing 1.3s 2.3s cubic-bezier(.3,.7,.3,1) both}
+@keyframes orcSwing{0%{width:50%}25%{width:calc(var(--p) + 14%)}45%{width:calc(var(--p) - 9%)}65%{width:calc(var(--p) + 4%)}82%{width:calc(var(--p) - 1.5%)}100%{width:var(--p)}}
+.orc.run .orc-bar span{animation:orcOk .3s 3.4s both}
+.orc.run .orc-t li{animation:orcType .45s calc(3.1s + var(--j) * .12s) both}
+@keyframes orcType{0%{opacity:0;clip-path:inset(0 100% 0 0)}30%{opacity:1}100%{opacity:1;clip-path:inset(0 0 0 0)}}
+.orc.run .orc-th,.orc.run .orc-why,.orc.run .orc-foot{animation:orcIn .35s 2.9s both}
+body.lite .orc *,body.lite .orc{animation:none!important}
+@media (prefers-reduced-motion:reduce){.orc *{animation:none!important}}
+@media (max-width:900px){.orc-body{grid-template-columns:minmax(0,1fr)}.orc-body>.orc-res,.orc-body>.orc-calc{grid-column:1;grid-row:2}.orc-calc{margin-top:6px}.orc-log{font-size:11px;padding:8px 10px;gap:2px}}
+@media (max-width:600px){.orc{padding:10px 10px}.orc-ts{grid-template-columns:minmax(0,1fr)}.orc-hd small{display:none}.orc-t li{font-size:12px}.orc-bar{height:26px}.orc-bar span{font-size:12px}}
 
 /* ===== 시리즈 점수판(VS 자리): 같은 열 명이 이어서 한 판들의 승수 ===== */
 .sb-vs.ser{display:inline-flex;align-items:center;gap:7px;bottom:-12px;padding:2px 13px;font:800 15px/1.15 var(--mono);letter-spacing:0;text-indent:0}

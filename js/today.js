@@ -8,6 +8,7 @@ import { seriesUsed, matchCard } from './app.js';
 import { sysChat } from './social.js';
 import { boardLive, talkOf, talkIcon } from './board.js';
 import { champInfo, ciReset } from './chinfo.js';
+import { oracleHTML, oracleSig } from './oracle.js';
 
 const five = () => ['', '', '', '', ''];
 const blank = () => ({ blue: five(), red: five(), winner: '', champs: { blue: five(), red: five() }, bans: { blue: five(), red: five() }, kda: {}, newSeries: false, at: '', more: false, ai: '', aiRid: '' });
@@ -190,7 +191,7 @@ function seriesFor(d) {
 page('today', {
   css: ['today'], // 화면 전용 스타일(css/p-today.css)
   keyed: true, // 라인업·점수판·결과 칸마다 바뀐 구역만 다시 그림(core.js keyedRender). 라인 지원 중 누가 누를 때마다 화면 전체를 다시 그리지 않음
-  after(entering) { mtAfter(entering); splitLink(); },
+  after(entering) { mtAfter(entering); splitLink(); orcAfter(entering); },
   render() {
     const d = D(), st = S.st, ev = evalLineup(d.blue, d.red, st);
     const sid = seriesFor(d), sr = sid && st.series.find((s) => s.id === sid);
@@ -259,87 +260,33 @@ const RC = 2 * Math.PI * 50; // 호의 둘레(반지름 50)
 // 우세 팀 점수판 테두리를 따라 도는 빛(바깥 틀이 테두리 모양으로 자르고, 안쪽 빛 판만 회전 → 그래픽 카드가 처리)
 const FAV_RING = '<i class="sb-ring" aria-hidden="true"><i></i></i>';
 
-// ---------- 팀 분석(2026-12-17, 예전 지표 막대 대신): 블루·레드 두 칸에 팀 컨셉 · 컬러 · 방향성 ----------
-// 칸은 진영을 따라간다(진영 교체·선수 교체 때 내용이 바로 바뀌고, 바뀔 때 두 칸이 제 진영 쪽에서 살짝 들어오는 연출). 한 팀이 다섯 명 다 차면 그 팀 칸이 나온다.
-// 컨셉: 챔피언 역할군(고른 챔피언, 없으면 그 선수가 가장 많이 한 챔피언) → 역할군이 흩어지면 라인 힘으로.
-// 컬러: 리플레이 지표(라인 평균 대비 딜·시야·골드, 킬관여, 데스) · 최근 폼 · 체급(MMR) · 경험 · 소통 · 듀오 중 두드러진 3개(키워드).
-// 방향성: 탑·정글·미드·바텀(원딜·서폿 평균) 중 상대보다 가장 앞선 곳을 살리는 한 문장 + 크게 밀리는 곳이 있으면 덧붙임.
-const TU = { top: '탑', jg: '정글', mid: '미드', bot: '바텀' };
-const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); }; // 받침 있으면 a(은·이), 없으면 b(는·가)
-const TC_PLAN = { // [문장 끝, 이어 붙일 때]
-  top: ['탑 주도권으로 전령·사이드를 먼저 잡아요', '탑 주도권으로 전령·사이드를 먼저 잡고'],
-  jg: ['정글 우위로 초반 갱킹·오브젝트를 챙겨요', '정글 우위로 초반 갱킹·오브젝트를 챙기고'],
-  mid: ['미드 주도권으로 합류 싸움을 이끌어요', '미드 주도권으로 합류 싸움을 이끌고'],
-  bot: ['바텀 우위로 용 싸움을 주도해요', '바텀 우위로 용 싸움을 주도하고'],
-};
-const TC_ROLE = { // 역할군 → 컨셉(문턱 = 다섯 명 중 그 역할이 이만큼은 있어야)
-  Tank: ['한타 탱커진', '앞라인이 두꺼운 조합', 1.8], Assassin: ['암살 다이브', '뒤를 노리는 돌진 조합', 1.8], Mage: ['마법 포킹', '멀리서 깎는 마법 조합', 2.2],
-  Fighter: ['난전 브루저', '붙어서 싸우는 조합', 2.2], Marksman: ['원거리 화력', '지속 딜이 강한 조합', 1.8], Support: ['보호 유틸', '아군을 지키는 조합', 2],
-};
-function teamCard(side, d, ev, st) {
-  const ids = d[side], o = side === 'blue' ? 'red' : 'blue', n = ids.filter(Boolean).length, T = side === 'blue' ? 'BLUE' : 'RED';
-  if (n < 5) return `<div class="tq ${side} wait"><div class="tq-h"><small>${T} TEAM</small></div><p class="tq-wait">다섯 명을 채우면 팀 컨셉이 나와요 <b class="mono">${n}/5</b></p></div>`;
-  const P = ids.map((id) => st.P[id]).filter(Boolean), full = d[o].every(Boolean), f = side === 'blue' ? 'bs' : 'rs', g = side === 'blue' ? 'rs' : 'bs', L = ev.lanes;
-  // 컨셉: 역할군 합(고른 챔피언 1, 없으면 가장 많이 한 챔피언 0.7 · 두 번째 역할은 절반)
-  const role = {};
-  ids.forEach((id, i) => {
-    let ch = d.champs[side][i], w = 1;
-    if (!ch) { const s = st.P[id], top = s && Object.entries(s.champs).sort((a, b) => b[1].g - a[1].g)[0]; if (top && top[1].g >= 2) { ch = top[0]; w = 0.7; } }
-    (S.champBy?.[ch]?.tags || []).forEach((t, j) => { role[t] = (role[t] || 0) + w * (j ? 0.5 : 1); });
-  });
-  const unit = (k, fld) => (k === 'bot' ? (L[3][fld] + L[4][fld]) / 2 : L[LANES.indexOf(k)][fld]);
-  const gap = Object.keys(TU).map((k) => ({ k, v: full ? unit(k, f) - unit(k, g) : 0, s: unit(k, f) })).sort((a, b) => b.v - a.v);
-  const rc = Object.entries(TC_ROLE).map(([t, c]) => ({ c, r: (role[t] || 0) / c[2] })).sort((a, b) => b.r - a.r)[0];
-  let con;
-  if (rc && rc.r >= 1) con = rc.c;
-  else { const best = [...gap].sort((a, b) => (full ? b.v - a.v : b.s - a.s))[0], ok = !full || best.v >= sk(1.5);
-    con = ok ? { top: ['상체 캐리', '탑에서 힘을 받는 팀'], jg: ['정글 주도', '정글이 판을 짜는 팀'], mid: ['미드 중심', '미드에서 흐름을 만드는 팀'], bot: ['바텀 캐리', '바텀이 키를 쥔 팀'] }[best.k] : ['균형형', '라인마다 고른 팀']; }
-  // 컬러: 두드러진 순으로 3개
-  const dx = P.filter((s) => s.dx && s.dx.g >= 2).map((s) => s.dx), av = (fn) => (dx.length >= 3 ? dx.reduce((a, x) => a + fn(x), 0) / dx.length : null);
-  const dmg = av((x) => x.idx.dmg), vis = av((x) => x.idx.vis), gold = av((x) => x.idx.gold), kps = dx.filter((x) => x.kp !== null), kp = kps.length >= 3 ? kps.reduce((a, x) => a + x.kp, 0) / kps.length : null;
-  const kd = dx.filter((x) => x.kda), de = kd.length >= 3 ? kd.reduce((a, x) => a + x.kda[1], 0) / kd.length : null;
-  const rg = P.reduce((a, s) => a + s.recent.length, 0), rw = P.reduce((a, s) => a + s.recent.filter(Boolean).length, 0), form = rg >= 8 ? rw / rg : null;
-  const mmr = (x) => x.reduce((a, id) => a + (st.P[id]?.mmr || 0), 0) / 5, mg = full ? mmr(ids) - mmr(d[o]) : 0;
-  const gs = P.reduce((a, s) => a + s.g, 0), go2 = full ? d[o].reduce((a, id) => a + (st.P[id]?.g || 0), 0) : 0;
-  const tk = ids.map((id) => talkOf(id)).filter(Boolean), duo = bestDuo(ids, st), off = ids.filter((id, i) => st.P[id] && st.P[id].mainLane !== LANES[i]).length;
-  const C = [];
-  const add = (on, t, w, tip, tone = '') => { if (on) C.push({ t, w, tip, tone }); };
-  add(dmg !== null && dmg >= 103, '화력 집중', (dmg - 100) / 5, `딜 지수 평균 ${Math.round(dmg)} (라인 평균 100)`, 'hot');
-  add(vis !== null && vis >= 104, '시야 장악', (vis - 100) / 5, `시야 지수 평균 ${Math.round(vis)} (라인 평균 100)`);
-  add(gold !== null && gold >= 104, '성장 우선', (gold - 100) / 6, `골드 지수 평균 ${Math.round(gold)} (라인 평균 100)`);
-  add(kp !== null && kp >= 0.53, '교전 합류', (kp - 0.5) / 0.05, `킬관여 평균 ${Math.round(kp * 100)}%`);
-  add(de !== null && de <= 4.5, '안정 운영', (5 - de) / 0.8, `평균 데스 ${de?.toFixed(1)}`);
-  add(de !== null && de >= 5.8, '공격 성향', (de - 5) / 0.8, `평균 데스 ${de?.toFixed(1)} · 적극적으로 싸움`, 'hot');
-  add(form !== null && form >= 0.58, '상승세', (form - 0.5) / 0.07, `최근 ${rg}판 ${rw}승`, 'good');
-  add(form !== null && form <= 0.42, '반등 노림', (0.5 - form) / 0.07, `최근 ${rg}판 ${rw}승`);
-  add(mg >= 15, '체급 우위', mg / 20, `평균 MMR ${Math.round(mg)} 높음`, 'good');
-  add(mg <= -15, '언더독', -mg / 20, `평균 MMR ${Math.round(-mg)} 낮음 · 이기면 크게 오름`);
-  add(full && go2 > 0 && gs >= go2 * 1.3, '경험 많음', gs / go2, `다섯 명 합 ${gs}판 (상대 ${go2}판)`);
-  add(gs < 25, '새 얼굴', 1.2, `다섯 명 합 ${gs}판`);
-  add(tk.includes(4), '샷콜 보유', 1.3, '샷콜러가 있는 팀');
-  add(tk.length >= 4 && tk.reduce((a, x) => a + x, 0) / tk.length <= 1.6, '과묵한 팀', 1.1, '말수 적은 사람이 많아요');
-  add(!!duo && duo.g >= 3 && pct(duo.w, duo.g) >= 60, '듀오 호흡', duo ? pct(duo.w, duo.g) / 50 : 0, duo ? `${gname(duo.a)} + ${gname(duo.b)} 같은 팀 ${duo.g}판 ${pct(duo.w, duo.g)}%` : '');
-  add(off >= 2, '포지션 변수', off * 0.6, `주라인이 아닌 사람 ${off}명`);
-  const lead = full ? gap.filter((x) => x.v >= sk(1)).length : 0;
-  add(lead >= 3, `${lead}라인 우세`, lead * 0.5, `탑·정글·미드·바텀 중 ${lead}곳에서 앞서요`, 'good');
-  add(full && lead === 1 && gap[0].v >= sk(3), `${TU[gap[0].k]} 한방`, gap[0].v / sk(3), `${TU[gap[0].k]}에서 크게 앞서요`, 'hot');
-  const chips = C.sort((a, b) => b.w - a.w).slice(0, 3);
-  // 방향성
-  let dir;
-  if (!full) dir = '상대 팀이 다 차면 라인을 비교해 방향이 나와요.';
-  else {
-    const hi = gap[0], lo = gap[gap.length - 1], s1 = sk(1);
-    if (hi.v < s1 && lo.v > -s1) dir = '라인이 고르니 운영과 한타 집중력 싸움이에요.';
-    else if (hi.v < s1) dir = `라인전은 밀리니 ${jo(TU[lo.k], '을', '를')} 버티고 한타로 뒤집어요.`;
-    else dir = lo.v <= -sk(2) ? `${TC_PLAN[hi.k][1]}, ${jo(TU[lo.k], '은', '는')} 버텨요.` : TC_PLAN[hi.k][0] + '.';
-  }
-  return `<div class="tq ${side}"><div class="tq-h"><small>${T} TEAM</small></div>
-    <div class="tq-row"><div class="tq-con" title="${con[1]}"><em>컨셉</em><b>${con[0]}</b></div>
-    <div class="tq-col"><em>컬러</em>${chips.length ? chips.map((c) => `<span class="${c.tone}" title="${esc(c.tip)}">${c.t}</span>`).join('') : '<span>무난한 밸런스</span>'}</div></div>
-    <p class="tq-dir"><em>방향</em>${dir}</p></div>`;
-}
+// ---------- 분석 칸: ORACLE 예측 엔진(2026-12-18, js/oracle.js · 예전 팀 컨셉·컬러·방향 카드를 대신) ----------
+// 열 명이 다 차면 '분석 터미널' 연출(로그 → 승률 바 → 팀별 승리 플랜). 위 칸의 색감 효과(MT)가 끝난 뒤에 시작하고, 라인 지원·AI 추천 투표 창이 떠 있으면 닫힌 뒤.
+// 같은 라인업(+AI 기준)은 한 번만 연출, 다른 화면에서 들어오면 색감 효과처럼 다시. 가벼운 모드·동작 줄이기는 연출 없이 결과만
+const ORC = { done: '', run: '', t: 0, t2: 0 };
+const orcQuiet = () => document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 function anaHTML(ev, st, d) {
-  return `<div class="ana tqs" data-k="tk">${teamCard('blue', d, ev, st)}${teamCard('red', d, ev, st)}</div>`;
+  const full = isFull(d), sig = oracleSig(d);
+  return oracleHTML(st, d, ev, full, ORC.done === sig || orcQuiet() ? 'done' : 'idle');
+}
+function orcAfter(entering) {
+  const el = document.querySelector('#main .orc');
+  if (entering) { clearTimeout(ORC.t); clearTimeout(ORC.t2); ORC.run = ''; if (!orcQuiet()) ORC.done = ''; }
+  if (!el || el.classList.contains('wait')) { clearTimeout(ORC.t); ORC.run = ''; return; }
+  const sig = el.dataset.sig, set = (k) => { el.classList.remove('idle', 'run', 'done'); el.classList.add(k); };
+  if (orcQuiet() || ORC.done === sig) { ORC.done = sig; set('done'); return; }
+  if (entering && el.classList.contains('done')) set('idle');
+  if (ORC.run === sig) { if (!el.classList.contains('run') && !ORC.t) set('done'); return; } // 연출 중에 칸이 새로 그려졌으면 결과만
+  clearTimeout(ORC.t); clearTimeout(ORC.t2); ORC.run = sig;
+  if (boardUp()) { ORC.run = ''; return; } // 창이 닫히면 MutationObserver가 다시 부름
+  const wait = Math.max(0, MT.endAt - performance.now()) + 250; // 색감 효과가 끝난 뒤
+  ORC.t = setTimeout(() => {
+    ORC.t = 0;
+    const e = document.querySelector('#main .orc');
+    if (!e || e.dataset.sig !== sig || ORC.run !== sig) return;
+    e.classList.remove('idle', 'done'); void e.offsetWidth; e.classList.add('run');
+    ORC.t2 = setTimeout(() => { ORC.done = sig; ORC.run = ''; const x = document.querySelector('#main .orc'); if (x?.dataset.sig === sig) { x.classList.remove('idle', 'run'); x.classList.add('done'); } }, 4300);
+  }, wait);
 }
 
 // ---------- 시리즈 점수판: 같은 열 명이 이어서 하는 판들의 승수(지금 블루 자리에 선 다섯 명 기준, 진영을 바꿔도 팀을 따라감) ----------
@@ -380,7 +327,7 @@ const MT_BURST = mtBits(18, (i) => `<i class="${i % 2 ? 'b' : 'a'}${i % 3 ? '' :
 // 성립 순간 연출 칸: 예상 승률 원 칸(.sb-mid) 안에 있어 원 가운데서 부딪힘. 자기 단계 색을 스스로 가진다(경기장 색은 부딪힌 뒤 바뀜)
 const mtIn = (t) => `<div class="mtin mt-${t}" aria-hidden="true"><b class="mti-a">${MTT[t].a}</b><b class="mti-b">${MTT[t].b}</b><i class="mti-flash"></i><i class="mti-ring"></i><i class="mti-ring r2"></i><span class="mti-burst">${MT_BURST}</span><span class="mti-t"><b>${MTT[t].k}</b><small>${MTT[t].sub}</small></span></div>`;
 // tier: 지금 라인업의 단계 · k: 마지막으로 연출을 시작한 단계 · shown: 화면 색이 지금 바뀌어 있는 단계 · wait: 라인 지원 창 때문에 미룬 중 · cue: 다음 연출은 소리도(모두 같이 닫힘)
-const MT = { tier: '', k: '', shown: '', t: 0, h: 0, font: false, wait: false, cue: false };
+const MT = { tier: '', k: '', shown: '', t: 0, h: 0, font: false, wait: false, cue: false, endAt: 0 }; // endAt: 색감 연출이 끝나는 시각(performance.now 기준, 분석 터미널이 그 뒤에 시작)
 export function mtCue() { MT.cue = true; }
 // AI 추천 확정(aivote.js): 같은 단계여도 연출을 처음부터 다시(효과음 포함)
 export function mtReplay() { MT.k = ''; MT.cue = true; }
@@ -390,7 +337,7 @@ const mtMuted = () => { try { return localStorage.getItem('naejeon:mtmute') === 
 act('tMtSnd', (d, el) => { const m = !mtMuted(); try { localStorage.setItem('naejeon:mtmute', m ? '1' : '0'); } catch {} el.innerHTML = ic(m ? 'mute' : 'sound'); el.setAttribute('aria-pressed', m ? 'false' : 'true'); if (!m) mtSound(MT.tier || 'even'); toast(m ? '연출 효과음을 껐어요' : '연출 효과음을 켰어요'); });
 const boardUp = () => !!document.querySelector('#modal.on .lp, #modal.on .av'); // 라인 지원 창·AI 추천 투표 창
 // 라인 지원 창이 닫히면(라인업 확인·Esc 등 어떤 방법이든) 미뤄 둔 연출을 진행
-new MutationObserver(() => { if (MT.wait && !boardUp() && S.page === 'today') { MT.wait = false; mtAfter(false); } }).observe(document.getElementById('modal'), { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(() => { if (!boardUp() && S.page === 'today') { if (MT.wait) { MT.wait = false; mtAfter(false); } orcAfter(false); } }).observe(document.getElementById('modal'), { attributes: true, attributeFilter: ['class'] });
 // 화면 색·분위기 입자를 단계 k로 바꾼다. fade: 새 입자를 서서히(부딪히는 순간), 아니면 바로(다시 그린 뒤 맞춤)
 function mtApply(k, fade) {
   const main = document.getElementById('main'), a = main.querySelector('.arena'); if (!a || S.page !== 'today') return;
@@ -482,7 +429,7 @@ function mtAfter(entering) {
   mtIntro(a, k, snd);
 }
 function mtIntro(a, k, snd) {
-  clearTimeout(MT.t); a.classList.remove('mt-in');
+  clearTimeout(MT.t); a.classList.remove('mt-in'); MT.endAt = performance.now() + 2750;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { mtApply(k, false); return; }
   requestAnimationFrame(() => {
     if (!a.isConnected || MT.k !== k) return;
