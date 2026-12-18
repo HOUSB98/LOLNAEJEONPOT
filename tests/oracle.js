@@ -53,6 +53,15 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   // 같은 라인업으로 다시 그려도 연출은 다시 안 함
   await A.evaluate(async () => { (await import('/js/core.js')).refresh(); }); await A.waitForTimeout(400);
   ok(/done/.test(await A.$eval('.orc', (e) => e.className)), '같은 라인업 다시 그리기: 결과 그대로');
+  // 진영 교체(같은 열 명): 터미널을 다시 돌리지 않고 짧은 교체 전환(swp) → 승률·플랜이 진영을 따라 뒤집힘
+  { const g = () => A.evaluate(() => { const o = document.querySelector('.orc'); return { c: o.className, b: o.querySelector('.orc-bl .bl b').innerText, r: o.querySelector('.orc-bl .rl b').innerText, tb: o.querySelector('.orc-t.blue ul').innerText, tr: o.querySelector('.orc-t.red ul').innerText }; });
+    const s0 = await g(); await A.click('[data-a=tSwap]'); await A.waitForTimeout(150); const s1 = await g(); await A.waitForTimeout(2000); const s2 = await g();
+    ok(/swp/.test(s1.c) && /done/.test(s1.c) && !/run|idle/.test(s1.c) && !/swp/.test(s2.c) && /done/.test(s2.c), `진영 교체: 연출 다시 안 하고 교체 전환만 (${s1.c} → ${s2.c})`);
+    ok(s1.b === s0.r && s1.r === s0.b && s1.tb === s0.tr && s1.tr === s0.tb, `진영 교체: 승률 ${s0.b}→${s1.b} · 플랜이 진영을 따라 바뀜`);
+    await A.click('[data-a=tSwap]'); await A.waitForTimeout(1900); }
+  // 색: 위 칸 색감 효과(--mtc)를 따라감
+  { const c = await A.evaluate(() => { const a = document.querySelector('.arena'), o = document.querySelector('.orc'); return { mt: getComputedStyle(a).getPropertyValue('--mtc').trim(), oa: getComputedStyle(o).getPropertyValue('--oa').trim(), k: [...a.classList].find((x) => /^mt-(even|close|lead|chal)$/.test(x)) }; });
+    ok(c.mt && c.oa === c.mt, `분석 칸 색 = 위 칸 색감(${c.k} ${c.mt})`); }
 
   // 3) 창(라인 지원·AI 투표)이 떠 있으면 대기 → 닫히면 시작
   await A.evaluate(async () => { const { modal } = await import('/js/core.js'); modal('<div class="lp">시험</div>', 'lp-sheet'); });

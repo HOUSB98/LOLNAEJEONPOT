@@ -263,17 +263,27 @@ const FAV_RING = '<i class="sb-ring" aria-hidden="true"><i></i></i>';
 // ---------- 분석 칸: ORACLE 예측 엔진(2026-12-18, js/oracle.js · 예전 팀 컨셉·컬러·방향 카드를 대신) ----------
 // 열 명이 다 차면 '분석 터미널' 연출(로그 → 승률 바 → 팀별 승리 플랜). 위 칸의 색감 효과(MT)가 끝난 뒤에 시작하고, 라인 지원·AI 추천 투표 창이 떠 있으면 닫힌 뒤.
 // 같은 라인업(+AI 기준)은 한 번만 연출, 다른 화면에서 들어오면 색감 효과처럼 다시. 가벼운 모드·동작 줄이기는 연출 없이 결과만
-const ORC = { done: '', run: '', t: 0, t2: 0 };
+const ORC = { done: '', run: '', t: 0, t2: 0, t3: 0, p: '' };
+const orcSet = (sig) => { const [a, ai] = String(sig).split('/'); return a.split(',').sort().join() + '/' + ai; }; // 진영과 상관없는 열 명 + AI 기준
+const orcSwap = (sig) => !!ORC.done && ORC.done !== sig && orcSet(ORC.done) === orcSet(sig); // 연출을 마친 라인업에서 진영만 바뀜
 const orcQuiet = () => document.body.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 function anaHTML(ev, st, d) {
   const full = isFull(d), sig = oracleSig(d);
-  return oracleHTML(st, d, ev, full, ORC.done === sig || orcQuiet() ? 'done' : 'idle');
+  return oracleHTML(st, d, ev, full, ORC.done === sig || orcSwap(sig) || orcQuiet() ? 'done' : 'idle');
 }
 function orcAfter(entering) {
   const el = document.querySelector('#main .orc');
   if (entering) { clearTimeout(ORC.t); clearTimeout(ORC.t2); ORC.run = ''; if (!orcQuiet()) ORC.done = ''; }
   if (!el || el.classList.contains('wait')) { clearTimeout(ORC.t); ORC.run = ''; return; }
-  const sig = el.dataset.sig, set = (k) => { el.classList.remove('idle', 'run', 'done'); el.classList.add(k); };
+  const sig = el.dataset.sig, set = (k) => { el.classList.remove('idle', 'run', 'done'); el.classList.add(k); }, bar = el.querySelector('.orc-bar'), p = bar?.style.getPropertyValue('--p') || '';
+  // 진영 교체: 같은 열 명이면 터미널을 다시 돌리지 않고, 승률 막대가 반대쪽으로 넘어가고 두 플랜이 자리를 바꿔 들어오는 짧은 전환(0.8초)
+  if (!entering && !orcQuiet() && orcSwap(sig)) {
+    ORC.done = sig; set('done'); clearTimeout(ORC.t3);
+    if (bar && ORC.p) bar.style.setProperty('--p0', ORC.p);
+    el.classList.remove('swp'); void el.offsetWidth; el.classList.add('swp'); ORC.p = p;
+    ORC.t3 = setTimeout(() => document.querySelector('#main .orc.swp')?.classList.remove('swp'), 1700); return;
+  }
+  ORC.p = p;
   if (orcQuiet() || ORC.done === sig) { ORC.done = sig; set('done'); return; }
   if (entering && el.classList.contains('done')) set('idle');
   if (ORC.run === sig) { if (!el.classList.contains('run') && !ORC.t) set('done'); return; } // 연출 중에 칸이 새로 그려졌으면 결과만

@@ -199,7 +199,7 @@ export function oracleHTML(st, d, ev, full, state) {
   const n = [...d.blue, ...d.red].filter(Boolean).length;
   const M = oracleModel(st), acc = M.hn >= 10 ? pc(M.hit / M.hn) : null; // 적중률: 처음 15판 뒤 모든 판(앞 경기만 보고 다음 경기 맞히기)
   const on = GROUPS.map(([k, t]) => `<span class="${M.c[k] ? 'on' : ''}" title="${M.c[k] ? '기록으로 효과가 확인되어 켜짐' : '아직 운과 구별이 안 돼 꺼짐 — 기록이 쌓이면 스스로 켜져요'}">${t}</span>`).join('');
-  const hd = `<div class="orc-hd"><span class="orc-logo">${ic('bolt')}<b>ORACLE</b></span><small class="mono">내전 예측 엔진 · v${M.n}</small><span class="grow"></span>${acc !== null ? `<span class="orc-acc" title="앞 경기만 보고 다음 경기를 맞힌 비율(${M.hn}판 · 라인 점수만 쓰면 ${pc(M.base.hit / Math.max(1, M.base.hn))}%)${M.recent ? ` · 최근 ${M.recent.n}판 ${pc(M.recent.a / M.recent.n)}%` : ''}"><em>예측 적중</em><b class="mono">${acc}%</b><small>${M.hn}판</small></span>` : ''}</div>`;
+  const hd = `<div class="orc-hd"><span class="orc-logo"><i class="orc-mk">${ic('bolt')}</i><span><b>ORACLE</b><small>내전 예측 엔진 · 학습 ${M.n}판</small></span></span><span class="orc-sw">진영 교체 반영</span><span class="grow"></span>${acc !== null ? `<span class="orc-acc" title="앞 경기만 보고 다음 경기를 맞힌 비율(${M.hn}판 · 라인 점수만 쓰면 ${pc(M.base.hit / Math.max(1, M.base.hn))}%)${M.recent ? ` · 최근 ${M.recent.n}판 ${pc(M.recent.a / M.recent.n)}%` : ''}"><em>예측 적중</em><span><b class="mono">${acc}%</b><small>${M.hn}판</small></span></span>` : ''}</div>`;
   if (!full) return `<div class="ana orc wait" data-k="tk">${hd}<p class="orc-wait"><i class="orc-cur" aria-hidden="true"></i>열 명이 모이면 분석을 시작해요 <b class="mono">${n}/10</b></p></div>`;
   const R = oracleRead(st, d, ev), pb = Math.round(R.pB * 100);
   const lev = M.lev.filter((x) => x.n >= 10).sort((a, b) => b.r - a.r)[0];
@@ -207,13 +207,13 @@ export function oracleHTML(st, d, ev, full, state) {
     `경기 기록 ${M.n}판 학습`, `선수 ${M.players}명 실력·라인 보정 계산`, `듀오 ${M.duoN}쌍 · 맞대결 5개 대조`,
     `상세 기록 ${M.sn}판 스타일 추출`, lev ? `승부처: ${LANE_NAME[lev.l]} 골드 우위 ${pc(lev.r)}% 승` : '승부처: 기록 부족',
     `자체 검증: ${acc !== null ? `${M.hn}판 적중 ${acc}%` : '판수 부족'}`,
-  ].map((t, i) => `<li style="--i:${i}"><span>›</span>${t}<i class="mono">OK</i></li>`).join('');
+  ].map((t, i) => `<li style="--i:${i}"><span>0${i + 1}</span>${t}<i>✓</i></li>`).join('');
   const why = R.why.filter((w) => Math.abs(w.v) >= 0.5).map((w) => `<span class="${w.v > 0 ? 'blue' : 'red'}">${w.t} ${w.v > 0 ? '블루' : '레드'} +${Math.abs(w.v).toFixed(1)}%p</span>`).join('');
   const team = (side, T) => { const x = R[side]; return `<div class="orc-t ${side}"><div class="orc-th"><small>${T}</small><b class="mono">${side === 'blue' ? pb : 100 - pb}%</b><em>${x.head}</em></div><ul>${x.list.map((l, i) => `<li class="k-${{ 초반: 'e', 중반: 'm', 후반: 'l', 주의: 'w', 참고: 'r' }[l.k]}" style="--j:${i}"><i>${l.k}</i><span>${l.t}<small>${l.ev}</small></span></li>`).join('')}</ul></div>`; };
   return `<div class="ana orc ${state}" data-k="tk" data-sig="${esc(oracleSig(d))}">${hd}
     <div class="orc-body"><ol class="orc-log">${log}</ol>
     <div class="orc-calc" aria-hidden="true"><b class="mono">SIMULATING</b><span>라인업 ${M.players ? 10 : 0}명 × 과거 ${M.n}판 대조 중</span><i><u></u></i></div>
-    <div class="orc-res"><div class="orc-bar" style="--p:${pb}%"><i class="b"></i><i class="r"></i><span class="bl mono">BLUE ${pb}%</span><span class="rl mono">${100 - pb}% RED</span></div>
+    <div class="orc-res"><div class="orc-bar" style="--p:${pb}%"><div class="orc-bl"><span class="bl">BLUE <b class="mono">${pb}%</b></span><small class="orc-lb">예상 승률</small><span class="rl"><b class="mono">${100 - pb}%</b> RED</span></div><div class="orc-tr"><i class="b"></i><i class="r"></i><i class="mid"></i></div></div>
       <div class="orc-why"><span class="base">라인 점수 기준 블루 ${Math.round(ev.pBlue * 100)}%</span>${why}</div>
       <div class="orc-ts">${team('blue', 'BLUE 승리 플랜')}${team('red', 'RED 승리 플랜')}</div>
       <p class="orc-foot"><em>학습 상태</em>${on}<small>기록이 쌓일수록 스스로 다시 배워요 · 판수가 적은 기록은 '참고'</small></p></div></div>
