@@ -218,7 +218,7 @@ page('today', {
     const winBtn = (side) => (edit ? '' : `<button class="sb-win ${side}" data-a="tWinSave" data-w="${side}" ${full ? '' : 'disabled'} title="${full ? `${side === 'blue' ? '블루' : '레드'} 승리로 경기 결과 저장(확인 창이 한 번 떠요)` : '10명을 모두 배치하면 저장할 수 있어요'}">${ic('rank')}${side === 'blue' ? '블루' : '레드'} 승리</button>`);
     const duo = (side) => { const b = bestDuo(d[side], st); return b ? `<span class="${side}">${gname(b.a)} + ${gname(b.b)} <b class="mono">${pct(b.w, b.g)}%</b> <small>${b.g}판</small></span>` : `<span class="mut">${side === 'blue' ? '블루' : '레드'} — 함께한 기록 부족</span>`; };
     return `<div class="h2row td-h" data-k="hd"><h1>${ic('today')}${edit ? `경기 수정 <span class="mono">#${st.MI[edit.id]?.no ?? ''}</span>` : '팀 구성하기'}</h1><span class="tag ${full ? 'ok' : ''}">${filled}/10 배치</span>${mt ? `<span class="mt-tag mt-${mt}" title="${MTT[mt].tip}"><em>${MTT[mt].k}</em>${MTT[mt].ko}</span>` : ''}<span class="grow"></span><span class="td-acts">
-      ${edit ? '<a class="btn" href="#/matches">취소</a>' : `<button class="btn gold ai-btn${full && !d.ai ? ' ai-nudge' : ''}${d.ai ? ' ai-set' : ''}" data-a="tAi" ${full ? '' : 'disabled'} title="${full ? '접속자 모두에게 AI 추천 창이 열려요: 기준 4가지(탑·정글 / 탑·미드 / 탑·바텀 / 점수 최소차)를 미리 보고 함께 투표 → 연 사람이 확정(30초가 지나면 가장 많이 고른 기준)' : '10명을 모두 배치하면 쓸 수 있어요'}">${ic('bolt')}AI<span class="m-hide"> ${d.ai ? '· ' + (AI_SHORT[d.ai] || '추천') : '추천'}</span></button>${full && !d.ai ? '<span class="ai-tip" aria-hidden="true">기준을 골라 팀을 나눠 보세요</span>' : ''}<button class="btn gold gbtn ${boardLive() ? 'bd-on' : ''}" data-a="tBoard" title="라인 지원: 모두 함께 원하는 라인 고르기 → 몰린 라인은 추첨">${ic('users')}<span><span class="n-hide">라인 </span>${boardLive() ? '지원 중' : '지원'}</span></button><button class="btn gold" data-a="tDice">${ic('dice')}<span class="n-hide">라인 </span>주사위</button><span class="td-sub"><button class="btn td-mini" data-a="tSwap" title="블루·레드 진영 교체" aria-label="진영 교체">${ic('swap')}<span class="td-mt">진영 교체</span></button><button class="btn td-mini td-clr" data-a="tClear" title="라인업과 입력 내용 비우기" aria-label="비우기">${ic('trash')}<span class="td-mt">비우기</span></button></span><button class="btn td-mini td-more${full && !d.ai ? ' ai-nudge' : ''}" data-a="tMenu" aria-label="더 보기" title="AI 추천 · 진영 교체 · 비우기">⋯</button>`}</span></div>
+      ${edit ? '<a class="btn" href="#/matches">취소</a>' : `<button class="btn gold ai-btn${full && !d.ai ? ' ai-nudge' : ''}${d.ai ? ' ai-set' : ''}" data-a="tAi" ${full ? '' : 'disabled'} title="${full ? '접속자 모두에게 AI 추천 창이 열려요: 기준 4가지(탑·정글 / 탑·미드 / 탑·바텀 / 점수 최소차)로 함께 투표 → 연 사람이 확정(45초가 지나면 가장 많이 고른 기준)' : '10명을 모두 배치하면 쓸 수 있어요'}">${ic('bolt')}AI<span class="m-hide"> ${d.ai ? '· ' + (AI_SHORT[d.ai] || '추천') : '추천'}</span></button>${full && !d.ai ? '<span class="ai-tip" aria-hidden="true">기준을 골라 팀을 나눠 보세요</span>' : ''}<button class="btn gold gbtn ${boardLive() ? 'bd-on' : ''}" data-a="tBoard" title="라인 지원: 모두 함께 원하는 라인 고르기 → 몰린 라인은 추첨">${ic('users')}<span><span class="n-hide">라인 </span>${boardLive() ? '지원 중' : '지원'}</span></button><button class="btn gold" data-a="tDice">${ic('dice')}<span class="n-hide">라인 </span>주사위</button><span class="td-sub"><button class="btn td-mini" data-a="tSwap" title="블루·레드 진영 교체" aria-label="진영 교체">${ic('swap')}<span class="td-mt">진영 교체</span></button><button class="btn td-mini td-clr" data-a="tClear" title="라인업과 입력 내용 비우기" aria-label="비우기">${ic('trash')}<span class="td-mt">비우기</span></button></span><button class="btn td-mini td-more${full && !d.ai ? ' ai-nudge' : ''}" data-a="tMenu" aria-label="더 보기" title="AI 추천 · 진영 교체 · 비우기">⋯</button>`}</span></div>
     <section class="arena">
       <div class="scorebar" data-k="sb" style="--wi:${fav ? wi.toFixed(2) : 0}"><div class="sb blue${fav === 'blue' ? ' fav' : ''}">${fav === 'blue' ? FAV_RING : ''}<small>BLUE TEAM</small><b class="mono" data-live="bs" title="팀 점수 = 다섯 명 라인 점수 합(바텀도 원딜·서폿 그대로 더함)">${ev.bs.toFixed(1)}</b><span><em class="sb-hap">5명 합</em><i class="sb-dot"> · </i>평균 MMR ${ev.mmrB ? Math.round(ev.mmrB) : '—'}</span>${tkSum(d.blue)}${winBtn('blue')}</div>
         <div class="sb-mid">${winRing(pb, full, any, filled, wi)}${mt ? mtIn(mt) : ''}${ss ? `<i class="sb-vs ser" title="이 시리즈(같은 열 명) ${ss.n}판 결과 · 다음은 ${ss.n + 1}번째 판" aria-label="시리즈 블루 ${ss.b} 대 레드 ${ss.r}"><b class="${ss.b > ss.r ? 'lead' : ''}">${ss.b}</b><span>:</span><b class="${ss.r > ss.b ? 'lead' : ''}">${ss.r}</b></i>` : '<i class="sb-vs" aria-hidden="true">VS</i>'}</div>
@@ -307,12 +307,12 @@ function serScore(sr, d) {
 
 // ---------- 균형·접전·도전 연출(2026-12-14, 옛 정마대전 연출을 점수 차 기준으로) ----------
 // 10명이 다 차면 팀 점수 합 차이로 단계를 정한다. 0점 = 균형(흰·검 고요), MT_CLOSE 이하 = 접전(정마대전 매화·마교), 그 사이 = 우세(연노랑·연주황 햇살), MT_CHAL 이상 = 도전(사파이어·루비 열기).
-// 단계가 바뀌면 두 한자가 양쪽에서 날아와 예상 승률 원 가운데서 부딪히고, 부딪히는 순간(MT_HIT) 화면 색(#main data-mt)·분위기 입자가 함께 바뀐다.
+// 단계가 바뀌면 두 한자가 양쪽에서 날아와 예상 승률 원 가운데서 부딪히고, 부딪히는 순간(MT_HIT, 빛이 폭발하는 때) 화면 색(#main data-mt)·분위기 입자가 함께 바뀐다.
 // 라인업은 모두가 같이 보므로(meta/todayDraft) 접속자 모두 같은 때 바뀐다. 라인 지원 창이 떠 있는 동안은 미뤘다가 창이 닫히면 진행(board.js 라인업 확인 → 모두 같이 닫힘)
 // 2026-12-18: 라인업에 AI 기준(draft.ai)이 있어야 단계·색감 효과가 켜진다(라인 지원으로 막 들어온 라인업은 꺼진 채, AI 추천 투표가 확정되는 순간 모두 같이 연출 — aivote.js). 경기 수정 화면은 항상
 // 문턱은 20점 만점 때 3·10점 → 최대 점수에 맞춰 늘림(sk). 2026-12-15: 관리 화면에서 바꿀 수 있음(meta/settings.mtClose·mtChal, 정할 때의 최대 점수 mtSm 기준)
 // 2026-12-15: 접전과 도전 사이(예전엔 연출 없음)에 '우세(優勢)' 단계 추가 — 연노랑·연주황 햇살
-const MT_HIT = 540;
+const MT_HIT = 900, MT_LEN = 4700; // 2026-12-22: 부딪히기 전 빛이 모이는 시간을 두고(0.54 → 0.9초) 전체를 길게(2.7 → 4.7초)
 let MT_CLOSE = 3, MT_CHAL = 10;
 const mtSync = () => { ({ close: MT_CLOSE, chal: MT_CHAL } = mtLimits(settings())); };
 const MTT = {
@@ -353,7 +353,7 @@ function mtApply(k, fade) {
   if (k) main.dataset.mt = k; else delete main.dataset.mt;
   a.classList.remove('mt', 'mt-even', 'mt-close', 'mt-lead', 'mt-chal'); if (k) a.classList.add('mt', 'mt-' + k);
   const olds = [...a.querySelectorAll(':scope>.mtfx')];
-  if (fade) olds.forEach((o) => { o.classList.add('out'); setTimeout(() => o.remove(), 950); }); else olds.forEach((o) => o.remove());
+  if (fade) olds.forEach((o) => { o.classList.add('out'); setTimeout(() => o.remove(), 1450); }); else olds.forEach((o) => o.remove());
   if (!k) return;
   a.insertAdjacentHTML('afterbegin', `<div class="mtfx${fade ? ' fresh' : ''}" data-k="${k}" aria-hidden="true">${MT_EDGE}${MT_FX[k]}</div>`);
   if (fade) { const f = a.firstElementChild; requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('fresh'))); }
@@ -423,7 +423,7 @@ function splitLink() {
 }
 function mtAfter(entering) {
   const main = document.getElementById('main'), a = main.querySelector('.arena');
-  if (entering) { clearTimeout(MT.t); clearTimeout(MT.h); MT.k = ''; MT.shown = ''; delete main.dataset.mt; } // 다른 화면에서 들어오면 처음부터(색은 부딪히는 순간에)
+  if (entering) { clearTimeout(MT.t); clearTimeout(MT.h); cineOff(); MT.k = ''; MT.shown = ''; delete main.dataset.mt; } // 다른 화면에서 들어오면 처음부터(색은 부딪히는 순간에)
   if (!a) return;
   if (boardUp()) { MT.wait = true; return; } // 라인 지원 창이 떠 있는 동안은 미룸(창이 닫히면 MutationObserver가 진행)
   const k = MT.tier;
@@ -433,22 +433,32 @@ function mtAfter(entering) {
   if (k === MT.k) return;
   MT.k = k; clearTimeout(MT.h);
   const snd = !entering || MT.cue; MT.cue = false;
-  if (!k) { a.classList.remove('mt-in'); mtApply('', true); return; } // 단계가 풀리면 조용히 원래 색으로
+  if (!k) { clearTimeout(MT.t); a.classList.remove('mt-in'); cineOff(); mtApply('', true); return; } // 단계가 풀리면 조용히 원래 색으로
   mtIntro(a, k, snd);
 }
+// 빛 연출(2026-12-22): 어두워지며 사방의 빛이 원으로 모임(0~0.9초) → 폭발: 화면 전체 섬광 · 가로 빛줄기 · 방사형 빛살 · 충격파(이때 색이 바뀜) → 빛살이 천천히 돌며 사라짐(~4초)
+// 경기장 안(.mt-cine, 점수판 아래)과 화면 전체(.mt-sky, 누르는 것을 막지 않음) 두 겹. 위치는 예상 승률 원의 가운데
+const cineOff = () => document.querySelectorAll('.mt-cine,.mt-sky').forEach((e) => e.remove());
+function cine(a, k) {
+  cineOff();
+  const r = a.querySelector('.wring')?.getBoundingClientRect(), ar = a.getBoundingClientRect(), wy = r ? Math.round(r.top + r.height / 2 - ar.top) + 'px' : '95px';
+  a.insertAdjacentHTML('beforeend', `<div class="mt-cine mt-${k}" style="--wy:${wy}" aria-hidden="true"><i class="mc-dark"></i><i class="mc-rays"></i><i class="mc-rays b"></i>${mtBits(20, (i) => `<b class="mc-in" style="--r:${i * 18 + (i % 3) * 5}deg;--d:${((i * 7) % 10) * 0.035}s;--l:${300 + ((i * 53) % 5) * 60}px"><i></i></b>`)}<i class="mc-core"></i><i class="mc-beam"></i><i class="mc-wave"></i><i class="mc-wave w2"></i></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="mt-sky mt-${k}" style="--sx:${Math.round(ar.left + ar.width / 2)}px;--sy:${Math.round(ar.top + parseFloat(wy))}px" aria-hidden="true"></div>`);
+  return wy;
+}
 function mtIntro(a, k, snd) {
-  clearTimeout(MT.t); a.classList.remove('mt-in'); MT.endAt = performance.now() + 2750;
+  clearTimeout(MT.t); a.classList.remove('mt-in'); MT.endAt = performance.now() + MT_LEN + 50;
   if (NP_RM()) { mtApply(k, false); return; }
   requestAnimationFrame(() => {
     if (!a.isConnected || MT.k !== k) return;
     if (snd && !mtMuted() && document.visibilityState === 'visible') setTimeout(() => mtSound(k), 0);
     void a.offsetWidth; a.classList.add('mt-in'); // 연출 칸은 단계마다 새로 그려지므로 처음부터 재생
-    MT.t = setTimeout(() => a.classList.remove('mt-in'), 2700);
+    const wy = cine(a, k);
+    MT.t = setTimeout(() => { a.classList.remove('mt-in'); cineOff(); }, MT_LEN);
     MT.h = setTimeout(() => { // 부딪히는 순간: 원 가운데서 빛이 번지며 색이 바뀐다
       if (!a.isConnected || MT.k !== k) return;
-      const ring = a.querySelector('.wring'), ar = a.getBoundingClientRect(), rr = ring?.getBoundingClientRect();
-      const w = document.createElement('i'); w.className = 'mt-wash mt-' + k; if (rr) w.style.setProperty('--wy', Math.round(rr.top + rr.height / 2 - ar.top) + 'px');
-      a.appendChild(w); setTimeout(() => w.remove(), 1300);
+      const w = document.createElement('i'); w.className = 'mt-wash mt-' + k; w.style.setProperty('--wy', wy);
+      a.appendChild(w); setTimeout(() => w.remove(), 2100);
       mtApply(k, true);
     }, MT_HIT);
   });
@@ -459,10 +469,11 @@ document.addEventListener('pointerdown', () => { if (MAC?.state === 'suspended')
 function mtSound(k) {
   try {
     MAC ||= new (window.AudioContext || window.webkitAudioContext)(); if (MAC.state === 'suspended') MAC.resume();
-    const A = MAC, t0 = A.currentTime + 0.01, out = A.createGain(); out.gain.value = 0.85; out.connect(A.destination);
+    const A = MAC, t0 = A.currentTime + 0.01 + (MT_HIT / 1000 - 0.54), out = A.createGain(); out.gain.value = 0.85; out.connect(A.destination);
     if (!MNZ) { MNZ = A.createBuffer(1, A.sampleRate, A.sampleRate); const ch = MNZ.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; }
     const tone = (f, at, d, type = 'sine', v = 0.1, f2 = 0) => { const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0 + at); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + at + d); g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d); o.connect(g).connect(out); o.start(t0 + at); o.stop(t0 + at + d + 0.05); };
     const noise = (at, d, f1, f2, v) => { const n = A.createBufferSource(); n.buffer = MNZ; const bp = A.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2; bp.frequency.setValueAtTime(f1, t0 + at); bp.frequency.exponentialRampToValueAtTime(f2, t0 + at + d); const g = A.createGain(); g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + d * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d); n.connect(bp).connect(g).connect(out); n.start(t0 + at); n.stop(t0 + at + d + 0.02); };
+    tone(70, 0.54 - MT_HIT / 1000, 0.86, 'sine', k === 'even' ? 0.05 : 0.1, 300); // 빛이 모이는 동안 차오르는 소리
     if (k === 'even') { // 고요: 옅은 바람 → 낮고 부드러운 맞닿음 → 맑은 종 하나가 길게
       noise(0, 0.5, 400, 1600, 0.06); tone(180, 0.5, 0.45, 'sine', 0.12, 90);
       tone(659, 0.55, 3.2, 'sine', 0.06); tone(988, 0.56, 2.6, 'sine', 0.03); tone(1318, 0.58, 2, 'sine', 0.015);
@@ -557,7 +568,7 @@ act('tKda', (d, el) => {
 // 휴대폰 팀 구성 머리(2026-12-07): 지원·주사위만 크게 두고 AI 추천·진영 교체·비우기는 ⋯ 안에(PC는 그대로 한 줄)
 act('tMenu', (d, el) => { el.closest('.td-acts')?.classList.toggle('mopen'); });
 document.addEventListener('click', (e) => { const o = document.querySelector('.td-acts.mopen'); if (o && !e.target.closest?.('[data-a=tMenu]')) o.classList.remove('mopen'); });
-// AI 추천(2026-12-18): 바로 바꾸지 않고 접속자 모두에게 투표 창을 연다(aivote.js). 기준 4가지를 미리 보고 함께 고른 뒤 연 사람이 확정
+// AI 추천(2026-12-18): 바로 바꾸지 않고 접속자 모두에게 투표 창을 연다(aivote.js). 기준 4가지 중 하나를 함께 고른 뒤 연 사람이 확정(팀 결과는 확정 뒤 공개)
 const AI_SHORT = { tj: '탑·정글', tm: '탑·미드', tb: '탑·바텀', min: '최소차' };
 // 함께 보는 창 겹침 막기(2026-12-18): 라인 지원·AI 추천 투표·라인 주사위는 접속자 모두의 창을 바꾸므로, 하나가 진행 중이면 다른 것을 시작하지 않는다
 // (예: 라인 지원 창을 숨긴 사람이 주사위를 굴리면 다른 사람들의 지원 창이 주사위 창으로 바뀌어 지원하던 화면이 사라졌다). 막히면 이유를 알려 줌

@@ -10,7 +10,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);
   const A = await client(b, be, 'WORK', 'A'); await A.addInitScript(() => localStorage.setItem('naejeon:lite', '0'));
   await open(A, 'today', 1200);
-  const set = (bl, rd) => A.evaluate(async ([bl, rd]) => { const { refresh } = await import('/js/core.js'); const { setDraftTeams } = await import('/js/today.js'); setDraftTeams(bl, rd, 'min'); refresh(); }, [bl, rd]).then(() => A.waitForTimeout(900)); // 'min': AI 추천 기준을 고른 라인업(고르기 전엔 효과 없음, ai_vote.js) · 색·분위기 칸은 글자가 부딪히는 순간(약 0.54초)에 바뀜
+  const set = (bl, rd) => A.evaluate(async ([bl, rd]) => { const { refresh } = await import('/js/core.js'); const { setDraftTeams } = await import('/js/today.js'); setDraftTeams(bl, rd, 'min'); refresh(); }, [bl, rd]).then(() => A.waitForTimeout(1300)); // 'min': AI 추천 기준을 고른 라인업(고르기 전엔 효과 없음, ai_vote.js) · 색·분위기 칸은 글자가 부딪히는 순간(약 0.9초)에 바뀜
   const st = () => A.evaluate(() => { const a = document.querySelector('.arena'); return { mt: document.getElementById('main').dataset.mt || '', ac: a.classList.contains('mt-' + (document.getElementById('main').dataset.mt || 'x')), fx: a.querySelector(':scope>.mtfx')?.dataset.k || '', bl: getComputedStyle(document.getElementById('main')).getPropertyValue('--blue').trim(), tag: document.querySelector('.mt-tag em')?.textContent || '', inn: a.classList.contains('mt-in'), ser: document.querySelector('.sb-vs.ser')?.innerText.replace(/\s/g, '') || '', ana: document.querySelectorAll('.orc .orc-t').length, empty: !!document.querySelector('.orc.wait') }; });
   const R = ['q5', 'q6', 'q7', 'q8', 'q9'];
   await set(['q0', 'q1', 'q2', 'q3'], R);
