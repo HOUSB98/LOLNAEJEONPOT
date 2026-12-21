@@ -4,7 +4,7 @@
 //  · 이미 가진 것이 나오면 조각을 주고, 조각으로 뽑기권을 바꿀 수 있다.
 //  · 본인 확인은 선수별 PIN(해시만 저장). 친구끼리 쓰는 잠금 수준이라 개발자 도구로는 우회할 수 있다.
 // 선수 카드 적용: players/{id}.champ + skin{champ,num,name,tier}
-// 데이터: gacha/{선수id} = { starter(처음 고른 기본 챔피언 id), daily{day,champ,skin}(오늘 쓴 출석권), pinHash, used{champ,skin}, bought{champ,skin}, shards, champs{챔피언id:개수}, skins{스킨id:{n,c,num,name,tier}}, log[] }
+// 데이터: gacha/{선수id} = { starter(처음 고른 기본 챔피언 id), daily{day,champ,skin}(오늘 쓴 출석권), pinHash, used{champ,skin}, bought{champ,skin}, xm{champ,skin}(크리스마스 가챠권), adj{champ,skin}(지급 기준이 줄어 생긴 빚을 없앤 장수), shards, champs{챔피언id:개수}, skins{스킨id:{n,c,num,name,tier}}, log[] }
 //         (구독하지 않는 컬렉션이라 접속자 화면에 퍼지지 않는다. 가챠 화면에서만 한 번씩 읽는다)
 import { xnow } from './core.js';
 import { loginId, S, page, act, go, esc, refresh, toast, sha, needAdmin, ic, burst, settings, modal, closeModal, mh, pickChamp, sigChamp, canPickChamp, DEFAULT_CHAMP, tileUrl, presetCard, fmtDT, PIN_NOTE } from './core.js';
@@ -42,7 +42,7 @@ const TIER = Object.fromEntries(TIER_META.map((t) => [t.k, t])); // 이름·색 
 const RARITY = { kNoRarity: 'common', kRare: 'common', kEpic: 'epic', kLegendary: 'legendary', kUltimate: 'ultimate', kMythic: 'mythic', kTranscendent: 'transcendent', kExalted: 'transcendent' };
 const CHAMP_COLOR = '#4fd0e0';
 
-const G = { pid: '', h: '', doc: null, docFor: null, loading: false, cat: null, catBusy: false, catTried: '', catNote: '', tab: 'champ', busy: false };
+const G = { pid: '', h: '', doc: null, docFor: null, loading: false, seq: 0, at: 0, cat: null, catBusy: false, catTried: '', catNote: '', tab: 'champ', busy: false };
 const meKey = () => 'naejeon:gme:' + S.key;
 try { const m = JSON.parse(localStorage.getItem(meKey()) || 'null'); if (m) { G.pid = m.pid; G.h = m.h; } } catch {}
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -78,9 +78,30 @@ export async function xevTake(pid, k, n = 1) {
 export async function xevGive(pid, k, n = 1, note = '') {
   await S.store.tx('xev', pid, (d) => { const cur = d || { pid, spent: 0, recv: 0, bonus: 0, inv: {}, used: {}, log: [], deleted: false }, inv = { ...(cur.inv || {}) }; inv[k] = (+inv[k] || 0) + n; const used = { ...(cur.used || {}) }; if (note === 'refund') used[k] = Math.max(0, (+used[k] || 0) - n); return { ...cur, inv, used, log: [{ at: xnow(), k, g: n, ...(note ? { why: note } : {}) }, ...(cur.log || [])].slice(0, 40) }; });
 }
-// 이벤트 아이템 '챔피언·스킨 가챠권 n장': gacha/{선수}.xm{champ,skin} 에 더한다(뽑기권 계산에 포함)
+// 뽑기권 빚 없애기(2026-12-22): 번 장수는 저장하지 않고 경기 기록 × 지금의 지급 기준으로 다시 계산하므로, 지급 기준을 줄이면(또는 경기를 지우면) 이미 쓴 장수가 번 장수보다 많아진다.
+// 화면에는 0장으로 보이지만 속으로는 빚이라, 그 뒤에 받은 크리스마스 가챠권·조각 교환·경기 뽑기권이 빚을 메우느라 하나도 늘지 않았다.
+// → 모자란 만큼을 gacha/{선수}.adj{champ,skin}에 적어 0장부터 다시 시작하게 한다. 가챠 화면을 열 때와 뽑기권을 더하기 직전에 확인한다
+const lackOf = (t) => ({ champ: Math.max(0, t.used.champ - t.earned.champ), skin: Math.max(0, t.used.skin - t.earned.skin) });
+const inDebt = (pid, doc) => { if (!doc) return false; const l = lackOf(tickets(pid, doc)); return l.champ > 0 || l.skin > 0; };
+function settled(pid, doc) {
+  if (!inDebt(pid, doc)) return doc;
+  const l = lackOf(tickets(pid, doc)), a = doc.adj || {};
+  return { ...doc, adj: { champ: (+a.champ || 0) + l.champ, skin: (+a.skin || 0) + l.skin } };
+}
+// 경기 기록을 덜 받은 상태에서 계산하면 멀쩡한 사람도 빚으로 보여 공짜 뽑기권이 생긴다 → 서버의 경기 수와 이 기기의 경기 수가 같을 때만
+async function sureData() {
+  try { return !!S.st && !S.dirty && ['players', 'matches', 'meta'].every((c) => S.store.got(c)) && (await S.store.countAll('matches')) === Object.keys(S.store.data.matches || {}).length; } catch { return false; }
+}
+// 이벤트 아이템 '챔피언·스킨 가챠권 n장': gacha/{선수}.xm{champ,skin} 에 더한다(뽑기권 계산에 포함). k = champ·skin(뽑기권) 또는 shards(조각 꾸러미)
+// 빚이 있는데 기록을 확인하지 못했으면 오류를 내 아이템을 돌려주게 한다(빚에 묻혀 사라지지 않게)
 export async function gachaAdd(pid, k, n) {
-  await S.store.tx('gacha', pid, (doc) => { const cur = doc || blankDoc(pid); if (k === 'shards') return { ...cur, shards: (+cur.shards || 0) + n }; const xm = { champ: 0, skin: 0, ...(cur.xm || {}) }; xm[k] = (+xm[k] || 0) + n; return { ...cur, xm }; }); // k = champ·skin(뽑기권) 또는 shards(조각 꾸러미)
+  const sure = k === 'shards' || await sureData();
+  await S.store.tx('gacha', pid, (doc) => {
+    let cur = doc || blankDoc(pid);
+    if (k === 'shards') return { ...cur, shards: (+cur.shards || 0) + n };
+    if (inDebt(pid, cur)) { if (!sure) throw new Error('경기 기록을 아직 다 받지 못했어요. 새로 고친 뒤 다시 써 주세요'); cur = settled(pid, cur); }
+    const xm = { champ: 0, skin: 0, ...(cur.xm || {}) }; xm[k] = (+xm[k] || 0) + n; return { ...cur, xm };
+  });
   delete TK_CACHE[pid]; if (G.pid === pid) { G.docFor = null; if (S.page === 'gacha') loadDoc(); }
 }
 const champById = () => Object.fromEntries(S.champs.map((c) => [c.id, c]));
@@ -100,11 +121,11 @@ function tickets(pid, doc) {
   const st = S.st, s = st.P[pid]; let g = 0, off = 0;
   if (s) st.matches.forEach((m) => { if (m.at < START) return; const side = m.blue.includes(pid) ? 'blue' : m.red.includes(pid) ? 'red' : ''; if (!side) return; g++; if (['top', 'jg', 'mid', 'adc', 'sup'][m[side].indexOf(pid)] !== s.mainLane) off++; });
   const b = doc?.bought || {}, u = doc?.used || {}, c = gcfg(), E = { champ: Math.max(1, +c.every.champ), skin: Math.max(1, +c.every.skin) }, SAC = Math.max(1, +c.sac);
-  const earned = { champ: (+c.welcome.champ || 0) + Math.floor(g / E.champ) + Math.floor(off / SAC) + (+b.champ || 0) + (+doc?.xm?.champ || 0), skin: (+c.welcome.skin || 0) + Math.floor(g / E.skin) + (+b.skin || 0) + (+doc?.xm?.skin || 0) };
+  const earned = { champ: (+c.welcome.champ || 0) + Math.floor(g / E.champ) + Math.floor(off / SAC) + (+b.champ || 0) + (+doc?.xm?.champ || 0) + (+doc?.adj?.champ || 0), skin: (+c.welcome.skin || 0) + Math.floor(g / E.skin) + (+b.skin || 0) + (+doc?.xm?.skin || 0) + (+doc?.adj?.skin || 0) };
   const today = kstDay(), dd = doc?.daily?.day === today ? doc.daily : {};
   const daily = { champ: Math.max(0, (+c.daily.champ || 0) - (+dd.champ || 0)), skin: Math.max(0, (+c.daily.skin || 0) - (+dd.skin || 0)) };
   const stock = { champ: Math.max(0, earned.champ - (+u.champ || 0)), skin: Math.max(0, earned.skin - (+u.skin || 0)) }; // 경기 기록이 지워져도 음수로 보이지 않게
-  return { g, off, sac: SAC, earned, today, daily, stock, left: { champ: stock.champ + daily.champ, skin: stock.skin + daily.skin }, next: { champ: E.champ - (g % E.champ), skin: E.skin - (g % E.skin), sac: SAC - (off % SAC) } };
+  return { g, off, sac: SAC, earned, used: { champ: +u.champ || 0, skin: +u.skin || 0 }, today, daily, stock, left: { champ: stock.champ + daily.champ, skin: stock.skin + daily.skin }, next: { champ: E.champ - (g % E.champ), skin: E.skin - (g % E.skin), sac: SAC - (off % SAC) } };
 }
 
 // 내 페이지용: 뽑기권 수(가챠 문서는 선수마다 한 번 읽고 2분 동안 다시 쓴다. 뽑기·적용 뒤에는 가챠 화면이 새로 읽는다)
@@ -162,15 +183,31 @@ function skinOdds() {
 }
 
 // ---------- 문서 읽기 / 본인 확인 ----------
+// 가챠 문서는 구독하지 않고 필요할 때 읽는다. 2026-12-21: 예전엔 기기마다 한 번만 읽어서, 다른 기기(휴대폰)에서 크리스마스 아이템(가챠권·조각)을 쓰면
+// 먼저 열어 둔 기기의 가챠 화면에는 새로 고칠 때까지 옛 뽑기권 수가 보였다(0장이면 뽑기 버튼도 꺼짐) → 화면에 들어올 때마다 · 창으로 돌아올 때 다시 읽는다.
+// seq: 늦게 도착한 옛 답이 새 답을 덮지 않게(뽑기 직후 다시 읽기와 겹칠 때 등)
 async function loadDoc() {
-  if (!G.pid || G.loading) return;
-  G.loading = true;
-  const pid = G.pid;
-  delete CNT[pid];
-  try { G.doc = (await S.store.get('gacha', pid)) || null; TK_CACHE[pid] = { at: Date.now(), doc: G.doc }; } catch (e) { toast('가챠 정보를 불러오지 못했어요: ' + (e.code || e.message)); }
-  G.docFor = pid; G.loading = false;
+  if (!G.pid) return;
+  const pid = G.pid, seq = ++G.seq;
+  G.loading = true; delete CNT[pid];
+  let d, err;
+  try {
+    d = (await S.store.get('gacha', pid)) || null;
+    if (d?.pinHash && d.pinHash === G.h && inDebt(pid, d) && await sureData()) { // 본인이 연 화면에서만 빚을 정리
+      try { await S.store.tx('gacha', pid, (x) => (inDebt(pid, x) ? settled(pid, x) : null)); d = (await S.store.get('gacha', pid)) || d; } catch (e) { console.warn('[가챠] 뽑기권 빚 정리 실패', e); }
+    }
+  } catch (e) { err = e; }
+  if (seq !== G.seq) return; // 그 사이 더 새로 읽기 시작함
+  G.loading = false; G.at = Date.now();
+  if (pid !== G.pid) return;
+  if (err) toast('가챠 정보를 불러오지 못했어요: ' + (err.code || err.message));
+  else { G.doc = d; TK_CACHE[pid] = { at: Date.now(), doc: d }; }
+  G.docFor = pid;
   if (S.page === 'gacha') refresh();
 }
+// 창으로 돌아오면(다른 기기에서 아이템을 쓰고 온 경우) 가챠 화면이면 다시 읽음. 뽑는 중에는 건드리지 않고, 4초 안에 읽었으면 넘김
+const back = () => { if (S.page === 'gacha' && G.pid && !G.busy && !document.hidden && Date.now() - (G.at || 0) > 4000) loadDoc(); };
+addEventListener('focus', back); document.addEventListener('visibilitychange', back);
 const unlocked = () => G.pid && G.doc && G.doc.pinHash && G.doc.pinHash === G.h;
 function saveMe() { try { localStorage.setItem(meKey(), JSON.stringify({ pid: G.pid, h: G.h })); } catch {} }
 
@@ -251,12 +288,13 @@ page('gacha', {
   css: ['gacha'], // 화면 전용 스타일(css/p-gacha.css)
   render() {
     if (!G.cat && !G.catBusy) setTimeout(skinCatalog, 0);
-    if (G.pid && G.docFor !== G.pid && !G.loading) setTimeout(loadDoc, 0); // 이 선수 문서를 아직 한 번도 안 읽었을 때만
+    if (G.pid && G.docFor !== G.pid && !G.loading) setTimeout(loadDoc, 0); // 이 선수 문서를 아직 한 번도 안 읽었을 때
     return `<div class="h2row"><h1>${ic('gacha')}가챠</h1><span class="tag gold">챔피언·스킨 수집</span></div>
       <p class="hint">내전을 뛰면 뽑기권이 쌓여요. 챔피언·스킨을 뽑아 모으고, 내 PIN으로 열면 선수 카드에 보일 기본 챔피언도 여기서 고를 수 있어요.</p>
       ${unlocked() ? mineHTML() : lockHTML()}
       ${oddsHTML()}`;
   },
+  after(entering) { if (entering && G.pid && G.docFor === G.pid && !G.busy) loadDoc(); }, // 들어올 때마다 새로 읽음(다른 기기에서 쓴 크리스마스 가챠권·조각 등)
 });
 
 // ---------- 동작 ----------
@@ -304,8 +342,11 @@ act('gcBuy', async (d) => {
   if (!unlocked()) return; const k = d.k, cost = Math.max(1, +gcfg().shop[k]);
   if (!confirm(`조각 ${cost}개로 ${k === 'champ' ? '챔피언' : '스킨'} 뽑기권 1장을 받을까요?`)) return;
   try {
-    await S.store.tx('gacha', G.pid, (doc) => {
-      if (!doc || doc.pinHash !== G.h || (+doc.shards || 0) < cost) return null;
+    const sure = await sureData();
+    await S.store.tx('gacha', G.pid, (d0) => {
+      if (!d0 || d0.pinHash !== G.h || (+d0.shards || 0) < cost) return null;
+      if (inDebt(G.pid, d0) && !sure) throw new Error('경기 기록을 아직 다 받지 못했어요. 새로 고친 뒤 다시 해 주세요');
+      const doc = settled(G.pid, d0);
       return { ...doc, shards: doc.shards - cost, bought: { ...(doc.bought || {}), [k]: (+doc.bought?.[k] || 0) + 1 } };
     });
   } catch (e) { return toast('실패: ' + (e.code || e.message)); }
@@ -519,7 +560,7 @@ export function gachaAdminHTML() {
           ${ROW('챔피언 뽑기권', NUM('daily.champ', c.daily.champ, 1), '장')}
           ${ROW('스킨 뽑기권', NUM('daily.skin', c.daily.skin, 1), '장')}</section>
       </div>
-      <div class="ad-save"><button class="btn pri">가챠 설정 저장</button><button type="button" class="btn ghost" data-a="gcCfgReset">기본값으로</button><small class="mut">관리자 PIN 필요 · 지급 판수를 바꾸면 이미 쌓인 뽑기권 수도 다시 계산돼요</small></div>
+      <div class="ad-save"><button class="btn pri">가챠 설정 저장</button><button type="button" class="btn ghost" data-a="gcCfgReset">기본값으로</button><small class="mut">관리자 PIN 필요 · 지급 판수를 바꾸면 이미 쌓인 뽑기권 수도 다시 계산돼요(줄여서 모자라게 된 사람은 0장부터 다시)</small></div>
     </form></div>`;
 }
 document.addEventListener('input', (e) => { // 스킨 등급 확률을 바꾸면 꽝 확률을 바로 보여 준다

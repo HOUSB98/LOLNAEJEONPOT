@@ -3059,7 +3059,7 @@ body.lite .ci-glow,.still .ci-glow{animation:none}
 #navln.draw.go circle{opacity:1;transition:opacity .2s}
 body.lite #navln path,body.lite #navln circle{filter:none}
 @media (max-width:860px){#navln{display:none!important}}
-/* ===== AI 추천 투표 창(2026-12-18, js/aivote.js): 접속자 모두 같은 창 · 기준 카드 4장(2×2, 휴대폰 1줄) · 익명 표 수 · 연 사람만 확정 · 30초 시계 ===== */
+/* ===== AI 추천 투표 창(2026-12-18, js/aivote.js): 접속자 모두 같은 창 · 기준 카드 4장(2×2, 휴대폰 1줄) · 익명 표 수 · 연 사람만 확정 · 45초 시계 ===== */
 .sheet.av-sheet{width:min(1180px,100%);padding:0;overflow:hidden;max-height:94vh;background:radial-gradient(760px 280px at 50% -90px,rgba(217,164,65,.17),transparent 70%),linear-gradient(180deg,#0e1522,#080c14);border-color:#3a3420}
 .av{padding:18px 20px 0;max-height:94vh;overflow-y:auto;display:grid;gap:14px;--avb:#6a9bff;--avr:#f2607a}
 .av-h{display:flex;align-items:flex-start;gap:14px}
@@ -3094,24 +3094,11 @@ body.lite #navln path,body.lite #navln circle{filter:none}
 @keyframes avBump{40%{transform:scale(1.35);color:#fff}}
 .av-pips{display:flex;flex-wrap:wrap;gap:4px;min-height:7px;margin-top:-4px}.av-pips i{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 6px rgba(217,164,65,.7);animation:avPip .3s both}.av-pips em{font:700 11px var(--mono);font-style:normal;color:var(--gold2);line-height:7px}
 @keyframes avPip{from{transform:scale(0)}}
-.av-sc{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;font:700 12px var(--mono);letter-spacing:.08em}
-.av-sc .blue{color:var(--avb)}.av-sc .red{color:var(--avr);text-align:right}.av-sc b{font-size:22px;letter-spacing:0;color:#f2f5fa}
-.av-mid{display:grid;justify-items:center;gap:3px}.av-mid small{font:600 11.5px var(--sans);letter-spacing:0;color:var(--mut)}.av-mid small b{font-size:13px;color:#e8ecf4}
-.av-t{display:inline-flex;align-items:center;gap:5px;padding:2px 10px 2px 8px;border-radius:99px;font:700 12px var(--sans);letter-spacing:0;color:#fff;border:1px solid color-mix(in srgb,var(--ta) 60%,transparent);background:color-mix(in srgb,var(--ta) 13%,transparent)}
-.av-t em{font:400 15px/1 "Ma Shan Zheng","Song Myung",serif;font-style:normal;background:linear-gradient(90deg,var(--ta),var(--tb));-webkit-background-clip:text;background-clip:text;color:transparent}
-.av-t.t-even{--ta:#f2f5fa;--tb:#9ca3b0}.av-t.t-close{--ta:#f59ac2;--tb:#b88cf0}.av-t.t-lead{--ta:#ffd96b;--tb:#ffab6e}.av-t.t-chal{--ta:#9ad89a;--tb:#d8b48c}
-.av-rows{display:grid;gap:4px}
-.av-r{display:grid;grid-template-columns:1fr 26px 1fr;align-items:center;gap:6px}
-.av-l{display:grid;place-items:center;color:var(--lc)}.av-l .lic{width:16px;height:16px}
-.av-n{display:flex;align-items:center;gap:6px;min-width:0;padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid transparent;font-size:13px;color:#dfe6f1}
-.av-n.red{flex-direction:row-reverse}
-.av-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.av-n.red .av-nm{text-align:right}
-.av-n i{flex:none;font-style:normal;font-size:13px;color:var(--mut)}
-.av-n.st.blue{background:color-mix(in srgb,var(--avb) 16%,transparent);border-color:color-mix(in srgb,var(--avb) 45%,transparent);color:#fff}
-.av-n.st.red{background:color-mix(in srgb,var(--avr) 16%,transparent);border-color:color-mix(in srgb,var(--avr) 45%,transparent);color:#fff}
-.av-n.st i{color:#fff}
-.av-note{font-size:12px;color:#aeb8c8;min-height:16px;padding-right:74px}.av-note .blue{color:var(--avb)}.av-note .red{color:var(--avr)}
-.av-off{display:flex;align-items:center;gap:6px;padding:26px 6px;font-size:13px;color:var(--mut)}.av-off .ic{width:16px;height:16px}
+/* 2026-12-22: 팀 명단·점수 없이 기준만(어느 라인끼리 묶는지 그림) */
+.av-vs{display:flex;align-items:center;justify-content:center;gap:16px;padding:14px 8px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.05)}
+.av-vs em{font:700 13px var(--mono);font-style:normal;letter-spacing:.12em;color:var(--mut)}
+.av-g{display:flex;gap:7px}.av-g i{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;color:var(--lc);background:color-mix(in srgb,var(--lc) 13%,transparent);border:1px solid color-mix(in srgb,var(--lc) 34%,transparent)}.av-g .lic{width:23px;height:23px}
+.av-off{display:flex;align-items:center;gap:6px;padding:0 2px;font-size:13px;color:var(--mut)}.av-off .ic{width:16px;height:16px}
 .av-mine{position:absolute;right:12px;bottom:10px;display:none;align-items:center;gap:4px;padding:2px 9px;border-radius:99px;font:700 11.5px var(--sans);color:#1a1204;background:var(--gold)}
 .av-c.mine .av-mine{display:inline-flex}
 .av-win{position:absolute;left:50%;top:50%;padding:6px 22px;border:2px solid var(--gold2);border-radius:10px;font:400 34px var(--disp);color:var(--gold2);background:rgba(10,12,18,.7);text-shadow:0 0 18px rgba(246,227,168,.8);transform:translate(-50%,-50%) rotate(-8deg) scale(1.6);opacity:0;pointer-events:none}
@@ -3129,11 +3116,9 @@ body.lite #navln path,body.lite #navln circle{filter:none}
   .av{max-height:94vh;padding:14px 12px 0;gap:12px}
   .av-h h2{font-size:22px}.av-sub{font-size:12px}.av-clock{width:50px;height:50px}.av-clock b{font-size:19px}
   .av-grid{grid-template-columns:1fr;gap:10px}
-  .av-c{padding:12px 11px 11px;gap:8px}
+  .av-c{padding:10px 11px;gap:7px}
   .av-tt b{font-size:15px}.av-cnt b{font-size:22px}
-  .av-sc b{font-size:18px}
-  .av-r{grid-template-columns:1fr 22px 1fr;gap:4px}
-  .av-n{padding:4px 7px;font-size:12.5px;gap:4px}.av-n i{font-size:12px}
+  .av-vs{gap:10px;padding:6px}.av-g{gap:5px}.av-g i{width:32px;height:32px}.av-g .lic{width:18px;height:18px}
   .av-foot{margin:0 -12px;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
   .av-foot .grow{display:none}.av-go{flex:1;min-width:0}
 }

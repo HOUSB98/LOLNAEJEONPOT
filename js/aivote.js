@@ -1,26 +1,25 @@
 // AI 추천 투표(2026-12-18): 팀 구성하기에서 누가 'AI 추천'을 누르면 접속자 모두의 화면(어느 화면에 있든)에 같은 투표 창이 뜬다.
-// 기준 4가지(탑·정글 vs 미드·바텀 / 탑·미드 vs 정글·바텀 / 탑·바텀 vs 정글·미드 / 점수 최소차)로 나눈 팀을 카드로 미리 보여 주고,
-// 누구나 카드를 눌러 의견(익명, 몇 명이 골랐는지만)을 낸다. 최종 선택은 창을 연 사람만. 연 사람이 30초 안에 확정하지 않으면
+// 기준 4가지(탑·정글 vs 미드·바텀 / 탑·미드 vs 정글·바텀 / 탑·바텀 vs 정글·미드 / 점수 최소차)만 카드로 보여 주고
+// (2026-12-22: 그 기준으로 나눴을 때의 팀 명단·점수·점수 차·단계는 보여 주지 않는다. 결과는 확정된 뒤 팀 구성하기에서 처음 공개),
+// 누구나 카드를 눌러 의견(익명, 몇 명이 골랐는지만)을 낸다. 최종 선택은 창을 연 사람만. 연 사람이 45초 안에 확정하지 않으면
 // 가장 많이 고른 기준으로 자동 확정(같으면 연 사람이 고른 것 → 점수 차가 작은 것, 아무도 안 고르면 점수 최소차).
 // 확정되면 모든 접속자가 같은 서버 시각(goAt)에 창을 닫고 팀 구성하기로 가서, 그 기준의 팀 + 색감 효과(균형·접전·우세·도전) + 기준 연결선이 같이 나온다.
 // 창은 닫을 수 없다(Esc·바깥 누르기·뒤로 가기로도 안 닫힘). 연 사람만 '취소'로 모두의 창을 닫을 수 있다(팀은 그대로).
 // meta/aivote 문서 하나로 모두 같은 화면: { rid, status: open|done|closed, owner(연 기기), ok(연 사람의 투표 키), by, at, endAt, base, opts, votes, pick, auto, goAt }
 // opts[기준] = { blue[5], red[5], bs, rs, diff, ok(엇갈리게 나눌 수 있음), a(앞 묶음이 강한 팀) } — 연 순간의 라인업으로 한 번 계산해 모두 같은 카드를 본다.
 // votes[투표 키] = '기준@rid'(투표 키 = 로그인한 선수, 없으면 기기). 다른 판의 표는 세지 않는다.
-import { S, act, esc, modal, closeModal, toast, ic, go, refresh, gname, uid, LANES, LANE_ICON, LANE_COLOR } from './core.js';
-import { aiBalance, AI_KEYS, AI_SPLITS, splitName, laneScore } from './stats.js';
-import { applyAiDraft, mtReplay, tierOfGap, tierName } from './today.js';
+import { S, act, esc, modal, closeModal, toast, ic, go, refresh, uid, LANES, LANE_ICON, LANE_COLOR, LANE_NAME } from './core.js';
+import { aiBalance, AI_KEYS, AI_SPLITS, splitName } from './stats.js';
+import { applyAiDraft, mtReplay } from './today.js';
 import { nick, cid } from './social.js';
 
-const VOTE_MS = 30e3; // 투표 시간
+const VOTE_MS = 45e3, SEC = VOTE_MS / 1000; // 투표 시간(2026-12-22 30초 → 45초)
 const GO_LEAD = 1800; // 확정 → 모두 같이 닫히기까지(확정된 카드를 잠깐 보여 줌)
 const GRACE = 15e3; // 마감 뒤 이 시간 안에는 누구든 자동 확정을 대신 할 수 있음(지나면 끝난 판으로 보고 새로 열 수 있음)
 const GO_STALE = 20e3; // 한참 지난 이동 신호(늦게 접속한 사람)는 무시
 const AV = { went: '', tick: 0, autoTry: '', mine: null, fb: 0 };
 const NO = { tj: '①', tm: '②', tb: '③', min: '④' };
 const SUB = { tj: '한 팀은 탑·정글, 다른 팀은 미드·바텀이 강하게', tm: '한 팀은 탑·미드, 다른 팀은 정글·바텀이 강하게', tb: '한 팀은 탑·바텀, 다른 팀은 정글·미드가 강하게', min: '라인 묶음 상관없이 두 팀 점수 합 차이를 가장 작게' };
-const GRP = { top: 'top', jg: 'jg', mid: 'mid', adc: 'bot', sup: 'bot' };
-const TN = { blue: '블루', red: '레드' };
 
 const cur = () => { const d = S.store?.data?.meta?.aivote; return d && d.rid ? d : null; };
 const now = () => S.store.serverNow();
@@ -29,7 +28,6 @@ const voter = () => { try { return localStorage.getItem('naejeon:me:' + S.key) |
 const isOwner = (d) => !!d && d.owner === cid;
 const view = () => document.querySelector('#modal.on .av');
 const r2 = (v) => Math.round(v * 100) / 100;
-const nm = (id) => gname(id); // 이스케이프·칭호 포함 HTML
 export const aiVoteLive = () => live(cur());
 
 // 표 세기: 이번 판(rid) 표만, 엇갈리게 못 나누는 기준의 표는 빼고
@@ -79,22 +77,16 @@ export async function openAiVote(pairs) {
 }
 
 // ---------- 창 ----------
-const tierTag = (g) => { const t = tierOfGap(g), m = tierName(t); return m ? `<span class="av-t t-${t}" title="${esc(m.tip)}"><em>${m.k}</em>${m.ko}</span>` : ''; };
+// 카드에는 기준만: 어느 라인끼리 묶는지 그림 + 설명 + 표 수. 팀 명단·점수·단계는 넣지 않는다(결과를 미리 알 수 없게)
+const lanesOf = (g) => g.flatMap((x) => (x === 'bot' ? ['adc', 'sup'] : [x]));
+const side = (ls) => `<span class="av-g">${ls.map((l) => `<i style="--lc:${LANE_COLOR[l]}" title="${LANE_NAME[l]}">${LANE_ICON[l]}</i>`).join('')}</span>`;
 function card(d, k, i) {
   const o = d.opts?.[k]; if (!o) return '';
-  const G = AI_SPLITS[k], strong = (l) => { if (!G || !o.a) return ''; const g = GRP[l]; return G[0].includes(g) ? o.a : o.a === 'blue' ? 'red' : 'blue'; };
-  const same = LANES.every((_, j) => o.blue[j] === d.base?.blue?.[j] && o.red[j] === d.base?.red?.[j]);
-  const ab = o.a === 'blue' ? 'red' : 'blue', [ga, gb] = (splitName(k) || '').split(' vs ');
-  const note = !o.ok ? '' : G ? `<b class="${o.a}">${TN[o.a]}</b> ${ga} 강세 · <b class="${ab}">${TN[ab]}</b> ${gb} 강세` : '라인 묶음 상관없이 두 팀 점수 합을 가장 가깝게';
-  const rows = LANES.map((l, j) => { const s = strong(l);
-    const cell = (side) => { const id = o[side][j]; return `<span class="av-n ${side}${s === side ? ' st' : ''}"><span class="av-nm">${nm(id)}</span><i class="mono">${laneScore(S.st, id, l).toFixed(1)}</i></span>`; };
-    return `<div class="av-r" style="--lc:${LANE_COLOR[l]}">${cell('blue')}<span class="av-l">${LANE_ICON[l]}</span>${cell('red')}</div>`; }).join('');
+  const G = AI_SPLITS[k];
   return `<button class="av-c${o.ok ? '' : ' off'}" data-a="avVote" data-k="${k}" style="--i:${i}" ${o.ok ? '' : 'disabled'} aria-pressed="false">
     <span class="av-ch"><span class="av-no">${NO[k]}</span><span class="av-tt"><b>${splitName(k)}</b><small>${SUB[k]}</small></span><span class="av-cnt"><b class="mono" data-av="n">0</b><small>표</small></span></span>
-    ${o.ok ? `<span class="av-pips" data-av="pips"></span>
-    <span class="av-sc"><span class="blue">BLUE <b class="mono">${o.bs.toFixed(1)}</b></span><span class="av-mid">${tierTag(o.diff)}<small>차 <b class="mono">${o.diff.toFixed(1)}</b>${same ? ' · 지금 배치' : ''}</small></span><span class="red"><b class="mono">${o.rs.toFixed(1)}</b> RED</span></span>
-    <span class="av-rows">${rows}</span>
-    <span class="av-note">${note}</span>` : `<span class="av-off">${ic('x')}이 멤버로는 ${splitName(k)}로 엇갈리게 나눌 수 없어요</span>`}
+    <span class="av-vs" aria-hidden="true">${G ? `${side(lanesOf(G[0]))}<em>VS</em>${side(lanesOf(G[1]))}` : `${side(LANES)}<em>점수 합 비슷하게</em>`}</span>
+    ${o.ok ? '<span class="av-pips" data-av="pips"></span>' : `<span class="av-off">${ic('x')}이 멤버로는 ${splitName(k)}로 엇갈리게 나눌 수 없어요</span>`}
     <span class="av-mine"><i class="av-ck">✓</i>내 선택</span><span class="av-win" aria-hidden="true">확정</span>
   </button>`;
 }
@@ -102,11 +94,11 @@ function html(d) {
   const own = isOwner(d);
   return `<i class="lock" hidden></i>
   <div class="av-h"><div class="av-hl"><small><i class="live"></i>LIVE · 모두 같은 화면</small><h2>${ic('bolt')}AI 팀 나누기</h2>
-    <p class="av-sub" data-av="sub"><b>${esc(d.by || '익명')}</b>님이 열었어요 · 원하는 기준 카드를 눌러 의견을 보내 주세요 <span class="mut">(익명 · 몇 명이 골랐는지만 보여요)</span></p></div>
-    <div class="av-clock" data-av="clock"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/><circle class="av-arc" cx="22" cy="22" r="19" data-av="arc"/></svg><b class="mono" data-av="sec">30</b></div></div>
+    <p class="av-sub" data-av="sub"><b>${esc(d.by || '익명')}</b>님이 열었어요 · 원하는 기준 카드를 눌러 의견을 보내 주세요 <span class="mut">(익명 · 팀 결과는 확정된 뒤 공개)</span></p></div>
+    <div class="av-clock" data-av="clock"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/><circle class="av-arc" cx="22" cy="22" r="19" data-av="arc"/></svg><b class="mono" data-av="sec">${SEC}</b></div></div>
   <div class="av-grid">${AI_KEYS.map((k, i) => card(d, k, i)).join('')}</div>
   <div class="av-foot"><span class="av-info" data-av="info"></span><span class="grow"></span>
-    ${own ? `<button class="btn ghost" data-a="avCancel">취소</button><button class="btn pri av-go" data-a="avGo" disabled><i class="av-ck">✓</i><span data-av="golbl">기준을 골라 주세요</span></button>` : `<span class="av-who">최종 선택은 <b>${esc(d.by || '연 사람')}</b>님 · 30초가 지나면 가장 많이 고른 기준으로</span>`}</div>`;
+    ${own ? `<button class="btn ghost" data-a="avCancel">취소</button><button class="btn pri av-go" data-a="avGo" disabled><i class="av-ck">✓</i><span data-av="golbl">기준을 골라 주세요</span></button>` : `<span class="av-who">최종 선택은 <b>${esc(d.by || '연 사람')}</b>님 · ${SEC}초가 지나면 가장 많이 고른 기준으로</span>`}</div>`;
 }
 function show(d) {
   let el = view();
@@ -140,7 +132,7 @@ function paint(d) {
   if (go) { go.disabled = done || !mine; const lb = go.querySelector('[data-av=golbl]'); if (lb) lb.textContent = mine ? `${NO[mine]} ${splitName(mine)}(으)로 확정` : '기준을 골라 주세요'; }
   if (done) {
     const sub = el.querySelector('[data-av=sub]');
-    if (sub) sub.innerHTML = `<i class="av-ck">✓</i><b>${NO[d.pick]} ${splitName(d.pick)}</b>(으)로 확정! ${d.auto ? '<span class="mut">30초가 지나 가장 많이 고른 기준</span> · ' : ''}곧 팀 구성하기로 이동해요`;
+    if (sub) sub.innerHTML = `<i class="av-ck">✓</i><b>${NO[d.pick]} ${splitName(d.pick)}</b>(으)로 확정! ${d.auto ? '<span class="mut">${SEC}초가 지나 가장 많이 고른 기준</span> · ' : ''}곧 팀 구성하기로 이동해요`;
     el.querySelectorAll('[data-a=avCancel],[data-a=avGo]').forEach((x) => { x.disabled = true; });
   }
 }
@@ -154,7 +146,7 @@ function startTick() {
     const sec = el.querySelector('[data-av=sec]'), arc = el.querySelector('[data-av=arc]'), ck = el.querySelector('[data-av=clock]');
     if (d.status === 'open') {
       const s = String(Math.ceil(rem / 1000)); if (sec && sec.textContent !== s) sec.textContent = s;
-      if (arc) arc.style.strokeDashoffset = (119.4 * (1 - rem / VOTE_MS)).toFixed(1);
+      if (arc) arc.style.strokeDashoffset = (119.4 * (1 - Math.min(1, rem / Math.max(1, d.endAt - d.at)))).toFixed(1);
       ck?.classList.toggle('hot', rem <= 5000);
       const wait = isOwner(d) ? 0 : 1500 + (cid.charCodeAt(0) % 10) * 120; // 여럿이 동시에 쓰지 않게 조금씩 어긋나게
       if (rem <= 0 && now() - d.endAt >= wait && AV.autoTry !== d.rid && live(d)) { AV.autoTry = d.rid; finalize(d.rid, ''); }

@@ -26,6 +26,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(await A.evaluate(() => document.querySelectorAll('.xv-o').length === 21 && !/문파|천운 복권/.test(document.querySelector('.xv-odds, .xv-o')?.closest('section')?.innerText || '') && /안내/.test(document.querySelector('.xv-guide').innerText)), '확률표 21줄(아이템 20 + 꽝, 문파 변경권·금고·복권 빠짐) · 안내 문구');
   // 판수 많은 사람 P(15판 이상), 적은 사람 L(15판 미만)
   const info = await A.evaluate(() => import('/js/core.js').then(({ S }) => { const l = [...S.st.list].sort((a, b) => b.g - a.g); const lo = l.find((s) => s.g > 0 && s.g < 15) || null; return { P: l[0].id, g: l[0].g, Q: l[1].id, L: lo?.id || '', lg: lo?.g || 0, R: l[2].id }; }));
+  const only = (k) => be.write('meta', 'settings', { xev: { p: Object.fromEntries(['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'lane', 'wr', 'title', 'frame', 'gift', 'snow', 'fire', 'sh10', 'sh30', 'again'].map((x) => [x, x === k ? 100 : 0])) } }, true, 'Z');
+  only('snow'); await A.waitForTimeout(500); // 로그인 직후 첫 뽑기 결과 고정(무작위로 '가챠권 +2'가 나오면 장수가 달라짐)
   // 선물을 누르면 이름·PIN 창 → 새 PIN 정하기
   await A.click('.xv-gift'); await A.waitForSelector('#xvlf');
   await A.selectOption('#xvl-p', info.P); await A.waitForSelector('#xvl-2');
@@ -35,7 +37,6 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const tk0 = await A.evaluate(() => +document.querySelector('.xv-tk b')?.textContent);
   ok(tk0 === exp || tk0 === exp - 1, `가챠권 = 판수 ${info.g} ÷ 3 = ${exp}장(로그인 직후 바로 1장 뽑았을 수 있음: ${tk0})`);
   // 확률 고정(관리자 설정 저장과 같은 자리)으로 결과 확인
-  const only = (k) => be.write('meta', 'settings', { xev: { p: Object.fromEntries(['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'lane', 'wr', 'title', 'frame', 'gift', 'snow', 'fire', 'sh10', 'sh30', 'again'].map((x) => [x, x === k ? 100 : 0])) } }, true, 'Z');
   await A.evaluate(() => document.querySelector('#modal.on [data-a=close]')?.click()); await A.waitForTimeout(300);
   only('ch3'); await A.waitForTimeout(500);
   const sp0 = +be.db.xev?.[info.P]?.spent || 0;

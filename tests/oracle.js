@@ -44,7 +44,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await setT(A, ['q0', 'q1', 'q2', 'q3', 'q4'], ['q5', 'q6', 'q7', 'q8', 'q9']);
   await A.waitForTimeout(800);
   ok(/idle/.test(await A.$eval('.orc', (e) => e.className)), '색감 효과 중에는 분석 대기(idle)');
-  await A.waitForTimeout(8000);
+  await A.waitForTimeout(10500);
   const ev = await A.evaluate(() => window.__ev);
   const mtEnd = (() => { let s = -1; for (const [k, t] of ev) { if (k.includes('mt')) s = 0; else if (s === 0) return t; } return null; })(), runAt = ev.find(([k]) => k.includes('run'))?.[1], doneAt = ev.find(([k]) => k.includes('done'))?.[1];
   ok(mtEnd !== null && runAt >= mtEnd && runAt - mtEnd < 1200 && doneAt > runAt, `색감 효과 끝(${mtEnd}ms) → 터미널 시작(${runAt}ms) → 결과(${doneAt}ms) ${JSON.stringify(ev)}`);

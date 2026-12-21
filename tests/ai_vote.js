@@ -1,5 +1,5 @@
 // AI 추천 투표(2026-12-18, js/aivote.js): 팀 구성하기 'AI 추천' → 접속자 모두(팀 구성·다른 화면·휴대폰)에게 같은 투표 창 · 기준 카드 4장 ·
-// 익명 표 수 · 연 사람만 확정(30초가 지나면 가장 많이 고른 기준) · 확정되면 모두 같은 시각에 창이 닫히고 팀 구성하기로 + 색감 효과 · 기준 연결선.
+// 익명 표 수 · 연 사람만 확정(45초가 지나면 가장 많이 고른 기준) · 확정되면 모두 같은 시각에 창이 닫히고 팀 구성하기로 + 색감 효과 · 기준 연결선.
 // 기준을 고르기 전(라인 지원으로 막 들어온 라인업)에는 색감 효과·연결선 없음. 관리 화면의 'AI 팀 나누기 기준'은 없앰. 연 사람의 취소
 const { chromium } = require('playwright'); const { makeSeed, client, open, Backend, device } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
@@ -30,8 +30,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   await A.click('[data-a=tAi]'); await A.waitForTimeout(1500);
   ok(D()?.status === 'open' && Object.keys(D().opts).join() === 'tj,tm,tb,min', '투표 창 열림(meta/aivote) · 기준 4가지 계산');
   for (const [n, P] of ALL) {
-    const s = await P.evaluate(() => { const m = document.querySelector('#modal.on .av'); return m && { cards: m.querySelectorAll('.av-c').length, rows: m.querySelectorAll('.av-c:not(.off) .av-r').length, go: !!m.querySelector('[data-a=avGo]'), cancel: !!m.querySelector('[data-a=avCancel]'), sec: +m.querySelector('[data-av=sec]')?.textContent, w: m.closest('.sheet').getBoundingClientRect().width }; });
-    ok(s && s.cards === 4 && s.rows >= 15 && s.sec > 20 && s.sec <= 30, `${n}: 같은 투표 창(카드 4장 · 팀 명단 · 남은 ${s?.sec}초 · 너비 ${Math.round(s?.w)}px)`);
+    const s = await P.evaluate(async () => { const { S } = await import('/js/core.js'), dd = S.store.data.meta.aivote.base, S0 = { names: [...dd.blue, ...dd.red].map((x) => S.st.P[x].name) }; const m = document.querySelector('#modal.on .av'); return m && { cards: m.querySelectorAll('.av-c').length, leak: /BLUE|RED|블루|레드|\d\.\d/.test(m.innerText) || [...S0.names].some((x) => m.innerText.includes(x)), ico: m.querySelectorAll('.av-g i').length, go: !!m.querySelector('[data-a=avGo]'), cancel: !!m.querySelector('[data-a=avCancel]'), sec: +m.querySelector('[data-av=sec]')?.textContent, w: m.closest('.sheet').getBoundingClientRect().width }; });
+    ok(s && s.cards === 4 && !s.leak && s.ico === 20 && s.sec > 35 && s.sec <= 45, `${n}: 같은 투표 창(기준 카드 4장 · 팀 명단·점수·단계 안 보임 · 남은 ${s?.sec}초 · 너비 ${Math.round(s?.w)}px)`);
     ok(n === 'A' ? s.go && s.cancel : !s.go && !s.cancel, `${n}: 확정·취소 버튼은 연 사람만 (${s.go}/${s.cancel})`);
   }
   ok((await A.$eval('#modal.on .sheet', (e) => e.getBoundingClientRect().width)) >= 1000, 'PC 창은 넓게(1000px 이상)');
@@ -77,7 +77,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
     ok(r[0].mt === w2, `단계가 점수 차(${opt.diff})에 맞음: ${r[0].mt} (기준 접전 ${def.close} · 도전 ${def.chal})`); }
   ok(/AI · 탑·정글/.test(await A.$eval('[data-a=tAi]', (e) => e.textContent)) && !(await A.$('[data-a=tAi].ai-nudge')), 'AI 버튼에 지금 기준 표시 · 빛남 꺼짐');
 
-  // ---- 2. 30초가 지나면 가장 많이 고른 기준으로 자동 확정 ----
+  // ---- 2. 45초가 지나면 가장 많이 고른 기준으로 자동 확정 ----
   await B.click('[data-a=tAi]'); await B.waitForTimeout(1500);
   ok(D().status === 'open' && !!(await A.$('#modal.on .av')) && !!(await B.$('#modal.on [data-a=avGo]')) && !(await A.$('#modal.on [data-a=avGo]')), '이번엔 B가 열면 B만 확정 버튼');
   await A.click('#modal.on .av-c[data-k=tm]'); await C.click('#modal.on .av-c[data-k=tm]'); await M.tap('#modal.on .av-c[data-k=tb]'); await B.click('#modal.on .av-c[data-k=tb]');
@@ -86,7 +86,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   for (const [, P] of ALL) await P.evaluate(() => { window.__cl = 0; });
   const left = D().endAt - (await A.evaluate(async () => { const { S } = await import('/js/core.js'); return S.store.serverNow(); }));
   await A.waitForTimeout(Math.max(0, left) + 6000);
-  ok(D().status === 'done' && D().auto && D().pick === 'tb', `30초 뒤 자동 확정 · 동점이면 연 사람이 고른 ③ (${D().pick}, auto ${D().auto})`);
+  ok(D().status === 'done' && D().auto && D().pick === 'tb', `45초 뒤 자동 확정 · 동점이면 연 사람이 고른 ③ (${D().pick}, auto ${D().auto})`);
   for (const [n, P] of ALL) { const s = await P.evaluate(async () => { const { S } = await import('/js/core.js'); return { modal: !!document.querySelector('#modal.on'), hash: location.hash, ai: S.store.data.meta.todayDraft?.ai, mt: document.getElementById('main').dataset.mt || '' }; }); ok(!s.modal && /#\/today/.test(s.hash) && s.ai === 'tb' && s.mt, `${n}: 자동 확정 뒤 팀 구성하기 · 효과 (${s.mt})`); }
   // 자동 확정 규칙(표 → 연 사람 → 점수 차 → 아무도 안 고르면 점수 최소차)
   const win = await A.evaluate(async () => { const { aiWinner } = await import('/js/aivote.js'); const o = (d, ok = true) => ({ ok, diff: d }); const base = { rid: 'r', ok: 'own', opts: { tj: o(3), tm: o(1), tb: o(2), min: o(0.5) } };

@@ -57,6 +57,7 @@ function localStore(key, onChange) {
     doze: () => false, wake: () => false, dozing: () => false, // 체험 모드는 읽기가 없으니 쉬지 않는다
     pause() {}, isPaused: () => false, // 체험 모드는 사용량이 없으니 쉬지 않는다
     bulk: (fn) => fn(),
+    countAll: async (col) => Object.keys(data[col] || {}).length,
     watchDoc: (col, id, onData) => {
       onData(data[col]?.[id] || null);
       return () => {};
@@ -350,6 +351,8 @@ async function firebaseStore(key, onChange, opt = {}) {
     older: async (col, before, n) => (await fs.getDocs(fs.query(fs.collection(db, 'leagues', key, col), fs.orderBy('at', 'desc'), fs.startAfter(before), fs.limit(n)))).docs.map((d) => ({ ...d.data(), id: d.id })),
     // field == value 이고 지우지 않은 문서를 문서 id 순서로 n개(after 다음부터) 한 번 읽는다(게시판 댓글). 단일 필드 색인만으로 되는 질의
     byField: async (col, field, value, after, n) => (await fs.getDocs(fs.query(fs.collection(db, 'leagues', key, col), fs.where(field, '==', value), fs.where('deleted', '==', false), fs.orderBy(fs.documentId()), ...(after ? [fs.startAfter(after)] : []), fs.limit(n)))).docs.map((d) => ({ ...d.data(), id: d.id })),
+    // 컬렉션 전체 문서 수(지움 표시 포함, 읽기 1번): 이 기기가 기록을 빠짐없이 들고 있는지 확인용
+    countAll: async (col) => (await fs.getCountFromServer(fs.collection(db, 'leagues', key, col))).data().count,
     // 조건에 맞는 문서 수(문서를 내려받지 않음, 1,000개당 읽기 1번으로 계산)
     count: async (col, field, value) => (await fs.getCountFromServer(fs.query(fs.collection(db, 'leagues', key, col), fs.where(field, '==', value)))).data().count,
     put: async (col, id, doc) => { guard(); return fs.setDoc(ref(col, id), stamp(col, clean({ ...doc, id }))); },
