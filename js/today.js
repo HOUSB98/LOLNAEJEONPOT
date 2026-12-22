@@ -1,5 +1,6 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
-import { mtgl, GL_HIT, GL_LEN } from './mtgl.js';
+import { mtgl, glWarm, glDrop, GL_HIT, GL_LEN, GL_STOP } from './mtgl.js';
+import { calmDown, coarse } from './glkit.js';
 import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, settings, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
 import { evalLineup, bestDuo, todayG, adjWr, sk, SC_MAX, mtLimits, AI_SPLITS } from './stats.js';
@@ -192,7 +193,7 @@ function seriesFor(d) {
 page('today', {
   css: ['today'], // 화면 전용 스타일(css/p-today.css)
   keyed: true, // 라인업·점수판·결과 칸마다 바뀐 구역만 다시 그림(core.js keyedRender). 라인 지원 중 누가 누를 때마다 화면 전체를 다시 그리지 않음
-  after(entering) { mtAfter(entering); splitLink(); orcAfter(entering); busyBtns(); },
+  after(entering) { dgTouch(); mtAfter(entering); splitLink(); orcAfter(entering); busyBtns(); },
   render() {
     const d = D(), st = S.st, ev = evalLineup(d.blue, d.red, st);
     const sid = seriesFor(d), sr = sid && st.series.find((s) => s.id === sid);
@@ -426,6 +427,7 @@ function mtAfter(entering) {
   const main = document.getElementById('main'), a = main.querySelector('.arena');
   if (entering) { clearTimeout(MT.t); clearTimeout(MT.h); cineOff(); MT.k = ''; MT.shown = ''; delete main.dataset.mt; } // 다른 화면에서 들어오면 처음부터(색은 부딪히는 순간에)
   if (!a) return;
+  if (glOk()) setTimeout(() => { if (S.page === 'today' && glOk()) glWarm(); }, 700); // 연출 도구를 미리 준비(첫 연출부터 끊기지 않게)
   if (boardUp()) { MT.wait = true; return; } // 라인 지원 창이 떠 있는 동안은 미룸(창이 닫히면 MutationObserver가 진행)
   const k = MT.tier;
   // 다시 그려져 경기장 칸이 새로 생겼으면 지금 보이는 단계로 맞춤(연출 없이)
@@ -439,7 +441,15 @@ function mtAfter(entering) {
 }
 // 빛 연출(2026-12-22): 어두워지며 사방의 빛이 원으로 모임(0~0.9초) → 폭발: 화면 전체 섬광 · 가로 빛줄기 · 방사형 빛살 · 충격파(이때 색이 바뀜) → 빛살이 천천히 돌며 사라짐(~4초)
 // 경기장 안(.mt-cine, 점수판 아래)과 화면 전체(.mt-sky, 누르는 것을 막지 않음) 두 겹. 위치는 예상 승률 원의 가운데
-const cineOff = () => { MT.gl?.stop(); MT.gl = null; document.querySelectorAll('.mt-cine,.mt-sky,.mtgl-t').forEach((e) => e.remove()); };
+// 연출 중에는 끝없이 도는 장식만 멈췄다가 다시 돌린다(선수 칸이 나타나는 것처럼 한 번 하고 끝나는 움직임까지 멈추면 칸이 안 보이는 채로 남으므로 그대로 둠)
+// (스크립트로 멈추면 그 뒤로 절전 멈춤(body.rest 등 CSS)이 안 듣게 되므로 멈춤 클래스를 붙인다. ::before·::after는 따로)
+const HOLD = { '': 'mt-hold', '::before': 'mt-hold-b', '::after': 'mt-hold-a' };
+const mtRun = (on) => {
+  document.body.classList.toggle('mt-run', on); (MT.held || []).forEach(([e, c]) => e.classList.remove(c)); MT.held = null; if (!on) return;
+  const m = new Map(); document.getAnimations().forEach((x) => { const e = x.effect?.target, c = HOLD[x.effect?.pseudoElement || '']; if (!x.animationName || !e || !c || e.closest('.mtgl-t')) return; const o = m.get(e) || m.set(e, {}).get(e); o[c] = (o[c] ?? true) && x.effect.getTiming().iterations === Infinity; });
+  MT.held = [...m].flatMap(([e, o]) => Object.keys(o).filter((c) => o[c]).map((c) => [e, c])); MT.held.forEach(([e, c]) => e.classList.add(c));
+};
+const cineOff = () => { if (document.body.classList.contains('mt-run')) mtRun(false); MT.gl?.stop(); MT.gl = null; document.querySelectorAll('.mt-cine,.mt-sky,.mtgl-t').forEach((e) => e.remove()); };
 function cine(a, k) {
   cineOff();
   const r = a.querySelector('.wring')?.getBoundingClientRect(), ar = a.getBoundingClientRect(), wy = r ? Math.round(r.top + r.height / 2 - ar.top) + 'px' : '95px';
@@ -449,9 +459,10 @@ function cine(a, k) {
 }
 // WebGL 연출(mtgl.js): 단계마다 번개·태극·햇살·불길. 가벼운 모드이거나 그릴 수 없거나 지난번에 끊겼던 기기는 null → 위의 CSS 연출(cine)
 // 두 한자는 캔버스 위에 따로 띄운다(경기장 안의 .mtin 은 캔버스에 덮이므로 .mt-gl 로 숨김)
+const glOk = () => !MT.slow && !document.body.classList.contains('lite') && !NP_RM() && document.visibilityState === 'visible';
 function glIntro(a, k) {
   const r = a.querySelector('.wring')?.getBoundingClientRect(), src = a.querySelector('.mtin');
-  if (!r || !src || MT.slow || document.body.classList.contains('lite') || document.visibilityState !== 'visible' || r.bottom < 0 || r.top > innerHeight) return null;
+  if (!r || !src || !glOk() || r.bottom < 0 || r.top > innerHeight) return null;
   const x = r.left + r.width / 2, y = r.top + r.height / 2;
   const sum = (s) => LANES.reduce((n, l, i) => n + (+S.st.P[D()[s][i]]?.p.scores?.[l] || 0), 0), df = sum('blue') - sum('red'); // 점수 차 → 앞서는 팀 쪽 빛·불길이 더 크고 상대 쪽으로 밀고 들어감
   const adv = k === 'even' ? 0 : Math.sign(df) * (k === 'close' ? 0.15 : 0.3 + 0.7 * Math.min(1, Math.abs(df) / 35));
@@ -463,24 +474,29 @@ function glIntro(a, k) {
   src.querySelectorAll('.mti-a,.mti-b,.mti-t').forEach((e) => t.append(e.cloneNode(true))); document.body.append(t);
   return g;
 }
-addEventListener('hashchange', () => { if (!/^#\/today/.test(location.hash) && document.querySelector('.mt-sky,.mtgl-t')) { clearTimeout(MT.t); clearTimeout(MT.h); cineOff(); } }); // 연출 중에 다른 화면으로 가면 바로 치운다
+addEventListener('hashchange', () => { if (!/^#\/today/.test(location.hash)) { if (document.querySelector('.mt-sky,.mtgl-t')) { clearTimeout(MT.t); clearTimeout(MT.h); cineOff(); } setTimeout(() => { if (S.page !== 'today') glDrop(); }, 1500); } }); // 연출 중에 다른 화면으로 가면 바로 치운다
 function mtIntro(a, k, snd) {
   clearTimeout(MT.t); a.classList.remove('mt-in', 'mt-gl'); MT.endAt = performance.now() + GL_LEN[k] * 1000 + 50;
   if (NP_RM()) { MT.endAt = 0; mtApply(k, false); return; }
-  requestAnimationFrame(() => {
-    if (!a.isConnected || MT.k !== k) return;
-    cineOff(); MT.gl = glIntro(a, k);
+  const id = (MT.seq = (MT.seq || 0) + 1), first = glOk(); cineOff(); MT.endAt += first ? 500 : 0;
+  const run = () => {
+    a = document.querySelector('#main .arena'); if (!a || MT.k !== k || MT.seq !== id) { if (MT.seq === id) mtRun(false); return; }
+    MT.gl = first ? glIntro(a, k) : null; mtRun(!!MT.gl);
     const gl = !!MT.gl, hit = gl ? GL_HIT[k] * 1000 : MT_HIT, len = gl ? GL_LEN[k] * 1000 : MT_LEN; MT.endAt = performance.now() + len + 50;
     if (snd && !mtMuted() && document.visibilityState === 'visible') setTimeout(() => mtSound(k, hit), 0);
     a.classList.toggle('mt-gl', gl); void a.offsetWidth; a.classList.add('mt-in'); // 연출 칸은 단계마다 새로 그려지므로 처음부터 재생
     const wy = gl ? '' : cine(a, k);
-    MT.t = setTimeout(() => { a.classList.remove('mt-in', 'mt-gl'); cineOff(); }, len);
+    MT.t = setTimeout(() => { document.querySelector('#main .arena')?.classList.remove('mt-in', 'mt-gl'); a.classList.remove('mt-in', 'mt-gl'); cineOff(); }, len);
     MT.h = setTimeout(() => { // 부딪히는 순간: 색이 바뀐다(CSS 연출은 원 가운데서 번지는 빛도 함께)
-      if (!a.isConnected || MT.k !== k) return;
-      if (!gl) { const w = document.createElement('i'); w.className = 'mt-wash mt-' + k; w.style.setProperty('--wy', wy); a.appendChild(w); setTimeout(() => w.remove(), 2100); }
-      mtApply(k, true);
-    }, hit);
-  });
+      if (MT.k !== k || MT.seq !== id) return;
+      if (!gl && a.isConnected) { const w = document.createElement('i'); w.className = 'mt-wash mt-' + k; w.style.setProperty('--wy', wy); a.appendChild(w); setTimeout(() => w.remove(), 2100); }
+      // 색을 1.4초 동안 서서히 바꾸면 매 장면 화면 전체를 다시 계산해 절정에서 끊긴다 → WebGL 연출·휴대폰은 터지기 직전의 멈춤(GL_STOP) 동안 한 번에 바꾼다(빛에 가려 자연스럽다)
+      const main = document.getElementById('main'), snap = gl || coarse(); if (snap) main.classList.add('mt-snap');
+      mtApply(k, true); if (snap) requestAnimationFrame(() => requestAnimationFrame(() => { main.classList.remove('mt-snap'); if (MT.gl && MT.seq === id) mtRun(true); })); // 새로 놓인 장식도 연출이 끝날 때까지 멈춤
+    }, hit - (gl && k !== 'even' ? GL_STOP * 1000 : 0));
+  };
+  // 라인업을 다시 그리는 일이 끝나고 화면이 한가해지면 시작. 연출 중에는 뒤의 장식 애니메이션·눈을 멈춘다(mt-run)
+  if (first) { document.body.classList.add('mt-run'); calmDown(450).then(run); } else requestAnimationFrame(run);
 }
 // 효과음(파일 없이 Web Audio): 날아오는 바람 → 부딪힘 → 단계별 여운(균형: 고요한 종 하나 · 접전: 정마대전 징·종·마기 · 도전: 낮은 북과 불길, 금빛 울림)
 let MAC = null, MNZ = null;
@@ -745,6 +761,7 @@ document.addEventListener('pointerup', (e) => {
   dgClean();
 });
 document.addEventListener('pointercancel', () => DG.from && dgClean());
-document.addEventListener('touchmove', (e) => { if (DG.on) e.preventDefault(); }, { passive: false });
+// 끄는 동안 화면이 같이 밀리지 않게. 문서 전체에 걸면 휴대폰이 어디를 스크롤하든 이 처리를 기다리느라 끊기므로 선수 칸에만 건다(칸은 다시 그려질 수 있어 after()에서 새 칸마다)
+const noPan = (e) => { if (DG.on && e.cancelable) e.preventDefault(); }, dgTouch = () => document.querySelectorAll('.arena .slot[data-ds]').forEach((x) => x.addEventListener('touchmove', noPan, { passive: false })); // 같은 함수라 여러 번 걸어도 한 번
 document.addEventListener('contextmenu', (e) => { if (DG.from && DG.touch) e.preventDefault(); });
 document.addEventListener('click', (e) => { if (DG.block) { DG.block = false; e.stopPropagation(); e.preventDefault(); } }, true);

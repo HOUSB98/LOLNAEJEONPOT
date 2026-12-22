@@ -24,12 +24,15 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   await M.addInitScript(() => { localStorage.setItem('naejeon:lite', '0'); window.NP_LGMAX = 1e9; window.__n = 0; const d = WebGL2RenderingContext.prototype.drawArrays; WebGL2RenderingContext.prototype.drawArrays = function (...a) { window.__n++; return d.apply(this, a); }; });
   await M.goto('https://site.test/?k=test'); await M.waitForSelector('#np-login.gl'); await M.waitForTimeout(500);
   const sc = await M.evaluate(async () => {
-    const x = document.getElementById('np-login'), g = document.querySelector('.lg-card .lg-gv'), b = document.querySelector('.lg-names [data-lg]'), gap = () => b.getBoundingClientRect().top - g.getBoundingClientRect().top, g0 = gap(), size = [g.width, g.height].join(); let off = 0;
+    const x = document.querySelector('.lg-scr'), g = document.querySelector('.lg-card .lg-gv'), b = document.querySelector('.lg-names [data-lg]'), gap = () => b.getBoundingClientRect().top - g.getBoundingClientRect().top, g0 = gap(), size = [g.width, g.height].join(); let off = 0;
     const raf = () => new Promise((r) => requestAnimationFrame(r)); x.scrollTop = 4; await raf(); await raf(); const n0 = window.__n, t0 = performance.now(); let i = 0;
     while (performance.now() - t0 < 700) { x.scrollTop = 4 + ++i * 3; await raf(); off = Math.max(off, Math.abs(gap() - g0)); }
-    const during = window.__n - n0; await new Promise((r) => setTimeout(r, 900)); return { off, during, moved: x.scrollTop, after: window.__n - n0 - during, size: size + ' → ' + [g.width, g.height].join() };
+    const during = window.__n - n0; await new Promise((r) => setTimeout(r, 1900)); return { off, during, moved: x.scrollTop, after: window.__n - n0 - during, size: size + ' → ' + [g.width, g.height].join() };
   });
   ok(sc.moved > 20 && sc.off < 0.6 && sc.during <= 2 && sc.after > 0, '스크롤: 유리와 글자가 함께 움직이고 그동안 배경은 쉼 → 멈추면 다시 그림 ' + JSON.stringify(sc));
+  { const cdp = await M.context().newCDPSession(M), t = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 200, y }] : [] }); await M.evaluate(() => { document.querySelector('.lg-scr').scrollTop = 0; }); await M.waitForTimeout(1500);
+    await t('touchStart', 500); await M.waitForTimeout(80); const a = await M.evaluate(() => window.__n); for (let i = 1; i <= 12; i++) { await t('touchMove', 500 - i * 12); await M.waitForTimeout(i === 6 ? 500 : 16); } const c = await M.evaluate(() => [window.__n, document.querySelector('.lg-scr').scrollTop]); await t('touchEnd');
+    ok(c[0] === a && c[1] > 60, `손을 대고 있는 동안(멈칫해도) 아무것도 그리지 않음 (그리기 ${c[0] - a}회, 스크롤 ${Math.round(c[1])})`); }
   const S = await mk('S', '0', 1); await S.waitForFunction(() => !document.querySelector('.lg-cv') && document.querySelector('#np-login') && performance.now() > 1500, null, { timeout: 30000, polling: 300 }); { const s = await st(S); ok(!s.cv && !s.gl && await S.evaluate(() => !document.querySelector('.lg-gv') && document.getElementById('np-login').classList.contains('low')) && await S.evaluate(() => getComputedStyle(document.querySelector('.lg-world')).visibility === 'visible'), '느린 기기: 스스로 CSS 하늘로 바뀜'); }
   await S.click(`.lg-names [data-lg="${P1}"]`); await go(S, '2468'); await home(S); ok(true, '바뀐 뒤에도 그대로 들어감');
   const e = [A, L, S, M].flatMap((p) => p.errs); ok(!e.length, '페이지 오류 없음 ' + e.join(' | ')); await b.close();

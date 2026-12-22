@@ -1980,7 +1980,12 @@ body.np-locked{overflow:hidden}
    뒤: 해가 막 진 지평선(.lg-world 아래쪽 금빛 노을·언덕 실루엣, 위로 갈수록 짙은 남색과 별). 화면에는 그 아래 1/3만 보이다가
    PIN이 맞으면(.go) 칸이 가라앉고 .lg-world가 아래로 내려가(카메라가 위로) 밤하늘이 화면을 채움, 먼 별(.lg-far)은 덜 움직여 깊이감.
    .reveal: 밤하늘이 걷히며 홈(body.np-arrive: 본문이 살짝 떠오름). 움직임은 transform·opacity만 */
-.np-login{background:#04060d;overflow:hidden auto;align-items:safe center;transition:opacity .25s}.np-login.out{opacity:0;pointer-events:none}
+.np-login{display:block;padding:0;background:#04060d;overflow:hidden;transition:opacity .25s}.np-login.hold{pointer-events:none}
+@media (pointer:coarse){.np-login .panel.lg-card.lg-card{-webkit-backdrop-filter:none;backdrop-filter:none}.np-login:not(.gl) .panel.lg-card.lg-card{background:linear-gradient(180deg,rgba(24,22,40,.93),rgba(26,17,28,.93))}.np-login:not(.go) .lg-sx,.np-login:not(.go) .lg-glow{animation:none}} /* 휴대폰: WebGL이 뜨기 전에도 스크롤이 가볍게 */
+/* 스크롤은 이 칸만(하늘은 밖에 있어 움직이지 않음 → 브라우저가 창만 통째로 민다) */
+.lg-scr{position:absolute;inset:0;z-index:1;display:grid;justify-items:center;align-items:safe center;padding:16px;overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;will-change:scroll-position}
+/* 입장 연출 중에는 뒤 화면을 그리지 않는다 */
+body.np-cover>:not(#np-login):not(#splash){visibility:hidden!important}body.np-cover #main *,body.np-cover #side *{animation-play-state:paused!important}.np-login.out{opacity:0;pointer-events:none}
 .np-login.from-dusk{animation:none}.np-login:not(.from-dusk){animation:lgFade .7s ease-out both}
 @keyframes lgFade{from{opacity:0}}
 .lg-sky{position:fixed;inset:0;overflow:hidden;pointer-events:none;contain:strict}
@@ -1999,7 +2004,7 @@ body.np-locked{overflow:hidden}
 .lg-hill{position:absolute;left:0;bottom:0;width:100%;height:16vh;display:block}.lg-hill path{fill:#06070c}
 .lg-world::after{content:"";position:absolute;left:0;right:0;bottom:15.5vh;height:1px;background:linear-gradient(90deg,transparent,rgba(255,214,160,.35),transparent)}
 /* 유리 칸 */
-.np-login>.panel.lg-card{position:relative;z-index:1;width:min(1120px,100%);max-width:none;margin:-6vh auto 0;padding:34px 34px 22px;gap:0;border-radius:18px;text-align:left;align-items:stretch;
+.np-login .panel.lg-card{display:flex;flex-direction:column;position:relative;z-index:1;width:min(1120px,100%);max-width:none;margin:-6vh auto 0;padding:34px 34px 22px;gap:0;border-radius:18px;text-align:left;align-items:stretch;
   background:linear-gradient(180deg,rgba(18,20,32,.62),rgba(10,12,20,.55));border:1px solid rgba(255,255,255,.09);box-shadow:0 40px 90px -40px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.06);
   -webkit-backdrop-filter:blur(18px) saturate(1.15);backdrop-filter:blur(18px) saturate(1.15);animation:lgCard .9s .15s cubic-bezier(.2,.8,.2,1) both}
 .lg-card::before{content:"";position:absolute;left:22%;right:22%;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(233,200,140,.8),transparent)}
@@ -2074,10 +2079,11 @@ body.lite .lg-sx,body.lite .lg-glow,body.lite .lg-card{animation:none!important}
 .lg-cv{position:absolute;inset:0;width:100%;height:100%;animation:lgFade .5s ease-out both}
 .np-login.gl .lg-world,.np-login.gl .lg-far{visibility:hidden;transition:visibility 0s 1s;animation:none!important}.np-login.gl .lg-sx,.np-login.gl .lg-glow{animation:none}
 .lg-gv{position:absolute;left:-17px;top:-17px;width:calc(100% + 34px);height:calc(100% + 34px);z-index:-1;pointer-events:none}
-.np-login{overscroll-behavior:contain}.np-login.low>.panel.lg-card{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(180deg,rgba(24,22,40,.93),rgba(26,17,28,.93))} /* 사양이 낮은 기기: 스크롤할 때 무거운 흐림 대신 진한 바탕 */
-@media (max-height:780px),(max-width:600px){.np-login>.panel.lg-card{margin-top:0}} /* 창이 화면보다 길 때 윗부분이 잘리지 않게 */
-.np-login.gl.go>.panel.lg-card{box-shadow:none;transition:box-shadow .5s}
-.np-login.gl>.panel.lg-card{background:none;border-color:transparent;box-shadow:0 14px 46px rgba(0,0,0,.55);backdrop-filter:none;-webkit-backdrop-filter:none}.np-login.gl .lg-card::before{display:none}
+.np-login.low .lg-sx,.np-login.low .lg-glow{animation:none}.np-login.hold .lg-sx{animation:none}
+.np-login.low .panel.lg-card{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(180deg,rgba(24,22,40,.93),rgba(26,17,28,.93))} /* 사양이 낮은 기기: 스크롤할 때 무거운 흐림 대신 진한 바탕 */
+@media (max-height:780px),(max-width:600px){.np-login .panel.lg-card{margin-top:0}} /* 창이 화면보다 길 때 윗부분이 잘리지 않게 */
+.np-login.gl.go .panel.lg-card{box-shadow:none;transition:box-shadow .5s}
+.np-login.gl .panel.lg-card{background:none;border-color:transparent;box-shadow:0 14px 46px rgba(0,0,0,.55);backdrop-filter:none;-webkit-backdrop-filter:none}.np-login.gl .lg-card::before{display:none}
 .np-login.gl .lg-card h1{text-shadow:0 1px 14px rgba(0,0,0,.45)}.np-login.gl .lg-lb,.np-login.gl .lg-fd>label{color:#c3c4d0}.np-login.gl .lg-foot{color:#a3a6b5;border-top-color:rgba(255,255,255,.10)}.np-login.gl .lg-lh small{color:rgba(255,255,255,.55)}
 .np-login.gl .lg-card .lg-names button,.np-login.gl .lg-card .lg-names button.on,.np-login.gl .lg-card .lg-names button:hover,.np-login.gl .lg-card .lg-names button:focus-visible{background:none;border-color:transparent;box-shadow:none}.np-login.gl .lg-card .lg-names button::before{display:none}.np-login.gl .lg-card .lg-names button b{color:#f3f1ec;text-shadow:0 1px 6px rgba(0,0,0,.5)}.np-login.gl .lg-card .lg-names button.on b{color:#ffe9ba}
 .np-login.gl .lg-man,.np-login.gl .lg-card .lg-names button.on .lg-man,.np-login.gl .lg-card .lg-names button:hover .lg-man{background:none;border-color:transparent}.np-login.gl .lg-man svg{visibility:hidden}
@@ -2088,7 +2094,7 @@ body.lite .lg-sx,body.lite .lg-glow,body.lite .lg-card{animation:none!important}
 html.rm .lg-sx,html.rm .lg-glow,html.rm .lg-card,html.rm .lg-world,html.rm .lg-far{animation:none!important}
 
 @media (max-width:980px) and (min-width:601px){.lg-card .lg-names{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:600px){.lg-mw{left:-110%;right:-110%;height:50vh}.np-login>.panel.lg-card{padding:26px 18px 18px}.lg-card h1{font-size:20px;margin-bottom:18px}.lg-card .lg-names{grid-template-columns:1fr;gap:12px}.lg-card .lg-names{gap:10px}.lg-ln{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.lg-lh{grid-column:1/-1;padding-bottom:5px}.lg-card .lg-names button{min-height:42px;gap:7px;padding:6px 8px 6px 9px;border-radius:10px}.lg-card .lg-names button b{font-size:13.5px}.lg-man{width:24px;height:24px;border-radius:7px}.lg-man svg{width:15px;height:15px}.lg-card .lg-names button.on::after{display:none}.lg-pin{flex-direction:column;align-items:stretch}.lg-pin .lg-go{width:auto}.lg-inp,.lg-go{height:50px}}
+@media (max-width:600px){.lg-mw{left:-110%;right:-110%;height:50vh}.np-login .panel.lg-card{padding:26px 18px 18px}.lg-card h1{font-size:20px;margin-bottom:18px}.lg-card .lg-names{grid-template-columns:1fr;gap:12px}.lg-card .lg-names{gap:10px}.lg-ln{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.lg-lh{grid-column:1/-1;padding-bottom:5px}.lg-card .lg-names button{min-height:42px;gap:7px;padding:6px 8px 6px 9px;border-radius:10px}.lg-card .lg-names button b{font-size:13.5px}.lg-man{width:24px;height:24px;border-radius:7px}.lg-man svg{width:15px;height:15px}.lg-card .lg-names button.on::after{display:none}.lg-pin{flex-direction:column;align-items:stretch}.lg-pin .lg-go{width:auto}.lg-inp,.lg-go{height:50px}}
 /* ---------- 메뉴 '새 글' 점(js/core.js navDots) ---------- */
 #nav a.has-new::after,.mm-it.has-new::after,#tabbar .has-new i::after,.nav-h.has-new h6::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--side),0 0 8px rgba(240,80,110,.7);flex:none}
 #nav a.has-new::after{margin-left:auto}#nav a.has-new em+*{margin-left:6px}

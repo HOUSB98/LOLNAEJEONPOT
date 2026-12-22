@@ -168,6 +168,7 @@ function allTab(cur) {
 }
 
 page('lrank', {
+  after() { document.querySelectorAll('#main [data-drag]').forEach((x) => x.addEventListener('touchmove', noPan, { passive: false })); },
   title: '라인 등수',
   render() {
     const cur = curRound();
@@ -307,7 +308,7 @@ addEventListener('pointermove', (e) => {
   if (!DG.on) { if (st.touch && !st.grip) { if (dist > 8) dgEnd(); } else if (dist > 5) dgStart(); return; } // 꾹 누르기 전에 밀면 스크롤로 봄
   e.preventDefault(); dgMove(st.x, st.y);
 }, { passive: false });
-addEventListener('touchmove', (e) => { if (DG.on || DG.st?.grip) e.preventDefault(); }, { passive: false }); // 끄는 동안 화면이 같이 밀리지 않게
+const noPan = (e) => { if ((DG.on || DG.st?.grip) && e.cancelable) e.preventDefault(); }; // 끄는 동안 화면이 같이 밀리지 않게. 끌 수 있는 칸에만 건다(문서 전체에 걸면 모든 화면의 스크롤이 이 처리를 기다림)
 addEventListener('pointerup', (e) => { if (!DG.st || e.pointerId !== DG.st.pid) return; if (DG.on) { DG.eat = Date.now(); dgDrop(); } dgEnd(); });
 addEventListener('pointercancel', () => dgEnd());
 addEventListener('click', (e) => { if (Date.now() - DG.eat < 400 && e.target.closest?.('#main .lr-do')) { e.stopPropagation(); e.preventDefault(); DG.eat = 0; } }, true); // 끌고 놓은 뒤 따라오는 클릭은 무시

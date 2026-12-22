@@ -4,8 +4,10 @@
 // 터지기 직전 0.11초 멈춤(균형 제외) → 절정의 흰빛은 줄이고 한자 둘레는 어둡게(또렷하게) → 여운은 빛과 입자가 두 팀 칸으로 흘러들어 위에서부터 차오름
 // adv: 점수 차(-1~1, +면 블루가 앞섬) · teams: 두 팀 칸의 화면 위치 [블루, 레드]
 // mtgl({ k, x, y, onHit, onEnd }) → 화면 전체를 덮는 캔버스(누르는 것을 막지 않음)를 띄우고, 끝나면 캔버스와 그래픽 메모리를 모두 놓는다. WebGL2를 못 쓰면 null(부른 쪽에서 CSS 연출을 쓴다)
+import { NOISE, noise, program, need, linked, cost, coarse } from './glkit.js';
 export const GL_HIT = { even: 1.6, close: 1.9, lead: 1.35, chal: 1.45 }, GL_LEN = { even: 5.6, close: 5.7, lead: 5.4, chal: 5.4 };
-const STOP = 0.11, warp = (t, k) => { const h = GL_HIT[k]; return k === 'even' || t >= h ? t : t < h - STOP ? (t * (h - 0.012)) / (h - STOP) : h - 0.012; };
+export const GL_STOP = 0.11;
+const STOP = GL_STOP, warp = (t, k) => { const h = GL_HIT[k]; return k === 'even' || t >= h ? t : t < h - STOP ? (t * (h - 0.012)) / (h - STOP) : h - 0.012; };
 const HEAD = (k) => `#version 300 es
 precision highp float;
 const float HIT=${GL_HIT[k].toFixed(3)},LEN=${GL_LEN[k].toFixed(3)};
@@ -17,7 +19,7 @@ const FS1 = (k) => HEAD(k) + `
 out vec4 o;
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+${NOISE}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.5;}return v;}
 float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f)-.5;}
 float jag(float x,float s){return n1(x*3.+s)+.5*n1(x*8.+s*1.7)+.28*n1(x*21.+s*2.3)+.14*n1(x*47.+s*3.1);}
@@ -164,48 +166,89 @@ void main(){
   gl_Position=vec4((g*U+C)/R*2.-1.,0.,1.);}`;
 const PF = `#version 300 es
 precision highp float;in vec2 v;in vec4 c;out vec4 o;void main(){float d=length(v),g=pow(max(0.,1.-d),2.2)+.9*smoothstep(.35,0.,d);o=vec4(c.rgb*g*c.a,g*c.a*.25);}`;
+// 작게 그린 배경을 화면 크기로 펴는 층(불티만 화면 해상도로 그린다: 연기·불길은 원래 흐려서 차이가 안 보이고 몇 배 가볍다)
+const CF = `#version 300 es
+precision highp float;uniform sampler2D S;uniform vec2 R,Q;out vec4 o;void main(){vec4 c=texture(S,gl_FragCoord.xy/R*Q);float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;o=c+vec4(vec3(n/255.*step(.004,c.a)),0.);}`;
 const rgb = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 1.6); // 겹쳐도 색이 하얗게 뜨지 않게 조금 진하게
-
-function build(cv, k, adv, teams) {
-  const kd = k;
-  const [kn, colA, colB] = KIND[k];
-  const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance' }); if (!gl) return null;
-  const prog = (vs, fs) => { const P = gl.createProgram(); for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(P, s); }
-    gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(P).map((s) => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(P)); return { P, u: (n) => gl.getUniformLocation(P, n), a: (n) => gl.getAttribLocation(P, n) }; };
-  const bg = prog(VS, FS(k)), pt = prog(PV(k).replace('KINDNO', kn), PF), quad = gl.createBuffer(), inst = gl.createBuffer(), N = innerWidth < 760 ? 1100 : 2600, D = new Float32Array(N * 6);
-  for (let i = 0; i < N; i++) { const pre = i < N * 0.3; D.set([Math.random(), Math.random(), Math.random(), Math.random(), pre ? 0 : 1, (0.004 + Math.random() ** 4 * 0.011) * (innerWidth < 760 ? 1.6 : 1)], i * 6); }
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, D, gl.STATIC_DRAW);
-  const vao = (pr, ins) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(pr.a('p')); gl.vertexAttribPointer(pr.a('p'), 2, gl.FLOAT, false, 0, 0);
-    if (ins) { gl.bindBuffer(gl.ARRAY_BUFFER, inst); [['s', 4, 0], ['z', 2, 16]].forEach(([n, c, o]) => { const l = pr.a(n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 24, o); gl.vertexAttribDivisor(l, 1); }); } return v; };
-  const v1 = vao(bg), v2 = vao(pt, true), A = rgb(colA), B = rgb(colB);
-  const U = [bg, pt].map((x) => Object.fromEntries(['T', 'U', 'EX', 'YB', 'R', 'C', 'A', 'B', 'L', 'S', 'QA', 'QB'].map((n) => [n, x.u(n)])));
-  return { gl, draw(t0, x, y) {
-    const t = warp(t0, kd), h0 = GL_HIT[kd], q = t - h0;
-    const S = kd === 'close' ? (q < 0 ? (t < 0.75 ? 0 : 0.085 * Math.sin((t - 0.75) * 10.93) * Math.min(1, (t - 0.75) * 6)) : adv * 0.5 * (1 - Math.exp(-q * 2))) : kd === 'even' ? 0 : adv * 0.55 * Math.min(1, Math.max(0, (t - h0 * 0.6) / 1.1)) ** 0.6; // 밀고 밀림 · 앞서는 팀이 상대 쪽으로
-    const w = cv.width, h = cv.height, k = w / innerWidth, un = Math.max(w * 0.5, h * 0.42), cx = x * k, cy = h - y * k;
-    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    [bg, pt].forEach((pr, i) => { const u = U[i]; gl.useProgram(pr.P); gl.uniform1f(u.T, t); gl.uniform1f(u.U, un); gl.uniform1f(u.EX, (w * 0.5) / un); gl.uniform1f(u.YB, -cy / un); gl.uniform2f(u.R, w, h); gl.uniform2f(u.C, cx, cy); gl.uniform3fv(u.A, A); gl.uniform3fv(u.B, B); gl.uniform1f(u.L, adv); gl.uniform1f(u.S, S); [u.QA, u.QB].forEach((l, j) => { const r = teams[j]; gl.uniform4f(l, ((r.left + r.width / 2) * k - cx) / un, (h - (r.top + r.height / 2) * k - cy) / un, (r.width / 2 * k) / un, (r.height / 2 * k) / un); });
-      if (i) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(v2); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N); } else { gl.disable(gl.BLEND); gl.bindVertexArray(v1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } });
-  } };
-}
 const KIND = { close: [0, '#ff62ae', '#8b45ff'], even: [1, '#eef3ff', '#5f6b86'], lead: [2, '#ffb84d', '#ff9048'], chal: [3, '#4fdc7c', '#ff8a3c'] }; // 단계: [입자 움직임, 블루 쪽 색, 레드 쪽 색]
+const KS = Object.keys(KIND), CAP = () => (coarse() ? [6e4, 2.3e5] : [1.4e5, 6.5e5]); // 배경을 그리는 점 수의 [최소, 최대]
+
+// 그리는 도구는 하나만 만들어 두고 계속 쓴다. 팀 구성 화면에 들어오면 glWarm()이 한가할 때 셰이더를 만들고 이 기기의 속도를 재 둔다 → 첫 연출부터 준비 시간 없이, 맞는 해상도로
+let E = null;
+function engine() {
+  if (E) return E;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1; cv.setAttribute('aria-hidden', 'true'); cv.dataset.mtgl = '1'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:40;pointer-events:none';
+  let gl = null; try { gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance' }); } catch {}
+  if (!gl) return null;
+  const e = E = { cv, gl, px: {}, bad: {}, ready: false, busy: false };
+  cv.addEventListener('webglcontextlost', () => { if (E === e) E = null; });
+  noise(gl);
+  e.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, e.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const sm = innerWidth < 760, N = e.N = sm ? 900 : 2600, D = new Float32Array(N * 6);
+  for (let i = 0; i < N; i++) { const pre = i < N * 0.3; D.set([Math.random(), Math.random(), Math.random(), Math.random(), pre ? 0 : 1, (0.004 + Math.random() ** 4 * 0.011) * (sm ? 1.7 : 1)], i * 6); }
+  e.inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, e.inst); gl.bufferData(gl.ARRAY_BUFFER, D, gl.STATIC_DRAW);
+  e.tex = gl.createTexture(); e.fb = gl.createFramebuffer(); e.tw = e.th = 0;
+  e.comp = program(gl, VS, CF); e.p = Object.fromEntries(KS.map((k) => [k, { bg: program(gl, VS, FS(k)), pt: program(gl, PV(k).replace('KINDNO', KIND[k][0]), PF) }]));
+  return e;
+}
+function vao(e, p, ins) {
+  if (p.v) return p.v; const { gl } = e, v = p.v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, e.quad); const l = p.a('p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+  if (ins) { gl.bindBuffer(gl.ARRAY_BUFFER, e.inst); [['s', 4, 0], ['z', 2, 16]].forEach(([n, c, o]) => { const a = p.a(n); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, c, gl.FLOAT, false, 24, o); gl.vertexAttribDivisor(a, 1); }); }
+  return v;
+}
+const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
+// 배경 한 장(bw×bh)만 그리기
+function paintBg(e, c, t, bw, bh) {
+  const { gl } = e, p = need(e.p[c.k].bg); if (e.tw < bw || e.th < bh) { e.tw = Math.max(e.tw, bw); e.th = Math.max(e.th, bh); gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, e.tw, e.th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.bindFramebuffer(gl.FRAMEBUFFER, e.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, e.tex, 0); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, e.fb); gl.viewport(0, 0, bw, bh); gl.disable(gl.BLEND); gl.useProgram(p.P); values(gl, p, c, t, bw, bh); gl.bindVertexArray(vao(e, p)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function values(gl, p, { k, x, y, adv, teams, A, B }, t, w, h) {
+  const f = w / innerWidth, un = Math.max(w * 0.5, h * 0.42), cx = x * f, cy = h - y * f, h0 = GL_HIT[k], q = t - h0;
+  const S = k === 'close' ? (q < 0 ? (t < 0.75 ? 0 : 0.085 * Math.sin((t - 0.75) * 10.93) * Math.min(1, (t - 0.75) * 6)) : adv * 0.5 * (1 - Math.exp(-q * 2))) : k === 'even' ? 0 : adv * 0.55 * Math.min(1, Math.max(0, (t - h0 * 0.6) / 1.1)) ** 0.6; // 밀고 밀림 · 앞서는 팀이 상대 쪽으로
+  gl.uniform1f(p.u('T'), t); gl.uniform1f(p.u('U'), un); gl.uniform1f(p.u('EX'), (w * 0.5) / un); gl.uniform1f(p.u('YB'), -cy / un); gl.uniform1f(p.u('L'), adv); gl.uniform1f(p.u('S'), S); gl.uniform2f(p.u('R'), w, h); gl.uniform2f(p.u('C'), cx, cy); gl.uniform3fv(p.u('A'), A); gl.uniform3fv(p.u('B'), B);
+  ['QA', 'QB'].forEach((n, j) => { const r = teams[j]; gl.uniform4f(p.u(n), ((r.left + r.width / 2) * f - cx) / un, (h - (r.top + r.height / 2) * f - cy) / un, (r.width / 2 * f) / un, (r.height / 2 * f) / un); });
+}
+const dims = (n) => { const f = Math.sqrt(n / (innerWidth * innerHeight)); return [Math.max(32, Math.round(innerWidth * Math.min(1, f))), Math.max(32, Math.round(innerHeight * Math.min(1, f)))]; };
+const scene = (k, x, y, adv, teams) => ({ k, x, y, adv, teams: teams || [-1, 1].map((s) => ({ left: x + (s < 0 ? -Math.min(480, innerWidth * 0.46) : innerWidth * 0.02), width: Math.min(460, innerWidth * 0.44), top: y + 90, height: Math.min(380, innerHeight * 0.45) })), A: rgb(KIND[k][1]), B: rgb(KIND[k][2]) });
+export function glWarm() {
+  if (E?.warm) return E.warm; const e = engine(); if (!e) return Promise.resolve(false);
+  const live = () => E === e, idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)));
+  return (e.warm = (async () => {
+    if (!await linked([e.comp], live)) return false;
+    for (const k of KS) {
+      if (!await linked([e.p[k].bg, e.p[k].pt], live)) return false;
+      await idle(); while (live() && e.busy) await new Promise((r) => setTimeout(r, 300)); if (!live()) return false;
+      const c = scene(k, innerWidth / 2, innerHeight * 0.25, 0.6), [lo, hi] = CAP(), [bw, bh] = dims(lo * 0.6), ms = cost(e.gl, () => paintBg(e, c, GL_HIT[k] + 0.25, bw, bh)), one = ms / (bw * bh); // 가장 무거운 장면(절정)으로 잰다
+      e.px[k] = clampN(6.5 / one, lo * 0.7, hi); e.bad[k] = window.NP_GLMIN === undefined && one * lo * 0.7 > 24; // 가장 작게 그려도 벅찬 기기는 처음부터 CSS 연출
+    }
+    return (e.ready = true);
+  })().catch((x) => { console.warn('[mtgl]', x); return false; }));
+}
+export function glDrop() { const e = E; if (!e || e.busy) return; E = null; e.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+
 export function mtgl({ k = 'close', x, y, adv = 0, teams, onHit, onEnd, at = null }) {
-  const cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:40;pointer-events:none'; cv.setAttribute('aria-hidden', 'true');
-  let g; try { g = build(cv, k, adv, teams || [-1, 1].map((s) => ({ left: x + (s < 0 ? -Math.min(480, innerWidth * 0.46) : innerWidth * 0.02), width: Math.min(460, innerWidth * 0.44), top: y + 90, height: Math.min(380, innerHeight * 0.45) }))); } catch (e) { console.warn('[mtgl]', e); } if (!g) return null;
-  document.body.appendChild(cv);
-  let sc = Math.min(1, Math.sqrt(1.5e6 / (innerWidth * innerHeight))) * Math.min(devicePixelRatio || 1, 1.25); // 그리는 점 수 상한(2K·4K에서도 비슷한 부담)
-  const size = () => { cv.width = Math.round(innerWidth * sc); cv.height = Math.round(innerHeight * sc); }; size();
-  const S = { fps: 0, n: 0, slow: 0, scale: sc }; let t0 = 0, last = 0, hit = false, raf = 0, done = false;
-  const stop = () => { if (done) return; done = true; cancelAnimationFrame(raf); cv.remove(); g.gl.getExtension('WEBGL_lose_context')?.loseContext(); if (!hit) onHit?.(); onEnd?.(S); };
-  if (at !== null) { g.draw(at, x, y); return { stop, draw: (t) => g.draw(t, x, y), S }; } // 한 장면만(시험용)
-  g.draw(0, x, y);
+  const e = engine(); if (!e || e.busy && at === null || e.bad[k]) return null;
+  const { cv, gl } = e, c = scene(k, x, y, adv, teams);
+  try { need(e.comp); need(e.p[k].bg); need(e.p[k].pt); } catch (z) { console.warn('[mtgl]', z); return null; }
+  const S = { fps: 0, n: 0, slow: 0, scale: 1 }; let bw = 0, bh = 0;
+  const fit = () => { const sc = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt((coarse() ? 8e5 : 2e6) / (innerWidth * innerHeight))); cv.width = Math.round(innerWidth * sc); cv.height = Math.round(innerHeight * sc); [bw, bh] = dims((at === null ? e.px[k] || CAP()[0] * 1.3 : 1e6) * S.scale); };
+  const draw = (t0) => {
+    const t = warp(t0, k), w = cv.width, h = cv.height; paintBg(e, c, t, bw, bh);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); const m = e.comp; gl.useProgram(m.P); gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.uniform2f(m.u('R'), w, h); gl.uniform2f(m.u('Q'), (bw - 1) / e.tw, (bh - 1) / e.th); gl.bindVertexArray(vao(e, m)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const p = e.p[k].pt; gl.useProgram(p.P); values(gl, p, c, t, w, h); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(vao(e, p, true)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, e.N);
+  };
+  let t0 = 0, last = 0, hit = false, raf = 0, done = false; e.busy = true;
+  const stop = () => { if (done) return; done = true; e.busy = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); cv.remove(); cv.width = cv.height = 1; if (!hit) onHit?.(); onEnd?.(S); };
+  fit(); draw(at ?? 0); document.body.appendChild(cv); if (at !== null) return { stop, draw, S }; // 한 장면만(시험용)
+  addEventListener('resize', fit);
   const loop = (now) => {
-    if (!t0) { t0 = last = now; } const t = (now - t0) / 1000, dt = now - last; last = now;
-    if (dt > 0) { S.n++; S.fps = S.n / Math.max(t, 0.001); S.slow = dt > 24 ? S.slow + 1 : Math.max(0, S.slow - 0.5); if (S.slow >= 5 && sc > 0.4) { sc *= 0.72; S.scale = sc; S.slow = 0; size(); } } // 느리면 해상도를 낮춰 부드럽게
+    raf = requestAnimationFrame(loop); if (gl.isContextLost()) return stop();
+    if (!t0) t0 = last = now; const dt = now - last; if (dt && dt < 11) return; last = now; // 120·144Hz 화면에서도 초당 60~72장까지만(발열·끊김 방지)
+    const t = (now - t0) / 1000;
+    if (dt) { S.n++; S.fps = S.n / Math.max(t, 0.001); S.slow = dt > 24 ? S.slow + 1 : Math.max(0, S.slow - 0.5); if (S.slow >= 4 && S.scale > 0.3) { S.scale *= 0.7; S.slow = 0; [bw, bh] = dims((e.px[k] || CAP()[0] * 1.3) * S.scale); if (e.px[k]) e.px[k] = Math.max(CAP()[0] * 0.5, e.px[k] * 0.85); } } // 그래도 느리면 배경만 더 작게(다시 만드는 것 없이 바로), 다음 번에도 기억
     if (!hit && t >= GL_HIT[k]) { hit = true; onHit?.(); }
     if (t >= GL_LEN[k]) return stop();
-    g.draw(t, x, y); raf = requestAnimationFrame(loop);
+    draw(t);
   };
   raf = requestAnimationFrame(loop); return { stop, S };
 }
