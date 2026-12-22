@@ -10,6 +10,7 @@ import { xnow } from './core.js';
 import { loginId, S, page, act, go, esc, refresh, toast, sha, needAdmin, ic, burst, settings, modal, closeModal, mh, pickChamp, sigChamp, canPickChamp, DEFAULT_CHAMP, tileUrl, presetCard, fmtDT, PIN_NOTE } from './core.js';
 import { notify } from './hook.js';
 import { sysChat } from './social.js';
+import { gcWarm, gcDrop, gcGL, gcOk, GC_HOLD } from './gcgl.js';
 // 이 등급 이상 스킨을 뽑으면 사이트 채팅과 디스코드에 알린다
 const BRAG = ['legendary', 'ultimate', 'mythic', 'transcendent'];
 
@@ -294,8 +295,10 @@ page('gacha', {
       ${unlocked() ? mineHTML() : lockHTML()}
       ${oddsHTML()}`;
   },
-  after(entering) { if (entering && G.pid && G.docFor === G.pid && !G.busy) loadDoc(); }, // 들어올 때마다 새로 읽음(다른 기기에서 쓴 크리스마스 가챠권·조각 등)
+  after(entering) { if (entering && gcOk()) setTimeout(() => { if (S.page === 'gacha') gcWarm(); }, 600); if (entering && G.pid && G.docFor === G.pid && !G.busy) loadDoc(); }, // 들어올 때마다 새로 읽음(다른 기기에서 쓴 크리스마스 가챠권·조각 등)
 });
+
+addEventListener('hashchange', () => { if (!/^#\/gacha/.test(location.hash)) gcDrop(); }); // 다른 화면에서는 그래픽 메모리를 비워 둔다
 
 // ---------- 동작 ----------
 act('gcPick', async (d, el) => { G.pid = el.value; G.doc = null; G.docFor = null; G.h = ''; refresh(); });
@@ -390,6 +393,7 @@ act('gcDraw', async (d) => {
     });
   } catch (e) { G.busy = false; refresh(); return toast('뽑기 실패: ' + (e.code || e.message)); }
   if (!ok) { G.busy = false; await loadDoc(); return toast('뽑기권이 없거나 잠겨 있어요'); }
+  await Promise.race([gcWarm(), new Promise((r) => setTimeout(r, 500))]); // 미리 준비가 덜 됐으면 잠깐만 기다림
   await play(k, res, dup);
   G.busy = false; await loadDoc();
   if (BRAG.includes(res.t)) { // 자랑: 채팅 공지 + 디스코드(연동 서버가 가챠 기록을 직접 확인하고 보낸다)
@@ -401,6 +405,8 @@ act('gcDraw', async (d) => {
 
 // ---------- 연출 ----------
 // 1단계(모두 같음, 2초): 캡슐이 떠올라 흔들리며 빛을 모은다 → 결과를 미리 알 수 없다
+// WebGL(2026-12-22, js/gcgl.js): 쓸 수 있는 기기는 캡슐·터짐·빛줄기·불티를 캔버스로, 카드(그림·글자·버튼)는 HTML 그대로. 전설부터는 터지기 전 0.45초 암전.
+//   스킨 그림을 다 받은 뒤에(길어도 3초) 카드가 드러난다. 쓸 수 없거나 도중에 끊기면 아래 CSS 연출
 // 2단계(등급별): 꽝은 연기와 함께 담담하게, 등급이 높을수록 빛줄기·충격파·흔들림·폭죽이 커진다
 const LEVEL = { miss: 0, champ: 2, common: 1, epic: 3, legendary: 4, ultimate: 5, mythic: 6, transcendent: 6 };
 // 당첨 카드의 "카드에 적용" 버튼(챔피언, 또는 가진 챔피언의 스킨). 챔피언이 없는 스킨은 안내만
@@ -411,11 +417,11 @@ function eqBtn(res) {
   return owns(G.doc, res.c) ? `<button class="btn gold xs gx-eq" data-a="gcEquip" data-t="skin" data-id="${res.sid}" data-new="1">카드에 적용</button>`
     : `<span class="gx-need">${esc(champById()[res.c]?.name || '')} 챔피언을 뽑으면 쓸 수 있어요</span>`;
 }
-function play(k, res, dup) {
+export function play(k, res, dup) { // export: 시험용
   return new Promise((done) => {
     const lv = LEVEL[res.t] ?? 1, tier = res.t === 'champ' ? { name: '챔피언', c: CHAMP_COLOR } : TIER[res.t];
     const img = res.t === 'champ' ? artOf(res.id) : res.t !== 'miss' ? artOf(res.c, res.num) : '';
-    if (img) { const pre = new Image(); pre.src = img; } // 연출 중에 미리 받아 둔다
+    const pre = new Image(), got = img ? new Promise((r) => { pre.onload = pre.onerror = r; pre.src = img; }) : Promise.resolve(); // 연출 중에 미리 받아 둔다
     const el = document.createElement('div');
     el.id = 'gx'; el.className = `gx ${k}`; el.style.setProperty('--c', tier.c);
     el.innerHTML = `<div class="gx-bg"></div><div class="gx-rays"></div><div class="gx-ring"></div><div class="gx-ring r2"></div>
@@ -426,21 +432,29 @@ function play(k, res, dup) {
       <div class="gx-banner">${lv >= 6 ? 'MYTHIC' : lv === 5 ? 'ULTIMATE' : lv === 4 ? 'LEGENDARY' : ''}</div>
       <button class="gx-x btn ghost" hidden>확인</button>`;
     document.body.appendChild(el);
+    const gl = gcGL(el, { t: res.t, k, lv, onLost: () => el.classList.remove('gl') }), hold = gl && lv >= 4 ? GC_HOLD * 1000 : 0, open = 2000 + hold; if (gl) el.classList.add('gl');
     requestAnimationFrame(() => el.classList.add('in'));
     const timers = [];
     const later = (ms, f) => timers.push(setTimeout(f, ms));
     const cx = () => innerWidth / 2, cy = () => innerHeight / 2;
-    later(2000, () => {
+    if (gl) {
+      later(2000, () => gl.burst(hold / 1000));
+      later(open + (lv ? 380 : 420), () => el.classList.add('show')); // 빛이 카드 모양을 다 덮은 뒤에 진짜 카드를 밑에 둔다
+    }
+    later(open, () => {
       el.classList.add('open', `lv${lv}`, res.t);
       if (lv === 0) return;
+      if (gl?.on) { if (lv >= 4) document.body.classList.add('gx-shake'); later(700, () => document.body.classList.remove('gx-shake')); return; } // 불티는 캔버스가 그림
       burst(cx(), cy(), [0, 40, 50, 90, 140, 200, 260][lv]);
       if (lv >= 4) document.body.classList.add('gx-shake');
       if (lv >= 5) { later(500, () => burst(cx() - 160, cy() - 80, 120)); later(800, () => burst(cx() + 160, cy() - 60, 120)); }
       if (lv >= 6) for (let i = 0; i < 6; i++) later(1100 + i * 280, () => burst(innerWidth * (0.15 + Math.random() * 0.7), innerHeight * (0.15 + Math.random() * 0.4), 110));
       later(700, () => document.body.classList.remove('gx-shake'));
     });
-    const close = () => { timers.forEach(clearTimeout); document.body.classList.remove('gx-shake'); el.classList.add('out'); setTimeout(() => el.remove(), 350); done(); };
-    later(2000 + [500, 700, 800, 1000, 1400, 1800, 2200][lv], () => { const b = el.querySelector('.gx-x'); b.hidden = false; b.onclick = close; el.onclick = (e) => { if (e.target === el || e.target.classList.contains('gx-bg')) close(); }; });
+    const close = () => { timers.forEach(clearTimeout); document.body.classList.remove('gx-shake'); el.classList.add('out'); setTimeout(() => { gl?.stop(); el.remove(); }, 350); done(); };
+    const ready = () => { const b = el.querySelector('.gx-x'); b.hidden = false; b.onclick = close; el.onclick = (e) => { if (e.target === el || e.target.classList.contains('gx-bg')) close(); }; };
+    if (gl && lv) later(open + 640, () => Promise.race([got, new Promise((r) => setTimeout(r, 3000))]).then(() => { gl.melt(); el.classList.add('melt'); later([0, 700, 750, 850, 950, 1050, 1150][lv], ready); }));
+    else later(2000 + [gl ? 900 : 500, 700, 800, 1000, 1400, 1800, 2200][lv], ready);
   });
 }
 
