@@ -34,10 +34,15 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   ok(await A.evaluate(() => { const r = document.querySelector('.gx-eq')?.getBoundingClientRect(); return !r || document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.gx-eq') != null; }), '캔버스가 카드 버튼 누르기를 막지 않음'); await close(A);
   // 3) 전설: 암전만큼 늦게 터짐 · 그림이 늦게 오면 받은 뒤에 드러남
   delay = 3600; await play(A, 'legendary', { num: 77 }); await btn(A); const m = await A.evaluate(() => window.__m); delay = 0;
-  ok(m.open >= 2430 && m.show > m.open && m.melt >= 3550 && m.melt < 6500, `전설: 0.45초 암전 뒤 터짐 · 그림을 받은 뒤 드러남 ${JSON.stringify(m)}`); await close(A); ok(await A.evaluate(() => window.__p === 1), '닫으면 뽑기 끝');
+  ok(m.open >= 2430 && m.show > m.open && m.melt >= 3550 && m.melt < 9000, `전설: 0.45초 암전 뒤 터짐 · 그림을 받은 뒤 드러남 ${JSON.stringify(m)}`); await close(A); ok(await A.evaluate(() => window.__p === 1), '닫으면 뽑기 끝');
+  // 3-2) 부드럽게: 연출 중에는 뒤 화면을 그리지 않고, 긴 끊김이 와도 순서를 건너뛰지 않음(연출 시계)
+  await play(A, 'epic'); await A.waitForTimeout(700); const cov = await A.evaluate(() => { const v = (s) => getComputedStyle(document.querySelector(s)).visibility; return [document.body.classList.contains('gx-cover'), v('#main'), v('#gx .gx-card')]; });
+  ok(cov.join() === 'true,hidden,visible', '연출 중: 뒤 화면은 숨기고 연출만 그림');
+  await A.evaluate(() => { const t = performance.now(); while (performance.now() - t < 1600); }); await A.waitForTimeout(60); ok(!/open/.test((await st(A)).cls), '1.6초 멈췄다 풀려도 모으기가 이어짐(터짐으로 건너뛰지 않음)');
+  await btn(A); await close(A); ok(await A.evaluate(() => !document.body.classList.contains('gx-cover') && getComputedStyle(document.querySelector('#main')).visibility === 'visible'), '닫으면 뒤 화면이 돌아옴');
   // 4) 도중에 그래픽이 끊김 → CSS 연출로 이어져 결과까지
   await play(A, 'epic'); await A.waitForTimeout(1200); await A.evaluate(() => document.querySelector('.gx-cv').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); await A.waitForTimeout(500); s = await st(A);
-  ok(!s.cv && !/\bgl\b/.test(s.cls) && s.cap !== 'none', '도중에 끊기면 CSS 캡슐로'); await btn(A); await A.waitForTimeout(500); s = await st(A); ok(s.op > 0.9 && /시험 스킨/.test(s.txt), '그래도 결과 카드가 나옴'); await close(A);
+  ok(!s.cv && !/\bgl\b/.test(s.cls) && s.cap !== 'none', '도중에 끊기면 CSS 캡슐로'); await btn(A); await A.waitForTimeout(500); s = await st(A); ok(s.op > 0.9 && /시험 스킨/.test(s.txt) && await A.evaluate(() => !document.body.classList.contains('gx-cover')), '그래도 결과 카드가 나옴'); await close(A);
   // 5) 다시 준비 → 다른 화면으로 가면 비움
   ok(await A.evaluate(async () => { const g = await import('/js/gcgl.js'); await g.gcWarm(); let n = 0; const L = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (x) { if (/lose/.test(x)) n++; return L.call(this, x); }; location.hash = '#/rank'; await new Promise((r) => setTimeout(r, 600)); WebGL2RenderingContext.prototype.getExtension = L; return n === 1; }), '다른 화면으로 가면 그래픽 메모리 비움');
   // 6) 가벼운 모드 · 느린 기기: 예전 연출 그대로

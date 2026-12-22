@@ -94,7 +94,8 @@ body.gx-shake #gx{animation:gxquake .45s linear}
 /* WebGL 개봉 연출(js/gcgl.js): 캔버스가 캡슐·빛을 그리므로 CSS 캡슐·빛줄기·번쩍임은 끄고, 카드는 빛이 다 덮은 뒤(.show) 제자리에 바로 놓는다 */
 .gx-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .gx.gl .gx-cap,.gx.gl .gx-ring,.gx.gl .gx-rays{display:none}
-.gx.gl.open .gx-bg{animation:none!important}
+.gx.gl .gx-bg{animation:none!important;background:radial-gradient(circle at 50% 46%,#1a2138,#03050a 70%)}
+body.gx-cover>:not(#gx){visibility:hidden!important}body.gx-cover #main *,body.gx-cover #side *{animation-play-state:paused!important}
 .gx.gl.open .gx-card{animation:none!important;border-image:none!important;filter:none!important;box-shadow:none;border-width:1px;transform:translate(-50%,-50%)}
 .gx.gl.show .gx-card{opacity:1}.gx.gl.lv0 .gx-card{transition:opacity .5s}
 .gx.gl .gx-info>*{opacity:0}.gx.gl.melt .gx-info>*{animation:gxup .5s .45s cubic-bezier(.16,1,.3,1) both}.gx.gl.melt .gx-info>:nth-child(2){animation-delay:.53s}.gx.gl.melt .gx-info>:nth-child(n+3){animation-delay:.61s}

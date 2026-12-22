@@ -10,6 +10,7 @@ import { xnow } from './core.js';
 import { loginId, S, page, act, go, esc, refresh, toast, sha, needAdmin, ic, burst, settings, modal, closeModal, mh, pickChamp, sigChamp, canPickChamp, DEFAULT_CHAMP, tileUrl, presetCard, fmtDT, PIN_NOTE } from './core.js';
 import { notify } from './hook.js';
 import { sysChat } from './social.js';
+import { calmDown } from './glkit.js';
 import { gcWarm, gcDrop, gcGL, gcOk, GC_HOLD } from './gcgl.js';
 // 이 등급 이상 스킨을 뽑으면 사이트 채팅과 디스코드에 알린다
 const BRAG = ['legendary', 'ultimate', 'mythic', 'transcendent'];
@@ -394,6 +395,7 @@ act('gcDraw', async (d) => {
   } catch (e) { G.busy = false; refresh(); return toast('뽑기 실패: ' + (e.code || e.message)); }
   if (!ok) { G.busy = false; await loadDoc(); return toast('뽑기권이 없거나 잠겨 있어요'); }
   await Promise.race([gcWarm(), new Promise((r) => setTimeout(r, 500))]); // 미리 준비가 덜 됐으면 잠깐만 기다림
+  if (gcOk()) await calmDown(300); // 뽑기 버튼·장수를 다시 그리는 일이 끝난 뒤에 시작
   await play(k, res, dup);
   G.busy = false; await loadDoc();
   if (BRAG.includes(res.t)) { // 자랑: 채팅 공지 + 디스코드(연동 서버가 가챠 기록을 직접 확인하고 보낸다)
@@ -421,7 +423,7 @@ export function play(k, res, dup) { // export: 시험용
   return new Promise((done) => {
     const lv = LEVEL[res.t] ?? 1, tier = res.t === 'champ' ? { name: '챔피언', c: CHAMP_COLOR } : TIER[res.t];
     const img = res.t === 'champ' ? artOf(res.id) : res.t !== 'miss' ? artOf(res.c, res.num) : '';
-    const pre = new Image(), got = img ? new Promise((r) => { pre.onload = pre.onerror = r; pre.src = img; }) : Promise.resolve(); // 연출 중에 미리 받아 둔다
+    const pre = new Image(), got = img ? new Promise((r) => { pre.onload = () => { (pre.decode?.() || Promise.resolve()).then(r, r); }; pre.onerror = r; pre.src = img; }) : Promise.resolve(); // 연출 중에 미리 받아 그림으로 풀어 둔다
     const el = document.createElement('div');
     el.id = 'gx'; el.className = `gx ${k}`; el.style.setProperty('--c', tier.c);
     el.innerHTML = `<div class="gx-bg"></div><div class="gx-rays"></div><div class="gx-ring"></div><div class="gx-ring r2"></div>
@@ -432,12 +434,13 @@ export function play(k, res, dup) { // export: 시험용
       <div class="gx-banner">${lv >= 6 ? 'MYTHIC' : lv === 5 ? 'ULTIMATE' : lv === 4 ? 'LEGENDARY' : ''}</div>
       <button class="gx-x btn ghost" hidden>확인</button>`;
     document.body.appendChild(el);
-    const gl = gcGL(el, { t: res.t, k, lv, onLost: () => el.classList.remove('gl') }), hold = gl && lv >= 4 ? GC_HOLD * 1000 : 0, open = 2000 + hold; if (gl) el.classList.add('gl');
+    const timers = []; // gl이 있으면 연출 시계로(끊겨도 순서가 어긋나지 않게), 없으면 타이머
+    const gl = gcGL(el, { t: res.t, k, lv, onLost: (rest) => { el.classList.remove('gl'); document.body.classList.remove('gx-cover'); rest.forEach(([ms, f]) => timers.push(setTimeout(f, ms))); } }), hold = gl && lv >= 4 ? GC_HOLD * 1000 : 0, open = 2000 + hold; if (gl) el.classList.add('gl');
     requestAnimationFrame(() => el.classList.add('in'));
-    const timers = [];
-    const later = (ms, f) => timers.push(setTimeout(f, ms));
+    const later = (ms, f) => (gl?.on ? gl.at(ms, f) : timers.push(setTimeout(f, ms)));
     const cx = () => innerWidth / 2, cy = () => innerHeight / 2;
     if (gl) {
+      later(320, () => document.body.classList.add('gx-cover')); // 다 어두워진 뒤: 뒤 화면·눈·장식은 그리지 않음
       later(2000, () => gl.burst(hold / 1000));
       later(open + (lv ? 380 : 420), () => el.classList.add('show')); // 빛이 카드 모양을 다 덮은 뒤에 진짜 카드를 밑에 둔다
     }
@@ -451,7 +454,7 @@ export function play(k, res, dup) { // export: 시험용
       if (lv >= 6) for (let i = 0; i < 6; i++) later(1100 + i * 280, () => burst(innerWidth * (0.15 + Math.random() * 0.7), innerHeight * (0.15 + Math.random() * 0.4), 110));
       later(700, () => document.body.classList.remove('gx-shake'));
     });
-    const close = () => { timers.forEach(clearTimeout); document.body.classList.remove('gx-shake'); el.classList.add('out'); setTimeout(() => { gl?.stop(); el.remove(); }, 350); done(); };
+    const close = () => { timers.forEach(clearTimeout); document.body.classList.remove('gx-shake', 'gx-cover'); el.classList.add('out'); setTimeout(() => { gl?.stop(); el.remove(); done(); }, 300); }; // 보관함을 다시 그리는 일은 다 닫힌 뒤에
     const ready = () => { const b = el.querySelector('.gx-x'); b.hidden = false; b.onclick = close; el.onclick = (e) => { if (e.target === el || e.target.classList.contains('gx-bg')) close(); }; };
     if (gl && lv) later(open + 640, () => Promise.race([got, new Promise((r) => setTimeout(r, 3000))]).then(() => { gl.melt(); el.classList.add('melt'); later([0, 700, 750, 850, 950, 1050, 1150][lv], ready); }));
     else later(2000 + [gl ? 900 : 500, 700, 800, 1000, 1400, 1800, 2200][lv], ready);
