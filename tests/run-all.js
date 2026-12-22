@@ -15,7 +15,7 @@ const CORE = ['reads', 'visual', 'write_fuse', 'nav_detail', 'polish', 'home', '
 const MAP = {
   'js/store.js': [...CORE, 'reads_sync', 'multi_device', 'doze'], 'js/app.js': [...CORE, 'doze', 'recruit', 'season', 'recap_year', 'home_score_chip', 'score_pop'], 'js/home.js': ['home', 'perf_motion', 'swipe'],
   'js/auction.js': ['auction', 'highlights'], 'css/p-auction.css': ['auction'],
-  'js/board.js': ['board_', 'today_shared', 'ai_vote', 'draw_look', 'auction_view', 'quality'], 'js/dice.js': ['today_', 'board_select'], 'js/today.js': ['today_', 'board_', 'ai_vote', 'oracle', 'draw_look', 'polish'], 'css/p-today.css': ['today_', 'board_', 'oracle', 'draw_look'], 'js/oracle.js': ['oracle', 'today_pick', 'today_mt'],
+  'js/board.js': ['board_', 'today_shared', 'ai_vote', 'draw_look', 'auction_view', 'quality'], 'js/dice.js': ['today_', 'board_select'], 'js/today.js': ['today_', 'board_', 'ai_vote', 'oracle', 'draw_look', 'polish'], 'css/p-today.css': ['today_', 'board_', 'oracle', 'draw_look'], 'js/oracle.js': ['oracle', 'today_pick', 'today_mt'], 'js/roles.js': ['oracle', 'today_pick', 'today_mt'], 'js/roleps.js': ['oracle'],
   'js/talk.js': ['chat_posts_limit', 'swap_and_edit', 'draw_look', 'multi_device'], 'js/vote.js': ['vote'],
   'js/gacha.js': ['gacha_debt', 'xmas_event', 'nav_detail', 'login'], 'css/p-gacha.css': ['xmas_event'],
   'js/players.js': ['nav_detail', 'players_vs'], 'js/chinfo.js': ['me_pro', 'home_more'], 'css/p-players.css': ['nav_detail', 'players_vs'],

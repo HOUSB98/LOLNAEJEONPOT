@@ -87,5 +87,7 @@ def main():
         os.makedirs(root, exist_ok=True)
         with open(os.path.join(root, f'lolps-{tier}.json'), 'w', encoding='utf-8') as f: json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
         print(tname, len(res), '챔피언', flush=True)
+    if not only:
+        import role_stats; role_stats.main()  # ORACLE 라인 기준 자료(js/roleps.js)도 새로
 
 if __name__ == '__main__': main()
