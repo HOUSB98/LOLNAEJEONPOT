@@ -111,7 +111,8 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   await Z.fill('#lg-p', '4321'); await Z.click('#lg-go'); await inside(Z);
   ok(await Z.evaluate(() => sessionStorage.getItem('naejeon:admin:test') !== null), '관리자 PIN으로 입장(관리자 상태)');
   // 9) 연출(가벼운 모드 끔): 노을 첫 화면 → PIN이 맞으면 칸이 가라앉고 카메라가 위로(밤하늘) → 약 3초 뒤 홈 · 이름 검색
-  const N = await client(b, be, 'WORK', 'N', { ctx: await dev('N') }); await N.addInitScript(() => { localStorage.setItem('naejeon:lite', '0'); sessionStorage.removeItem('naejeon:welcomed'); }); // 처음 여는 것처럼(첫 화면 보이게)
+  const b2 = await chromium.launch({ args: ['--disable-3d-apis'] }); // 여기는 WebGL을 못 쓰는 기기의 CSS 하늘(WebGL 하늘은 login_gl.js)
+  const N = await client(b2, be, 'WORK', 'N', { ctx: await device(b2, be, 'WORK', 'N', { login: true }) }); await N.addInitScript(() => { localStorage.setItem('naejeon:lite', '0'); sessionStorage.removeItem('naejeon:welcomed'); }); // 처음 여는 것처럼(첫 화면 보이게)
   await N.goto('https://site.test/?k=test#/home'); await N.waitForTimeout(150);
   ok(await N.evaluate(() => document.getElementById('splash')?.classList.contains('dusk') || !!document.querySelector('#np-login.from-dusk')), '로그인 전 기기: 첫 화면이 먹물 대신 노을');
   await gate(N); await N.click(`.lg-names [data-lg="${P2.id}"]`); await N.waitForTimeout(200);
@@ -125,6 +126,6 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   await N.waitForFunction(() => !document.getElementById('np-login'), null, { timeout: 7000 });
   ok(await N.evaluate(() => !!document.querySelector('#main .hm')), '밤하늘이 걷히고 홈');
   ok(!N.errs.length, 'N 오류 없음 ' + N.errs.join(' | '));
-  await b.close();
+  await b2.close(); await b.close();
   if (!process.exitCode) console.log('  모두 통과');
 })();

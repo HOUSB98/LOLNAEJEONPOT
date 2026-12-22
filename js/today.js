@@ -1,4 +1,5 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
+import { mtgl, GL_HIT, GL_LEN } from './mtgl.js';
 import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, settings, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
 import { kakaoBtn } from './kakao.js';
 import { evalLineup, bestDuo, todayG, adjWr, sk, SC_MAX, mtLimits, AI_SPLITS } from './stats.js';
@@ -433,12 +434,12 @@ function mtAfter(entering) {
   if (k === MT.k) return;
   MT.k = k; clearTimeout(MT.h);
   const snd = !entering || MT.cue; MT.cue = false;
-  if (!k) { clearTimeout(MT.t); a.classList.remove('mt-in'); cineOff(); mtApply('', true); return; } // 단계가 풀리면 조용히 원래 색으로
+  if (!k) { clearTimeout(MT.t); a.classList.remove('mt-in', 'mt-gl'); cineOff(); mtApply('', true); return; } // 단계가 풀리면 조용히 원래 색으로
   mtIntro(a, k, snd);
 }
 // 빛 연출(2026-12-22): 어두워지며 사방의 빛이 원으로 모임(0~0.9초) → 폭발: 화면 전체 섬광 · 가로 빛줄기 · 방사형 빛살 · 충격파(이때 색이 바뀜) → 빛살이 천천히 돌며 사라짐(~4초)
 // 경기장 안(.mt-cine, 점수판 아래)과 화면 전체(.mt-sky, 누르는 것을 막지 않음) 두 겹. 위치는 예상 승률 원의 가운데
-const cineOff = () => document.querySelectorAll('.mt-cine,.mt-sky').forEach((e) => e.remove());
+const cineOff = () => { MT.gl?.stop(); MT.gl = null; document.querySelectorAll('.mt-cine,.mt-sky,.mtgl-t').forEach((e) => e.remove()); };
 function cine(a, k) {
   cineOff();
   const r = a.querySelector('.wring')?.getBoundingClientRect(), ar = a.getBoundingClientRect(), wy = r ? Math.round(r.top + r.height / 2 - ar.top) + 'px' : '95px';
@@ -446,39 +447,58 @@ function cine(a, k) {
   document.body.insertAdjacentHTML('beforeend', `<div class="mt-sky mt-${k}" style="--sx:${Math.round(ar.left + ar.width / 2)}px;--sy:${Math.round(ar.top + parseFloat(wy))}px" aria-hidden="true"></div>`);
   return wy;
 }
+// WebGL 연출(mtgl.js): 단계마다 번개·태극·햇살·불길. 가벼운 모드이거나 그릴 수 없거나 지난번에 끊겼던 기기는 null → 위의 CSS 연출(cine)
+// 두 한자는 캔버스 위에 따로 띄운다(경기장 안의 .mtin 은 캔버스에 덮이므로 .mt-gl 로 숨김)
+function glIntro(a, k) {
+  const r = a.querySelector('.wring')?.getBoundingClientRect(), src = a.querySelector('.mtin');
+  if (!r || !src || MT.slow || document.body.classList.contains('lite') || document.visibilityState !== 'visible' || r.bottom < 0 || r.top > innerHeight) return null;
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const sum = (s) => LANES.reduce((n, l, i) => n + (+S.st.P[D()[s][i]]?.p.scores?.[l] || 0), 0), df = sum('blue') - sum('red'); // 점수 차 → 앞서는 팀 쪽 빛·불길이 더 크고 상대 쪽으로 밀고 들어감
+  const adv = k === 'even' ? 0 : Math.sign(df) * (k === 'close' ? 0.15 : 0.3 + 0.7 * Math.min(1, Math.abs(df) / 35));
+  const teams = ['blue', 'red'].map((s) => { const q = [...a.querySelectorAll(`.sb.${s},.slot.${s},.lb-box.${s}`)].map((e) => e.getBoundingClientRect()), l = Math.min(...q.map((r) => r.left)), t = Math.min(...q.map((r) => r.top)); return { left: l, top: t, width: Math.max(...q.map((r) => r.right)) - l, height: Math.max(...q.map((r) => r.bottom)) - t }; }); // 여운이 흘러들 두 팀 칸
+  const g = mtgl({ k, x, y, adv, teams, onEnd: (q) => { if (q.n > 20 && q.fps < (window.NP_GLMIN ?? 22) && document.visibilityState === 'visible') MT.slow = true; } }); // 해상도를 낮춰도 끊기면 새로 고칠 때까지 CSS 연출
+  if (!g) { MT.slow = true; return null; }
+  const c = getComputedStyle(src), t = document.createElement('div'); t.className = `mtin mtgl-t mt-${k}`; t.setAttribute('aria-hidden', 'true');
+  t.style.cssText = `--hd:${GL_HIT[k]}s;left:${x}px;top:${y}px;--mta:${c.getPropertyValue('--mta')};--mtb:${c.getPropertyValue('--mtb')}`;
+  src.querySelectorAll('.mti-a,.mti-b,.mti-t').forEach((e) => t.append(e.cloneNode(true))); document.body.append(t);
+  return g;
+}
+addEventListener('hashchange', () => { if (!/^#\/today/.test(location.hash) && document.querySelector('.mt-sky,.mtgl-t')) { clearTimeout(MT.t); clearTimeout(MT.h); cineOff(); } }); // 연출 중에 다른 화면으로 가면 바로 치운다
 function mtIntro(a, k, snd) {
-  clearTimeout(MT.t); a.classList.remove('mt-in'); MT.endAt = performance.now() + MT_LEN + 50;
-  if (NP_RM()) { mtApply(k, false); return; }
+  clearTimeout(MT.t); a.classList.remove('mt-in', 'mt-gl'); MT.endAt = performance.now() + GL_LEN[k] * 1000 + 50;
+  if (NP_RM()) { MT.endAt = 0; mtApply(k, false); return; }
   requestAnimationFrame(() => {
     if (!a.isConnected || MT.k !== k) return;
-    if (snd && !mtMuted() && document.visibilityState === 'visible') setTimeout(() => mtSound(k), 0);
-    void a.offsetWidth; a.classList.add('mt-in'); // 연출 칸은 단계마다 새로 그려지므로 처음부터 재생
-    const wy = cine(a, k);
-    MT.t = setTimeout(() => { a.classList.remove('mt-in'); cineOff(); }, MT_LEN);
-    MT.h = setTimeout(() => { // 부딪히는 순간: 원 가운데서 빛이 번지며 색이 바뀐다
+    cineOff(); MT.gl = glIntro(a, k);
+    const gl = !!MT.gl, hit = gl ? GL_HIT[k] * 1000 : MT_HIT, len = gl ? GL_LEN[k] * 1000 : MT_LEN; MT.endAt = performance.now() + len + 50;
+    if (snd && !mtMuted() && document.visibilityState === 'visible') setTimeout(() => mtSound(k, hit), 0);
+    a.classList.toggle('mt-gl', gl); void a.offsetWidth; a.classList.add('mt-in'); // 연출 칸은 단계마다 새로 그려지므로 처음부터 재생
+    const wy = gl ? '' : cine(a, k);
+    MT.t = setTimeout(() => { a.classList.remove('mt-in', 'mt-gl'); cineOff(); }, len);
+    MT.h = setTimeout(() => { // 부딪히는 순간: 색이 바뀐다(CSS 연출은 원 가운데서 번지는 빛도 함께)
       if (!a.isConnected || MT.k !== k) return;
-      const w = document.createElement('i'); w.className = 'mt-wash mt-' + k; w.style.setProperty('--wy', wy);
-      a.appendChild(w); setTimeout(() => w.remove(), 2100);
+      if (!gl) { const w = document.createElement('i'); w.className = 'mt-wash mt-' + k; w.style.setProperty('--wy', wy); a.appendChild(w); setTimeout(() => w.remove(), 2100); }
       mtApply(k, true);
-    }, MT_HIT);
+    }, hit);
   });
 }
 // 효과음(파일 없이 Web Audio): 날아오는 바람 → 부딪힘 → 단계별 여운(균형: 고요한 종 하나 · 접전: 정마대전 징·종·마기 · 도전: 낮은 북과 불길, 금빛 울림)
 let MAC = null, MNZ = null;
 document.addEventListener('pointerdown', () => { if (MAC?.state === 'suspended') MAC.resume(); }, { passive: true });
-function mtSound(k) {
+function mtSound(k, hit = MT_HIT) {
   try {
     MAC ||= new (window.AudioContext || window.webkitAudioContext)(); if (MAC.state === 'suspended') MAC.resume();
-    const A = MAC, t0 = A.currentTime + 0.01 + (MT_HIT / 1000 - 0.54), out = A.createGain(); out.gain.value = 0.85; out.connect(A.destination);
+    const A = MAC, t0 = A.currentTime + 0.01 + (hit / 1000 - 0.54), out = A.createGain(); out.gain.value = 0.85; out.connect(A.destination);
     if (!MNZ) { MNZ = A.createBuffer(1, A.sampleRate, A.sampleRate); const ch = MNZ.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; }
     const tone = (f, at, d, type = 'sine', v = 0.1, f2 = 0) => { const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0 + at); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + at + d); g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d); o.connect(g).connect(out); o.start(t0 + at); o.stop(t0 + at + d + 0.05); };
     const noise = (at, d, f1, f2, v) => { const n = A.createBufferSource(); n.buffer = MNZ; const bp = A.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2; bp.frequency.setValueAtTime(f1, t0 + at); bp.frequency.exponentialRampToValueAtTime(f2, t0 + at + d); const g = A.createGain(); g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + d * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d); n.connect(bp).connect(g).connect(out); n.start(t0 + at); n.stop(t0 + at + d + 0.02); };
-    tone(70, 0.54 - MT_HIT / 1000, 0.86, 'sine', k === 'even' ? 0.05 : 0.1, 300); // 빛이 모이는 동안 차오르는 소리
+    tone(70, 0.54 - hit / 1000, hit / 1000 - 0.04, 'sine', k === 'even' ? 0.05 : 0.1, 300); // 빛이 모이는 동안 차오르는 소리
     if (k === 'even') { // 고요: 옅은 바람 → 낮고 부드러운 맞닿음 → 맑은 종 하나가 길게
       noise(0, 0.5, 400, 1600, 0.06); tone(180, 0.5, 0.45, 'sine', 0.12, 90);
       tone(659, 0.55, 3.2, 'sine', 0.06); tone(988, 0.56, 2.6, 'sine', 0.03); tone(1318, 0.58, 2, 'sine', 0.015);
     } else if (k === 'close') { // 정마대전 그대로: 바람 → 굉음 + 징 → 맑은 종(정파)·낮은 울림(마교)
       noise(0, 0.5, 400, 2600, 0.12); tone(120, 0.5, 0.7, 'sine', 0.42, 38); tone(70, 0.5, 0.5, 'triangle', 0.2, 34); noise(0.5, 0.25, 1800, 300, 0.2);
+      if (hit > MT_HIT) [0.75, 1.0, 1.29, 1.57].forEach((s, i) => { tone(95 + i * 14, 0.54 + s - hit / 1000, 0.22, 'triangle', 0.13, 52); noise(0.54 + s - hit / 1000, 0.12, 900, 2400, 0.07); }); // 맞붙어 밀고 밀리는 소리(WebGL 연출)
       [1, 1.48, 2.1, 2.57, 3.12].forEach((m, i) => tone(92 * m, 0.52 + i * 0.004, 2.4 - i * 0.35, 'sine', 0.13 / (1 + i * 0.7)));
       tone(1318, 0.78, 1.1, 'sine', 0.045); tone(1976, 0.9, 0.9, 'sine', 0.03); tone(110, 0.8, 1.4, 'sawtooth', 0.025, 82);
     } else if (k === 'lead') { // 우세: 부드러운 바람 → 따뜻한 맞닿음 → 밝은 장조 화음이 햇살처럼 퍼짐

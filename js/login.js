@@ -5,9 +5,10 @@
 // - 접속 유지: 화면을 보고 있는 동안은 계속 유지하고, 떠난(탭을 닫거나 숨긴) 뒤 30분이 지나면 다시 묻는다
 // - 관리자 PIN으로도 들어올 수 있다(선수가 아닌 관리자가 선수를 추가할 수 있게)
 // 이 확인은 화면 단계의 잠금이다(데이터 자체의 보안은 초대 링크 코드와 Firestore 규칙이 맡는다)
-import { S, esc, toast, settings, col, sha, act, moreHooks, modal, mh, closeModal, LANE_ICON, LANE_COLOR } from './core.js';
+import { S, esc, toast, settings, col, sha, act, moreHooks, modal, mh, closeModal, LANE_ICON, LANE_COLOR, liteStart } from './core.js';
 import { LANES, LANE_NAME } from './stats.js';
 import { pinHash, gmeSet } from './gacha.js';
+import { lgGL, LG_REVEAL, LG_END } from './lggl.js';
 
 const TTL = 30 * 60e3; // 떠난 뒤 이만큼 지나면 다시 로그인
 const K = () => 'naejeon:login:' + S.key;
@@ -103,20 +104,24 @@ async function show() {
   document.getElementById('np-login')?.remove();
   const dusk = sp?.classList.contains('dusk'); // 첫 화면이 이미 노을(index.html): 같은 하늘에서 칸만 떠오름
   sp?.classList.remove('on');
+  const low = liteStart(); if (low === 1) document.body.classList.add('lite'); // 가벼운 모드를 켜 둔 기기는 로그인 화면부터 가볍게(예전엔 들어온 뒤에야 적용됨). 사양이 낮은 기기는 CSS 하늘
   document.body.classList.add('np-locked');
   document.body.insertAdjacentHTML('beforeend', `<div id="np-login" class="np-closed np-login dusk${dusk ? ' from-dusk' : ''}" role="dialog" aria-modal="true" aria-labelledby="lg-h">${skyHTML()}<p class="lg-enter" aria-hidden="true">입장합니다</p><div class="panel lg-card"><div class="lg-in"></div></div></div>`);
   try { sessionStorage.setItem('naejeon:welcomed', '1'); } catch {} // 로그인 창이 인사 화면을 대신한다(들어온 뒤 인사 화면을 또 띄우지 않음)
   const box = document.getElementById('np-login');
+  let sky = null; // WebGL 풍경·유리(lggl.js). 없거나 느리면 아래 CSS 하늘 그대로
   return new Promise((res) => {
     box.done = (s) => {
       begin(s);
       if (quiet()) { box.classList.add('out'); document.body.classList.remove('np-locked'); setTimeout(() => box.remove(), 260); return res(); }
       // 칸이 가라앉음(0~0.5초) → '입장합니다' 한 번(0.35~1.6초) → 카메라가 위로(1.5~3.4초, 노을이 아래로 빠지고 별이 가득) → 밤하늘이 걷히며 홈(3.1~3.95초). 홈은 그 사이 뒤에서 그려 둔다
+      const gl = sky && box.classList.contains('gl'); if (gl) sky.go(); // WebGL: 창이 빛 가루로 흩어짐 → 구름을 뚫고 상승 → 우주(4.8초)
       box.classList.add('go'); res();
-      setTimeout(() => { document.body.classList.remove('np-locked'); document.body.classList.add('np-arrive'); box.classList.add('reveal'); }, 3100);
-      setTimeout(() => { box.remove(); document.body.classList.remove('np-arrive'); }, 3950);
+      setTimeout(() => { document.body.classList.remove('np-locked'); document.body.classList.add('np-arrive'); box.classList.add('reveal'); }, gl ? LG_REVEAL * 1000 : 3100);
+      setTimeout(() => { sky?.stop(); box.remove(); document.body.classList.remove('np-arrive'); }, gl ? LG_END * 1000 : 3950);
     };
     form();
+    if (!quiet() && !low) requestAnimationFrame(() => { if (box.isConnected && !box.classList.contains('go')) sky = lgGL(box); });
   });
 }
 const inner = () => document.querySelector('#np-login .lg-in');
@@ -134,7 +139,7 @@ const ICO = {
   sup: SV('<path d="M9.6 3h4.8v6.6H21v4.8h-6.6V21H9.6v-6.6H3V9.6h6.6z"/>'),
 };
 function lanes(list) {
-  return LANES.map((l) => { const g = list.filter((p) => laneOf(p) === l); return `<div class="lg-ln" style="--lc:${LANE_COLOR[l]}"><div class="lg-lh">${LANE_ICON[l]}<span>${LANE_NAME[l]}</span><small class="mono">${g.length}</small></div>${g.map((p) => {
+  return LANES.map((l) => { const g = list.filter((p) => laneOf(p) === l); return `<div class="lg-ln" data-l="${l}" style="--lc:${LANE_COLOR[l]}"><div class="lg-lh">${LANE_ICON[l]}<span>${LANE_NAME[l]}</span><small class="mono">${g.length}</small></div>${g.map((p) => {
     return `<button type="button" role="radio" aria-checked="${p.id === L.pid}" data-lg="${esc(p.id)}"${p.id === L.pid ? ' class="on"' : ''}>${ICO[l]}<b>${esc(p.name)}</b></button>`; }).join('') || '<span class="lg-emp">—</span>'}</div>`; }).join('');
 }
 function form() {
