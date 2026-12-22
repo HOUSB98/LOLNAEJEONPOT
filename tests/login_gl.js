@@ -19,7 +19,18 @@ const H = (t) => require('crypto').createHash('sha256').update('naejeon:' + t).d
   await home(A); ok(!(await st(A)).cv, '홈으로 들어오면 캔버스 정리');
   const L = await mk('L', '1', 1e9); await L.waitForTimeout(600); { const s = await st(L); ok(!s.cv && !s.gl && await L.evaluate(() => document.body.classList.contains('lite')), '가벼운 모드: WebGL 없음, 로그인 화면부터 적용'); }
   await L.click(`.lg-names [data-lg="${P1}"]`); const t0 = Date.now(); await go(L, '2468'); await home(L); ok(Date.now() - t0 < 2500, `가벼운 모드는 바로 들어감(${Date.now() - t0}ms)`);
-  const S = await mk('S', '0', 1); await S.waitForFunction(() => !document.querySelector('.lg-cv') && document.querySelector('#np-login') && performance.now() > 1500, null, { timeout: 30000, polling: 300 }); { const s = await st(S); ok(!s.cv && !s.gl && await S.evaluate(() => getComputedStyle(document.querySelector('.lg-world')).visibility === 'visible'), '느린 기기: 스스로 CSS 하늘로 바뀜'); }
+  // 스크롤(2026-12-22: 유리가 글자보다 늦게 따라와 어긋나던 문제): 유리 캔버스는 창 안에서 같이 움직이고, 스크롤하는 동안 배경은 그리지 않음
+  const M = await client(b, be, 'WORK', 'M', { ctx: await device(b, be, 'WORK', 'M', { login: true, viewport: { width: 390, height: 640 }, isMobile: true, hasTouch: true }) });
+  await M.addInitScript(() => { localStorage.setItem('naejeon:lite', '0'); window.NP_LGMAX = 1e9; window.__n = 0; const d = WebGL2RenderingContext.prototype.drawArrays; WebGL2RenderingContext.prototype.drawArrays = function (...a) { window.__n++; return d.apply(this, a); }; });
+  await M.goto('https://site.test/?k=test'); await M.waitForSelector('#np-login.gl'); await M.waitForTimeout(500);
+  const sc = await M.evaluate(async () => {
+    const x = document.getElementById('np-login'), g = document.querySelector('.lg-card .lg-gv'), b = document.querySelector('.lg-names [data-lg]'), gap = () => b.getBoundingClientRect().top - g.getBoundingClientRect().top, g0 = gap(), size = [g.width, g.height].join(); let off = 0;
+    const raf = () => new Promise((r) => requestAnimationFrame(r)); x.scrollTop = 4; await raf(); await raf(); const n0 = window.__n, t0 = performance.now(); let i = 0;
+    while (performance.now() - t0 < 700) { x.scrollTop = 4 + ++i * 3; await raf(); off = Math.max(off, Math.abs(gap() - g0)); }
+    const during = window.__n - n0; await new Promise((r) => setTimeout(r, 900)); return { off, during, moved: x.scrollTop, after: window.__n - n0 - during, size: size + ' → ' + [g.width, g.height].join() };
+  });
+  ok(sc.moved > 20 && sc.off < 0.6 && sc.during <= 2 && sc.after > 0, '스크롤: 유리와 글자가 함께 움직이고 그동안 배경은 쉼 → 멈추면 다시 그림 ' + JSON.stringify(sc));
+  const S = await mk('S', '0', 1); await S.waitForFunction(() => !document.querySelector('.lg-cv') && document.querySelector('#np-login') && performance.now() > 1500, null, { timeout: 30000, polling: 300 }); { const s = await st(S); ok(!s.cv && !s.gl && await S.evaluate(() => !document.querySelector('.lg-gv') && document.getElementById('np-login').classList.contains('low')) && await S.evaluate(() => getComputedStyle(document.querySelector('.lg-world')).visibility === 'visible'), '느린 기기: 스스로 CSS 하늘로 바뀜'); }
   await S.click(`.lg-names [data-lg="${P1}"]`); await go(S, '2468'); await home(S); ok(true, '바뀐 뒤에도 그대로 들어감');
-  const e = [A, L, S].flatMap((p) => p.errs); ok(!e.length, '페이지 오류 없음 ' + e.join(' | ')); await b.close();
+  const e = [A, L, S, M].flatMap((p) => p.errs); ok(!e.length, '페이지 오류 없음 ' + e.join(' | ')); await b.close();
 })();
