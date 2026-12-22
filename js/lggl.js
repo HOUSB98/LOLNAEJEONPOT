@@ -1,5 +1,7 @@
 // 로그인 화면 WebGL(2026-12-22): 노을 진 호수와 산 → (PIN이 맞으면) 창이 빛 가루로 흩어지고 구름을 뚫고 올라 → 지구 가장자리와 은하수가 보이는 우주
-// 그리는 순서: ① 풍경(절반 해상도 그림으로) ② 풍경 + 또렷한 별 ③ 유리 조각(창·이름 칸·아이콘·입력 칸·버튼: 뒤 풍경이 비치고 굴절됨) ④ 빛 가루
+// 화면에 고정된 캔버스(.lg-cv): ① 풍경(절반 해상도 그림으로) ② 풍경 + 또렷한 별 ④ 빛 가루
+// 로그인 창 안의 캔버스(.lg-gv): ③ 유리 조각(창·이름 칸·아이콘·입력 칸·버튼: 뒤 풍경이 비치고 굴절됨). 창과 한 몸이라 스크롤해도 글자와 어긋나지 않는다
+//   비치는 풍경은 ①을 작게(256칸) 그려 비동기로 읽어 온 것을 쓴다(그래픽 문맥 두 개가 그림을 바로 나눠 쓸 수 없음). 스크롤하는 동안은 두 캔버스 모두 쉰다
 // 글자·입력·버튼 동작은 전부 원래 화면 요소(js/login.js) 그대로이고, 여기서는 그 요소들의 위치를 읽어 뒤에 유리만 그린다. WebGL2를 못 쓰거나 느리면 null/자동 종료 → 예전 CSS 하늘
 import { LANE_COLOR } from './core.js';
 export const LG_RISE = [1.15, 3.75], LG_REVEAL = 3.95, LG_END = 4.8; // 초: 상승 시작·끝, 홈이 드러나기 시작, 끝
@@ -11,15 +13,15 @@ float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*ns(p);p=mat2(1.6,1.2
 float hor(float x,float H){return mix(.205,.30,smoothstep(.3,1.,H))-.30*smoothstep(.25,1.,H)*x*x;}`;
 const TOP = `#version 300 es
 precision highp float;
-uniform float T,H,W;uniform vec2 R;`;
+uniform float T,H,W;uniform vec2 R;`; // YS: 비칠 풍경을 가로세로가 다른 작은 그림에 담을 때의 세로 배율
 const VS = `#version 300 es
 in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
 // ① 풍경. 알파 = 별이 보일 정도
 const SCENE = TOP + N + `
-out vec4 o;
+uniform float YS;out vec4 o;
 float ridge(float x,float s,float f){float v=0.,a=.55;x=x*f+s;for(int i=0;i<4;i++){float n=1.-abs(ns(vec2(x,s))*2.-1.);v+=a*n*n;x=x*2.07+3.1;a*=.46;}return v;}
 void main(){
-  vec2 uv=gl_FragCoord.xy/R;float asp=R.x/R.y,x=(uv.x-.5)*asp,y=uv.y,m=H*2.1,sx=.21*asp;
+  vec2 uv=gl_FragCoord.xy*vec2(1.,YS)/R;float asp=R.x/R.y,x=(uv.x-.5)*asp,y=uv.y,m=H*2.1,sx=.21*asp;
   float lk=.098-m*1.25,wet=0.,dd=0.;
   if(y<lk){dd=lk-y;float z=dd*7.+.10;y=lk+dd*.92+(fbm(vec2(x*5./z,1.6/z+T*.10))-.5)*(.012+dd*.30);wet=1.;}
   float cur=smoothstep(.25,1.,H),yh=hor(x,H),th=mix(1.,.10,smoothstep(.06,.92,H)),e=(y-yh)/th;
@@ -76,9 +78,9 @@ void main(){
 }`;
 // ③ 유리 조각
 const GV = TOP + `
-in vec2 p;in vec4 a,b,c;in vec2 d;out vec2 l;flat out vec4 A,B,C;flat out vec2 D;void main(){float pad=B.w;A=a;B=b;C=c;D=d;l=p*(a.zw+(b.w<.5?46.:20.)*1.);vec2 g=(a.xy+l)/R*2.-1.;gl_Position=vec4(g,0.,1.);}`.replace('float pad=B.w;', '');
+in vec2 p;in vec4 a,b,c;in vec2 d;out vec2 l;flat out vec4 A,B,C;flat out vec2 D;uniform vec2 O,RC;void main(){float pad=B.w;A=a;B=b;C=c;D=d;l=p*(a.zw+(b.w<.5?16.:20.));vec2 g=(a.xy+l-O)/RC*2.-1.;gl_Position=vec4(g,0.,1.);}`.replace('float pad=B.w;', '');
 const GF = TOP + N + `
-in vec2 l;flat in vec4 A,B,C;flat in vec2 D;uniform sampler2D S;uniform vec2 M;uniform float DS,PX;out vec4 o;
+in vec2 l;flat in vec4 A,B,C;flat in vec2 D;uniform sampler2D S;uniform vec2 M,O,OB;uniform float DS,PX;out vec4 o;
 float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 float seg(vec2 p,vec2 a,vec2 b,float r){vec2 v=b-a,w=p-a;return length(w-v*clamp(dot(w,v)/dot(v,v),0.,1.))-r;}
 vec2 rot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x+s*p.y,c*p.y-s*p.x);}
@@ -89,10 +91,10 @@ float icon(vec2 p,float k){ // 24칸 모눈을 -1~1로
   if(k<2.5)return min(seg(p,vec2(-.78,-.80),vec2(.16,.16),.075),min(length(p-vec2(.38,.38))-.30,min(seg(p,vec2(.0,.36),vec2(.12,.04),.05),seg(p,vec2(.36,.0),vec2(.04,.12),.05))));
   if(k<3.5){vec2 q=rot(p,.7854);float bw=max(abs(length(q-vec2(0.,-.62))-1.04)-.075,-(q.y-.02));bw=max(bw,abs(q.x)-.86);float st=min(seg(q,vec2(-.82,.03),vec2(0.,-.22),.028),seg(q,vec2(.82,.03),vec2(0.,-.22),.028));float ar=min(seg(q,vec2(0.,-.95),vec2(0.,.80),.05),max(abs(q.x)*1.2+q.y-1.02,.62-q.y));return min(bw,min(st,ar));}
   return min(box(p,vec2(.235,.76),.09),box(p,vec2(.76,.235),.09));}
-vec3 bg(vec2 uv,float lod){return textureLod(S,uv,lod).rgb;}
+vec3 bg(vec2 uv,float lod){return textureLod(S,uv,max(0.,lod-1.9)).rgb;}
 void main(){
-  float k=B.w,al=C.z;vec2 b=A.zw,uv=gl_FragCoord.xy/R;float rad=D.x,d=box(l,b,rad);vec2 e=vec2(.8,0.),n=normalize(vec2(box(l+e.xy,b,rad)-box(l-e.xy,b,rad),box(l+e.yx,b,rad)-box(l-e.yx,b,rad))+1e-5);
-  vec2 tl=M-gl_FragCoord.xy;float ml=exp(-dot(tl,tl)/(PX*PX*52000.)),up=.5+.5*n.y,aim=max(0.,dot(n,normalize(tl+1e-3)));
+  vec2 F=gl_FragCoord.xy+O;float k=B.w,al=C.z;vec2 b=A.zw,uv=(gl_FragCoord.xy+OB)/R;float rad=D.x,d=box(l,b,rad);vec2 e=vec2(.8,0.),n=normalize(vec2(box(l+e.xy,b,rad)-box(l-e.xy,b,rad),box(l+e.yx,b,rad)-box(l-e.yx,b,rad))+1e-5);
+  vec2 tl=M-F;float ml=exp(-dot(tl,tl)/(PX*PX*52000.)),up=.5+.5*n.y,aim=max(0.,dot(n,normalize(tl+1e-3)));
   float in_=smoothstep(.7*PX,-.7*PX,d),rim=smoothstep(1.7*PX,0.,abs(d+.9*PX)),on=C.x,hv=C.y;vec3 L=B.rgb,c=vec3(0);float a=0.;
   if(k<.5){ // 창: 두꺼운 유리판. 가장자리는 렌즈처럼 휘고 색이 살짝 갈라진다
     float ed=smoothstep(-30.*PX,0.,d);ed*=ed;vec2 of=-n*ed*.052*vec2(R.y/R.x,1.);
@@ -101,7 +103,7 @@ void main(){
     float sh=smoothstep(.55,.0,abs(fract((l.x+l.y*.62)/(b.x*2.6)+.16)-.42));c+=vec3(1.,.90,.80)*sh*.018;
     c+=vec3(1.,.82,.60)*ml*.055+(h2(gl_FragCoord.xy)-.5)*.010;
     c+=vec3(1.,.90,.76)*rim*(.12+.42*up+.60*aim*ml+.30*pow(max(0.,sin(atan(l.y/b.y,l.x/b.x)-T*.35)),14.));c+=vec3(1.,.75,.5)*ed*.05;
-    a=in_*.985;float sd=box(l+vec2(0.,14.*PX),b,rad);o=vec4(c*in_,max(a,exp(-max(sd,0.)/(15.*PX))*.46*(1.-in_)*smoothstep(46.*PX,20.*PX,d)));
+    a=in_*.985;o=vec4(c*in_,a);
   }else if(k<1.5){ // 이름 칸
     float ed=smoothstep(-9.*PX,0.,d);vec2 of=-n*ed*ed*.016;vec3 f=bg(uv+of,2.6);float x=l.x/b.x*.5+.5,y=l.y/b.y*.5+.5;
     vec3 G=vec3(1.,.80,.46),K=mix(L,G,on);c=f*(.34+.12*hv)+vec3(.030,.034,.062);c+=K*(.055+.10*hv+.17*on)*pow(1.-x,1.5)+K*on*.055;
@@ -127,7 +129,7 @@ void main(){
     a=in_;float gw=exp(-max(d,0.)/(9.*PX))*(1.-in_)*(.34+.25*hv)*on*smoothstep(20.*PX,6.*PX,d);o=vec4(c*in_+vec3(1.,.68,.30)*gw,max(a,gw*.3));
   }
   o*=al;
-  if(DS>0.){vec2 g=gl_FragCoord.xy/PX;float z=uv.y*.80+fbm(g*.010)*.26+ns(g*.16)*.10+h2(floor(g*.45))*.16,t=DS*1.5-.10,kp=smoothstep(t-.02,t+.05,z),eg=exp(-abs(z-t-.02)*20.);o=o*kp+vec4(mix(vec3(1.,.55,.22),vec3(1.,.90,.66),eg)*eg*o.a*(.35+1.1*pow(h2(floor(g*.45)+3.),3.))*step(k,.5),0.);}
+  if(DS>0.){vec2 g=F/PX;float z=F.y/R.y*.80+fbm(g*.010)*.26+ns(g*.16)*.10+h2(floor(g*.45))*.16,t=DS*1.5-.10,kp=smoothstep(t-.02,t+.05,z),eg=exp(-abs(z-t-.02)*20.);o=o*kp+vec4(mix(vec3(1.,.55,.22),vec3(1.,.90,.66),eg)*eg*o.a*(.35+1.1*pow(h2(floor(g*.45)+3.),3.))*step(k,.5),0.);}
 }`;
 // ④ 창이 흩어진 빛 가루: 떠올라 하늘로
 const PV = TOP + `
@@ -142,16 +144,30 @@ const ease = (x) => (x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2), clamp = 
 
 // box: #np-login. at: 시험용으로 한 장면만 { t, go } · onDrop: 느려서 그만둘 때
 export function lgGL(box, { onDrop, at = null } = {}) {
-  const host = box.querySelector('.lg-sky'), cv = document.createElement('canvas'); cv.className = 'lg-cv'; cv.setAttribute('aria-hidden', 'true');
-  let gl; try { gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' }); } catch {} if (!gl || !host) return null;
-  const prog = (vs, fs) => { const P = gl.createProgram(); for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(P, s); } gl.linkProgram(P); return P; };
-  let P; try { P = [prog(VS, SCENE), prog(VS, SKY), prog(GV, GF), prog(PV, PF)]; for (const x of P) if (!gl.getProgramParameter(x, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(x).map((s) => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(x)); } catch (e) { console.warn('[lggl]', e); return null; }
-  const U = P.map((x) => new Proxy({}, { get: (o, n) => (n in o ? o[n] : (o[n] = gl.getUniformLocation(x, n))) }));
-  const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const inst = gl.createBuffer(), dust = gl.createBuffer(), ND = innerWidth < 700 ? 700 : 1700, dd = new Float32Array(ND * 4).map(() => Math.random()); gl.bindBuffer(gl.ARRAY_BUFFER, dust); gl.bufferData(gl.ARRAY_BUFFER, dd, gl.STATIC_DRAW);
-  const vao = (x, buf, at2, str) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, quad); const l = gl.getAttribLocation(x, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); if (buf) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); at2.forEach(([n, c, o]) => { const a = gl.getAttribLocation(x, n); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, c, gl.FLOAT, false, str, o); gl.vertexAttribDivisor(a, 1); }); } return v; };
-  const V = [vao(P[0]), vao(P[1]), vao(P[2], inst, [['a', 4, 0], ['b', 4, 16], ['c', 4, 32], ['d', 2, 48]], 56), vao(P[3], dust, [['s', 4, 0]], 16)];
+  const host = box.querySelector('.lg-sky'), cel = box.querySelector('.lg-card'), [cv, gv] = ['lg-cv', 'lg-gv'].map((c) => { const e = document.createElement('canvas'); e.className = c; e.setAttribute('aria-hidden', 'true'); return e; });
+  let gl, g2; const free = () => [gl, g2].forEach((x) => x?.getExtension('WEBGL_lose_context')?.loseContext());
+  try { const o = { antialias: false, depth: false, powerPreference: 'high-performance' }; gl = cv.getContext('webgl2', { ...o, alpha: false }); g2 = gl && gv.getContext('webgl2', { ...o, alpha: true, premultipliedAlpha: true }); } catch {} if (!g2 || !host || !cel) { free(); return null; }
+  const prog = (gl, vs, fs) => { const P = gl.createProgram(); for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(P, s); } gl.linkProgram(P); return P; };
+  const CX = [gl, gl, g2, gl]; let P; try { P = [prog(gl, VS, SCENE), prog(gl, VS, SKY), prog(g2, GV, GF), prog(gl, PV, PF)]; for (const [i, x] of P.entries()) { const gl = CX[i]; if (!gl.getProgramParameter(x, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(x).map((s) => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(x)); } } catch (e) { console.warn('[lggl]', e); free(); return null; }
+  const U = P.map((x, i) => new Proxy({}, { get: (o, n) => (n in o ? o[n] : (o[n] = CX[i].getUniformLocation(x, n))) }));
+  const [quad, quad2] = [gl, g2].map((gl) => { const q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); return q; });
+  const inst = g2.createBuffer(), dust = gl.createBuffer(), ND = innerWidth < 700 ? 700 : 1700, dd = new Float32Array(ND * 4).map(() => Math.random()); gl.bindBuffer(gl.ARRAY_BUFFER, dust); gl.bufferData(gl.ARRAY_BUFFER, dd, gl.STATIC_DRAW);
+  const vao = (x, buf, at2, str, gl = CX[0]) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl === g2 ? quad2 : quad); const l = gl.getAttribLocation(x, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); if (buf) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); at2.forEach(([n, c, o]) => { const a = gl.getAttribLocation(x, n); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, c, gl.FLOAT, false, str, o); gl.vertexAttribDivisor(a, 1); }); } return v; };
+  const V = [vao(P[0]), vao(P[1]), vao(P[2], inst, [['a', 4, 0], ['b', 4, 16], ['c', 4, 32], ['d', 2, 48]], 56, g2), vao(P[3], dust, [['s', 4, 0]], 16)];
   const hf = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')), tex = gl.createTexture(), fb = gl.createFramebuffer();
+  // 유리에 비칠 작은 풍경: 그려 두고(PBO) 다음 장면들에서 다 되었을 때 받아 온다(기다리느라 멈추지 않게)
+  const BW = 256, BH = 160, bt = gl.createTexture(), bf = gl.createFramebuffer(), pb = gl.createBuffer(), bd = new Uint8Array(BW * BH * 4), t2 = g2.createTexture(); let fence = null, bn = 0;
+  gl.bindTexture(gl.TEXTURE_2D, bt); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, BW, BH); gl.bindFramebuffer(gl.FRAMEBUFFER, bf); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, bt, 0);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); gl.bufferData(gl.PIXEL_PACK_BUFFER, bd.length, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  g2.bindTexture(g2.TEXTURE_2D, t2); g2.texStorage2D(g2.TEXTURE_2D, 9, g2.RGBA8, BW, BH); for (const [k, v] of [[g2.TEXTURE_MIN_FILTER, g2.LINEAR_MIPMAP_LINEAR], [g2.TEXTURE_MAG_FILTER, g2.LINEAR], [g2.TEXTURE_WRAP_S, g2.CLAMP_TO_EDGE], [g2.TEXTURE_WRAP_T, g2.CLAMP_TO_EDGE]]) g2.texParameteri(g2.TEXTURE_2D, k, v);
+  const take = () => { g2.texSubImage2D(g2.TEXTURE_2D, 0, 0, 0, BW, BH, g2.RGBA, g2.UNSIGNED_BYTE, bd); g2.generateMipmap(g2.TEXTURE_2D); };
+  function back(wait) { // 풍경 프로그램·값이 이미 걸린 상태에서 부른다
+    if (fence) { const r = gl.clientWaitSync(fence, 0, 0); if (r === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(fence); fence = null; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, bd); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); take(); }
+    if (!wait && bn++ % 4) return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bf); gl.viewport(0, 0, BW, BH); gl.uniform2f(U[0].R, BW, (BW * h) / w); gl.uniform1f(U[0].YS, (h / w) * (BW / BH)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (wait) { gl.readPixels(0, 0, BW, BH, gl.RGBA, gl.UNSIGNED_BYTE, bd); return take(); }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); gl.readPixels(0, 0, BW, BH, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+  }
   let q = 1, w = 0, h = 0, sw = 0, sh = 0, px = 1; // q: 느리면 낮추는 해상도 배율
   const size = () => {
     const W = innerWidth, H = innerHeight; px = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3e6 / (W * H))) * q; w = cv.width = Math.round(W * px); h = cv.height = Math.round(H * px);
@@ -163,11 +179,11 @@ export function lgGL(box, { onDrop, at = null } = {}) {
   size();
   // 유리 조각 모으기: 화면 요소의 위치·상태를 읽는다(눌림·골라짐은 부드럽게 따라감)
   const st = new WeakMap(), LN = Object.keys(LANE_COLOR), mouse = [innerWidth * 0.5, innerHeight * 0.2], tgt = [...mouse];
-  let gone = 0, card = [0, 0, 0, 0];
+  let card = [0, 0, 0, 0], pg = 1, first = true, ob = null;
   const soft = (e, on, hv, k) => { const s = st.get(e) || { on, hv, seed: Math.random() }; s.on += (on - s.on) * k; s.hv += (hv - s.hv) * k; st.set(e, s); return s; };
   function collect(k) {
-    const out = [], add = (e, kind, col, on, hv, al, rad, ic = 0) => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.bottom < -40 || r.top > innerHeight + 40) return; const s = soft(e, on, hv, k); out.push((r.left + r.width / 2) * px, h - (r.top + r.height / 2) * px, (r.width / 2) * px, (r.height / 2) * px, ...col, kind, s.on, s.hv, al, s.seed, rad * px, ic); };
-    const c = box.querySelector('.lg-card'); if (!c) return out; add(c, 0, [1, 1, 1], 0, 0, 1, 20); card = out.slice(0, 4);
+    const out = [], add = (e, kind, col, on, hv, al, rad, ic = 0) => { const r = e.getBoundingClientRect(); if (r.width < 2) return; const s = soft(e, on, hv, k); out.push((r.left + r.width / 2) * pg, (innerHeight - r.top - r.height / 2) * pg, (r.width / 2) * pg, (r.height / 2) * pg, ...col, kind, s.on, s.hv, al, s.seed, rad * pg, ic); };
+    const c = box.querySelector('.lg-card'); if (!c) return out; add(c, 0, [1, 1, 1], 0, 0, 1, 20); card = out.slice(0, 4).map((v) => (v / pg) * px);
     const ic = [];
     c.querySelectorAll('.lg-names [data-lg]').forEach((b) => { const l = b.closest('.lg-ln').dataset.l, on = +b.classList.contains('on'), hv = +(b.matches(':hover') || b.matches(':focus-visible')), co = hex(LANE_COLOR[l]); add(b, 1, co, on, hv, 1, 13); ic.push([b.querySelector('.lg-man'), co, on, hv, LN.indexOf(l)]); });
     ic.forEach(([e, co, on, hv, i]) => e && add(e, 2, co, on, hv, 1, 11, i));
@@ -176,27 +192,38 @@ export function lgGL(box, { onDrop, at = null } = {}) {
     const go = c.querySelector('.lg-go'); add(go, 4, [1, 1, 1], +!go.disabled || +go.classList.contains('wait'), +(go.matches(':hover') && !go.disabled), 1, 13);
     return out;
   }
+  // 창 안의 유리. 캔버스 크기는 창이 커지거나 줄 때만 바꾼다(휴대폰 긴 창도 160만 칸까지)
+  function glass(t, ds, k) {
+    const cr = gv.getBoundingClientRect(), W = cr.width, H = cr.height; if (W < 2) return;
+    pg = Math.min(devicePixelRatio || 1, 2, Math.sqrt(1.6e6 / (W * H))) * q; const cw = Math.round(W * pg), ch = Math.round(H * pg); if (gv.width !== cw || gv.height !== ch) { gv.width = cw; gv.height = ch; }
+    const a = collect(k), O = [cr.left * pg, (innerHeight - cr.bottom) * pg], e = ob ? k * 0.45 : 1; ob ||= [...O]; ob = ob.map((v, i) => v + (O[i] - v) * e); // 비치는 풍경은 스크롤이 끝난 뒤 부드럽게 제자리로
+    mouse[0] += (tgt[0] - mouse[0]) * 0.14 * k; mouse[1] += (tgt[1] - mouse[1]) * 0.14 * k;
+    const u = U[2]; g2.useProgram(P[2]); g2.bindVertexArray(V[2]); g2.bindBuffer(g2.ARRAY_BUFFER, inst); g2.bufferData(g2.ARRAY_BUFFER, new Float32Array(a), g2.DYNAMIC_DRAW); g2.viewport(0, 0, cw, ch); g2.clearColor(0, 0, 0, 0); g2.clear(g2.COLOR_BUFFER_BIT);
+    g2.uniform1f(u.T, t); g2.uniform2f(u.R, innerWidth * pg, innerHeight * pg); g2.uniform2f(u.RC, cw, ch); g2.uniform2f(u.O, ...O); g2.uniform2f(u.OB, ...ob); g2.uniform2f(u.M, mouse[0] * pg, (innerHeight - mouse[1]) * pg); g2.uniform1f(u.DS, ds); g2.uniform1f(u.PX, pg);
+    g2.enable(g2.BLEND); g2.blendFunc(g2.ONE, g2.ONE_MINUS_SRC_ALPHA); g2.drawArraysInstanced(g2.TRIANGLE_STRIP, 0, 4, a.length / 14);
+  }
   function draw(t, g, k = 1) { // t: 흐른 시간 · g: 입장 뒤 시간(-1이면 아직)
     const [r0, r1] = LG_RISE, u = clamp((g - r0) / (r1 - r0)), H = g < 0 ? 0 : ease(u), W = g < 0 ? 0 : clamp((ease(clamp(u + 0.012)) - ease(clamp(u - 0.012))) / 0.024 / 4) ** 1.5;
     const uni = (i, a, b) => { gl.useProgram(P[i]); gl.uniform1f(U[i].T, t); gl.uniform1f(U[i].H, H); gl.uniform1f(U[i].W, W); gl.uniform2f(U[i].R, a, b); gl.bindVertexArray(V[i]); };
-    gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, sw, sh); uni(0, sw, sh); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, sw, sh); uni(0, sw, sh); gl.uniform1f(U[0].YS, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); if (g < 0.9) back(first); first = false;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, tex); if (g < 1) gl.generateMipmap(gl.TEXTURE_2D); else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.viewport(0, 0, w, h); uni(1, w, h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.enable(gl.BLEND);
     const ds = g < 0 ? 0 : clamp(g / 0.85);
-    if (ds < 1) { const a = collect(k); mouse[0] += (tgt[0] - mouse[0]) * 0.14 * k; mouse[1] += (tgt[1] - mouse[1]) * 0.14 * k; if (a.length) { gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); uni(2, w, h); gl.uniform2f(U[2].M, mouse[0] * px, h - mouse[1] * px); gl.uniform1f(U[2].DS, ds); gl.uniform1f(U[2].PX, px); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, a.length / 14); } }
+    if (ds < 1) glass(t, ds, k); else if (gv.isConnected) gv.remove();
+    gl.enable(gl.BLEND);
     if (g >= 0 && g < 3.6) { uni(3, w, h); gl.uniform4f(U[3].Q, ...card); gl.uniform1f(U[3].G, g); gl.uniform1f(U[3].PX, px); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ND); }
   }
-  host.append(cv);
-  let t0 = performance.now(), last = 0, raf = 0, goAt = 0, slow = 0, n = 0, dead = false;
-  const mv = (e) => { tgt[0] = e.clientX; tgt[1] = e.clientY; }, rs = () => { size(); if (at) draw(at.t, at.go); };
-  const stop = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); removeEventListener('pointermove', mv); removeEventListener('resize', rs); cv.remove(); gl.getExtension('WEBGL_lose_context')?.loseContext(); };
+  host.append(cv); cel.prepend(gv);
+  let t0 = performance.now(), last = 0, raf = 0, goAt = 0, slow = 0, n = 0, scAt = -1e4, dead = false;
+  const mv = (e) => { tgt[0] = e.clientX; tgt[1] = e.clientY; }, sc = () => { scAt = performance.now(); }, rs = () => { if (Math.round(innerWidth * px) === w && Math.round(innerHeight * px) === h) return; size(); at ? draw(at.t, at.go) : !goAt && draw((performance.now() - t0) / 1000, -1); }; // 크기를 바꾸면 캔버스가 비므로 바로 다시 그린다(깜빡임 방지)
+  const stop = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); removeEventListener('pointermove', mv); removeEventListener('resize', rs); removeEventListener('scroll', sc, true); cv.remove(); gv.remove(); free(); };
   addEventListener('resize', rs);
-  if (at) { collect(1); draw(at.t, at.go); box.classList.add('gl'); return { stop, draw }; }
-  addEventListener('pointermove', mv, { passive: true });
+  if (at) { glass(at.t, 0, 1); draw(at.t, at.go); box.classList.add('gl'); return { stop, draw }; }
+  addEventListener('pointermove', mv, { passive: true }); addEventListener('scroll', sc, { passive: true, capture: true });
   const loop = (now) => {
     if (dead) return; if (!cv.isConnected) return stop();
     raf = requestAnimationFrame(loop);
+    if (!goAt && now - scAt < 140) { last = now; return; } // 스크롤하는 동안은 쉰다: 브라우저가 창을 통째로 밀기만 하면 되므로 부드럽다
     const dt = now - last, away = !goAt && !document.hasFocus(); if (!goAt && dt < (away ? 95 : 30)) return; last = now; // 기다리는 동안은 1초에 30장, 다른 창(게임)을 보고 있으면 10장이면 충분
     const lag = goAt ? 30 : 52; if (n++ > 3 && dt < 1000 && !away) { slow = dt > lag ? slow + 1 : Math.max(0, slow - 0.6); if (slow > 6) { slow = 0; if (q > 0.45) { q *= 0.72; size(); } else if (!goAt && dt > (window.NP_LGMAX ?? 110)) { stop(); box.classList.remove('gl'); onDrop?.(); return; } } }
     draw((now - t0) / 1000, goAt ? (now - goAt) / 1000 : -1, clamp(dt / 90));

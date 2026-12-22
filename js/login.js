@@ -121,7 +121,7 @@ async function show() {
       setTimeout(() => { sky?.stop(); box.remove(); document.body.classList.remove('np-arrive'); }, gl ? LG_END * 1000 : 3950);
     };
     form();
-    if (!quiet() && !low) requestAnimationFrame(() => { if (box.isConnected && !box.classList.contains('go')) sky = lgGL(box); });
+    if (!quiet() && !low) requestAnimationFrame(() => { if (box.isConnected && !box.classList.contains('go') && !(sky = lgGL(box, { onDrop: () => box.classList.add('low') }))) box.classList.add('low'); }); else box.classList.add('low');
   });
 }
 const inner = () => document.querySelector('#np-login .lg-in');
