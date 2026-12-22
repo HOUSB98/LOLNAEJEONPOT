@@ -25,7 +25,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   { const c = await A.evaluate(() => { const m = document.getElementById('main'), cs = getComputedStyle(m); return [cs.getPropertyValue('--blue').trim(), cs.getPropertyValue('--red').trim(), document.querySelectorAll('.arena>.mtfx .mt-sun').length]; });
     ok(/ffd96b|255, 217, 107/i.test(c[0]) && /ffab6e|255, 171, 110/i.test(c[1]) && c[2] > 0, '우세 색(연노랑·연주황)·햇살 입자 ' + JSON.stringify(c)); }
   // 관리 화면 설정(meta/settings.mtClose·mtChal)으로 문턱 바꾸기: 접전 20점 이하로 → 15점 차가 접전
-  be.write('meta', 'settings', { ...(be.db.meta.settings || {}), mtClose: 20, mtChal: 40, mtSm: 50 }); await A.waitForTimeout(1500);
+  be.write('meta', 'settings', { ...(be.db.meta.settings || {}), mtClose: 20, mtChal: 40, mtSm: 50 }); await A.waitForFunction(() => document.getElementById('main').dataset.mt === 'close', null, { timeout: 6000 }).catch(() => {}); await A.waitForTimeout(300);
   s = await st(); ok(s.mt === 'close', '설정에서 접전 문턱 20점 → 15점 차도 접전');
   be.write('meta', 'settings', { ...(be.db.meta.settings || {}), mtClose: 0, mtChal: 0 }); await A.waitForTimeout(1500);
   s = await st(); ok(s.mt === 'lead', '설정을 비우면 기본값(7.5·25)');
