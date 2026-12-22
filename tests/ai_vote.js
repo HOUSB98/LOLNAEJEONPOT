@@ -1,10 +1,11 @@
 // AI 추천 투표(2026-12-18, js/aivote.js): 팀 구성하기 'AI 추천' → 접속자 모두(팀 구성·다른 화면·휴대폰)에게 같은 투표 창 · 기준 카드 4장 ·
 // 익명 표 수 · 연 사람만 확정(45초가 지나면 가장 많이 고른 기준) · 확정되면 모두 같은 시각에 창이 닫히고 팀 구성하기로 + 색감 효과 · 기준 연결선.
+// (4명의 화면을 그래픽카드 없는 한 서버에서 동시에 그리면 늦어지므로 WebGL 연출은 끄고 투표·시각 맞춤만 본다. WebGL 연출은 today_gl.js)
 // 기준을 고르기 전(라인 지원으로 막 들어온 라인업)에는 색감 효과·연결선 없음. 관리 화면의 'AI 팀 나누기 기준'은 없앰. 연 사람의 취소
 const { chromium } = require('playwright'); const { makeSeed, client, open, Backend, device } = require('./harness');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 (async () => {
-  const b = await chromium.launch(); const seed = await makeSeed(b);
+  const b = await chromium.launch({ args: ['--disable-3d-apis'] }); const seed = await makeSeed(b);
   const sc = { a1: { adc: 40 }, a2: { adc: 20 }, u1: { sup: 40 }, u2: { sup: 22 }, t1: { top: 30 }, t2: { top: 10 }, j1: { jg: 25 }, j2: { jg: 24 }, m1: { mid: 20 }, m2: { mid: 30 } };
   for (const [id, s] of Object.entries(sc)) seed.players.push({ id, name: '선수' + id, scores: { top: 10, jg: 10, mid: 10, adc: 10, sup: 10, ...s }, mainLane: 'top' });
   const be = new Backend(); for (const [c, d] of Object.entries(seed)) be.seed(c, d);

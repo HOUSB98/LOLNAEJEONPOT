@@ -421,6 +421,8 @@ html.rm .orc *,html.rm .orc::after{animation:none!important}
 .mtin{position:absolute;left:50%;top:50%;width:0;height:0;z-index:6;pointer-events:none;display:none}
 .arena.mt-in .mtin{display:block}
 .mtin>*{position:absolute;left:0;top:0}
+/* WebGL 연출(today.js glIntro) 위에 띄우는 한자: 화면에 고정, 부딪힘이 1.25초라 CSS 연출(0.9초)보다 0.35초 늦게 */
+.arena.mt-gl .mtin{display:none}.mtin.mtgl-t{display:block;position:fixed;z-index:41}
 .mti-a,.mti-b{display:grid;place-items:center;width:100px;height:100px;margin:-50px 0 0 -50px;font:400 84px/1 "Ma Shan Zheng","Song Myung",serif;opacity:0}
 .mti-a{color:var(--mta);text-shadow:0 0 18px var(--mta),0 0 42px var(--mtg);animation:mtia 2.5s both}
 .mti-b{color:var(--mtb);text-shadow:0 0 18px var(--mtb),0 0 42px var(--mtg);animation:mtib 2.5s both}
@@ -450,6 +452,7 @@ html.rm .orc *,html.rm .orc::after{animation:none!important}
 .mt-chal .mti-t b{background:linear-gradient(180deg,#fffaf0,#efc35e 58%,#9a6a1c);-webkit-background-clip:text;background-clip:text}
 .mt-lead .mti-t b{background:linear-gradient(90deg,#ffe58f,#fff8e6 50%,#ffbf86);-webkit-background-clip:text;background-clip:text}
 .mti-t small{font:700 13px var(--sans);letter-spacing:.32em;text-indent:.32em;color:var(--mtc2)}
+.mtgl-t .mti-a,.mtgl-t .mti-b{animation-delay:.35s}.mtgl-t .mti-t{animation-delay:1.5s}
 @keyframes mttxt{0%{opacity:0;transform:translate(-50%,-50%) scale(1.9)}7%{opacity:1;transform:translate(-50%,-50%) scale(.94)}12%{transform:translate(-50%,-50%) scale(1)}82%{opacity:1;transform:translate(-50%,-50%) scale(1.02)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.06)}}
 @media (max-width:860px){.mti-a,.mti-b{font-size:60px;width:72px;height:72px;margin:-36px 0 0 -36px}.mti-t b{font-size:50px}.mti-t small{font-size:11px}.mti-flash{width:180px;height:180px;margin:-90px 0 0 -90px}.mti-ring{width:120px;height:120px;margin:-60px 0 0 -60px}.mt-tag{font-size:11px;padding:2px 9px 2px 7px}.mt-tag em{font-size:15px}.mt-rip{width:130px;height:130px;margin:-65px 0 0 -65px}}
 @media (max-width:600px){.mt-petal:nth-child(n+9),.mt-spark:nth-child(n+8),.mt-mist:nth-of-type(3),.mt-ember:nth-child(n+10),.mt-sun:nth-child(n+16),.mt-ray:nth-child(n+5),.mt-mote:nth-child(n+12){display:none}}
