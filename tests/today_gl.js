@@ -12,7 +12,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const st = (P) => P.evaluate(() => ({ cv: [...document.querySelectorAll('body>canvas')].filter((c) => c.style.zIndex === '40').length, t: document.querySelector('.mtgl-t .mti-t b')?.textContent || '', css: document.querySelectorAll('.mt-cine').length, mt: document.getElementById('main').dataset.mt || '', inn: !!document.querySelector('.arena.mt-in') }));
   const A = await mk('A', '0', () => { window.NP_GLMIN = 0; }); // 시험 서버엔 그래픽카드가 없어 느리므로 'CSS로 바꾸기' 기준을 끔
   for (const [k, x, t] of [['even', 'q0', '均衡'], ['close', 'z1', '接戰'], ['lead', 'z3', '優勢'], ['chal', 'z2', '挑戰']]) {
-    await set(A, x); await A.waitForSelector('.mtgl-t', { state: 'attached' }); const s = await st(A);
+    await set(A, x); await A.waitForSelector('.mtgl-t.mt-' + k, { state: 'attached' }); const s = await st(A);
     ok(s.cv === 1 && s.t === t && !s.css && s.inn, `${k}: WebGL 캔버스 1개 · 한자 ${s.t} · CSS 연출은 안 겹침`);
     await A.waitForFunction((k) => document.getElementById('main').dataset.mt === k, k, { timeout: 4000 }); ok((await st(A)).cv === 1, `${k}: 연출 중에 팀 색이 바뀜`);
     if (k === 'even' || k === 'chal') { await A.waitForFunction(() => !document.querySelector('.arena.mt-in'), null, { timeout: 15000 }); const e = await st(A); ok(!e.cv && !e.t && e.mt === k, `${k}: 끝나면 캔버스·한자 남지 않음, 색은 유지`); } // 나머지는 연출 중에 다음 단계로(앞 연출이 정리되는지)

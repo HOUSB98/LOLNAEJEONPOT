@@ -347,6 +347,8 @@ export function setLite(on, save = true) {
 function softGpu() {
   try { const g = document.createElement('canvas').getContext('webgl'); if (!g) return true; const x = g.getExtension('WEBGL_debug_renderer_info'); const r = x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(r); } catch { return false; }
 }
+// 로그인 창은 initPerf보다 먼저 뜨므로(js/login.js) 저장된 선택과 기기 사양을 직접 본다: 1 = 가벼운 모드를 켜 둔 기기, 2 = 자동으로 가벼워질 기기, 0 = 보통
+export const liteStart = () => { const p = localStorage.getItem(LITE_KEY); return p ? +(p === '1') : (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || softGpu() ? 2 : 0; };
 function initPerf() {
   const pref = localStorage.getItem(LITE_KEY);
   if (pref) setLite(pref === '1', false);

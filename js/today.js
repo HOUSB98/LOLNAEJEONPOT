@@ -453,21 +453,24 @@ function glIntro(a, k) {
   const r = a.querySelector('.wring')?.getBoundingClientRect(), src = a.querySelector('.mtin');
   if (!r || !src || MT.slow || document.body.classList.contains('lite') || document.visibilityState !== 'visible' || r.bottom < 0 || r.top > innerHeight) return null;
   const x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const g = mtgl({ k, x, y, onEnd: (q) => { if (q.n > 20 && q.fps < (window.NP_GLMIN ?? 22) && document.visibilityState === 'visible') MT.slow = true; } }); // 해상도를 낮춰도 끊기면 새로 고칠 때까지 CSS 연출
+  const sum = (s) => LANES.reduce((n, l, i) => n + (+S.st.P[D()[s][i]]?.p.scores?.[l] || 0), 0), df = sum('blue') - sum('red'); // 점수 차 → 앞서는 팀 쪽 빛·불길이 더 크고 상대 쪽으로 밀고 들어감
+  const adv = k === 'even' ? 0 : Math.sign(df) * (k === 'close' ? 0.15 : 0.3 + 0.7 * Math.min(1, Math.abs(df) / 35));
+  const teams = ['blue', 'red'].map((s) => { const q = [...a.querySelectorAll(`.sb.${s},.slot.${s},.lb-box.${s}`)].map((e) => e.getBoundingClientRect()), l = Math.min(...q.map((r) => r.left)), t = Math.min(...q.map((r) => r.top)); return { left: l, top: t, width: Math.max(...q.map((r) => r.right)) - l, height: Math.max(...q.map((r) => r.bottom)) - t }; }); // 여운이 흘러들 두 팀 칸
+  const g = mtgl({ k, x, y, adv, teams, onEnd: (q) => { if (q.n > 20 && q.fps < (window.NP_GLMIN ?? 22) && document.visibilityState === 'visible') MT.slow = true; } }); // 해상도를 낮춰도 끊기면 새로 고칠 때까지 CSS 연출
   if (!g) { MT.slow = true; return null; }
   const c = getComputedStyle(src), t = document.createElement('div'); t.className = `mtin mtgl-t mt-${k}`; t.setAttribute('aria-hidden', 'true');
-  t.style.cssText = `left:${x}px;top:${y}px;--mta:${c.getPropertyValue('--mta')};--mtb:${c.getPropertyValue('--mtb')}`;
+  t.style.cssText = `--hd:${GL_HIT[k]}s;left:${x}px;top:${y}px;--mta:${c.getPropertyValue('--mta')};--mtb:${c.getPropertyValue('--mtb')}`;
   src.querySelectorAll('.mti-a,.mti-b,.mti-t').forEach((e) => t.append(e.cloneNode(true))); document.body.append(t);
   return g;
 }
 addEventListener('hashchange', () => { if (!/^#\/today/.test(location.hash) && document.querySelector('.mt-sky,.mtgl-t')) { clearTimeout(MT.t); clearTimeout(MT.h); cineOff(); } }); // 연출 중에 다른 화면으로 가면 바로 치운다
 function mtIntro(a, k, snd) {
-  clearTimeout(MT.t); a.classList.remove('mt-in', 'mt-gl'); MT.endAt = performance.now() + GL_LEN * 1000 + 50;
+  clearTimeout(MT.t); a.classList.remove('mt-in', 'mt-gl'); MT.endAt = performance.now() + GL_LEN[k] * 1000 + 50;
   if (NP_RM()) { MT.endAt = 0; mtApply(k, false); return; }
   requestAnimationFrame(() => {
     if (!a.isConnected || MT.k !== k) return;
     cineOff(); MT.gl = glIntro(a, k);
-    const gl = !!MT.gl, hit = gl ? GL_HIT * 1000 : MT_HIT, len = gl ? GL_LEN * 1000 : MT_LEN; MT.endAt = performance.now() + len + 50;
+    const gl = !!MT.gl, hit = gl ? GL_HIT[k] * 1000 : MT_HIT, len = gl ? GL_LEN[k] * 1000 : MT_LEN; MT.endAt = performance.now() + len + 50;
     if (snd && !mtMuted() && document.visibilityState === 'visible') setTimeout(() => mtSound(k, hit), 0);
     a.classList.toggle('mt-gl', gl); void a.offsetWidth; a.classList.add('mt-in'); // 연출 칸은 단계마다 새로 그려지므로 처음부터 재생
     const wy = gl ? '' : cine(a, k);
@@ -495,6 +498,7 @@ function mtSound(k, hit = MT_HIT) {
       tone(659, 0.55, 3.2, 'sine', 0.06); tone(988, 0.56, 2.6, 'sine', 0.03); tone(1318, 0.58, 2, 'sine', 0.015);
     } else if (k === 'close') { // 정마대전 그대로: 바람 → 굉음 + 징 → 맑은 종(정파)·낮은 울림(마교)
       noise(0, 0.5, 400, 2600, 0.12); tone(120, 0.5, 0.7, 'sine', 0.42, 38); tone(70, 0.5, 0.5, 'triangle', 0.2, 34); noise(0.5, 0.25, 1800, 300, 0.2);
+      if (hit > MT_HIT) [0.75, 1.0, 1.29, 1.57].forEach((s, i) => { tone(95 + i * 14, 0.54 + s - hit / 1000, 0.22, 'triangle', 0.13, 52); noise(0.54 + s - hit / 1000, 0.12, 900, 2400, 0.07); }); // 맞붙어 밀고 밀리는 소리(WebGL 연출)
       [1, 1.48, 2.1, 2.57, 3.12].forEach((m, i) => tone(92 * m, 0.52 + i * 0.004, 2.4 - i * 0.35, 'sine', 0.13 / (1 + i * 0.7)));
       tone(1318, 0.78, 1.1, 'sine', 0.045); tone(1976, 0.9, 0.9, 'sine', 0.03); tone(110, 0.8, 1.4, 'sawtooth', 0.025, 82);
     } else if (k === 'lead') { // 우세: 부드러운 바람 → 따뜻한 맞닿음 → 밝은 장조 화음이 햇살처럼 퍼짐

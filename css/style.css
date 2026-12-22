@@ -2070,6 +2070,17 @@ body.np-arrive #main,body.np-arrive #side,body.np-arrive #tabbar{animation:lgArr
 #splash.dusk::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16vh;background:#06070c;clip-path:polygon(0 52%,27% 50%,57% 28%,87% 57%,100% 45%,100% 100%,0 100%)}
 body.lite .lg-sx,body.lite .lg-glow,body.lite .lg-card{animation:none!important}
 /* 움직임 줄이기(html.rm: 기기 설정이 켜져 있고 사이트에서 가벼운 모드를 직접 끄지 않은 경우, index.html) */
+/* WebGL(lggl.js, .gl): 풍경과 유리는 캔버스가 그리므로 CSS 하늘·칸 바탕·테두리는 비우고 글자만 남긴다 */
+.lg-cv{position:absolute;inset:0;width:100%;height:100%;animation:lgFade .5s ease-out both}
+.np-login.gl .lg-world,.np-login.gl .lg-far{visibility:hidden;transition:visibility 0s 1s;animation:none!important}.np-login.gl .lg-sx,.np-login.gl .lg-glow{animation:none}
+.np-login.gl>.panel.lg-card{background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}.np-login.gl .lg-card::before{display:none}
+.np-login.gl .lg-card h1{text-shadow:0 1px 14px rgba(0,0,0,.45)}.np-login.gl .lg-lb,.np-login.gl .lg-fd>label{color:#c3c4d0}.np-login.gl .lg-foot{color:#a3a6b5;border-top-color:rgba(255,255,255,.10)}.np-login.gl .lg-lh small{color:rgba(255,255,255,.55)}
+.np-login.gl .lg-card .lg-names button,.np-login.gl .lg-card .lg-names button.on,.np-login.gl .lg-card .lg-names button:hover,.np-login.gl .lg-card .lg-names button:focus-visible{background:none;border-color:transparent;box-shadow:none}.np-login.gl .lg-card .lg-names button::before{display:none}.np-login.gl .lg-card .lg-names button b{color:#f3f1ec;text-shadow:0 1px 6px rgba(0,0,0,.5)}.np-login.gl .lg-card .lg-names button.on b{color:#ffe9ba}
+.np-login.gl .lg-man,.np-login.gl .lg-card .lg-names button.on .lg-man,.np-login.gl .lg-card .lg-names button:hover .lg-man{background:none;border-color:transparent}.np-login.gl .lg-man svg{visibility:hidden}
+.np-login.gl .lg-inp,.np-login.gl .lg-inp:hover,.np-login.gl .lg-inp:focus{background:none;border-color:transparent;box-shadow:none}.np-login.gl .lg-inp::placeholder{color:#a0a4b3}.np-login.gl .lg-pin.off{opacity:.75}
+.np-login.gl .lg-go,.np-login.gl .lg-go:hover,.np-login.gl .lg-go:disabled{background:none;border-color:transparent;box-shadow:none;filter:none}.np-login.gl .lg-go:disabled{color:rgba(255,255,255,.55)}
+.np-login.gl.go .lg-card{animation:none}.np-login.gl.go .lg-in{animation:lgOut .32s ease-out both}@keyframes lgOut{to{opacity:0}}
+@media (min-width:601px){.np-login.gl .lg-man{width:40px;height:40px}}
 html.rm .lg-sx,html.rm .lg-glow,html.rm .lg-card,html.rm .lg-world,html.rm .lg-far{animation:none!important}
 
 @media (max-width:980px) and (min-width:601px){.lg-card .lg-names{grid-template-columns:repeat(3,minmax(0,1fr))}}
