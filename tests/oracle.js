@@ -28,9 +28,23 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   ok(m1.p1 > 0.6 && m1.p2 < 0.4, `점수는 같아도 q0 팀 예상 승률이 높음: 블루 ${Math.round(m1.p1 * 100)}% · 진영 바꾸면 블루 ${Math.round(m1.p2 * 100)}%`);
   ok(m1.hit > m1.bh, `앞 경기만 보고 맞히기: 엔진 ${m1.hit}/${m1.hn} > 라인 점수만 ${m1.bh}`);
   ok(m1.why.some((w) => w.t === '선수 실력' && w.v > 5), '승률 근거에 선수 실력 +%p ' + JSON.stringify(m1.why));
-  ok(m1.plan.some((t) => /후반 캐리는 선수ㄱ/.test(t)), '블루 플랜: 피해 비중 큰 선수ㄱ(q0)이 캐리 ' + m1.plan.join(' / '));
-  ok(m1.plan.some((t) => /^중반 시야 싸움 우위/.test(t)), '블루 플랜: 시야 높은 선수ㄹ(q3) 덕에 시야 우위');
-  ok(m1.red.some((t) => /^주의 선수ㅂ/.test(t)), '레드 플랜: 데스 많은 선수ㅂ(q5) 주의 ' + m1.red.join(' / '));
+  ok(m1.plan.some((t) => /^후반 골드 1순위는 탑 선수ㄱ/.test(t)), '블루: 탑인데 피해 비중이 탑 평균보다 뚜렷하게 큰 선수ㄱ(q0)이 골드 1순위 ' + m1.plan.join(' / '));
+  ok(m1.plan.some((t) => /^중반 시야 기록이 상대보다 좋아요/.test(t)), '블루: 시야 높은 선수ㄹ(q3) 덕에 시야 우위');
+  ok(m1.red.some((t) => /^위험 탑 선수ㅂ/.test(t)), '레드: 데스 많은 선수ㅂ(q5) 위험 ' + m1.red.join(' / '));
+  // 1-2) 라인별 기준(2026-12-22): 딜을 아무리 잘 넣어도 서폿에게 골드를 몰아주라고 하지 않는다. 다섯 자리를 모두 돌려 보며 확인
+  const lane = await A.evaluate(async () => { const { S } = await import('/js/core.js'); const { oracleRead, oracleModel } = await import('/js/oracle.js'); const { evalLineup } = await import('/js/stats.js'); const { champType, ROLE, RPS, carries } = await import('/js/roles.js');
+    const R = ['q5', 'q6', 'q7', 'q8', 'q9'], read = (B, champs) => oracleRead(S.st, { blue: B, red: R, ai: '', champs }, evalLineup(B, R, S.st)).blue;
+    const sup = read(['q1', 'q2', 'q3', 'q4', 'q0']), txt = (x) => x.list.map((l) => l.t).join(' ');
+    let bad = 0, n = 0; const P = Array.from({ length: 12 }, (_, i) => 'q' + i);
+    for (let k = 0; k < 300; k++) { const a = [...P].sort((x, y) => ((x.charCodeAt(1) * 31 + k * 17 + x.length * 7) % 13) - ((y.charCodeAt(1) * 31 + k * 17 + y.length * 7) % 13)), x = oracleRead(S.st, { blue: a.slice(0, 5), red: a.slice(5, 10), ai: '' }, evalLineup(a.slice(0, 5), a.slice(5, 10), S.st)); for (const t of [x.blue, x.red]) { n++; if (t.carry.l === 'sup' || /순위는 서폿/.test(txt(t))) bad++; } }
+    const E = ['', '', '', '', ''], ap = read(['q1', 'q2', 'q3', 'q4', 'q0'], { blue: ['모데카이저', '릴리아', '아리', '직스', '룰루'], red: E });
+    return { supCarry: sup.carry, supTxt: txt(sup), supTy: sup.lanes[4].ty, supLane: sup.lanes.length, bad, n, none: carries(oracleModel(S.st).role, ['z1', 'z2', 'z3', 'z4', 'z5'], [0, 0, 0, 0, 0], 5).map((x) => x.l),
+      ty: ['레오나', '룰루', '럭스', '쓰레쉬'].map((c) => champType('sup', c)), gold: ROLE.sup.gold, champs: Object.keys(RPS.c).length, ap: ap.list.find((l) => l.k === '위험')?.t, apTy: ap.lanes[4].ty.name }; });
+  ok(lane.supCarry.l !== 'sup' && /원딜|미드/.test(lane.supTxt) && lane.supTy.k === 'poke' && /원딜에게 양보/.test(lane.supTy.t), `딜 1등 선수ㄱ을 서폿에 두면: 골드 1순위는 ${lane.supCarry.l}, 서폿 유형은 '${lane.supTy.name}'`);
+  ok(lane.bad === 0 && lane.gold === 5, `라인업 ${lane.n}팀: 서폿이 골드 순위에 오른 적 ${lane.bad}번`);
+  ok(lane.none.join() === 'adc,mid,top', `기록이 없는 선수들: 역할 기준 순서대로 ${lane.none.join(' → ')} (정글·서폿 제외)`);
+  ok(lane.ty.join() === 'eng,util,poke,eng' && lane.apTy === '보호형', `서폿 챔피언 유형: 레오나·룰루·럭스·쓰레쉬 → ${lane.ty.join('·')}`);
+  ok(/마법 쪽으로 몰려요/.test(lane.ap || ''), '챔피언 다섯이 모두 마법 피해 → 구성 경고: ' + lane.ap);
   // 기록이 운뿐이면(무작위 결과) 보정은 꺼진 채
   const m2 = await A.evaluate(async () => { const { S } = await import('/js/core.js'); const { oracleModel } = await import('/js/oracle.js');
     let r = 3; const rnd = () => ((r = (r * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -49,6 +63,8 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const mtEnd = (() => { let s = -1; for (const [k, t] of ev) { if (k.includes('mt')) s = 0; else if (s === 0) return t; } return null; })(), runAt = ev.find(([k]) => k.includes('run'))?.[1], doneAt = ev.find(([k]) => k.includes('done'))?.[1];
   ok(mtEnd !== null && runAt >= mtEnd && runAt - mtEnd < 1200 && doneAt > runAt, `색감 효과 끝(${mtEnd}ms) → 터미널 시작(${runAt}ms) → 결과(${doneAt}ms) ${JSON.stringify(ev)}`);
   const res = await A.evaluate(() => { const o = document.querySelector('.orc'); return { log: o.querySelectorAll('.orc-log li').length, t: o.querySelectorAll('.orc-t').length, vis: getComputedStyle(o.querySelector('.orc-res')).opacity }; });
+  const bs = await A.evaluate(() => { const o = document.querySelector('.orc'), d = o.querySelector('.orb'); return { cards: o.querySelectorAll('.orn-r').length, rows: d.querySelectorAll('.orb-r').length, link: d.querySelector('a[href*="lol.ps"]')?.textContent, txt: d.textContent }; });
+  ok(bs.cards === 10 && bs.rows === 5 && bs.link === 'LOL.PS' && /Data Dragon/.test(bs.txt) && /이 사이트가 정한 기준/.test(bs.txt), `라인 카드 ${bs.cards}장 · 기준표 ${bs.rows}줄 · 출처(LOL.PS·Data Dragon·내전 기록·사이트 기준) 표시`);
   ok(res.log === 6 && res.t === 2 && +res.vis === 1, `결과: 로그 6줄 · 블루·레드 플랜 · 보임 ${JSON.stringify(res)}`);
   // 같은 라인업으로 다시 그려도 연출은 다시 안 함
   await A.evaluate(async () => { (await import('/js/core.js')).refresh(); }); await A.waitForTimeout(400);

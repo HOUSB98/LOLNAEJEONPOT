@@ -136,7 +136,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   const tq = () => M.evaluate(() => { const t = (s) => document.querySelector('.orc .orc-t.' + s)?.innerText.replace(/\s+/g, ' ') || ''; return { st: document.querySelector('.orc')?.className, b: t('blue'), r: t('red'), n: document.querySelectorAll('.orc .orc-t li').length, bar: !!document.querySelector('.orc-bar'), w: document.documentElement.scrollWidth }; });
   const q1 = await tq();
   ok(/done/.test(q1.st) && q1.n >= 4 && !q1.bar && q1.w <= 360, `분석 칸: 결과 · 예상 승률 막대 없음 · 플랜 ${q1.n}줄 · 넘침 없음 (${q1.b.slice(0, 50)})`);
-  const strip = (x) => x.replace(/^(BLUE|RED) 승리 플랜/, '');
+  const strip = (x) => x.replace(/^(BLUE|RED) 분석/, '');
   await M.evaluate(async () => { const { refresh } = await import('/js/core.js'); const { setDraftTeams } = await import('/js/today.js'); const { S } = await import('/js/core.js'); const ids = Object.keys(S.st.P); setDraftTeams(ids.slice(5, 10), ids.slice(0, 5)); refresh(); }); await M.waitForTimeout(600);
   const q2 = await tq();
   ok(strip(q2.b) === strip(q1.r) && strip(q2.r) === strip(q1.b), `진영 교체: 플랜이 진영을 따라 바뀜 (${strip(q2.b).slice(0, 30)})`);
