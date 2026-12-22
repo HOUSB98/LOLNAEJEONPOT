@@ -46,7 +46,7 @@ function snowCanvas(cv, opts = {}) {
   const loop = (t) => {
     raf = 0; last = t;
     if (!opts.always && (document.body.classList.contains('lite') || document.body.classList.contains('idle') || document.body.classList.contains('bd-open') || document.hidden)) { g.clearRect(0, 0, W, H); return next(500); }
-    if (!opts.always && (document.body.classList.contains('rest') || document.body.classList.contains('mt-run') || document.body.classList.contains('np-cover'))) return next(500); // (팀 구성·입장 연출 중에도 멈춤)
+    if (!opts.always && (document.body.classList.contains('rest') || document.body.classList.contains('mt-run') || document.body.classList.contains('np-cover') || document.body.classList.contains('gx-cover'))) return next(500); // (팀 구성·입장 연출 중에도 멈춤)
     // 손을 안 대는 동안: 눈을 지우지 않고 그 자리에 얼려 둔다(core.js initRest)
     next(opts.step || 33);
     g.clearRect(0, 0, W, H);
