@@ -8,7 +8,8 @@
 import { S, esc, toast, settings, col, sha, act, moreHooks, modal, mh, closeModal, LANE_ICON, LANE_COLOR, liteStart } from './core.js';
 import { LANES, LANE_NAME } from './stats.js';
 import { pinHash, gmeSet } from './gacha.js';
-import { lgGL, LG_REVEAL, LG_END } from './lggl.js';
+import { lgGL, LG_REVEAL } from './lggl.js';
+import { calmDown } from './glkit.js';
 
 const TTL = 30 * 60e3; // 떠난 뒤 이만큼 지나면 다시 로그인
 const K = () => 'naejeon:login:' + S.key;
@@ -106,7 +107,7 @@ async function show() {
   sp?.classList.remove('on');
   const low = liteStart(); if (low === 1) document.body.classList.add('lite'); // 가벼운 모드를 켜 둔 기기는 로그인 화면부터 가볍게(예전엔 들어온 뒤에야 적용됨). 사양이 낮은 기기는 CSS 하늘
   document.body.classList.add('np-locked');
-  document.body.insertAdjacentHTML('beforeend', `<div id="np-login" class="np-closed np-login dusk${dusk ? ' from-dusk' : ''}" role="dialog" aria-modal="true" aria-labelledby="lg-h">${skyHTML()}<p class="lg-enter" aria-hidden="true">입장합니다</p><div class="panel lg-card"><div class="lg-in"></div></div></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="np-login" class="np-closed np-login dusk${dusk ? ' from-dusk' : ''}" role="dialog" aria-modal="true" aria-labelledby="lg-h">${skyHTML()}<p class="lg-enter" aria-hidden="true">입장합니다</p><div class="lg-scr"><div class="panel lg-card"><div class="lg-in"></div></div></div></div>`);
   try { sessionStorage.setItem('naejeon:welcomed', '1'); } catch {} // 로그인 창이 인사 화면을 대신한다(들어온 뒤 인사 화면을 또 띄우지 않음)
   const box = document.getElementById('np-login');
   let sky = null; // WebGL 풍경·유리(lggl.js). 없거나 느리면 아래 CSS 하늘 그대로
@@ -115,10 +116,16 @@ async function show() {
       begin(s);
       if (quiet()) { box.classList.add('out'); document.body.classList.remove('np-locked'); setTimeout(() => box.remove(), 260); return res(); }
       // 칸이 가라앉음(0~0.5초) → '입장합니다' 한 번(0.35~1.6초) → 카메라가 위로(1.5~3.4초, 노을이 아래로 빠지고 별이 가득) → 밤하늘이 걷히며 홈(3.1~3.95초). 홈은 그 사이 뒤에서 그려 둔다
-      const gl = sky && box.classList.contains('gl'); if (gl) sky.go(); // WebGL: 창이 빛 가루로 흩어짐 → 구름을 뚫고 상승 → 우주(4.8초)
-      box.classList.add('go'); res();
-      setTimeout(() => { document.body.classList.remove('np-locked'); document.body.classList.add('np-arrive'); box.classList.add('reveal'); }, gl ? LG_REVEAL * 1000 : 3100);
-      setTimeout(() => { sky?.stop(); box.remove(); document.body.classList.remove('np-arrive'); }, gl ? LG_END * 1000 : 3950);
+      // 홈을 그리는 일이 연출과 겹치면 끊기므로: 홈부터 뒤에서 그리고(버튼은 도는 표시, 보통 0.1~0.5초) 화면이 한가해지면 연출 시작. 연출 중에는 뒤 화면을 숨겨(np-cover) 그리지 않는다
+      box.classList.add('hold'); document.getElementById('lg-go')?.classList.add('wait'); document.activeElement?.blur?.(); document.body.classList.add('np-cover'); res();
+      calmDown(1500).then(() => {
+        const gl = sky && box.classList.contains('gl'); if (gl) sky.go(); // WebGL: 창이 빛 가루로 흩어짐 → 구름을 뚫고 상승 → 우주(약 4.8초)
+        box.classList.add('go');
+        setTimeout(() => {
+          document.body.classList.remove('np-locked', 'np-cover'); document.body.classList.add('np-arrive');
+          calmDown(500).then(() => { sky?.freeze(); box.classList.add('reveal'); setTimeout(() => { sky?.stop(); box.remove(); document.body.classList.remove('np-arrive'); }, 870); });
+        }, gl ? LG_REVEAL * 1000 - 100 : 3050);
+      });
     };
     form();
     if (!quiet() && !low) requestAnimationFrame(() => { if (box.isConnected && !box.classList.contains('go') && !(sky = lgGL(box, { onDrop: () => box.classList.add('low') }))) box.classList.add('low'); }); else box.classList.add('low');

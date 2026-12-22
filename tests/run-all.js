@@ -27,7 +27,7 @@ const MAP = {
   'js/replay.js': ['replay_flip'], 'css/p-replay.css': ['replay_flip'], 'js/scores.js': ['scores_presence', 'highlights', 'home_score_chip', 'score_pop'], 'css/p-scores.css': ['scores_presence'],
   'js/maker.js': ['polish'], 'css/p-maker.css': ['polish'], 'js/recap.js': ['recap_year'], 'css/p-recap.css': ['recap_year'],
   'js/lrank.js': ['lrank'], 'css/p-lrank.css': ['lrank'], 'js/finder.js': ['finder', 'champ_search'], 'js/stats.js': ['ai_vote', 'today_ai', 'stats_pairs', 'calib', 'season', 'today_pick', 'error_report', 'score30', 'scores_presence', 'sc_max'], 'js/season.js': ['season', 'xmas_chat', 'perf_rest'],
-  'js/mknote.js': ['quality'], 'js/mtgl.js': ['today_gl', 'today_mt', 'oracle'], 'js/aivote.js': ['ai_vote', 'today_shared', 'today_mt', 'board_go'],
+  'js/mknote.js': ['quality'], 'js/glkit.js': ['today_gl', 'login_gl', 'login'], 'js/mtgl.js': ['today_gl', 'today_mt', 'oracle'], 'js/aivote.js': ['ai_vote', 'today_shared', 'today_mt', 'board_go'],
   'js/xmas.js': ['xmas_', 'perf_rest'], 'js/xevent.js': ['xmas_event'], 'css/p-xevent.css': ['xmas_event'], 'css/season.css': ['xmas_', 'perf_rest'], 'js/newyear.js': ['season'],
 };
 const args = process.argv.slice(2); let J = Math.min(6, Math.max(3, os.cpus().length + 1)), changed = false; const names = [];
