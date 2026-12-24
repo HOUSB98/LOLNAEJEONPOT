@@ -434,6 +434,8 @@ act('verReload', () => { const go = () => location.reload(); Promise.race([fetch
 act('verClose', () => document.getElementById('verbar')?.remove());
 function initVer() {
   if (!window.NP_V || !window.fetch) return;
+  window.NP_VP?.then((v) => { if (v) verBar(v); }); // 들어올 때 확인한 결과(index.html NP_VC): 스스로 다시 열지 못했으면 띠로
+  addEventListener('pageshow', (e) => { if (e.persisted) verCheck(); }); // 뒤로 가기 등으로 멈춰 둔 화면이 그대로 돌아왔을 때
   setInterval(verCheck, 2 * 60e3); // 화면이 보일 때만 확인(약 3KB, DB 읽기 없음)
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - VER.at > 2 * 60e3) verCheck(); });
 }
