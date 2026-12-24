@@ -51,8 +51,23 @@
 (function () { try { if (/^(#\/?(home)?)?$/.test(location.hash)) { var h = JSON.parse(localStorage.getItem('naejeon:herofirst') || 'null'); if (h && /^https:\/\/ddragon\.leagueoflegends\.com\//.test(h.url)) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = h.url; l.setAttribute('fetchpriority', 'high'); document.head.appendChild(l); } } } catch (e) {} })();
 </script>
 <script>
+// 들어오자마자 새 버전 확인(2026-12-24): 휴대폰은 닫았던 탭을 다시 열 때 서버에 묻지 않고 저장해 둔 옛 index.html을 쓰곤 한다 → 옛 버전이 그대로 떴음.
+// 서버의 V가 더 새것이면 새 파일을 받아 저장된 것을 바꾼 뒤 스스로 한 번만 다시 연다(버전마다 한 번 → 무한 새로고침 없음). 이미 누르거나 적기 시작했으면
+// 다시 열지 않고 '새 버전' 띠로 알린다(core.js initVer가 NP_VP를 받음)
+// (아래 식에 버전 줄과 똑같은 글자를 그대로 쓰면 core.js verCheck가 그것을 버전으로 잘못 읽으므로 ?를 넣어 둔다)
+window.NP_VC = function (V) {
+  if (!window.fetch || !window.Promise || !/^http/.test(location.protocol)) return;
+  var used = false, mark = function () { used = true; }, ver = function (t) { return (t.match(/var V ?= ?'(\d[^']*)'/) || [])[1] || ''; };
+  ['pointerdown', 'keydown'].forEach(function (e) { addEventListener(e, mark, { capture: true, once: true }); });
+  window.NP_VP = fetch(location.pathname + '?vc=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    var v = ver(t); if (!(v > V)) return ''; // 같거나, 서버 일부가 아직 옛것이면 그대로
+    var can = false; try { can = !used && sessionStorage.getItem('np:ver') !== v; if (can) sessionStorage.setItem('np:ver', v); can = can && sessionStorage.getItem('np:ver') === v; } catch (e) { can = false; }
+    if (!can) return v;
+    return fetch(location.href.split('#')[0], { cache: 'reload' }).then(function (r) { return r.text(); }).then(function (x) { if (used || !(ver(x) > V)) return v; location.reload(); return ''; });
+  }).catch(function () { return ''; });
+};
 (function () {
-  var V = '20261222i'; window.NP_V = V; // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
+  var V = '20261224a'; window.NP_V = V; NP_VC(V); // NP_V: 열어 둔 화면이 새 버전이 나왔는지 비교하는 값(core.js initVer)
   var JS = ['app', 'core', 'stats', 'store', 'config', 'social', 'season', 'today', 'mtgl', 'glkit', 'gcgl', 'board', 'aivote', 'oracle', 'roles', 'roleps', 'dice', 'talk', 'vote', 'players', 'hook', 'gacha', 'login', 'lggl', 'finder', 'kakao', 'recruit', 'me', 'admin', 'auction', 'replay', 'maker', 'scores', 'lrank', 'xmas', 'newyear', 'recap', 'xevent', 'mknote', 'home', 'scout', 'ddata', 'chinfo'];
   var ok = !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'));
   var q = ok ? '?v=' + V : '', map = {};
