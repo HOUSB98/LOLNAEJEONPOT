@@ -27,7 +27,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
   // 관리 화면 설정(meta/settings.mtClose·mtChal)으로 문턱 바꾸기: 접전 20점 이하로 → 15점 차가 접전
   be.write('meta', 'settings', { ...(be.db.meta.settings || {}), mtClose: 20, mtChal: 40, mtSm: 50 }); await A.waitForFunction(() => document.getElementById('main').dataset.mt === 'close', null, { timeout: 6000 }).catch(() => {}); await A.waitForTimeout(300);
   s = await st(); ok(s.mt === 'close', '설정에서 접전 문턱 20점 → 15점 차도 접전');
-  be.write('meta', 'settings', { ...(be.db.meta.settings || {}), mtClose: 0, mtChal: 0 }); await A.waitForTimeout(1500);
+  be.write('meta', 'settings', { ...(be.db.meta.settings || {}), mtClose: 0, mtChal: 0 }); await A.waitForFunction(() => document.getElementById('main').dataset.mt === 'lead', null, { timeout: 6000 }).catch(() => {}); await A.waitForTimeout(300);
   s = await st(); ok(s.mt === 'lead', '설정을 비우면 기본값(7.5·25)');
   await set(['z2', 'q1', 'q2', 'q3', 'q4'], R);
   s = await st(); ok(s.mt === 'chal' && s.fx === 'chal' && s.tag === '挑戰', '35점 차: 도전(挑戰, 25점 이상)');

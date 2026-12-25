@@ -6,7 +6,7 @@
 // 선수 카드 적용: players/{id}.champ + skin{champ,num,name,tier}
 // 데이터: gacha/{선수id} = { starter(처음 고른 기본 챔피언 id), daily{day,champ,skin}(오늘 쓴 출석권), pinHash, used{champ,skin}, bought{champ,skin}, xm{champ,skin}(크리스마스 가챠권), adj{champ,skin}(지급 기준이 줄어 생긴 빚을 없앤 장수), shards, champs{챔피언id:개수}, skins{스킨id:{n,c,num,name,tier}}, log[] }
 //         (구독하지 않는 컬렉션이라 접속자 화면에 퍼지지 않는다. 가챠 화면에서만 한 번씩 읽는다)
-import { xnow } from './core.js';
+import { xnow, glWhy, setLite } from './core.js';
 import { loginId, S, page, act, go, esc, refresh, toast, sha, needAdmin, ic, burst, settings, modal, closeModal, mh, pickChamp, sigChamp, canPickChamp, DEFAULT_CHAMP, tileUrl, presetCard, fmtDT, PIN_NOTE } from './core.js';
 import { notify } from './hook.js';
 import { sysChat } from './social.js';
@@ -283,6 +283,7 @@ function mineHTML() {
       <button class="gc-go ch" data-a="gcDraw" data-k="champ" ${t.left.champ > 0 && ready && !G.busy && starterOk ? '' : 'disabled'}><i class="gc-orb"></i><span><b>챔피언 뽑기</b><small>뽑기권 1장 · 꽝 ${c.chMiss}%</small></span></button>
       <button class="gc-go sk" data-a="gcDraw" data-k="skin" ${t.left.skin > 0 && G.cat && !G.busy && starterOk ? '' : 'disabled'}><i class="gc-orb"></i><span><b>스킨 뽑기</b><small>${G.cat ? `뽑기권 1장 · 꽝 ${fmtPct(skinOdds()[0].p)}` : '스킨 목록 불러오는 중…'}</small></span></button>
     </div>
+    ${['lite', 'rm'].includes(glWhy()) ? `<p class="hint gc-fx">${glWhy() === 'lite' ? '가벼운 모드' : '기기의 움직임 줄이기 설정'} 때문에 간단한 연출로 나와요. <button class="btn xs" data-a="gcFx">화려한 연출 켜기</button></p>` : ''}
     <div class="panel gc-col">${colHTML()}</div>
     ${d.log?.length ? `<div class="panel"><div class="ph"><b>${ic('scroll')}최근 뽑기</b></div><div class="gc-log">${d.log.slice(0, 12).map((l) => `<span class="gc-lg ${l.t}" style="--c:${l.t === 'champ' ? CHAMP_COLOR : TIER[l.t]?.c || '#888'}"><i></i>${l.k === 'champ' ? '챔피언' : '스킨'} · <b>${l.t === 'miss' ? '꽝' : esc(l.n)}</b>${l.d ? ` <small>중복 +${l.d}조각</small>` : ''}${l.at ? ` <small class="gc-lt">${fmtDT(l.at)}</small>` : ''}</span>`).join('')}</div></div>` : ''}`;
 }
@@ -358,6 +359,7 @@ act('gcBuy', async (d) => {
 });
 
 // 뽑기: 결과를 먼저 정한 뒤(무작위) 거래로 뽑기권을 쓰고 보관함에 넣는다. 그다음 등급에 맞는 연출을 재생한다
+act('gcFx', () => { setLite(false); refresh(); gcWarm(); toast('화려한 연출을 켰어요'); });
 act('gcDraw', async (d) => {
   if (!unlocked() || G.busy) return;
   const k = d.k, t = tickets(G.pid, G.doc);
@@ -377,6 +379,7 @@ act('gcDraw', async (d) => {
   }
   const drawAt = xnow();
   G.busy = true; refresh();
+  const warm = gcWarm(); // 저장하는 동안 연출도 같이 준비
   let dup = 0, ok = false;
   try {
     ok = await S.store.tx('gacha', G.pid, (doc) => {
@@ -394,7 +397,7 @@ act('gcDraw', async (d) => {
     });
   } catch (e) { G.busy = false; refresh(); return toast('뽑기 실패: ' + (e.code || e.message)); }
   if (!ok) { G.busy = false; await loadDoc(); return toast('뽑기권이 없거나 잠겨 있어요'); }
-  await Promise.race([gcWarm(), new Promise((r) => setTimeout(r, 500))]); // 미리 준비가 덜 됐으면 잠깐만 기다림
+  const wt = setTimeout(() => toast('캡슐을 준비하고 있어요…'), 700); await Promise.race([warm.then((v) => v || gcWarm()), new Promise((r) => setTimeout(r, 4000))]); clearTimeout(wt); // 준비가 덜 됐으면 기다림(처음 한 번은 1~3초 걸리는 PC가 있어 0.5초로는 예전 연출이 나왔음)
   if (gcOk()) await calmDown(300); // 뽑기 버튼·장수를 다시 그리는 일이 끝난 뒤에 시작
   await play(k, res, dup);
   G.busy = false; await loadDoc();

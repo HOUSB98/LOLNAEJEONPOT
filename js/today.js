@@ -1,7 +1,7 @@
 // 오늘의 내전: 라인업 보드(점수·예상승률·해설) + 경기 결과 입력/수정
 import { mtgl, glWarm, glDrop, GL_HIT, GL_LEN, GL_STOP } from './mtgl.js';
 import { calmDown, coarse } from './glkit.js';
-import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, settings, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh } from './core.js';
+import { fmtDT, gname, S, page, act, esc, uid, pname, go, refresh, champIcon, artUrl, toast, pickChamp, pickPlayer, history, ic, dots, burst, settings, LANES, LANE_NAME, LANE_ICON, LANE_COLOR, pct, modal, closeModal, mh, glWhy } from './core.js';
 import { kakaoBtn } from './kakao.js';
 import { evalLineup, bestDuo, todayG, adjWr, sk, SC_MAX, mtLimits, AI_SPLITS } from './stats.js';
 import { openAiVote, aiVoteLive } from './aivote.js';
@@ -459,7 +459,7 @@ function cine(a, k) {
 }
 // WebGL 연출(mtgl.js): 단계마다 번개·태극·햇살·불길. 가벼운 모드이거나 그릴 수 없거나 지난번에 끊겼던 기기는 null → 위의 CSS 연출(cine)
 // 두 한자는 캔버스 위에 따로 띄운다(경기장 안의 .mtin 은 캔버스에 덮이므로 .mt-gl 로 숨김)
-const glOk = () => !MT.slow && !document.body.classList.contains('lite') && !NP_RM() && document.visibilityState === 'visible';
+const glOk = () => !MT.slow && !glWhy() && document.visibilityState === 'visible';
 function glIntro(a, k) {
   const r = a.querySelector('.wring')?.getBoundingClientRect(), src = a.querySelector('.mtin');
   if (!r || !src || !glOk() || r.bottom < 0 || r.top > innerHeight) return null;

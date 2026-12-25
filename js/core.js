@@ -344,11 +344,17 @@ export function setLite(on, save = true) {
   document.querySelectorAll('[data-a="liteToggle"]').forEach((b) => { b.classList.toggle('on', on); b.querySelector('u') && (b.querySelector('u').textContent = on ? 'ON' : 'OFF'); });
 }
 // 그래픽 카드 없이 CPU로 그리는 환경(원격 데스크톱·가상 PC·드라이버 없음 등): 빛·흐림 효과가 특히 느리다 → 처음부터 가벼운 모드(2026-12-17)
-function softGpu() {
+let SOFT = null;
+const softGpu = () => (SOFT ??= softGpu0());
+function softGpu0() {
   try { const g = document.createElement('canvas').getContext('webgl'); if (!g) return true; const x = g.getExtension('WEBGL_debug_renderer_info'); const r = x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(r); } catch { return false; }
 }
 // 로그인 창은 initPerf보다 먼저 뜨므로(js/login.js) 저장된 선택과 기기 사양을 직접 본다: 1 = 가벼운 모드를 켜 둔 기기, 2 = 자동으로 가벼워질 기기, 0 = 보통
 export const liteStart = () => { const p = localStorage.getItem(LITE_KEY); return p ? +(p === '1') : (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || softGpu() ? 2 : 0; };
+// WebGL 연출(로그인·팀 구성 단계·가챠)을 쓰지 않는 까닭: '' = 씀 · lite = 가벼운 모드를 직접 켬 · rm = 기기의 움직임 줄이기 · soft = 그래픽카드 없이 그리는 PC.
+// '자동' 가벼운 모드(코어·메모리가 적게 나옴, 잠깐 버벅임)는 계속 도는 장식만 줄이고 이 연출은 막지 않는다(2026-12-25: 아이폰처럼 코어 수를 작게 알리는 기기가 늘 예전 연출로 나왔음).
+// 정말 느린 기기는 연출마다 속도를 재서 스스로 해상도를 낮추거나 CSS 연출로 바꾼다
+export const glWhy = () => { const p = localStorage.getItem(LITE_KEY); return p === '1' ? 'lite' : NP_RM() ? 'rm' : p !== '0' && softGpu() ? 'soft' : ''; };
 function initPerf() {
   const pref = localStorage.getItem(LITE_KEY);
   if (pref) setLite(pref === '1', false);
@@ -460,6 +466,7 @@ act('diagCopy', async () => {
     `프레임: 실제 ${f.fps}fps · 모니터 약 ${f.hz}Hz · 늦은 프레임 ${f.slow}% · 가장 긴 멈춤 ${f.max}ms`,
     `설정: 가벼운 모드 ${b.contains('lite') ? 'ON' : 'OFF'}(${localStorage.getItem(LITE_KEY) ? '직접 선택' : '자동'}) · 움직임 줄이기 ${matchMedia('(prefers-reduced-motion: reduce)').matches ? (NP_RM() ? 'ON' : 'ON(가벼운 모드를 직접 꺼서 사이트는 무시)') : 'OFF'} · 시즌 장식 ${b.contains('xmas') || b.contains('newyear') ? 'ON' : 'OFF'} · 창 활성 ${document.hasFocus() ? '예' : '아니오'}`,
     `기기: 코어 ${n.hardwareConcurrency || '?'} · 메모리 ${n.deviceMemory ? n.deviceMemory + 'GB↑' : '?'} · 그래픽 ${gpuName()}`,
+    `WebGL 연출: ${{ lite: '꺼짐(가벼운 모드를 직접 켬)', rm: '꺼짐(기기의 움직임 줄이기)', soft: '꺼짐(그래픽카드 없음)' }[glWhy()] || '켜짐'} · 가챠 ${window.NP_GCI || '아직 준비 안 함'}`,
     `브라우저: ${brand || ''} · ${ua?.platform || n.platform || ''}`,
     `UA: ${n.userAgent}`,
     `연결: ${n.connection?.effectiveType || '?'}${n.connection?.saveData ? ' · 데이터 절약' : ''}`,

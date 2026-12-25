@@ -4,6 +4,7 @@
 //   ③ 끊기면 작은 그림의 크기부터 줄인다(캔버스를 다시 만들지 않아 티가 안 남) → 그래도 안 되면 전체 해상도 → CSS 연출 ④ 연출 중 뒤 화면은 그리지 않음(gacha.js gx-cover)
 // 카드의 그림·글자·버튼은 HTML 그대로(js/gacha.js play)이고, 캔버스는 그 위에 빛만 얹는다(누르기를 막지 않음)
 // 가벼운 모드 · 움직임 줄이기 · WebGL2 없음 · 느린 기기는 null → gacha.js가 예전 CSS 연출을 쓴다. 시험: tests/gacha_gl.js (window.NP_GCMAX = 한 장면 허용 ms)
+import { glWhy } from './core.js';
 import { NOISE, noise, program, linked, need, cost, coarse } from './glkit.js';
 
 const QV = `#version 300 es
@@ -116,10 +117,9 @@ const KIND = { champ: '#3fb9e8', skin: '#b06bff' };
 export const GC_HOLD = 0.45; // 전설부터: 터지기 직전 암전(초)
 
 let E = null, busy = null, live = false;
-const quiet = () => document.body.classList.contains('lite') || document.documentElement.classList.contains('rm');
-export const gcOk = () => !quiet() && !document.hidden;
-const SLOW = 'naejeon:gcslow'; // 이 기기에서 끊겼던 날(하루 동안은 CSS 연출)
-const slow = () => { try { return Date.now() - (+localStorage.getItem(SLOW) || 0) < 864e5; } catch { return false; } };
+export const gcOk = () => !glWhy() && !document.hidden;
+const SLOW = 'naejeon:gcslow2', note = (s) => { window.NP_GCI = s; }; // 이 기기에서 끊겼던 때(3시간 동안은 CSS 연출. 새 버전이 나오면 바로 다시 시도). note = 진단 복사에 적을 상태
+const slow = () => { try { const [v, t] = (localStorage.getItem(SLOW) || '').split('|'); return v === String(window.NP_V) && Date.now() - t < 108e5; } catch { return false; } };
 const free = () => { const e = E; E = null; try { e?.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {} };
 export function gcDrop() { if (!live) free(); }
 // 가챠 화면에 들어오면 미리 준비(셰이더 만들기 · 이 기기 속도 재기) → 첫 뽑기부터 끊기지 않게
@@ -128,7 +128,7 @@ export function gcWarm() {
   return (busy = (async () => {
     const cv = document.createElement('canvas'); cv.className = 'gx-cv'; cv.setAttribute('aria-hidden', 'true');
     let gl = null; try { gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance' }); } catch {}
-    if (!gl) return false;
+    if (!gl) { note('WebGL2 없음'); return false; }
     const e = { cv, gl, q: 1, k: 1 };
     try {
       gl.bindVertexArray(gl.createVertexArray()); noise(gl); soft(e); e.s = program(gl, QV, SF); e.f = program(gl, QV, FS); e.p = program(gl, PV, PF);
@@ -136,9 +136,11 @@ export function gcWarm() {
       cv.addEventListener('webglcontextlost', () => { e.lost = true; if (E === e) E = null; });
       const L = { ...look('transcendent', 'skin'), lv: 6 }; size(e, 1);
       const ms = cost(gl, () => { draw(e, L, { t: 2.8, o: 0.5, im: 0, d: 0.3, q: 1, hb: [1.7, 1.4] }); }), lim = window.NP_GCMAX ?? 40; // 가장 무거운 장면
-      if (ms > lim) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return false; }
+      note(`준비됨(한 장면 ${ms.toFixed(1)}ms)`);
+      // 가장 작은 해상도(0.55배 = 약 1/3)로도 벅찰 때만 포기
+      if (ms * 0.35 > lim) { note(`느려서 예전 연출(한 장면 ${ms.toFixed(0)}ms)`); gl.getExtension('WEBGL_lose_context')?.loseContext(); return false; }
       e.q = window.NP_GCMAX ? 1 : ms > 8 ? Math.max(0.55, Math.sqrt(8 / ms)) : 1; E = e; return true;
-    } catch (x) { console.warn('[가챠] WebGL 연출을 쓸 수 없어 기본 연출로', x); return false; }
+    } catch (x) { note('준비 실패: ' + String(x?.message || x).slice(0, 160)); console.warn('[가챠] WebGL 연출을 쓸 수 없어 기본 연출로', x); return false; }
   })().finally(() => { busy = null; }));
 }
 const look = (t, k) => { const [a, b, rb] = LOOK[t] || LOOK.common; return { A: hex(a), B: hex(b), K: hex(KIND[k] || KIND.champ), rb, miss: t === 'miss' ? 1 : 0 }; };
@@ -168,7 +170,7 @@ export function gcGL(el, { t, k, lv, onLost }) {
   const L = { ...look(t, k), lv }, card = el.querySelector('.gx-card'), free0 = window.NP_GCMAX > 1e6; let raf = 0, on = true, T = 0, tb = Infinity, hold = 0, tm = Infinity, last = 0, n = 0, bad = 0, sum = 0, hb = [1.7, 1.4], jobs = [];
   const fit = () => { size(e, e.q); if (card.offsetWidth) hb = [card.offsetWidth / 200, card.offsetHeight / 200]; };
   const stop = () => { if (!on) return; on = false; live = false; jobs = []; cancelAnimationFrame(raf); removeEventListener('resize', fit); e.cv.remove(); };
-  const lost = (mark) => { if (!on) return; const rest = jobs.map((j) => [Math.max(0, (j.t - T) * 1000), j.f]); stop(); if (mark) { try { localStorage.setItem(SLOW, String(Date.now())); } catch {} free(); } onLost?.(rest); };
+  const lost = (mark) => { if (!on) return; const rest = jobs.map((j) => [Math.max(0, (j.t - T) * 1000), j.f]); stop(); if (mark) { try { localStorage.setItem(SLOW, window.NP_V + '|' + Date.now()); note('도중에 끊겨 예전 연출로'); } catch {} free(); } onLost?.(rest); };
   const now = () => { const o = T - tb; return { t: T, o: o >= 0 ? o : -1, im: hold && o < 0 && o > -hold ? Math.min(1, 1 + o / hold) : 0, d: Math.min(1, Math.max(0, (T - tm) / 0.95)), q: 1, hb }; };
   const pace = (ms) => { // 20장마다: 늦은 장이 많으면 한 단계씩 가볍게
     n++; sum += ms; if (ms > 26) bad++; if (n < 20) return; const slow = bad > 7, avg = sum / n; n = bad = sum = 0; if (!slow) return;
