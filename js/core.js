@@ -464,7 +464,7 @@ act('diagCopy', async () => {
     `사이트 버전: ${window.NP_V || '?'}`,
     `화면: ${screen.width}×${screen.height} · 배율 ${devicePixelRatio} · 창 ${innerWidth}×${innerHeight} · 확대 ${Math.round((outerWidth / innerWidth) * 100) || '?'}%`,
     `프레임: 실제 ${f.fps}fps · 모니터 약 ${f.hz}Hz · 늦은 프레임 ${f.slow}% · 가장 긴 멈춤 ${f.max}ms`,
-    `설정: 가벼운 모드 ${b.contains('lite') ? 'ON' : 'OFF'}(${localStorage.getItem(LITE_KEY) ? '직접 선택' : '자동'}) · 움직임 줄이기 ${matchMedia('(prefers-reduced-motion: reduce)').matches ? (NP_RM() ? 'ON' : 'ON(가벼운 모드를 직접 꺼서 사이트는 무시)') : 'OFF'} · 시즌 장식 ${b.contains('xmas') || b.contains('newyear') ? 'ON' : 'OFF'} · 창 활성 ${document.hasFocus() ? '예' : '아니오'}`,
+    `설정: 가벼운 모드 ${b.contains('lite') ? 'ON' : 'OFF'}(${localStorage.getItem(LITE_KEY) ? '직접 선택' : '자동'}) · 움직임 줄이기 ${matchMedia('(prefers-reduced-motion: reduce)').matches ? (NP_RM() ? 'ON' : 'ON(사이트는 무시하고 효과를 켬)') : 'OFF'} · 시즌 장식 ${b.contains('xmas') || b.contains('newyear') ? 'ON' : 'OFF'} · 창 활성 ${document.hasFocus() ? '예' : '아니오'}`,
     `기기: 코어 ${n.hardwareConcurrency || '?'} · 메모리 ${n.deviceMemory ? n.deviceMemory + 'GB↑' : '?'} · 그래픽 ${gpuName()}`,
     `WebGL 연출: ${{ lite: '꺼짐(가벼운 모드를 직접 켬)', rm: '꺼짐(기기의 움직임 줄이기)', soft: '꺼짐(그래픽카드 없음)' }[glWhy()] || '켜짐'} · 가챠 ${window.NP_GCI || '아직 준비 안 함'}`,
     `브라우저: ${brand || ''} · ${ua?.platform || n.platform || ''}`,

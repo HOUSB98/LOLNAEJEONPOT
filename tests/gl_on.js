@@ -19,5 +19,12 @@ const phone = ([lite, slow]) => { if (lite) localStorage.setItem('naejeon:lite',
   const L = await client(b, be, 'WORK', 'L', { ctx: await device(b, be, 'WORK', 'L', { login: true, viewport: { width: 390, height: 780 } }) }); await L.addInitScript(phone, ['', false]); await L.goto('https://site.test/?k=test'); ok(await L.waitForSelector('#np-login.gl', { timeout: 15000 }).then(() => true, () => false), '로그인: 자동 가벼운 모드 기기도 WebGL');
   const M = await gacha('M', ['1', false]); ok(await M.$('[data-a=gcFx]') && await M.evaluate(() => import('/js/core.js').then((c) => c.glWhy() === 'lite')), '가벼운 모드를 직접 켠 기기: 간단한 연출 + 켜기 버튼 안내');
   await M.click('[data-a=gcFx]', { timeout: 3000 }); await M.waitForTimeout(400); ok(!(await M.$('[data-a=gcFx]')) && !(await lite(M)) && await draw(M), "'화려한 연출 켜기'를 누르면 바로 WebGL");
-  const e = [A, S, T, L, M].flatMap((p) => p.errs); ok(!e.length, '페이지 오류 없음 ' + e.join(' | ')); await b.close();
+  // PC방: 윈도우 '애니메이션 효과' 끔(움직임 줄이기) + 저장된 것 없음 → 로그인·가챠 WebGL. 가벼운 모드를 직접 켜면 줄임 · 휴대폰은 기기 설정 존중
+  const win = () => Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36' });
+  const pcb = async (n, w, lite, login) => { const P = await client(b, be, 'WORK', n, login ? { ctx: await device(b, be, 'WORK', n, { login: true, viewport: { width: 900, height: 700 } }) } : undefined); await P.emulateMedia({ reducedMotion: 'reduce' }); await P.addInitScript(phone, [lite, false]); if (w) await P.addInitScript(win); return P; };
+  const W = await pcb('W', true, '', true); await W.goto('https://site.test/?k=test'); ok(await W.waitForSelector('#np-login.gl', { timeout: 15000 }).then(() => true, () => false), 'PC방(윈도우 애니메이션 끔): 로그인 WebGL');
+  const G = await pcb('G', true, ''); await open(G, 'rank', 800); await G.evaluate(([i, x]) => import('/js/gacha.js').then((g) => g.gmeSet(i, x)), [P1, h]); await open(G, 'gacha', 1200); await G.evaluate(async () => { const { S, refresh } = await import('/js/core.js'); S.champs = [{ id: 'Ahri', name: '아리', key: '103' }]; S.champBy = { 아리: S.champs[0] }; refresh(); });
+  ok(await draw(G) && !(await G.evaluate(() => NP_RM())), 'PC방: 버튼을 누르지 않아도 가챠 WebGL');
+  const rm = async (n, w, l) => { const P = await pcb(n, w, l); await open(P, 'rank', 500); return P.evaluate(() => NP_RM()); }; ok(await rm('R1', true, '1') && await rm('R2', false, ''), '윈도우에서 가벼운 모드를 직접 켰거나 휴대폰이면 움직임 줄이기 그대로');
+  const e = [A, S, T, L, M, W, G].flatMap((p) => p.errs); ok(!e.length, '페이지 오류 없음 ' + e.join(' | ')); await b.close();
 })();
