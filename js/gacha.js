@@ -397,7 +397,7 @@ act('gcDraw', async (d) => {
     });
   } catch (e) { G.busy = false; refresh(); return toast('뽑기 실패: ' + (e.code || e.message)); }
   if (!ok) { G.busy = false; await loadDoc(); return toast('뽑기권이 없거나 잠겨 있어요'); }
-  const wt = setTimeout(() => toast('캡슐을 준비하고 있어요…'), 700); await Promise.race([warm.then((v) => v || gcWarm()), new Promise((r) => setTimeout(r, 4000))]); clearTimeout(wt); // 준비가 덜 됐으면 기다림(처음 한 번은 1~3초 걸리는 PC가 있어 0.5초로는 예전 연출이 나왔음)
+  const wt = setTimeout(() => toast('캡슐을 준비하고 있어요…'), 700); await Promise.race([warm.then((v) => v || gcWarm()), new Promise((r) => setTimeout(r, 8000))]); clearTimeout(wt); // 준비가 덜 됐으면 기다림(처음 한 번은 몇 초 걸리는 PC가 있어 0.5초로는 예전 연출이 나왔음)
   if (gcOk()) await calmDown(300); // 뽑기 버튼·장수를 다시 그리는 일이 끝난 뒤에 시작
   await play(k, res, dup);
   G.busy = false; await loadDoc();
