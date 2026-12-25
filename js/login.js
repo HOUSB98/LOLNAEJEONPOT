@@ -5,7 +5,7 @@
 // - 접속 유지: 화면을 보고 있는 동안은 계속 유지하고, 떠난(탭을 닫거나 숨긴) 뒤 30분이 지나면 다시 묻는다
 // - 관리자 PIN으로도 들어올 수 있다(선수가 아닌 관리자가 선수를 추가할 수 있게)
 // 이 확인은 화면 단계의 잠금이다(데이터 자체의 보안은 초대 링크 코드와 Firestore 규칙이 맡는다)
-import { S, esc, toast, settings, col, sha, act, moreHooks, modal, mh, closeModal, LANE_ICON, LANE_COLOR, liteStart } from './core.js';
+import { S, esc, toast, settings, col, sha, act, moreHooks, modal, mh, closeModal, LANE_ICON, LANE_COLOR, liteStart, glWhy } from './core.js';
 import { LANES, LANE_NAME } from './stats.js';
 import { pinHash, gmeSet } from './gacha.js';
 import { lgGL, LG_REVEAL } from './lggl.js';
@@ -81,7 +81,7 @@ moreHooks.push(() => (read() ? '<button class="btn" data-a="logout">로그아웃
 // 이 기기에서 지난번에 들어온 선수는 미리 골라져 있어 PIN만 넣으면 됨. PIN이 맞으면 칸이 가라앉고 카메라가 위로 올라가
 // 노을이 아래로 빠지며 별이 가득한 밤하늘 → 그 밤하늘이 홈 화면으로 바뀜(약 2.8초). 가벼운 모드·동작 줄이기는 바로 들어감
 const L = { pre: null, doc: null, pid: '', has: false, wrong: 0, until: 0, busy: false, adm: false };
-const quiet = () => document.body.classList.contains('lite') || NP_RM();
+const quiet = () => ['lite', 'rm'].includes(glWhy());
 // 별: 세 묶음(서로 다른 박자로 반짝임) × 위로 갈수록 촘촘하게. box-shadow 한 줄로 그려 요소 수를 늘리지 않는다(휴대폰도 가볍게)
 function stars(W, H, n, top, seed) {
   let r = seed; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
@@ -105,7 +105,7 @@ async function show() {
   document.getElementById('np-login')?.remove();
   const dusk = sp?.classList.contains('dusk'); // 첫 화면이 이미 노을(index.html): 같은 하늘에서 칸만 떠오름
   sp?.classList.remove('on');
-  const low = liteStart(); if (low === 1) document.body.classList.add('lite'); // 가벼운 모드를 켜 둔 기기는 로그인 화면부터 가볍게(예전엔 들어온 뒤에야 적용됨). 사양이 낮은 기기는 CSS 하늘
+  const low = liteStart(); if (low === 1) document.body.classList.add('lite'); // 가벼운 모드를 켜 둔 기기는 로그인 화면부터 가볍게(예전엔 들어온 뒤에야 적용됨). 사양이 낮게 나오는 기기도 WebGL을 써 보고, 재서 느리면 CSS 하늘
   document.body.classList.add('np-locked');
   document.body.insertAdjacentHTML('beforeend', `<div id="np-login" class="np-closed np-login dusk${dusk ? ' from-dusk' : ''}" role="dialog" aria-modal="true" aria-labelledby="lg-h">${skyHTML()}<p class="lg-enter" aria-hidden="true">입장합니다</p><div class="lg-scr"><div class="panel lg-card"><div class="lg-in"></div></div></div></div>`);
   try { sessionStorage.setItem('naejeon:welcomed', '1'); } catch {} // 로그인 창이 인사 화면을 대신한다(들어온 뒤 인사 화면을 또 띄우지 않음)
@@ -128,7 +128,7 @@ async function show() {
       });
     };
     form();
-    if (!quiet() && !low) requestAnimationFrame(() => { if (box.isConnected && !box.classList.contains('go') && !(sky = lgGL(box, { onDrop: () => box.classList.add('low') }))) box.classList.add('low'); }); else box.classList.add('low');
+    if (!glWhy()) requestAnimationFrame(() => { if (box.isConnected && !box.classList.contains('go') && !(sky = lgGL(box, { onDrop: () => box.classList.add('low') }))) box.classList.add('low'); }); else box.classList.add('low');
   });
 }
 const inner = () => document.querySelector('#np-login .lg-in');
